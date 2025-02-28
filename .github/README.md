@@ -15,9 +15,9 @@
     - [:inbox\_tray: Installation](#inbox_tray-installation)
   - [:telescope: Overview](#telescope-overview)
   - [:wrench: Configuration](#wrench-configuration)
+    - [:wrench: Environment](#wrench-environment)
+      - [:wrench: CHIMERA\_LAB\_CLI\_ORG\_PATH](#wrench-chimera_lab_cli_org_path)
   - [:keyboard: Usage](#keyboard-usage)
-    - [:keyboard: Using `gh` CLI](#keyboard-using-gh-cli)
-    - [:keyboard: Using github.com :link:](#keyboard-using-githubcom-link)
   - [:paperclip: Appendix](#paperclip-appendix)
     - [:notebook: Notes](#notebook-notes)
     - [:books: References](#books-references)
@@ -38,22 +38,49 @@ This is a template [repository :mag:](https://github.com/chimera-lab/template-to
 
 ## :telescope: Overview
 
+- Template versioning
+  - Automated update
+  - Automated template change
+- Organization rules
+- Automated README based on type
+- Automated graphml generation
+  - analyses
+    - relation
+    - type
+    - template
+- Watchers
+  - docs
+  - submodules
+
 ## :wrench: Configuration
+
+### :wrench: Environment
+
+#### :wrench: CHIMERA_LAB_CLI_ORG_PATH
+
+Sets the default path for the chimera-lab super-repository root directory.
 
 ## :keyboard: Usage
 
-There is two ways of using this [repository :mag:](https://github.com/chimera-lab/template-topic/tree/main/.github#glossary-mag) as a template.
-
-### :keyboard: Using `gh` CLI
-
-```bash
-gh repo create my-awesome-repository --public --template git@github.com:chimera-lab/template-repository.git 
-```
-
-### :keyboard: Using [github.com :link:](github.com)
-
-- Navigate to your template [repository :mag:](https://github.com/chimera-lab/template-topic/tree/main/.github#glossary-mag)
-- Fill the form at `Use this template -> Create a new repository`
+- chimera-lab
+- org
+- repos
+- submods
+- wd
+- docs
+  - generate
+- templates
+  - update
+- rules
+  - check
+- graph
+  - level
+  - all
+  - network
+  - templates
+  - commits
+  - tree
+- tree
 
 ## :paperclip: Appendix
 
