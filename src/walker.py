@@ -4,20 +4,49 @@ from typing import Optional
 from git import InvalidGitRepositoryError, Repo
 
 class Walker:
-    def path(test_str: str, level: int = 1, env: Optional[str] = None) -> str :
+    """Go through the directory path looking for .chimera-lab super repository
+    """
+    
+    """Walker stop trigger
+    """
+    dir = ".chimera-lab/"
+
+    """Env variable name with the fallback path
+    """
+    env = "CHIMERA_LAB_CLI_ORG_PATH"
+
+    """Env variable name with the fallback path
+    """
+    config = "./config/repos"
+
+    def path(level: int = 1) -> str :
+        """Iterates over the path until a .chimera-lab super reposity is founf
+        If not found an environment variable value will be used 
+        Args:
+            level (int): Starting level
+        Returns:
+            out (str): Path of the detected .chimera-lab super repository
+        """
         out = ""
         while( out == "" and getcwd() != "/"):
-            if level and path.exists(test_str):
+            if level and path.exists(Walker.dir):
                 out = getcwd()
                 level -= 1
             chdir('..')
-        if not out and env:
-            out = getenv(env)
+        if not out and Walker.env:
+            out = getenv(Walker.env)
         return out
 
-    def repos(test_str: str, level: int = 1, env: Optional[str] = None) -> str :
-        org = Repo(Walker.path(test_str, level, env))
+    def repos(level: int = 1, planned: list = []) -> str :
+        """Recursively iterates repositories
+        Args:
+            level (int): Starting level
+        Returns:
+            out (str): Path of the detected .chimera-lab super repository
+        """
+        org = Repo(Walker.path(level=level))
         ids = ['']
+
         def recsearch(repo: Repo, parent: Repo|None = None, level: int = 0):
             repos = []
             level += 1
