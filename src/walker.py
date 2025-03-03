@@ -1,5 +1,4 @@
 from os import getcwd, path, chdir, getenv
-from typing import Optional
 
 from git import InvalidGitRepositoryError, Repo
 
@@ -14,10 +13,6 @@ class Walker:
     """Env variable name with the fallback path
     """
     env = "CHIMERA_LAB_CLI_ORG_PATH"
-
-    """Env variable name with the fallback path
-    """
-    config = "./config/repos"
 
     def path(level: int = 1) -> str :
         """Iterates over the path until a .chimera-lab super reposity is founf
@@ -44,45 +39,37 @@ class Walker:
         Returns:
             out (str): Path of the detected .chimera-lab super repository
         """
+        """Root path of the organization"""
         org = Repo(Walker.path(level=level))
-        ids = ['']
+        """Root indexed by id"""
+        repos_by_name = {}
 
         def recsearch(repo: Repo, parent: Repo|None = None, level: int = 0):
+            """Holds the returning repos"""
             repos = []
             level += 1
 
             repo_name = repo.working_dir.split("/")[-1]
             parent_name = parent.working_dir.split("/")[-1] if parent else parent
 
-            if repo_name in ids:
-                repo_id = ids.index(repo_name)
-            else:
-                ids.append(repo_name)
-                repo_id = ids.index(repo_name)
-
             repo_data = {
-                "id" : repo_id,
                 "name" : repo_name,
-                "size" : 1000*level,
                 "template" : "None",
                 "path" : repo.working_dir,
-                "level" : level
+                "level" : level,
+                "is_created" : True
             }
 
-            if parent_name is None:
-                repos.extend([repo_data])
+            repo_data["template"] = repo_name.split('.')[-1] if '.' in repo_name and len(repo_name.split('.')[-1]) > 0 else 'None'
+            repo_data["parent"] = parent_name
+
+            if repo_name in repos_by_name:
+                if level < repos_by_name[repo_name]['level']:
+                    repos_by_name[repo_name]['level'] = level 
             else:
-                if parent_name in ids:
-                    parent_id = ids.index(parent_name)
-                else:
-                    ids.append(parent_name)
-                    parent_id = ids.index(parent_name)
+                repos_by_name[repo_name] = repo_data
 
-                repo_data["template"] = repo_name.split('.')[-1] if '.' in repo_name and len(repo_name.split('.')[-1]) > 0 else 'None'
-                repo_data["parent_id"] = parent_id
-                repo_data["parent"] = parent_name
-
-                repos.extend([repo_data])
+            repos.append(repo_data)
 
             for submodule in repo.submodules:
                 try:
@@ -94,4 +81,17 @@ class Walker:
                     repos.extend(recsearch(subrepo, repo, level))
             return repos
 
-        return recsearch(org)
+        repos = recsearch(org)
+
+        for repo in planned:
+            repo_data = {
+                "name" : repo['name'],
+                "template" : repo['template'],
+                "path" : "",
+                "parent" : repo['parent'],
+                "level" : repos_by_name[repo['parent']]['level'],
+                "is_created" : False
+            }
+            repos.append(repo_data)
+
+        return repos

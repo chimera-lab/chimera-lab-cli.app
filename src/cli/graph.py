@@ -1,14 +1,10 @@
-from typing_extensions import Annotated
-from typer import Argument, Typer, Context, Exit
-from os import chdir, getcwd, getenv
-from os.path import exists
-from rich import print as rprint
+from typer import Typer
 from rich.console import Console
 from rich.table import Table
-from pygit2 import Repository
 from enum import Enum
-from json import dumps
+from json import dumps, loads
 from walker import Walker
+from cli.app import config
 
 class GraphTemplatesTypes(str, Enum):
     text = "text"
@@ -21,13 +17,19 @@ class Graph(Typer):
         super().__init__(*args, **kwargs)
         
         @self.callback()
-        def default():
+        def default(
+            include_planned: bool = False
+        ):
             """Manages analytics graphs"""
-            self.repos = Walker.repos(".chimera-lab", env="CHIMERA_LAB_CLI_ORG_PATH")
+            if(include_planned):
+                repos = loads(open(Walker.path()+'/'+config).read())
+                self.repos = Walker.repos(planned=repos['planned'])
+            else:
+                self.repos = Walker.repos()
 
         @self.command()
         def repos(
-            output: GraphTemplatesTypes = GraphTemplatesTypes.text
+            output: GraphTemplatesTypes = GraphTemplatesTypes.json
         ):
             if output == "json":
                 print(dumps(self.repos, indent=4, sort_keys=True))
@@ -37,10 +39,10 @@ class Graph(Typer):
                 graphml = ET.Element("graphml", xmlns="http://graphml.graphdrawing.org/xmlns")
 
                 node_keys = [
-                    ("size", "int"),
                     ("template", "string"),
                     ("level", "int"),
                     ("node_label", "string"),
+                    ("is_created", "string")
                 ]
 
                 for node in node_keys:
@@ -51,13 +53,14 @@ class Graph(Typer):
 
                 graph = ET.SubElement(graphml, "graph", edgedefault="directed")
 
-
                 for repo in self.repos:
                     node = ET.SubElement(graph, "node", id=repo["name"], label=repo["name"])
                     data = ET.SubElement(node, "data", key="template")
                     data.text = str(repo["template"])
                     data = ET.SubElement(node, "data", key="level")
                     data.text = str(repo["level"])
+                    data = ET.SubElement(node, "data", key="is_created")
+                    data.text = str(repo["is_created"])
                     if "parent" in repo:
                         edge = ET.SubElement(graph, "edge", source=str(repo["name"]), target=str(repo["parent"]))
 
@@ -114,8 +117,9 @@ class Graph(Typer):
 
                 for repo in self.repos:
                     node = ET.SubElement(graph, "node", id=repo["name"], label=repo["name"])
+                    data = ET.SubElement(node, "data", key="is_created")
+                    data.text = str(repo["is_created"])
                     data = ET.SubElement(node, "data", key="is_template")
-
                     if repo["template"] == "None":
                         data.text = "1"
                     else:
