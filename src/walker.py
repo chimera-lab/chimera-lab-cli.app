@@ -32,7 +32,7 @@ class Walker:
             out = getenv(Walker.env)
         return out
 
-    def repos(level: int = 1, planned: list = []) -> str :
+    def repos(level: int = 1, planned: list = [], ignored: list = []) -> str :
         """Recursively iterates repositories
         Args:
             level (int): Starting level
@@ -44,12 +44,15 @@ class Walker:
         """Root indexed by id"""
         repos_by_name = {}
 
-        def recsearch(repo: Repo, parent: Repo|None = None, level: int = 0):
+        def recsearch(repo: Repo, parent: Repo|None = None, level: int = 0) -> list : 
+            repo_name = repo.working_dir.split("/")[-1]
+            if repo_name in ignored:
+                return []
+            
             """Holds the returning repos"""
             repos = []
             level += 1
 
-            repo_name = repo.working_dir.split("/")[-1]
             parent_name = parent.working_dir.split("/")[-1] if parent else parent
 
             repo_data = {
@@ -57,10 +60,18 @@ class Walker:
                 "template" : "None",
                 "path" : repo.working_dir,
                 "level" : level,
-                "is_created" : True
+                "is_created" : 1
             }
 
-            repo_data["template"] = repo_name.split('.')[-1] if '.' in repo_name and len(repo_name.split('.')[-1]) > 0 else 'None'
+            repo_template = repo_name.split('.')[-1] if '.' in repo_name and len(repo_name.split('.')[-1]) > 0 else 'None'
+            
+            if repo_template == "template":
+                repo_data["template"] = "repository.template"
+                repo_data["is_template"] = "1"
+            else:
+                repo_data["template"] = repo_template+".template"
+                repo_data["is_template"] = "0"
+
             repo_data["parent"] = parent_name
 
             if repo_name in repos_by_name:
@@ -72,13 +83,13 @@ class Walker:
             repos.append(repo_data)
 
             for submodule in repo.submodules:
-                try:
-                    subrepo = Repo(repo.working_dir+"/"+submodule.path)
-                except InvalidGitRepositoryError:
-                    print("[red]InvalidGitRepositoryError[/red]"+repo.working_dir+"/"+submodule.path)
-                    continue
-                else:
-                    repos.extend(recsearch(subrepo, repo, level))
+                    try:
+                        subrepo = Repo(repo.working_dir+"/"+submodule.path)
+                    except InvalidGitRepositoryError:
+                        # print("[red]InvalidGitRepositoryError[/red]"+repo.working_dir+"/"+submodule.path)
+                        continue
+                    else:
+                        repos.extend(recsearch(subrepo, repo, level))
             return repos
 
         repos = recsearch(org)
@@ -89,9 +100,12 @@ class Walker:
                 "template" : repo['template'],
                 "path" : "",
                 "parent" : repo['parent'],
-                "level" : repos_by_name[repo['parent']]['level'],
-                "is_created" : False
+                "level" : str(int(repos_by_name[repo['parent']]['level'])+1),
+                "is_created" : 0
             }
             repos.append(repo_data)
+            if not repo['name'] in repos_by_name:
+                repos_by_name[repo['name']] = repo_data
+
 
         return repos

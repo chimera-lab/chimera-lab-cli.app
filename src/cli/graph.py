@@ -18,12 +18,12 @@ class Graph(Typer):
         
         @self.callback()
         def default(
-            include_planned: bool = False
+            ignore_conf: bool = False
         ):
             """Manages analytics graphs"""
-            if(include_planned):
+            if(not ignore_conf):
                 repos = loads(open(Walker.path()+'/'+config).read())
-                self.repos = Walker.repos(planned=repos['planned'])
+                self.repos = Walker.repos(planned=repos['planned'], ignored=repos['ignored'])
             else:
                 self.repos = Walker.repos()
 
@@ -101,6 +101,9 @@ class Graph(Typer):
             if output == "graphml":
                 import xml.etree.ElementTree as ET
 
+                if repo['name'] == 'repository.template':
+                    pass
+
                 graphml = ET.Element("graphml", xmlns="http://graphml.graphdrawing.org/xmlns")
 
                 node_keys = [
@@ -120,13 +123,13 @@ class Graph(Typer):
                     data = ET.SubElement(node, "data", key="is_created")
                     data.text = str(repo["is_created"])
                     data = ET.SubElement(node, "data", key="is_template")
-                    if repo["template"] == "None":
-                        data.text = "1"
+                    if("is_template" in repo):
+                        data.text = str(repo["is_template"])
                     else:
                         data.text = "0"
 
                     if "parent" in repo:
-                        edge = ET.SubElement(graph, "edge", source=str(repo["name"]), target='template-'+str(repo["template"]))
+                        edge = ET.SubElement(graph, "edge", source=str(repo["name"]), target=str(repo["template"]))
 
                 xml_declaration = '<?xml version="1.0" encoding="utf-8"?>\n'
                 xml_string = xml_declaration + ET.tostring(graphml, encoding="utf-8").decode("utf-8")
