@@ -17,25 +17,59 @@
   - [:wrench: Configuration](#wrench-configuration)
     - [:wrench: Environment](#wrench-environment)
       - [:wrench: CHIMERA\_LAB\_CLI\_ORG\_PATH](#wrench-chimera_lab_cli_org_path)
+    - [:wrench: Files](#wrench-files)
+      - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/milestones.json](#wrench-organization_pathchimera-labmilestonesjson)
+      - [:wrench: ${ORGANIZATION\_PATH}/chimera-lab/labels.json](#wrench-organization_pathchimera-lablabelsjson)
+      - [:wrench: ~./.chimera-lab/issues.json](#wrench-chimera-labissuesjson)
+      - [:wrench: ~./.chimera-lab/milestones.json](#wrench-chimera-labmilestonesjson)
+      - [:wrench: ~./.chimera-lab/labels.json](#wrench-chimera-lablabelsjson)
   - [:keyboard: Usage](#keyboard-usage)
-    - [:keyboard: org](#keyboard-org)
-    - [:keyboard: repo](#keyboard-repo)
-    - [:keyboard: submodules](#keyboard-submodules)
-    - [:keyboard: wd](#keyboard-wd)
-    - [:keyboard: docs](#keyboard-docs)
-    - [:keyboard: templates update](#keyboard-templates-update)
-    - [:keyboard: rules check](#keyboard-rules-check)
-    - [:keyboard: graph](#keyboard-graph)
-      - [:keyboard: graph level](#keyboard-graph-level)
-      - [:keyboard: graph all](#keyboard-graph-all)
-      - [:keyboard: graph network](#keyboard-graph-network)
-      - [:keyboard: graph templates](#keyboard-graph-templates)
-      - [:keyboard: graph commits](#keyboard-graph-commits)
-      - [:keyboard: graph tree](#keyboard-graph-tree)
-      - [:keyboard: graph terms](#keyboard-graph-terms)
-    - [:keyboard: tree](#keyboard-tree)
-    - [:keyboard: workspace](#keyboard-workspace)
-    - [:keyboard: project](#keyboard-project)
+    - [:keyboard: Commands](#keyboard-commands)
+      - [:keyboard: org](#keyboard-org)
+        - [:keyboard: org list](#keyboard-org-list)
+      - [:keyboard: repo](#keyboard-repo)
+        - [:keyboard: repo issues](#keyboard-repo-issues)
+        - [:keyboard: repo milestones](#keyboard-repo-milestones)
+        - [:keyboard: repo labels](#keyboard-repo-labels)
+      - [:keyboard: submodules](#keyboard-submodules)
+        - [:keyboard: submodules update](#keyboard-submodules-update)
+      - [:keyboard: cd](#keyboard-cd)
+        - [:keyboard: cd repo](#keyboard-cd-repo)
+        - [:keyboard: cd org](#keyboard-cd-org)
+      - [:keyboard: docs](#keyboard-docs)
+        - [:keyboard: docs check](#keyboard-docs-check)
+        - [:keyboard: docs fix](#keyboard-docs-fix)
+      - [:keyboard: templates](#keyboard-templates)
+        - [:keyboard: templates check](#keyboard-templates-check)
+        - [:keyboard: templates fix](#keyboard-templates-fix)
+      - [:keyboard: rules](#keyboard-rules)
+        - [:keyboard: rules check](#keyboard-rules-check)
+        - [:keyboard: rules fix](#keyboard-rules-fix)
+      - [:keyboard: graph](#keyboard-graph)
+        - [:keyboard: level](#keyboard-level)
+        - [:keyboard: graph all](#keyboard-graph-all)
+        - [:keyboard: graph network](#keyboard-graph-network)
+        - [:keyboard: graph templates](#keyboard-graph-templates)
+        - [:keyboard: graph commits](#keyboard-graph-commits)
+        - [:keyboard: graph tree](#keyboard-graph-tree)
+        - [:keyboard: graph terms](#keyboard-graph-terms)
+      - [:keyboard: tree](#keyboard-tree)
+      - [:keyboard: terms](#keyboard-terms)
+        - [:keyboard: terms search](#keyboard-terms-search)
+        - [:keyboard: terms list](#keyboard-terms-list)
+        - [:keyboard: terms link](#keyboard-terms-link)
+      - [:keyboard: workspace](#keyboard-workspace)
+        - [:keyboard: workspace create](#keyboard-workspace-create)
+        - [:keyboard: workspace delete](#keyboard-workspace-delete)
+        - [:keyboard: workspace checkout](#keyboard-workspace-checkout)
+      - [:keyboard: project](#keyboard-project)
+        - [:keyboard: project issues](#keyboard-project-issues)
+        - [:keyboard: project docs](#keyboard-project-docs)
+        - [:keyboard: project plan](#keyboard-project-plan)
+    - [:keyboard: Examples](#keyboard-examples)
+      - [:keyboard: Navigating on an organization based on chimera-lab](#keyboard-navigating-on-an-organization-based-on-chimera-lab)
+      - [:keyboard: Creating a new repository with template, default issues and default milestones](#keyboard-creating-a-new-repository-with-template-default-issues-and-default-milestones)
+      - [:keyboard: Creating a new project with dedicated project repository](#keyboard-creating-a-new-project-with-dedicated-project-repository)
   - [:paperclip: Appendix](#paperclip-appendix)
     - [:notebook: Notes](#notebook-notes)
     - [:books: References](#books-references)
@@ -96,105 +130,142 @@ Configuration allows centralization and standardization of project paths, templa
 
 Sets the default path for the chimera-lab super-repository root directory, enabling centralized management of templates, projects, and submodules.
 
+### :wrench: Files
+
+#### :wrench: ${ORGANIZATION_PATH}/.chimera-lab/milestones.json
+
+Used to manage default milestones.
+
+#### :wrench: ${ORGANIZATION_PATH}/chimera-lab/labels.json
+
+Used to manage default labels.
+
+#### :wrench: ~./.chimera-lab/issues.json
+
+Used to create issues for the current repository.
+
+#### :wrench: ~./.chimera-lab/milestones.json
+
+Used to create milestones for the current repository.
+
+#### :wrench: ~./.chimera-lab/labels.json
+
+Used to create labels for the current repository.
+
 ## :keyboard: Usage
 
-### :keyboard: org
+### :keyboard: Commands
 
-- Lists all available organizations in Chimera-LAB.
-- Creates new organizations to group repositories and templates.
-- Configures organizational rules and standards.
+#### :keyboard: org
 
-### :keyboard: repo
+##### :keyboard: org list
 
-- Manages repos issues
-- Creates new repositories within an organization.
-- Applies modular and inheritable templates to repositories.
-- Synchronizes repositories with updated templates.
+#### :keyboard: repo
 
-### :keyboard: submodules
+##### :keyboard: repo issues
 
-- Update automation
+##### :keyboard: repo milestones
 
-### :keyboard: wd
+##### :keyboard: repo labels
 
-- Navigates the Chimera-LAB working directory.
-- Cleans or resets the working directory when needed.
-- Prepares the local environment for project operations.
+#### :keyboard: submodules
 
-### :keyboard: docs
+##### :keyboard: submodules update
 
-- Automatically generates README.md based on project type.
-- Inserts reusable headers and content fragments.
-- Updates documentation as templates or rules change.
-- Supports manual or IDE-assisted documentation.
+#### :keyboard: cd
 
-### :keyboard: templates update
+##### :keyboard: cd repo
 
-- Updates all modular templates applied to repositories.
-- Propagates changes from inherited templates to dependent projects.
-- Ensures structural consistency across multiple projects.
+##### :keyboard: cd org
 
-### :keyboard: rules check
+#### :keyboard: docs
 
-- Validates organizational and project rules.
-- Checks compliance with templates and README standards.
-- Ensures consistency and best practices across the organization.
+##### :keyboard: docs check
 
-### :keyboard: graph
+##### :keyboard: docs fix
 
-#### :keyboard: graph level
+#### :keyboard: templates
 
-- Generates GraphML showing folder or template hierarchy.
-- Analyzes dependencies between modules and templates.
-- Allows detailed inspection of each repository structure.
+##### :keyboard: templates check
 
-#### :keyboard: graph all
+##### :keyboard: templates fix
 
-- Generates a complete GraphML of the entire organization.
-- Visualizes relationships between all repositories, templates, and submodules.
-- Facilitates overall project planning and analysis.
+#### :keyboard: rules
 
-#### :keyboard: graph network
+##### :keyboard: rules check
 
-- Generates a network graph showing connections between repositories and templates.
-- Highlights dependencies and shared modules.
-- Helps identify redundancies or potential bottlenecks.
+##### :keyboard: rules fix
 
-#### :keyboard: graph templates
+#### :keyboard: graph
 
-- Visualizes inheritance relationships between modular templates.
-- Helps understand dependencies and structure reuse.
-- Enables planning changes without breaking dependent projects.
+##### :keyboard: level
 
-#### :keyboard: graph commits
+##### :keyboard: graph all
 
-- Generates GraphML of repository commit history.
-- Shows the evolution of templates and submodules over time.
-- Assists in auditing and tracking changes.
+##### :keyboard: graph network
 
-#### :keyboard: graph tree
+##### :keyboard: graph templates
 
-- Creates a tree visualization of folder and project structure.
-- Facilitates hierarchical understanding of complex projects.
-- Useful for navigation and quick project analysis.
+##### :keyboard: graph commits
 
-#### :keyboard: graph terms
+##### :keyboard: graph tree
 
-- Visualizes relationships between all term and topics.
+##### :keyboard: graph terms
 
-### :keyboard: tree
+#### :keyboard: tree
 
-- Displays the directory structure of a project in the terminal.
-- Allows quick inspection of files and folders.
-- Complements graphs generated by the `graph` commands.
+#### :keyboard: terms
 
-### :keyboard: workspace
+##### :keyboard: terms search
 
-- Workspace management system, apps, envs, paths, tabs, windows
+##### :keyboard: terms list
 
-### :keyboard: project
+##### :keyboard: terms link
 
-- Project management issues, readme
+#### :keyboard: workspace
+
+##### :keyboard: workspace create
+
+##### :keyboard: workspace delete
+
+##### :keyboard: workspace checkout
+
+#### :keyboard: project
+
+##### :keyboard: project issues
+
+##### :keyboard: project docs
+
+##### :keyboard: project plan
+
+### :keyboard: Examples
+
+#### :keyboard: Navigating on an organization based on chimera-lab
+
+```sh
+# Changes directory to the main organization.
+cmr cd
+
+# Changes directory repository website.laravel_app
+# Searches the project recursively
+cmr cd website.laravel_app
+```
+
+#### :keyboard: Creating a new repository with template, default issues and default milestones
+
+```sh
+# Creates a new repository with the laravel_app.template as template. 
+# Default issues and milestones will be added to the repository
+cmr repo create website.laravel_app
+```
+
+#### :keyboard: Creating a new project with dedicated project repository
+
+```sh
+# Creates a new project for the organization named website@${ORGANIZATION}.
+# Also create a dedicated repository, website.project and adds it to projects.topic.
+cmr project create website
+```
 
 ## :paperclip: Appendix
 
