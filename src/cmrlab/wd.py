@@ -1,7 +1,7 @@
 from typing_extensions import Annotated
 from typer import Typer, Argument
 from rich.console import Console
-from walker import Walker
+from cmrlab.walker import Walker
 
 class Wd(Typer):
     def __init__(self, *args, **kwargs):

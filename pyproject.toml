@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools", "setuptools-scm"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"] 
+include = ["cmrlab*"]
+exclude = []
+
+[tool.setuptools_scm]
+
+[tool.setuptools.dynamic]
+version = {attr = "cmrlab.__version__"}
+readme = {file = [".github/README.md"]}
+
+[project]
+name = "chimera-lab-cli"
+authors = [
+    {name = "Chimera LAB", email = "lab@chimera-lab.com"},
+]
+description = "A modular tool to manage and automate projects, templates, documentation, and workspaces across multiple repositories, providing visualization, rules enforcement, and project planning features."
+readme = "README.md"
+requires-python = ">=3.8"
+keywords = ["github", "project", "automation"]
+license = {text = "GPLv3"}
+classifiers = [
+    "Framework :: Typer",
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "cffi==1.17.1",
+    "click==8.1.7",
+    "gitdb==4.0.12",
+    "GitPython==3.1.44",
+    "lxml==5.3.0",
+    "markdown-it-py==3.0.0",
+    "mdurl==0.1.2",
+    "pycparser==2.22",
+    "pygit2==1.16.0",
+    "Pygments==2.18.0",
+    "rich==13.9.2",
+    "Send2Trash==1.8.3",
+    "shellingham==1.5.4",
+    "smmap==5.0.2",
+    "typer==0.12.5",
+    "typing==3.7.4.3",
+    "typing_extensions==4.12.2"
+]
+dynamic = ["version"]
+
+[project.scripts]
+cmr = "cmrlab.main:main"

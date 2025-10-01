@@ -1,5 +1,5 @@
-if __name__ == "__main__":
-    from cli.app import ChimeraLab
+from cmrlab.app import ChimeraLab
+def main():
     app = ChimeraLab(
         name="cmr",
         no_args_is_help=True,

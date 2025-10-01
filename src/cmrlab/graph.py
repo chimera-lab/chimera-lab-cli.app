@@ -3,8 +3,7 @@ from rich.console import Console
 from rich.table import Table
 from enum import Enum
 from json import dumps, loads
-from walker import Walker
-from cli.app import config
+from cmrlab.walker import Walker
 
 class GraphTemplatesTypes(str, Enum):
     text = "text"

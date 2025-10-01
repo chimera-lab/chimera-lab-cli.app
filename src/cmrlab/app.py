@@ -1,4 +1,7 @@
 from typer import Typer
+from cmrlab.graph import graph
+from cmrlab.wd import wd
+
 """Env variable name with the fallback path
 """
 config = "./.chimera-lab/config/repos.json"
@@ -6,7 +9,5 @@ config = "./.chimera-lab/config/repos.json"
 class ChimeraLab(Typer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from cli.wd import wd
         self.add_typer(wd)
-        from cli.graph import graph
         self.add_typer(graph)
