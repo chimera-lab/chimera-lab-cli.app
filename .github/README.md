@@ -1,4 +1,4 @@
-# Chimera-lab - Template Repository
+# Chimera-lab - Chimera-LAB CLI
 
 <!--(version=1.0.0)-->
 
@@ -6,7 +6,7 @@
 
 ## Table of Content
 
-- [Chimera-lab - Template Repository](#chimera-lab---template-repository)
+- [Chimera-lab - Chimera-LAB CLI](#chimera-lab---chimera-lab-cli)
   - [Table of Content](#table-of-content)
   - [:loudspeaker: Introduction](#loudspeaker-introduction)
     - [:clipboard: Requirements](#clipboard-requirements)
@@ -17,6 +17,7 @@
   - [:wrench: Configuration](#wrench-configuration)
     - [:wrench: Environment](#wrench-environment)
       - [:wrench: CHIMERA\_LAB\_CLI\_ORG\_PATH](#wrench-chimera_lab_cli_org_path)
+      - [:wrench: CHIMERA\_LAB\_CLI\_GITHUB\_API](#wrench-chimera_lab_cli_github_api)
     - [:wrench: Files](#wrench-files)
       - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/milestones.json](#wrench-organization_pathchimera-labmilestonesjson)
       - [:wrench: ${ORGANIZATION\_PATH}/chimera-lab/labels.json](#wrench-organization_pathchimera-lablabelsjson)
@@ -80,27 +81,47 @@
 
 Chimera-LAB provides a structured and modular way to maintain and share projects, ideas, and study materials. It allows reuse of templates, automated documentation, and project visualization and automations to simplify knowledge and planning management.
 
+It was designed to help organizations and individuals who deal with multiple repositories maintain consistency across documentation, issues, milestones, and workflows.
+
 ### :clipboard: Requirements
 
 - Python 3.x (or relevant runtime)
 - Git for version control
 - Access to GitHub repositories (for templates and submodules)
 - IDE with plugin support (optional, for assisted documentation)
+- [GitHub CLI (`gh`)](https://cli.github.com/) configured with authentication
 
 ### :triangular_ruler: Technologies
 
 - GitHub repositories and template mechanism
 - GraphML generation for project visualization
 - YAML/JSON for structured project configuration
+- Python and Bash scripting for CLI commands
 
 ### :toolbox: Tools
 
 - GitHub CLI
 - GitHub API
+- Graphviz (optional, for graph rendering)
+- jq (optional, for JSON handling)
 
 ### :inbox_tray: Installation
 
+```sh
+# Clone the repository
+git clone https://github.com/chimera-lab/chimera-lab-cli.app.git
+
+# Enter the directory
+cd chimera-lab-cli.app
+
+# Install the CLI globally
+pip install -e .
+```
+
 ## :telescope: Overview
+
+The goal is to simplify technical knowledge management, keeping projects structured, adaptable, and under control.  
+This is particularly useful in large organizations with multiple teams, but also scales well for personal learning projects.
 
 - **Template versioning**
   - Automated update
@@ -118,125 +139,211 @@ Chimera-LAB provides a structured and modular way to maintain and share projects
   - Monitors documentation updates
   - Monitors submodules
 
-The goal is to simplify technical knowledge management, keeping projects structured, adaptable, and under control.
-
 ## :wrench: Configuration
 
-Configuration allows centralization and standardization of project paths, templates, and rules to ensure consistency across repositories.
+Configuration centralizes and standardizes project paths, templates, and rules to ensure consistency across repositories.
 
 ### :wrench: Environment
 
 #### :wrench: CHIMERA_LAB_CLI_ORG_PATH
 
-Sets the default path for the chimera-lab super-repository root directory, enabling centralized management of templates, projects, and submodules.
+Defines the default path for the Chimera-LAB super-repository root directory, enabling centralized management of templates, projects, and submodules.
+
+#### :wrench: CHIMERA_LAB_CLI_GITHUB_API
+
+Defines the default path for the Chimera-LAB super-repository root directory, enabling centralized management of templates, projects, and submodules.
 
 ### :wrench: Files
 
 #### :wrench: ${ORGANIZATION_PATH}/.chimera-lab/milestones.json
 
-Used to manage default milestones.
+Stores default milestones for repositories within the organization.
 
 #### :wrench: ${ORGANIZATION_PATH}/chimera-lab/labels.json
 
-Used to manage default labels.
+Stores default labels for repositories within the organization.
 
 #### :wrench: ~./.chimera-lab/issues.json
 
-Used to create issues for the current repository.
+Used to create or synchronize issues for the current repository.
 
 #### :wrench: ~./.chimera-lab/milestones.json
 
-Used to create milestones for the current repository.
+Used to create or synchronize milestones for the current repository.
 
 #### :wrench: ~./.chimera-lab/labels.json
 
-Used to create labels for the current repository.
+Used to create or synchronize labels for the current repository.
 
 ## :keyboard: Usage
+
+Chimera-LAB CLI provides a set of commands to manage organizations, repositories, projects, templates, documentation, graphs, workspaces, and terms efficiently.
 
 ### :keyboard: Commands
 
 #### :keyboard: org
 
+Manage organizations within Chimera-LAB.
+
 ##### :keyboard: org list
+
+Lists all available organizations under the path defined by `CHIMERA_LAB_CLI_ORG_PATH`.
 
 #### :keyboard: repo
 
+Manage repositories within an organization, including issues, milestones, and labels.
+
 ##### :keyboard: repo issues
+
+Create or synchronize issues from a JSON template.
 
 ##### :keyboard: repo milestones
 
+Create or synchronize milestones from a JSON template.
+
 ##### :keyboard: repo labels
+
+Create or synchronize labels from a JSON template.
 
 #### :keyboard: submodules
 
+Manage Git submodules within super-repositories.
+
 ##### :keyboard: submodules update
+
+Updates all submodules recursively, including reverse updates for nested super-repositories.
 
 #### :keyboard: cd
 
+Change directories within the organization or repository structure.
+
 ##### :keyboard: cd repo
+
+Change to a local repository directory. The repository must exist in the organization, but not necessarily in the current working directory.
 
 ##### :keyboard: cd org
 
+Change to the root directory of the organization.
+
 #### :keyboard: docs
+
+Validate and fix local documentation.
 
 ##### :keyboard: docs check
 
+Checks for inconsistencies in the documentation of the current repository.
+
 ##### :keyboard: docs fix
+
+Automatically fixes detected documentation issues.
 
 #### :keyboard: templates
 
+Validate and fix repository templates.
+
 ##### :keyboard: templates check
+
+Checks if the repository complies with the standard templates.
 
 ##### :keyboard: templates fix
 
+Applies automatic corrections to align the repository with the templates.
+
 #### :keyboard: rules
+
+Validate and fix project rules.
 
 ##### :keyboard: rules check
 
+Checks if the repository follows the organization’s defined rules.
+
 ##### :keyboard: rules fix
+
+Applies automatic fixes to ensure compliance with project rules.
 
 #### :keyboard: graph
 
+Generate project visualizations and reports.
+
 ##### :keyboard: level
+
+Displays the hierarchical level of a repository or project.
 
 ##### :keyboard: graph all
 
+Generates a complete graph of all projects, repositories, and templates.
+
 ##### :keyboard: graph network
+
+Generates a network graph showing connections between projects and templates.
 
 ##### :keyboard: graph templates
 
+Generates a graph showing relationships between templates and repositories.
+
 ##### :keyboard: graph commits
+
+Generates a commit history graph.
 
 ##### :keyboard: graph tree
 
+Generates a hierarchical tree of projects.
+
 ##### :keyboard: graph terms
+
+Generates a graph showing term relationships between projects.
 
 #### :keyboard: tree
 
+Displays a tree view of the current repository or organization.
+
 #### :keyboard: terms
+
+Manage project terms and concepts.
 
 ##### :keyboard: terms search
 
+Searches for a specific term within the organization or project.
+
 ##### :keyboard: terms list
+
+Lists all defined terms.
 
 ##### :keyboard: terms link
 
+Return the term link.
+
 #### :keyboard: workspace
+
+Manage workspaces including paths, environment variables, and VSCode setups.
 
 ##### :keyboard: workspace create
 
+Creates a new workspace with paths, tabs, and environment configurations.
+
 ##### :keyboard: workspace delete
+
+Deletes an existing workspace.
 
 ##### :keyboard: workspace checkout
 
+Activates an existing workspace, adjusting paths, environment variables, application and browser tabs for the current session.
+
 #### :keyboard: project
+
+Manage projects and dedicated project repositories.
 
 ##### :keyboard: project issues
 
+Creates or synchronizes project-specific issues.
+
 ##### :keyboard: project docs
 
+Validates or fixes project documentation.
+
 ##### :keyboard: project plan
+
+Generates project planning based on milestones, templates, and rules.
 
 ### :keyboard: Examples
 
@@ -276,14 +383,6 @@ cmr project create website
 
 ### :books: References
 
-- GitHub Documentation on Templates
-- GraphML specification
-- CLI and automation best practices
-
 ### :busts_in_silhouette: Contributing
-
-- Follow the contribution guidelines in the repository.
-- Ensure template rules and README generation are maintained.
-- Add new modular templates or improve existing ones.
 
 ### :medal_military: Credits
