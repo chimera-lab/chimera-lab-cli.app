@@ -1,13 +1,15 @@
 from typer import Typer
-from cmrlab.graph import graph
-from cmrlab.wd import wd
+from typing import Any
+from cmrlab.cwd import cwd
+from cmrlab.repo import repo
 
-"""Env variable name with the fallback path
-"""
+"""Env variable name with the fallback path"""
 config = "./.chimera-lab/config/repos.json"
 
+
+"""Chimera-lab CLI app"""
 class ChimeraLab(Typer):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
-        self.add_typer(wd)
-        self.add_typer(graph)
+        self.add_typer(cwd)
+        self.add_typer(repo)
