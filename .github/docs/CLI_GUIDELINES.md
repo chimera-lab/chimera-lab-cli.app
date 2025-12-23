@@ -1,0 +1,556 @@
+# CLI Guidelines
+
+> 💡 **Quick Reference**: For command syntax reference, see [commands.knowledge.md](../knowledge/commands.knowledge.md). For CLI architecture, see [system.knowledge.md](../knowledge/system.knowledge.md).
+
+Standards and conventions for implementing commands in chimera-lab-cli.
+
+## Command Structure Patterns
+
+### Basic Command Group
+
+```python
+from typer import Typer
+from typing import Any
+
+class MyCommand(Typer):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
+        @self.callback()
+        def default():  # type: ignore[reportUnusedFunction]
+            """Command group description shown in --help"""
+
+        @self.command()
+        def subcommand() -> None:  # type: ignore[reportUnusedFunction]
+            """Subcommand description"""
+            # Implementation
+
+mycommand = MyCommand(
+    name="mycommand",
+    invoke_without_command=True,
+    no_args_is_help=True,
+)
+```
+
+### Required Parameters
+
+- `name`: Command name (lowercase, hyphenated)
+- `invoke_without_command=True`: Allow running without subcommand
+- `no_args_is_help=True`: Show help when no args provided
+
+## Naming Conventions
+
+### Command Names
+
+- **Lowercase** with hyphens for multi-word: `repo`, `submodules`, `cwd`
+- **Action-oriented**: `create`, `update`, `list`, `check`, `fix`
+- **Short but descriptive**: Prefer `repo` over `repository`
+
+### Subcommand Names
+
+- **Verb-noun** pattern: `list-repos`, `create-issue`, `update-template`
+- **Or just verb** if context clear: `check`, `fix`, `update`
+
+### Examples
+
+```
+✓ cmr repo issues
+✓ cmr docs check
+✓ cmr graph all
+✓ cmr templates update
+
+✗ cmr repository create-issues-from-json  # Too verbose
+✗ cmr CheckDocs                            # Wrong case
+✗ cmr g                                    # Too short
+```
+
+## Argument and Option Patterns
+
+### Arguments (Positional)
+
+```python
+from typing_extensions import Annotated
+from typer import Argument
+
+@self.command()
+def create(
+    name: Annotated[str, Argument(help="Repository name")]
+) -> None:
+    """Create new repository"""
+    pass
+```
+
+### Options (Flags)
+
+```python
+from typing_extensions import Annotated
+from typer import Option
+
+@self.command()
+def list(
+    format: Annotated[str, Option("--format", "-f", help="Output format")] = "table"
+) -> None:
+    """List repositories"""
+    pass
+```
+
+### Enum Options
+
+```python
+from enum import Enum
+from typer import Option
+
+class OutputFormat(str, Enum):
+    json = "json"
+    table = "table"
+    text = "text"
+
+@self.command()
+def export(
+    format: OutputFormat = OutputFormat.json
+) -> None:
+    """Export data"""
+    if format == OutputFormat.json:
+        # Handle JSON output
+    pass
+```
+
+## Output Formatting
+
+### Rich Console
+
+Always use Rich for formatted output:
+
+```python
+from rich import print
+from rich.console import Console
+from rich.table import Table
+
+# Colored output
+print("[green]Success![/green]")
+print("[red]Error: File not found[/red]")
+print("[yellow]Warning: Deprecated command[/yellow]")
+
+# Tables
+table = Table(title="Repositories")
+table.add_column("Name", style="cyan")
+table.add_column("Path", style="white")
+table.add_row("cli.app", "/path/to/repo")
+
+console = Console()
+console.print(table)
+```
+
+### JSON Output
+
+```python
+from json import dumps
+
+@self.command()
+def export(format: str = "json") -> None:
+    data = {"repos": [...]}
+    if format == "json":
+        print(dumps(data, indent=2))
+```
+
+### Error Output
+
+Use stderr for errors:
+
+```python
+from rich.console import Console
+
+console = Console(stderr=True)
+
+if not path.exists():
+    console.print(f"[red]Error: Path not found: {path}[/red]")
+    exit(1)
+```
+
+## Error Handling
+
+### Validation Errors
+
+```python
+from pydantic import ValidationError
+
+try:
+    data = IssueCollection(items=json_data)
+except ValidationError as e:
+    console.print(f"[red]Invalid data format:[/red]")
+    console.print(e)
+    exit(1)
+```
+
+### File Not Found
+
+```python
+from pathlib import Path
+
+issues_path = Path(".chimera-lab/issues.json")
+if not issues_path.is_file():
+    console.print(f"[red]{issues_path} not found[/red]")
+    exit(1)
+```
+
+### Git Errors
+
+```python
+from git import InvalidGitRepositoryError
+
+try:
+    repo = Repo(path)
+except InvalidGitRepositoryError:
+    console.print(f"[red]Not a git repository: {path}[/red]")
+    exit(1)
+```
+
+## Configuration and Paths
+
+### Using Walker
+
+```python
+from cmrlab.walker import Walker
+
+# Get organization path
+org_path = Walker.get_org_path()
+if not org_path:
+    console.print("[red]Organization not found[/red]")
+    exit(1)
+
+# Get repository path
+repo_path = Walker.get_repo_path()
+```
+
+### Reading Configuration
+
+```python
+from pathlib import Path
+from json import loads
+
+config_path = Path(Walker.get_org_path()) / ".chimera-lab" / "settings.json"
+if config_path.exists():
+    config = loads(config_path.read_text())
+```
+
+## Data Validation with Pydantic
+
+### Define Models
+
+```python
+from pydantic import BaseModel
+from typing import Optional, List
+
+class MyModel(BaseModel):
+    """Model documentation"""
+    required_field: str
+    optional_field: Optional[int] = None
+
+    class Config:
+        extra = "forbid"  # Reject unknown fields
+
+class MyCollection(BaseModel):
+    items: List[MyModel] = []
+```
+
+### Use Models
+
+```python
+from json import loads
+
+data = loads(file_path.read_text())
+collection = MyCollection(items=data)
+
+# Iterate validated data
+for item in collection.items:
+    print(item.required_field)
+```
+
+## Progress Indication
+
+### For Long Operations
+
+```python
+from rich.progress import track
+
+repos = Walker.get_repos()
+for repo in track(repos, description="Processing..."):
+    # Process repository
+    pass
+```
+
+### Spinner
+
+```python
+from rich.console import Console
+
+console = Console()
+with console.status("[bold green]Fetching data..."):
+    # Long operation
+    data = fetch_data()
+```
+
+## Type Hints
+
+### Always Use Type Hints
+
+```python
+from typing import List, Optional, Dict, Any
+from pathlib import Path
+
+def process_repos(
+    path: Path,
+    level: int = 1,
+    filter_planned: bool = False
+) -> List[RepoModel]:
+    """Process repositories at path"""
+    repos: List[RepoModel] = []
+    # Implementation
+    return repos
+```
+
+### Type Ignore Comments
+
+For Typer command decorators:
+
+```python
+@self.command()
+def mycommand() -> None:  # type: ignore[reportUnusedFunction]
+    """Command not directly called, suppress warning"""
+    pass
+```
+
+## Testing Guidelines
+
+### Manual Testing Checklist
+
+- [ ] Command appears in `--help`
+- [ ] Required arguments validated
+- [ ] Optional arguments work with defaults
+- [ ] Error messages are clear and actionable
+- [ ] Output is properly formatted
+- [ ] Works with and without environment variables
+- [ ] Handles missing files gracefully
+
+### Test Command Flow
+
+```bash
+# Test help
+cmr mycommand --help
+
+# Test with minimal args
+cmr mycommand required_arg
+
+# Test with all options
+cmr mycommand required_arg --option value
+
+# Test error cases
+cmr mycommand invalid_arg  # Should show clear error
+```
+
+## Documentation Requirements
+
+### Command Docstrings
+
+```python
+@self.command()
+def create(name: str, template: str = "default") -> None:
+    """Create new repository from template.
+    
+    Creates a new repository with the specified name using
+    the given template. If no template is specified, uses
+    the default template.
+    
+    Args:
+        name: Repository name with suffix (e.g., 'my-app.app')
+        template: Template name (default: 'default')
+    """
+    pass
+```
+
+### Update Knowledge Base
+
+When adding new commands, update:
+- `.github/knowledge/commands.knowledge.md`
+- `.github/README.md` (if major feature)
+
+## Performance Best Practices
+
+### Lazy Loading
+
+```python
+# Don't load all repos upfront
+repos = Walker.get_repos()  # Only when needed
+
+# Use generators for large datasets
+def iter_repos():
+    for repo in repos:
+        yield process_repo(repo)
+```
+
+### Caching
+
+```python
+from functools import lru_cache
+
+@lru_cache(maxsize=1)
+def get_org_config():
+    """Cache organization config"""
+    return loads(config_path.read_text())
+```
+
+### Avoid Unnecessary Git Operations
+
+```python
+# Don't open Git repo if not needed
+if only_checking_path:
+    # Just use filesystem
+    if path.exists():
+        pass
+else:
+    # Only then use Git
+    repo = Repo(path)
+```
+
+## Security Considerations
+
+### No Hardcoded Credentials
+
+```python
+# ✗ Bad
+GITHUB_TOKEN = "ghp_xxxxx"
+
+# ✓ Good
+from os import getenv
+GITHUB_TOKEN = getenv("CHIMERA_LAB_CLI_GITHUB_API")
+```
+
+### Validate Paths
+
+```python
+from pathlib import Path
+
+def safe_path(user_input: str) -> Path:
+    """Validate and resolve path"""
+    path = Path(user_input).resolve()
+    
+    # Check for path traversal
+    if ".." in str(path):
+        raise ValueError("Invalid path")
+    
+    return path
+```
+
+### Sanitize Output
+
+```python
+# Escape shell characters if using subprocess
+from shlex import quote
+
+safe_arg = quote(user_input)
+```
+
+## Common Patterns
+
+### File Read with Validation
+
+```python
+from pathlib import Path
+from json import loads
+from pydantic import ValidationError
+
+def read_config(path: Path) -> MyModel:
+    """Read and validate configuration file"""
+    if not path.exists():
+        console.print(f"[red]File not found: {path}[/red]")
+        exit(1)
+    
+    try:
+        data = loads(path.read_text())
+        return MyModel(**data)
+    except ValidationError as e:
+        console.print(f"[red]Invalid format: {e}[/red]")
+        exit(1)
+    except Exception as e:
+        console.print(f"[red]Error reading file: {e}[/red]")
+        exit(1)
+```
+
+### Conditional Output Format
+
+```python
+from enum import Enum
+
+class OutputFormat(str, Enum):
+    json = "json"
+    table = "table"
+
+def output_repos(repos: List[RepoModel], format: OutputFormat):
+    if format == OutputFormat.json:
+        print(dumps([r.dict() for r in repos], indent=2))
+    elif format == OutputFormat.table:
+        table = Table(title="Repositories")
+        table.add_column("Name")
+        for repo in repos:
+            table.add_row(repo.name)
+        Console().print(table)
+```
+
+## Anti-Patterns to Avoid
+
+### ✗ Don't Use Generic Exceptions
+
+```python
+# Bad
+try:
+    do_something()
+except:  # Too broad
+    pass
+```
+
+### ✗ Don't Print Without Rich
+
+```python
+# Bad
+print("Error: Something went wrong")  # Plain print
+
+# Good
+print("[red]Error: Something went wrong[/red]")  # Rich formatting
+```
+
+### ✗ Don't Ignore Type Hints
+
+```python
+# Bad
+def process(data):  # Missing types
+    pass
+
+# Good
+def process(data: Dict[str, Any]) -> List[str]:
+    pass
+```
+
+### ✗ Don't Hardcode Paths
+
+```python
+# Bad
+config = "/home/user/.chimera-lab/config.json"
+
+# Good
+config = Path(Walker.get_org_path()) / ".chimera-lab" / "config.json"
+```
+
+## Review Checklist
+
+Before submitting changes:
+
+- [ ] Type hints on all functions
+- [ ] Docstrings on public functions
+- [ ] Error handling with clear messages
+- [ ] Rich formatting for output
+- [ ] Pydantic validation for data
+- [ ] Walker for path resolution
+- [ ] No hardcoded paths or credentials
+- [ ] Commands work with `--help`
+- [ ] Updated knowledge base
+- [ ] Manual testing completed

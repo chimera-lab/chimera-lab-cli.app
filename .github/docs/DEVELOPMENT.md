@@ -1,0 +1,435 @@
+# Development Workflow
+
+> 💡 **Quick Reference**: For package structure and architecture, see [system.knowledge.md](../knowledge/system.knowledge.md).
+
+Guide for developing, testing, and contributing to chimera-lab-cli.
+
+## Prerequisites
+
+- **Python** 3.8 or higher
+- **Git** 2.x
+- **GitHub CLI** (`gh`) - for GitHub integration
+- **Virtual environment** tool (venv, virtualenv, or conda)
+
+## Initial Setup
+
+### 1. Clone Repository
+
+```bash
+# Clone the repository
+git clone https://github.com/chimera-lab/chimera-lab-cli.app.git
+cd chimera-lab-cli.app
+```
+
+### 2. Create Virtual Environment
+
+```bash
+# Using Python venv
+python3 -m venv .venv
+
+# Activate virtual environment
+# Linux/macOS:
+source .venv/bin/activate
+
+# Windows:
+.venv\Scripts\activate
+```
+
+### 3. Install in Editable Mode
+
+```bash
+# Install package with dependencies
+pip install -e .
+
+# Verify installation
+cmr --help
+```
+
+This installs the package in "editable" mode, meaning changes to source code are immediately reflected without reinstalling.
+
+### 4. Install Development Dependencies (Optional)
+
+```bash
+# Add to pyproject.toml:
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "black>=23.0",
+    "flake8>=6.0",
+    "mypy>=1.0"
+]
+
+# Install dev dependencies
+pip install -e ".[dev]"
+```
+
+## Project Structure
+
+```
+chimera-lab-cli.app/
+├── src/cmrlab/              # Main source code
+│   ├── __init__.py          # Version: __version__ = "0.0.1"
+│   ├── main.py              # Entry point
+│   ├── app.py               # ChimeraLab Typer app
+│   ├── cwd.py               # cwd commands
+│   ├── repo.py              # repo commands
+│   ├── docs.py              # docs commands
+│   ├── graph.py             # graph commands
+│   ├── rules.py             # rules commands
+│   ├── template.py          # template commands
+│   ├── walker.py            # Path navigation utility
+│   └── types/               # Pydantic models
+│       ├── __init__.py
+│       ├── issues.py
+│       ├── labels.py
+│       ├── milestones.py
+│       └── repository.py
+├── pyproject.toml           # Package configuration
+├── .github/                 # GitHub metadata
+│   ├── README.md            # Main documentation
+│   ├── agents/              # AI agent definitions
+│   ├── prompts/             # Prompt templates
+│   ├── knowledge/           # Knowledge base
+│   └── docs/                # Technical docs (this file)
+└── test.repository/         # Test fixtures
+```
+
+## Development Workflow
+
+### 1. Create Feature Branch
+
+```bash
+git checkout -b feature/new-command
+```
+
+### 2. Implement Changes
+
+#### Adding a New Command
+
+1. **Create or modify command group module** (e.g., `src/cmrlab/newfeature.py`):
+
+```python
+from typer import Typer
+from typing import Any
+
+class NewFeature(Typer):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
+        @self.callback()
+        def default():  # type: ignore
+            """Description of command group"""
+
+        @self.command()
+        def subcommand() -> None:  # type: ignore
+            """Description of subcommand"""
+            print("Implementation")
+
+newfeature = NewFeature(
+    name="newfeature",
+    invoke_without_command=True,
+    no_args_is_help=True,
+)
+```
+
+2. **Register in `app.py`**:
+
+```python
+from cmrlab.newfeature import newfeature
+
+class ChimeraLab(Typer):
+    def __init__(self, *args: Any, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        self.add_typer(cwd)
+        self.add_typer(repo)
+        self.add_typer(newfeature)  # Add new command group
+```
+
+3. **Test the command**:
+
+```bash
+cmr newfeature --help
+cmr newfeature subcommand
+```
+
+#### Adding a New Type
+
+1. **Create Pydantic model** in `src/cmrlab/types/`:
+
+```python
+from pydantic import BaseModel
+from typing import Optional, List
+
+class NewModel(BaseModel):
+    """Model description"""
+    field1: str
+    field2: Optional[int] = None
+
+    class Config:
+        extra = "forbid"  # Strict validation
+
+class NewCollection(BaseModel):
+    items: List[NewModel] = []
+```
+
+2. **Use in command**:
+
+```python
+from cmrlab.types.newtype import NewModel, NewCollection
+from json import loads
+from pathlib import Path
+
+data = loads(Path(".chimera-lab/data.json").read_text())
+collection = NewCollection(items=data)
+```
+
+### 3. Update Version
+
+Edit `src/cmrlab/__init__.py`:
+
+```python
+__version__ = "0.0.2"  # Increment version
+```
+
+### 4. Test Changes
+
+```bash
+# Manual testing
+cmr newfeature subcommand
+
+# Unit tests (if configured)
+pytest
+
+# Type checking (if mypy configured)
+mypy src/cmrlab
+
+# Code formatting (if black configured)
+black src/cmrlab
+```
+
+### 5. Commit Changes
+
+```bash
+# Stage changes
+git add src/cmrlab/
+
+# Commit with descriptive message
+git commit -m "feat: add newfeature command for X functionality"
+
+# Push to remote
+git push origin feature/new-command
+```
+
+## Code Conventions
+
+### Naming
+
+- **Modules**: lowercase with underscores (`repo.py`, `walker.py`)
+- **Classes**: PascalCase (`ChimeraLab`, `IssueModel`)
+- **Functions**: lowercase with underscores (`get_repo_path()`)
+- **Constants**: UPPERCASE (`CHIMERA_LAB_CLI_ORG_PATH`)
+
+### Type Hints
+
+Always use type hints for function signatures:
+
+```python
+from typing import List, Optional
+from pathlib import Path
+
+def process_repo(path: Path, level: int = 1) -> Optional[str]:
+    """Process repository at given path"""
+    pass
+```
+
+### Documentation
+
+Use docstrings for all public functions and classes:
+
+```python
+def get_repos(level: int = 1) -> List[RepoModel]:
+    """Recursively iterate repositories.
+    
+    Args:
+        level: Starting level for iteration
+        
+    Returns:
+        List of RepoModel instances with metadata
+    """
+    pass
+```
+
+### Error Handling
+
+Use Rich for user-facing errors:
+
+```python
+from rich.console import Console
+
+console = Console(stderr=True)
+
+if not path.exists():
+    console.print(f"[red]Path not found: {path}[/red]")
+    exit(1)
+```
+
+### Command Decorators
+
+Use type comments to suppress type checker warnings:
+
+```python
+@self.command()
+def mycommand() -> None:  # type: ignore[reportUnusedFunction]
+    """Command implementation"""
+    pass
+```
+
+## Debugging
+
+### Enable Verbose Output
+
+```python
+from rich import print
+
+# Debug information
+print(f"[yellow]Debug: repo_path={repo_path}[/yellow]")
+```
+
+### Python Debugger
+
+```python
+import pdb; pdb.set_trace()  # Breakpoint
+```
+
+### Rich Inspect
+
+```python
+from rich import inspect
+
+inspect(some_object)  # Pretty-print object details
+```
+
+## Testing
+
+### Manual Testing
+
+1. Create test organization structure:
+```bash
+mkdir -p test-org/.chimera-lab
+echo '{"items": []}' > test-org/.chimera-lab/issues.json
+```
+
+2. Set environment variable:
+```bash
+export CHIMERA_LAB_CLI_ORG_PATH=/path/to/test-org
+```
+
+3. Test commands:
+```bash
+cmr cwd org
+cmr repo issues
+```
+
+### Unit Testing (Future)
+
+```python
+# tests/test_walker.py
+from cmrlab.walker import Walker
+
+def test_get_org_path(tmp_path):
+    # Create test structure
+    org_dir = tmp_path / ".chimera-lab"
+    org_dir.mkdir()
+    
+    # Test
+    os.chdir(tmp_path)
+    assert Walker.get_org_path() == str(tmp_path)
+```
+
+## Release Process
+
+### 1. Update Version
+
+```python
+# src/cmrlab/__init__.py
+__version__ = "1.0.0"
+```
+
+### 2. Update Documentation
+
+- Update `.github/README.md` with new features
+- Update knowledge base if needed
+- Update this document if workflow changed
+
+### 3. Create Git Tag
+
+```bash
+git tag -a v1.0.0 -m "Release version 1.0.0"
+git push origin v1.0.0
+```
+
+### 4. Build Distribution
+
+```bash
+pip install build
+python -m build
+```
+
+### 5. Publish to PyPI (Future)
+
+```bash
+pip install twine
+twine upload dist/*
+```
+
+## Troubleshooting
+
+### Import Errors
+
+```bash
+# Reinstall in editable mode
+pip install -e .
+```
+
+### Command Not Found
+
+```bash
+# Check installation
+which cmr
+
+# Reinstall
+pip uninstall chimera-lab-cli
+pip install -e .
+```
+
+### Virtual Environment Issues
+
+```bash
+# Deactivate and reactivate
+deactivate
+source .venv/bin/activate
+```
+
+### Type Checking Issues
+
+```bash
+# Install type stubs
+pip install types-requests
+```
+
+## Contributing Guidelines
+
+1. **Fork** the repository
+2. **Create feature branch** from `main`
+3. **Implement changes** with tests
+4. **Update documentation**
+5. **Submit pull request** with clear description
+6. **Address review feedback**
+
+## Resources
+
+- [Typer Documentation](https://typer.tiangolo.com/)
+- [Rich Documentation](https://rich.readthedocs.io/)
+- [Pydantic Documentation](https://docs.pydantic.dev/)
+- [GitPython Documentation](https://gitpython.readthedocs.io/)
