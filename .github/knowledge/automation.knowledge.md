@@ -59,11 +59,16 @@ laravel_app.template/
 ├── .chimera-lab/
 │   ├── meta.json          # Template metadata
 │   └── template.json      # Template configuration
-├── README.md              # Template README
+├── README.md              # Template README with version comment
 ├── [template files...]    # Files to be copied
 └── .github/
     └── workflows/         # GitHub Actions
 ```
+
+**Template as Submodule**:
+- All repositories must include their template as a Git submodule at `.github/.template`
+- This allows tracking template updates and applying changes
+- Example: `git submodule add https://github.com/chimera-lab/app.template .github/.template`
 
 ### Template Metadata
 ```json
@@ -80,6 +85,22 @@ laravel_app.template/
   ]
 }
 ```
+
+### Template Versioning
+
+Templates use HTML comment versioning in README:
+```html
+<!--(version=a.b.c)-->
+```
+
+**Version Semantics**:
+- `a` (major) - Changes require manual revision
+- `b` (minor) - Changes can be automatically resolved
+- `c` (patch) - Changes can be safely ignored
+
+**Version Update Rules**:
+- Any structural change to README → update version
+- Template hierarchy changes → major version bump
 
 ### Template Application
 
@@ -103,10 +124,28 @@ cmr templates update
 # 3. Applies updates (respects local changes)
 ```
 
-### Template Inheritance
-- Repositories track their template in `meta.json`
-- Templates can be versioned
+### Template Hierarchy
+
+**Base Template**:
+- `repository.template` - Root template for all repositories
+
+**Specialized Templates** (inherit from repository.template):
+- `topic.template` - Knowledge/study topics
+- `overview.template` - Overview documentation
+- `diy.template` - DIY projects
+- `app.template` - Application projects
+  - `laravel_app.template` - Laravel-specific apps (inherits from app.template)
+- `project.template` - Dedicated project repositories
+- `scaffold.template` - Code scaffolding tools
+  - `docker_scaffold.template` - Docker scaffolds (inherits from scaffold.template)
+- `org.template` - Organization super-repositories
+
+**Template Inheritance**:
+- Repositories track their template in `meta.json` → `template` field
+- Template stored as submodule in `.github/.template`
+- Templates can inherit from parent templates
 - Update mechanism preserves local customizations
+- Use `cmr templates update` to sync with latest template version
 
 ## Documentation Automation
 
@@ -138,9 +177,61 @@ cmr docs fix
 ```
 
 ### Documentation Rules
+
+**Required Files**:
 - All repositories must have `README.md`
-- Required sections: Introduction, Installation, Usage
-- Consistent header formatting (`##` for sections)
+- Template version comment at top: `<!--(version=a.b.c)-->`
+
+**Required Sections**:
+- :loudspeaker: Introduction
+- :inbox_tray: Installation  
+- :keyboard: Usage
+
+**Header Emoji Requirements**:
+All headers must include emoji prefix from approved list:
+- :loudspeaker: Introduction
+- :inbox_tray: Installation
+- :keyboard: Usage
+- :wrench: Configuration
+- :chains: Dependencies
+- :paperclip: Appendix
+- :book: Chapter
+- :hammer_and_wrench: Common problems
+- :busts_in_silhouette: Contributing
+- :medal_military: Credits
+- :control_knobs: Customization
+- :page_facing_up: Files
+- :package: Material
+- :notebook: Notes
+- :telescope: Overview
+- :books: References
+- :clipboard: Requirements
+- :link: See also
+- :gear: Software
+- :building_construction: Structure
+- :newspaper: Sources
+- :file_cabinet: Submodule
+- :triangular_ruler: Technologies
+- :mag: Terminology
+- :memo: To-do list
+- :toolbox: Tools
+- :scroll: License
+- :warning: Warnings
+
+Full list in [ORGANIZATION_RULES.md](/.github/docs/ORGANIZATION_RULES.md)
+
+**Link Prefix Requirements**:
+- :globe_with_meridians: External links (e.g., Wikipedia)
+- :open_file_folder: Chimera-lab repositories
+- :file_folder: Other GitHub repositories
+- :mag: Organization terms/glossary
+
+**Child Markdown Documents**:
+- Prefix with `README.` (e.g., `README.chapter1.md`, `README.appendix.md`)
+- Used for splitting large documentation
+
+**Other Rules**:
+- Consistent header hierarchy (H1 → H2 → H3)
 - Valid internal links
 - Updated table of contents
 

@@ -13,8 +13,10 @@ repository-name.suffix/
 │   ├── issues.json            # Issue definitions (optional)
 │   ├── milestones.json        # Milestone definitions (optional)
 │   └── labels.json            # Label definitions (optional)
+├── .github/                   # GitHub configuration
+│   └── .template/             # Template as Git submodule (REQUIRED)
 ├── .git/                      # Git repository
-├── README.md                  # Documentation
+├── README.md                  # Documentation with <!--(version=a.b.c)-->
 └── [project files...]         # Actual project content
 ```
 
@@ -80,11 +82,31 @@ cmr repo issues
 
 ## Milestones Management
 
+### Milestone Stages System
+
+Chimera-lab uses a standardized 7-stage milestone system:
+
+| Stage | Title | Goal | Exit Criteria |
+|-------|-------|------|---------------|
+| 1 | Ideating | Generate ideas | Clear problem + viable solution idea? |
+| 2 | Planning | Define direction | Basic roadmap with tasks/estimates? |
+| 3 | Building | Create MVP | Main features working without crashes? |
+| 4 | Presenting | Make it usable | Someone can demo with guidance? |
+| 5 | Sharing | Show to world | Published with feedback mechanism? |
+| 6 | Polishing | Refine | Clean code, modular, stable infra? |
+| 7 | Releasing | Launch as product | Ready for public use + support? |
+
 ### Milestone Definition (`milestones.json`)
 
 ```json
 {
   "items": [
+    {
+      "title": "1 - Ideating",
+      "description": "Generate ideas - Is there a clear problem and a viable solution idea?",
+      "due_on": null,
+      "state": "open"
+    },
     {
       "title": "v1.0.0",
       "description": "Initial release",
@@ -94,6 +116,8 @@ cmr repo issues
   ]
 }
 ```
+
+Default stages available in [milestones-default.json](/.github/docs/reference/milestones-default.json)
 
 ### Commands
 ```bash
@@ -107,6 +131,18 @@ cmr repo milestones
 
 ## Labels Management
 
+### Label Categories System
+
+Labels organized by categories for different repository types:
+
+**Categories**:
+- `common` - Standard GitHub labels (bug, documentation, enhancement, etc.)
+- `general` - Application logic (logic, performance, testing, security, logging, etc.)
+- `infrastructure` - DevOps labels (containerization, orchestration, cicd, monitoring, etc.)
+- `interface` - UI/UX labels (ui, ux, desktop, mobile, cli)
+- `embedded` - Hardware labels (hardware, firmware, operating-system)
+- `study` - Knowledge labels (terminology, guides, chapters, problems, appendix, etc.)
+
 ### Label Definition (`labels.json`)
 
 ```json
@@ -118,13 +154,22 @@ cmr repo milestones
       "description": "Something isn't working"
     },
     {
-      "name": "feature",
-      "color": "a2eeef",
-      "description": "New feature or request"
+      "name": "cli",
+      "color": "e99695",
+      "description": "Command-line interface applications"
     }
   ]
 }
 ```
+
+**Organization Labels**:
+Full label reference by category in [labels-org.json](/.github/docs/reference/labels-org.json)
+
+**Usage by Repository Type**:
+- `.app` repositories → common + general + interface (cli/desktop/mobile)
+- `.project` repositories → common + general + infrastructure
+- `.topic` repositories → common + study
+- `.scaffold` repositories → common + infrastructure
 
 ### Commands
 ```bash

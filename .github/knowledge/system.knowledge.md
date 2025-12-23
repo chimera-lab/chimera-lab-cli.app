@@ -70,11 +70,55 @@ Pydantic models for data validation:
 ### Configuration Files
 
 #### Organization Level
-**`${ORG_PATH}/.chimera-lab/settings.json`**
-- Default milestones, labels, status for all repositories
 
-**`${ORG_PATH}/.chimera-lab/meta.json`**
-- Organization metadata (projects, templates, docs)
+**Directory Structure**:
+```
+${ORG_PATH}/.chimera-lab/
+├── config/
+│   ├── labels.json        # Default labels by category
+│   ├── milestones.json    # Default milestone stages
+│   └── repo.json          # Planned/ignored repositories
+├── domains/
+│   └── domains.json       # Organization domain structure
+├── repositories/
+│   ├── repos.graphml      # Repository graph cache
+│   └── templates.graphml  # Template relationships
+└── utils/
+    ├── aliases                              # Shell aliases
+    ├── bulk-rebuild-repo-with-template.sh   # Bulk template updates
+    ├── git_commit_submodules.sh             # Commit all submodules
+    ├── git_update_submodules.sh             # Update all submodules
+    ├── github_create_issues_milestones.sh   # Bulk issue creation
+    ├── github_create_labels.sh              # Bulk label creation
+    ├── github_create_milestones.sh          # Bulk milestone creation
+    ├── rebuild-repo-with-template.sh        # Single repo template update
+    ├── target_repositories.json             # Repositories for bulk operations
+    └── milestones.json                      # Milestone definitions
+```
+
+**`${ORG_PATH}/.chimera-lab/config/labels.json`**
+- Label definitions by category (common, general, infrastructure, interface, embedded, study)
+- Used as defaults for all repositories
+- Full reference: [labels-org.json](/.github/docs/reference/labels-org.json)
+
+**`${ORG_PATH}/.chimera-lab/config/milestones.json`**
+- Default milestone stages (1-Ideating through 7-Releasing)
+- Used when repository doesn't have custom milestones
+- Full reference: [milestones-default.json](/.github/docs/reference/milestones-default.json)
+
+**`${ORG_PATH}/.chimera-lab/config/repo.json`**
+- Lists planned repositories (not yet created)
+- Lists ignored repositories (excluded from operations)
+
+**`${ORG_PATH}/.chimera-lab/domains/domains.json`**
+- Organization domain hierarchy
+- Maps topics to subtopics and repositories
+
+**`${ORG_PATH}/.github/` files**:
+- `README.md` - Organization overview
+- `RULES.md` - Complete organization rules and conventions
+- `labels.json` - Alternative label definitions
+- `*.puml` - PlantUML diagrams
 
 #### Repository Level
 **`${REPO_PATH}/.chimera-lab/meta.json`**

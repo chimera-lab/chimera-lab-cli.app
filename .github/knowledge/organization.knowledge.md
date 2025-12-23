@@ -71,7 +71,24 @@ Boilerplate code generators.
 GitHub repository templates.
 - Reusable repository structures
 - Applied via GitHub template mechanism
+- Stored as submodule in `.github/.template` of child repos
 - **Example**: `laravel_app.template`, `repository.template`
+
+**Template Hierarchy**:
+```
+repository.template (base)
+├── topic.template
+├── overview.template
+├── diy.template
+├── app.template
+│   └── laravel_app.template
+├── project.template
+├── scaffold.template
+│   └── docker_scaffold.template
+└── org.template
+```
+
+Full list in [ORGANIZATION_RULES.md](/.github/docs/ORGANIZATION_RULES.md#list-of-templates)
 
 ## Metadata Files
 
