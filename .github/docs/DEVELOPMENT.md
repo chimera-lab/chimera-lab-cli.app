@@ -341,11 +341,97 @@ def test_get_org_path(tmp_path):
     # Create test structure
     org_dir = tmp_path / ".chimera-lab"
     org_dir.mkdir()
-    
+
     # Test
-    os.chdir(tmp_path)
-    assert Walker.get_org_path() == str(tmp_path)
+    assert str(tmp_path) == Walker.get_org_path()
 ```
+
+## Testing Framework and Guidelines
+
+### Pytest Setup
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+pip install pytest requests-mock coverage
+```
+
+Run tests:
+```bash
+pytest -q
+```
+
+### Test Layout and Fixtures
+
+- Structure:
+  - `tests/` root
+  - `tests/conftest.py` for shared fixtures
+  - `tests/<module>/test_<feature>.py` for module-specific tests
+
+Example fixture (in `tests/conftest.py`):
+```python
+import json
+from pathlib import Path
+import pytest
+
+@pytest.fixture
+def temp_repo(tmp_path: Path) -> Path:
+    (tmp_path / ".chimera-lab").mkdir()
+    (tmp_path / "README.md").write_text("# :loudspeaker: Test\n", encoding="utf-8")
+    (tmp_path / ".chimera-lab" / "meta.json").write_text(json.dumps({"repo": "x", "org": "y"}), encoding="utf-8")
+    return tmp_path
+```
+
+### CLI Command Testing (Typer)
+
+Use Typer’s `CliRunner` to invoke commands deterministically:
+```python
+from typer.testing import CliRunner
+from cmrlab.main import main
+
+runner = CliRunner()
+
+def test_docs_check_runs(temp_repo):
+    result = runner.invoke(main, ["docs", "check", str(temp_repo)])
+    assert result.exit_code in (0, 1)
+    assert "Severity" in result.stdout
+```
+
+### Golden Output Tests (Rich)
+
+Capture output and compare to a baseline string/file for stable table formatting. Keep baselines small and update cautiously.
+
+### Coverage Targets
+
+Aim for ≥80% line coverage on core modules (`walker.py`, `docs.py`, `repo.py`, `types/*`).
+
+Commands:
+```bash
+coverage run -m pytest
+coverage report -m
+```
+
+### Requests Mocking
+
+Use `requests-mock` for GitHub client tests; never hit live APIs in unit tests.
+```python
+def test_github_client_issues(requests_mock):
+    requests_mock.get("https://api.github.com/repos/o/r/issues", json=[{"number": 1, "title": "x"}])
+    # exercise client and assert
+```
+
+### Manual Testing Checklist
+
+- `cmr <group> --help` shows accurate help.
+- `cmr docs check` exits with 1 when errors or `--strict` warnings present.
+- External link validation runs only with `--check-external`; respects timeouts.
+- Outputs are readable tables with relative paths.
+
+### CI Suggestions (Optional)
+
+- GitHub Actions: set up Python, install deps, run tests and coverage, archive coverage report.
+- Cache `.venv` and pip wheels; pin Python version per project.
 
 ## Release Process
 

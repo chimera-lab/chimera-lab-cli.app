@@ -596,3 +596,99 @@ cmr docs check || echo "Documentation validation failed"
 - **WARNING** - Should be addressed (style issues, missing emojis, template matches)
 - **Relative paths** - Shown from execution directory for easy navigation
 - **Line numbers** - When available, pinpoints exact location
+## Docstring Style
+
+Use Google-style docstrings for all public modules, classes, and functions.
+
+Example:
+```python
+def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
+    """Fetch issues from GitHub.
+
+    Args:
+        owner: GitHub organization or username.
+        repo: Repository name.
+
+    Returns:
+        Validated list of `IssueModel` items.
+
+    Raises:
+        ValueError: If API token is not configured.
+        requests.HTTPError: If the GitHub API request fails.
+    """
+    ...
+```
+
+- Keep one-line summaries imperative; include Args/Returns/Raises.
+- Avoid implementation details in docstrings; focus on contract.
+
+## Type Hints Policy
+
+- Require 100% type hints for all public APIs.
+- Prefer `list[str]`, `dict[str, Any]` syntax (PEP 585) when available.
+- For Typer parameters, use `typing_extensions.Annotated` with `Argument`/`Option`.
+
+Example:
+```python
+from typing_extensions import Annotated
+from typer import Argument, Option
+
+def check(
+    path: Annotated[str, Argument(help="Path to check")] = ".",
+    strict: Annotated[bool, Option("--strict", help="Fail on warnings")] = False,
+) -> None:
+    ...
+```
+
+- Pydantic v2: use `ConfigDict`, `model_validate()`, and `Field(default_factory=list)` for collections.
+
+## Error Handling Standards
+
+- Define domain exceptions and catch them at command boundaries.
+
+```python
+class ChimeraLabError(Exception):
+    pass
+
+class RepositoryNotFoundError(ChimeraLabError):
+    pass
+
+class ConfigurationError(ChimeraLabError):
+    pass
+```
+
+- Display user-facing errors with Rich; exit via `typer.Exit(1)` when appropriate.
+- Avoid broad `except:`; log unexpected exceptions clearly.
+
+## CLI Command Patterns
+
+- Group commands by domain: `cwd`, `repo`, `docs`, `org`, `graph`, `rules`, `templates`, `tree`.
+- Use `invoke_without_command=True` and `no_args_is_help=True` for groups.
+- Resolve paths via `Walker`; never hardcode organization paths.
+- Config precedence: env vars → `.chimera-lab/settings.json` → defaults.
+- Provide concise `--help` descriptions and examples.
+
+## Pydantic v2 Usage
+
+- Use `ConfigDict(extra="ignore")` to accept superset inputs.
+- Validate external data via `Model.model_validate(raw)`.
+- Prefer immutable models only when helpful; otherwise use defaults.
+
+## Output Formatting (Rich)
+
+- Use Rich for all output; avoid plain `print()`.
+- Tables: consistent columns and styles; keep data concise.
+- JSON output: serialize validated models with `indent=2`.
+
+## GitHub API Integration
+
+- Encapsulate API calls in a client; read token from `CHIMERA_LAB_CLI_GITHUB_API`.
+- Handle rate limits and network errors with actionable messages.
+- Cache responses in `.chimera-lab/*.json` when appropriate.
+
+## Manual Testing Checklist
+
+- `--help` renders correctly for groups and commands.
+- Required args validate; options have sensible defaults.
+- Errors are actionable and color-coded.
+- Commands operate correctly with and without environment variables.
