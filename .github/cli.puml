@@ -1,0 +1,87 @@
+@startuml ChimeraLab CLI
+
+package ChimeraLabCli{
+    class Org {
+        +list()
+        +topics()
+        +projects()
+        +guides()
+    }
+
+    class Repo {
+        +issues()
+        +milestones()
+        +labels()
+    }
+
+    ' class Submodules {
+    '     +update()
+    ' }
+
+    ' class Cd {
+    '     +repo()
+    '     +org()
+    ' }
+
+    class Docs {
+        +check()
+        +fix()
+    }
+
+    class Templates {
+        +check()
+        +fix()
+    }
+
+    class Rules {
+        +check()
+        +fix()
+    }
+
+    ' class Graph {
+    '     +level()
+    '     +all()
+    '     +network()
+    '     +templates()
+    '     +commits()
+    '     +tree()
+    '     +terms()
+    ' }
+
+    ' class Terms {
+    '     +search()
+    '     +list()
+    '     +link()
+    ' }
+
+    ' class Workspace {
+    '     +create()
+    '     +delete()
+    '     +checkout()
+    ' }
+
+    class Project {
+        +issues()
+        +docs()
+        +plan()
+    }
+
+    class Build {
+        +run()
+    }
+
+    class Init {
+        +repo()
+        +org()
+    }
+
+}
+
+' 
+' 
+' 
+' 
+' 
+' 
+
+@enduml

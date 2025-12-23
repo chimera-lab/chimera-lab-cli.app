@@ -19,15 +19,20 @@
       - [:wrench: CHIMERA\_LAB\_CLI\_ORG\_PATH](#wrench-chimera_lab_cli_org_path)
       - [:wrench: CHIMERA\_LAB\_CLI\_GITHUB\_API](#wrench-chimera_lab_cli_github_api)
     - [:wrench: Files](#wrench-files)
-      - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/milestones.json](#wrench-organization_pathchimera-labmilestonesjson)
-      - [:wrench: ${ORGANIZATION\_PATH}/chimera-lab/labels.json](#wrench-organization_pathchimera-lablabelsjson)
-      - [:wrench: ~./.chimera-lab/issues.json](#wrench-chimera-labissuesjson)
-      - [:wrench: ~./.chimera-lab/milestones.json](#wrench-chimera-labmilestonesjson)
-      - [:wrench: ~./.chimera-lab/labels.json](#wrench-chimera-lablabelsjson)
+      - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/settings.json](#wrench-organization_pathchimera-labsettingsjson)
+      - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/meta.json](#wrench-organization_pathchimera-labmetajson)
+      - [:wrench: ${REPOSITORY\_PATH}/.chimera-lab/meta.json](#wrench-repository_pathchimera-labmetajson)
+  - [:robot: AI Agents](#robot-ai-agents)
+    - [:robot: Available Agents](#robot-available-agents)
+    - [:robot: Knowledge Base](#robot-knowledge-base)
   - [:keyboard: Usage](#keyboard-usage)
     - [:keyboard: Commands](#keyboard-commands)
       - [:keyboard: org](#keyboard-org)
         - [:keyboard: org list](#keyboard-org-list)
+        - [:keyboard: org topic](#keyboard-org-topic)
+        - [:keyboard: org terms](#keyboard-org-terms)
+        - [:keyboard: org guides](#keyboard-org-guides)
+        - [:keyboard: org projects](#keyboard-org-projects)
       - [:keyboard: repo](#keyboard-repo)
         - [:keyboard: repo issues](#keyboard-repo-issues)
         - [:keyboard: repo milestones](#keyboard-repo-milestones)
@@ -35,14 +40,11 @@
       - [:keyboard: submodules](#keyboard-submodules)
         - [:keyboard: submodules update](#keyboard-submodules-update)
       - [:keyboard: cd](#keyboard-cd)
-        - [:keyboard: cd repo](#keyboard-cd-repo)
-        - [:keyboard: cd org](#keyboard-cd-org)
       - [:keyboard: docs](#keyboard-docs)
         - [:keyboard: docs check](#keyboard-docs-check)
         - [:keyboard: docs fix](#keyboard-docs-fix)
       - [:keyboard: templates](#keyboard-templates)
-        - [:keyboard: templates check](#keyboard-templates-check)
-        - [:keyboard: templates fix](#keyboard-templates-fix)
+        - [:keyboard: templates update](#keyboard-templates-update)
       - [:keyboard: rules](#keyboard-rules)
         - [:keyboard: rules check](#keyboard-rules-check)
         - [:keyboard: rules fix](#keyboard-rules-fix)
@@ -69,7 +71,7 @@
         - [:keyboard: project plan](#keyboard-project-plan)
     - [:keyboard: Examples](#keyboard-examples)
       - [:keyboard: Navigating on an organization based on chimera-lab](#keyboard-navigating-on-an-organization-based-on-chimera-lab)
-      - [:keyboard: Creating a new repository with template, default issues and default milestones](#keyboard-creating-a-new-repository-with-template-default-issues-and-default-milestones)
+      - [:keyboard: Creating a new repository with template, default lables and default milestones](#keyboard-creating-a-new-repository-with-template-default-lables-and-default-milestones)
       - [:keyboard: Creating a new project with dedicated project repository](#keyboard-creating-a-new-project-with-dedicated-project-repository)
   - [:paperclip: Appendix](#paperclip-appendix)
     - [:notebook: Notes](#notebook-notes)
@@ -79,24 +81,29 @@
 
 ## :loudspeaker: Introduction
 
-Chimera-LAB provides a structured and modular way to maintain and share projects, ideas, and study materials. It allows reuse of templates, automated documentation, and project visualization and automations to simplify knowledge and planning management.
+Chimera-LAB CLI is a Python-powered command-line tool that provides a structured and modular way to maintain and share projects, ideas, and study materials across chimera-lab organizations. It enables template reuse, automated documentation, project visualization, and intelligent automation with AI agent coordination to simplify knowledge and planning management.
 
-It was designed to help organizations and individuals who deal with multiple repositories maintain consistency across documentation, issues, milestones, and workflows.
+Designed to help organizations and individuals managing multiple repositories maintain consistency across documentation, issues, milestones, and workflows with built-in support for repository discovery, GitHub integration, and GraphML visualization.
 
 ### :clipboard: Requirements
 
-- Python 3.x (or relevant runtime)
-- Git for version control
+- **Python 3.8+** with pip
+- **Git** for version control
 - Access to GitHub repositories (for templates and submodules)
-- IDE with plugin support (optional, for assisted documentation)
 - [GitHub CLI (`gh`)](https://cli.github.com/) configured with authentication
+- Virtual environment (recommended): `python -m venv .venv`
 
 ### :triangular_ruler: Technologies
 
+- **Python 3.8+** - Core programming language
+- **Typer** - CLI framework for command implementation
+- **Rich** - Terminal formatting and output styling
+- **Pydantic** - Data validation with type hints
+- **GitPython** - Git operations and repository traversal
+- **requests** - GitHub API integration
 - GitHub repositories and template mechanism
 - GraphML generation for project visualization
 - YAML/JSON for structured project configuration
-- Python and Bash scripting for CLI commands
 
 ### :toolbox: Tools
 
@@ -114,8 +121,19 @@ git clone https://github.com/chimera-lab/chimera-lab-cli.app.git
 # Enter the directory
 cd chimera-lab-cli.app
 
-# Install the CLI globally
+# Create virtual environment (recommended)
+python -m venv .venv
+
+# Activate virtual environment
+source .venv/bin/activate  # Linux/Mac
+# or
+.venv\Scripts\activate     # Windows
+
+# Install the CLI in editable mode
 pip install -e .
+
+# Verify installation
+cmr --help
 ```
 
 ## :telescope: Overview
@@ -155,25 +173,75 @@ Defines the default path for the Chimera-LAB super-repository root directory, en
 
 ### :wrench: Files
 
-#### :wrench: ${ORGANIZATION_PATH}/.chimera-lab/milestones.json
+#### :wrench: ${ORGANIZATION_PATH}/.chimera-lab/settings.json
 
-Stores default milestones for repositories within the organization.
+Stores default milestones, labels, status for repositories within the organization.
 
-#### :wrench: ${ORGANIZATION_PATH}/chimera-lab/labels.json
+#### :wrench: ${ORGANIZATION_PATH}/.chimera-lab/meta.json
 
-Stores default labels for repositories within the organization.
+Metadata about organization, projects, template, org, repository, docs.
 
-#### :wrench: ~./.chimera-lab/issues.json
+#### :wrench: ${REPOSITORY_PATH}/.chimera-lab/meta.json
 
-Used to create or synchronize issues for the current repository.
+Metadata about repository, projects, template, org, repository, docs.
 
-#### :wrench: ~./.chimera-lab/milestones.json
+## :robot: AI Agents
 
-Used to create or synchronize milestones for the current repository.
+Chimera-LAB CLI uses AI agents for coordinated development, documentation, and repository management. Each agent has specific responsibilities and works with the knowledge base.
 
-#### :wrench: ~./.chimera-lab/labels.json
+### :robot: Available Agents
 
-Used to create or synchronize labels for the current repository.
+- **prompt-engineer** (`.github/agents/prompt-engineer.agent.md`)
+  - Creates and maintains agents and prompts
+  - Ensures consistency across agent definitions
+  - Updates knowledge base references
+
+- **project-manager** (`.github/agents/project-manager.agent.md`)
+  - Coordinates CLI feature development and releases
+  - Manages milestones and versioning (semantic versioning)
+  - Plans feature implementation with other agents
+  - Tracks documentation coverage
+
+- **cli-developer** (`.github/agents/cli-developer.agent.md`)
+  - Implements CLI commands using Typer framework
+  - Works with Rich for formatted output
+  - Integrates Pydantic models for data validation
+  - Uses Walker pattern for repository discovery
+
+- **python-architect** (`.github/agents/python-architect.agent.md`)
+  - Designs module architecture and type systems
+  - Defines Pydantic models and interfaces
+  - Ensures code quality and maintainability
+  - Reviews architectural decisions
+
+- **technical-writer** (`.github/agents/technical-writer.agent.md`)
+  - Maintains CLI documentation and knowledge base
+  - Documents commands with usage examples
+  - Updates README, ARCHITECTURE, and guidelines
+  - Ensures documentation stays synchronized with code
+
+- **repository-manager** (`.github/agents/repository-manager.agent.md`)
+  - Manages Git operations and GitHub workflows
+  - Handles issue/PR lifecycle and labeling
+  - Creates releases and tags
+  - Enforces commit conventions
+
+### :robot: Knowledge Base
+
+AI-optimized reference files in `.github/knowledge/`:
+
+- **system.knowledge.md** - CLI architecture, module structure, configuration patterns
+- **commands.knowledge.md** - Complete command reference with syntax and examples
+- **organization.knowledge.md** - Repository naming conventions (.topic, .project, .app, etc.)
+- **repository.knowledge.md** - Repository management patterns (issues, milestones, labels)
+- **automation.knowledge.md** - Rules, templates, and automation features
+
+Detailed documentation in `.github/docs/`:
+
+- **ARCHITECTURE.md** - Technical architecture and data flow
+- **DEVELOPMENT.md** - Development workflow and setup guide
+- **CLI_GUIDELINES.md** - Command implementation standards
+- **ORGANIZATION_STRUCTURE.md** - Repository structure conventions
 
 ## :keyboard: Usage
 
@@ -188,6 +256,22 @@ Manage organizations within Chimera-LAB.
 ##### :keyboard: org list
 
 Lists all available organizations under the path defined by `CHIMERA_LAB_CLI_ORG_PATH`.
+
+##### :keyboard: org topic
+
+Org Topics
+
+##### :keyboard: org terms
+
+Org Terms
+
+##### :keyboard: org guides
+
+Org Guides
+
+##### :keyboard: org projects
+
+Org Projects
 
 #### :keyboard: repo
 
@@ -215,15 +299,7 @@ Updates all submodules recursively, including reverse updates for nested super-r
 
 #### :keyboard: cd
 
-Change directories within the organization or repository structure.
-
-##### :keyboard: cd repo
-
-Change to a local repository directory. The repository must exist in the organization, but not necessarily in the current working directory.
-
-##### :keyboard: cd org
-
-Change to the root directory of the organization.
+Change directories within the organization or repository structure. The repository must exist in the organization, but not necessarily in the current working directory
 
 #### :keyboard: docs
 
@@ -241,13 +317,9 @@ Automatically fixes detected documentation issues.
 
 Validate and fix repository templates.
 
-##### :keyboard: templates check
+##### :keyboard: templates update
 
-Checks if the repository complies with the standard templates.
-
-##### :keyboard: templates fix
-
-Applies automatic corrections to align the repository with the templates.
+Updates repository to the latest template version
 
 #### :keyboard: rules
 
@@ -358,11 +430,11 @@ cmr cd
 cmr cd website.laravel_app
 ```
 
-#### :keyboard: Creating a new repository with template, default issues and default milestones
+#### :keyboard: Creating a new repository with template, default lables and default milestones
 
 ```sh
 # Creates a new repository with the laravel_app.template as template. 
-# Default issues and milestones will be added to the repository
+# Default lables and milestones will be added to the repository
 cmr repo create website.laravel_app
 ```
 

@@ -1,0 +1,33 @@
+@startuml CLI
+title CLI com cache local de token (verificação antes de chamar backend)
+
+actor Developer as Dev
+participant "CLI App" as CLI
+participant "Backend API\n(FastAPI / Flask)" as Backend
+participant "GitHub API" as GitHub
+
+Dev -> CLI : Executa comando\n(ex: `mycli issue create`)
+
+CLI -> CLI : Verifica se há token válido\nem cache local (~/.mycli/token.json)
+alt Token expirado ou inexistente
+    CLI -> Backend : POST /get-token (installation_id)
+    Backend -> Backend : Verifica se há token válido no cache do servidor
+    alt Token expirado no servidor
+        Backend -> Backend : Gera novo JWT (RS256)\ncom chave privada da GitHub App
+        Backend -> GitHub : POST /app/installations/{id}/access_tokens
+        GitHub --> Backend : Retorna novo Installation Token (1h)
+        Backend -> Backend : Guarda token + expiração
+    else Token válido no servidor
+        Backend -> Backend : Reutiliza token existente
+    end
+    Backend --> CLI : Retorna token + expires_at
+    CLI -> CLI : Guarda token localmente com expiração
+else Token local válido
+    CLI -> CLI : Reutiliza token em cache
+end
+
+CLI -> GitHub : POST /repos/{owner}/{repo}/issues\nAuthorization: Bearer <installation_token>
+GitHub --> CLI : Retorna dados da issue criada
+CLI --> Dev : Mostra resultado no terminal
+
+@enduml
