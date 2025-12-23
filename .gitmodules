@@ -1,0 +1,3 @@
+[submodule "test.repository"]
+	path = test.repository
+	url = git@github.com:chimera-lab/test.repository.git

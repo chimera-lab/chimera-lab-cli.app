@@ -1,0 +1,130 @@
+# System Knowledge
+
+CLI architecture, module structure, configuration, and core concepts for chimera-lab-cli.
+
+## Package Structure
+
+```
+chimera-lab-cli.app/
+├── src/cmrlab/           # Main CLI package
+│   ├── __init__.py       # Package version
+│   ├── main.py           # Entry point
+│   ├── app.py            # ChimeraLab Typer app (root)
+│   ├── cwd.py            # Current working directory commands
+│   ├── repo.py           # Repository management
+│   ├── docs.py           # Documentation validation/fixes
+│   ├── graph.py          # GraphML generation and visualization
+│   ├── rules.py          # Rule checking and enforcement
+│   ├── template.py       # Template management
+│   ├── tree.py           # Tree visualization
+│   ├── walker.py         # Path navigation and repo discovery
+│   └── types/            # Pydantic models
+│       ├── issues.py     # Issue models
+│       ├── labels.py     # Label models
+│       ├── milestones.py # Milestone models
+│       └── repository.py # Repository models
+├── pyproject.toml        # Package configuration
+└── .github/              # Project documentation and agents
+    ├── README.md         # Main documentation
+    ├── agents/           # AI agent definitions
+    ├── prompts/          # Prompt templates
+    ├── knowledge/        # Knowledge base (this file)
+    └── docs/             # Technical documentation
+```
+
+## Core Architecture
+
+### Entry Point Flow
+1. **main.py** → Defines `main()` function
+2. **app.py** → `ChimeraLab(Typer)` class aggregates command groups
+3. Command groups (`cwd`, `repo`, etc.) → Registered via `add_typer()`
+
+### Command Groups
+Each module (cwd, repo, docs, etc.) is a `Typer` instance with:
+- `@callback()` → Group-level help/context
+- `@command()` → Individual commands
+
+### Walker Pattern
+`Walker` class provides path navigation:
+- `get_org_path()` → Find organization root (looks for `.chimera-lab/` directory)
+- `get_repo_path()` → Find repository root
+- `get_repos()` → Recursively iterate repositories with submodules
+- Uses environment variable fallback: `CHIMERA_LAB_CLI_ORG_PATH`
+
+### Type System
+Pydantic models for data validation:
+- `IssueModel` / `IssueCollection`
+- `LabelModel` / `LabelCollection`
+- `MilestoneModel` / `MilestoneCollection`
+- `RepoModel` → Repository metadata (name, path, template, level, parent)
+
+## Configuration
+
+### Environment Variables
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `CHIMERA_LAB_CLI_ORG_PATH` | Organization root path | Current directory walk-up search |
+| `CHIMERA_LAB_CLI_GITHUB_API` | GitHub API token/config | - |
+
+### Configuration Files
+
+#### Organization Level
+**`${ORG_PATH}/.chimera-lab/settings.json`**
+- Default milestones, labels, status for all repositories
+
+**`${ORG_PATH}/.chimera-lab/meta.json`**
+- Organization metadata (projects, templates, docs)
+
+#### Repository Level
+**`${REPO_PATH}/.chimera-lab/meta.json`**
+- Repository-specific metadata
+
+**`${REPO_PATH}/.chimera-lab/issues.json`**
+- Issue definitions for `repo issues` command
+
+**`${REPO_PATH}/.chimera-lab/milestones.json`**
+- Milestone definitions for `repo milestones` command
+
+**`${REPO_PATH}/.chimera-lab/labels.json`**
+- Label definitions for `repo labels` command
+
+## Organization Structure Conventions
+
+### Repository Suffixes
+
+| Suffix | Purpose | Example |
+|--------|---------|---------|
+| `.topic` | Knowledge/study topic | `devops.topic` |
+| `.project` | Dedicated project repository | `chimera-lab-blog.project` |
+| `.app` | Application | `chimera-lab-cli.app` |
+| `.package` | Reusable package/library | `chimera-lab-laravel.package` |
+| `.scaffold` | Scaffold/boilerplate | `wordpress-plugin-abstraction.scaffold` |
+| `.template` | Repository template | `laravel_app.template` |
+
+### Hierarchy
+- **Organization** → Root repository (super-repository with submodules)
+  - **Topics** → Categorized knowledge areas
+  - **Projects** → Individual projects with dedicated repositories
+  - **Templates** → Reusable repository templates
+  - **Guides** → Documentation and guides
+  - **Terms** → Glossary and terminology
+
+## Git Integration
+
+- Uses `GitPython` library
+- Supports submodule traversal
+- Detects `.chimera-lab/` marker directories
+- Repository templates via GitHub template mechanism
+
+## CLI Framework
+
+- **Typer** → CLI framework (built on Click)
+- **Rich** → Terminal output formatting, tables, colors
+- **Pydantic** → Data validation and serialization
+
+## Build System
+
+- `setuptools` with `setuptools-scm` for versioning
+- Editable install: `pip install -e .`
+- Entry point: `cmrlab.main:main` → `cmr` command

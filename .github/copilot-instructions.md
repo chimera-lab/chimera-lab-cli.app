@@ -1,0 +1,406 @@
+# Copilot Instructions - chimera-lab-cli
+
+## Project Overview
+
+**chimera-lab-cli** is a Python CLI tool for managing chimera-lab organizations, repositories, documentation, templates, and automation rules. It provides a unified interface to work with multi-repository projects organized by semantic suffixes.
+
+**Primary Purpose**:
+- Discover and manage repositories across chimera-lab organizations
+- Create and manage GitHub issues, milestones, and labels
+- Generate documentation and GraphML visualizations
+- Apply templates and enforce organizational rules
+- Navigate complex repository hierarchies with submodules
+
+## Tech Stack
+
+- **Python**: 3.8+ (type hints required)
+- **CLI Framework**: Typer (command groups, decorators, arguments/options)
+- **Output Formatting**: Rich (console, tables, progress bars, syntax highlighting)
+- **Data Validation**: Pydantic v2 (models for issues, milestones, labels, repositories)
+- **Git Operations**: GitPython + pygit2 (repository traversal, submodule handling)
+- **HTTP Client**: requests (GitHub API v3)
+- **XML/HTML**: lxml (documentation parsing, graph generation)
+- **Build**: setuptools (editable install via `pip install -e .`)
+
+## Project Structure
+
+```
+src/cmrlab/
+├── __init__.py          # Package version
+├── app.py               # Typer app, command groups, entry point
+├── walker.py            # Path discovery utility (Walker class)
+├── repo.py              # Repository operations (issues, milestones, labels)
+├── docs.py              # Documentation checking and fixing
+├── graph.py             # GraphML generation
+├── rules.py             # Rule enforcement
+├── template.py          # Template application
+├── tree.py              # Directory tree generation
+├── tst.py               # Testing utilities
+├── cwd.py               # Current working directory operations
+└── types/
+    ├── __init__.py
+    ├── issues.py        # IssueModel
+    ├── milestones.py    # MilestoneModel
+    ├── labels.py        # LabelModel
+    └── repository.py    # RepositoryModel
+```
+
+## Code Conventions
+
+### Command Structure
+
+**Pattern** (all commands follow this):
+```python
+import typer
+from rich.console import Console
+
+app = typer.Typer()
+console = Console()
+
+@app.command()
+def command_name(
+    arg: str = typer.Argument(..., help="Required argument description"),
+    option: str = typer.Option(None, "--opt", help="Optional parameter"),
+    flag: bool = typer.Option(False, "--flag", help="Boolean flag")
+):
+    """
+    Command description shown in --help.
+    
+    Detailed explanation if needed.
+    """
+    try:
+        # Implementation with Rich output
+        console.print("[bold green]Success:[/bold green] Operation completed")
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
+```
+
+### Type Hints (Required)
+
+```python
+from pathlib import Path
+from typing import Optional, Dict, List
+from cmrlab.types.issues import IssueModel
+
+def process_issues(
+    repo_path: Path,
+    filter_labels: Optional[List[str]] = None
+) -> Dict[str, IssueModel]:
+    """All public functions must have type hints and docstrings."""
+    pass
+```
+
+### Pydantic Models
+
+```python
+from pydantic import BaseModel, Field, ConfigDict
+
+class IssueModel(BaseModel):
+    """GitHub issue representation."""
+    model_config = ConfigDict(extra='ignore')
+    
+    number: int
+    title: str
+    state: str
+    labels: List[str] = Field(default_factory=list)
+```
+
+**Usage**:
+```python
+issue = IssueModel.model_validate(github_api_response)
+```
+
+### Walker Pattern (Path Discovery)
+
+```python
+from cmrlab.walker import Walker
+from pathlib import Path
+
+# Initialize Walker with organization root
+walker = Walker(Path("/path/to/chimera-lab.org"))
+
+# Discover all repositories
+repos = walker.discover_repositories()  # Returns Dict[str, Path]
+
+# Never hardcode paths - always use Walker
+```
+
+### Rich Output Formatting
+
+```python
+from rich.console import Console
+from rich.table import Table
+from rich.syntax import Syntax
+
+console = Console()
+
+# Colored messages
+console.print("[bold green]Success[/bold green]")
+console.print("[yellow]Warning[/yellow]")
+console.print("[bold red]Error[/bold red]")
+
+# Tables
+table = Table(title="Issues")
+table.add_column("Number", style="cyan")
+table.add_column("Title", style="magenta")
+table.add_row("42", "Add new feature")
+console.print(table)
+
+# Code highlighting
+code = Syntax(python_code, "python", theme="monokai")
+console.print(code)
+```
+
+### Error Handling
+
+```python
+import typer
+from rich.console import Console
+
+console = Console()
+
+try:
+    result = risky_operation()
+except FileNotFoundError as e:
+    console.print(f"[bold red]Error:[/bold red] File not found: {e}")
+    raise typer.Exit(1)
+except Exception as e:
+    console.print(f"[bold red]Unexpected error:[/bold red] {e}")
+    raise typer.Exit(1)
+```
+
+### GitHub API Integration
+
+```python
+import os
+import requests
+from typing import Optional
+
+def get_github_headers() -> dict:
+    """Get GitHub API headers with token from environment."""
+    token = os.getenv("CHIMERA_LAB_CLI_GITHUB_API")
+    if not token:
+        raise ValueError("CHIMERA_LAB_CLI_GITHUB_API environment variable not set")
+    return {
+        "Authorization": f"token {token}",
+        "Accept": "application/vnd.github.v3+json"
+    }
+
+def fetch_issues(owner: str, repo: str) -> list:
+    """Fetch issues from GitHub API."""
+    url = f"https://api.github.com/repos/{owner}/{repo}/issues"
+    response = requests.get(url, headers=get_github_headers())
+    response.raise_for_status()
+    return response.json()
+```
+
+## Organization Structure
+
+**Suffix-Based Naming Convention**:
+
+- `.topic` - Knowledge areas, research, documentation collections
+- `.project` - Concrete implementations with deliverables
+- `.app` - Standalone applications (web, mobile, desktop, CLI)
+- `.package` - Reusable libraries/packages
+- `.scaffold` - Project templates and generators
+- `.template` - Reusable document/code templates
+- `.overview` - High-level summaries and guides
+
+**Repository Metadata** (`.chimera-lab/` directory):
+- `settings.json` - Repository configuration
+- `meta.json` - Metadata (description, tags, authors)
+- `issues.json` - Cached issues data
+- `milestones.json` - Cached milestones data
+
+**Environment Variables**:
+- `CHIMERA_LAB_CLI_ORG_PATH` - Organization root path
+- `CHIMERA_LAB_CLI_GITHUB_API` - GitHub API token
+
+## Command Groups
+
+### Tier 1: Organization & Repository
+- `cmr org list` - List all repositories
+- `cmr org topic` - Show topic repositories
+- `cmr org terms` - Generate terminology graph
+- `cmr repo issues` - Manage issues
+- `cmr repo milestones` - Manage milestones
+- `cmr repo labels` - Manage labels
+- `cmr submodules *` - Submodule operations
+
+### Tier 2: Documentation & Automation
+- `cmr docs check` - Validate documentation
+- `cmr docs fix` - Fix documentation issues
+- `cmr templates update` - Apply templates
+- `cmr rules check` - Validate rules
+- `cmr rules fix` - Fix rule violations
+
+### Tier 3: Visualization & Utilities
+- `cmr graph *` - Generate GraphML visualizations
+- `cmr tree` - Generate directory trees
+- `cmr cwd *` - Current directory operations
+- `cmr workspace *` - Workspace management
+- `cmr project *` - Project operations
+
+## Development Workflow
+
+### Setup
+```bash
+# Create virtual environment
+python -m venv .venv
+source .venv/bin/activate  # Linux/Mac
+.venv\Scripts\activate     # Windows
+
+# Install editable
+pip install -e .
+
+# Test
+cmr --help
+```
+
+### Adding New Commands
+
+1. **Add to app.py** command group
+2. **Create module** in `src/cmrlab/` if needed
+3. **Add Pydantic models** in `src/cmrlab/types/` for data validation
+4. **Use Walker** for path discovery
+5. **Format with Rich** for output
+6. **Add type hints** to all functions
+7. **Write docstrings** for --help text
+8. **Test manually**: `cmr <command> --help` and actual execution
+9. **Update knowledge base** if introducing new patterns
+
+### Testing
+```bash
+# Manual testing with editable install
+cmr <command> <args> <options>
+
+# Verify help text
+cmr <command> --help
+
+# Test error cases
+cmr <command> --invalid-flag
+```
+
+## AI Agent References
+
+This repository uses AI agents for development coordination:
+
+- **prompt-engineer** - Creates and maintains agents/prompts
+- **project-manager** - Coordinates features, releases, versioning
+- **cli-developer** - Implements commands and modules
+- **python-architect** - Designs architecture and types
+- **technical-writer** - Maintains documentation
+- **repository-manager** - Manages git operations and GitHub
+
+**Knowledge Base** (`.github/knowledge/`):
+- `system.knowledge.md` - CLI architecture and configuration
+- `commands.knowledge.md` - Command reference
+- `organization.knowledge.md` - Organization structure
+- `repository.knowledge.md` - Repository management
+- `automation.knowledge.md` - Rules and templates
+
+**Detailed Docs** (`.github/docs/`):
+- `ARCHITECTURE.md` - Technical architecture
+- `DEVELOPMENT.md` - Development workflow
+- `CLI_GUIDELINES.md` - CLI coding standards
+- `ORGANIZATION_STRUCTURE.md` - Organization conventions
+
+## Best Practices
+
+### ✅ DO
+- Use Walker for all path discovery
+- Add type hints to all public functions
+- Use Pydantic models for data validation
+- Format output with Rich (no plain print())
+- Handle errors with clear messages
+- Write docstrings for all commands
+- Test commands manually before committing
+- Follow existing code patterns in `src/cmrlab/`
+- Use environment variables for configuration
+- Cache GitHub API responses when appropriate
+
+### ❌ DON'T
+- Hardcode organization or repository paths
+- Use plain print() statements (use Rich console)
+- Skip type hints or docstrings
+- Ignore error handling
+- Commit without testing
+- Break existing command patterns
+- Store credentials in code
+- Ignore GitHub API rate limits
+- Create circular imports between modules
+
+## Common Patterns
+
+### Repository Discovery
+```python
+from cmrlab.walker import Walker
+from pathlib import Path
+
+walker = Walker(Path.cwd())
+repos = walker.discover_repositories()
+for name, path in repos.items():
+    print(f"{name}: {path}")
+```
+
+### GitHub API Call
+```python
+import requests
+from cmrlab.types.issues import IssueModel
+
+response = requests.get(url, headers=get_github_headers())
+response.raise_for_status()
+issues = [IssueModel.model_validate(item) for item in response.json()]
+```
+
+### Rich Table Output
+```python
+from rich.console import Console
+from rich.table import Table
+
+console = Console()
+table = Table(title="Results")
+table.add_column("Name", style="cyan")
+table.add_column("Value", style="magenta")
+for item in items:
+    table.add_row(item.name, item.value)
+console.print(table)
+```
+
+### Configuration Loading
+```python
+from pathlib import Path
+import json
+
+def load_settings(repo_path: Path) -> dict:
+    """Load .chimera-lab/settings.json if exists."""
+    settings_file = repo_path / ".chimera-lab" / "settings.json"
+    if settings_file.exists():
+        return json.loads(settings_file.read_text())
+    return {}
+```
+
+## Performance Tips
+
+- Cache GitHub API responses to avoid rate limits
+- Use `.chimera-lab/issues.json` and `.chimera-lab/milestones.json` for caching
+- Lazy-load repositories (don't process all at once)
+- Use Rich progress bars for long operations
+- Handle large organization hierarchies efficiently
+
+## Commit Message Convention
+
+```
+<type>: <description>
+
+feat: add new graph templates command
+fix: resolve Walker symlink handling issue
+docs: update CLI_GUIDELINES with new patterns
+chore: bump version to v0.2.0
+refactor: simplify repo discovery logic
+```
+
+---
+
+**When suggesting code**: Follow these patterns, use type hints, prefer Pydantic models, format with Rich, and handle errors gracefully. Always check existing implementations in `src/cmrlab/` before creating new patterns.
