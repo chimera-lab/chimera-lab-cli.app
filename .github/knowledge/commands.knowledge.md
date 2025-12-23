@@ -57,9 +57,87 @@ Changes to specified repository directory.
 
 ### `docs` - Documentation Management
 
-#### `cmr docs check`
-Validates documentation consistency.
-- Checks current repository documentation
+Validate and maintain documentation quality across repositories.
+
+#### `cmr docs check [PATH]`
+Validates documentation quality and template compliance.
+
+**Options**:
+- `--strict` - Fail on warnings (exit code 1)
+- `--check-external` - Validate external links (HTTP/HTTPS)
+
+**Validation Rules**:
+
+1. **README Validation**
+   - README.md must exist in repository root
+   - Must contain template version comment: `<!--(version=X.Y.Z)-->`
+   - Minimum content length (50 characters)
+
+2. **Template Compliance**
+   - Compare against `.github/.template` files
+   - All template files must exist in repository
+   - All template headers must be present
+   - Warn if content unchanged from template
+
+3. **Header Format**
+   - Headers must start with approved emoji prefixes:
+     - `:loudspeaker:` Introduction
+     - `:inbox_tray:` Installation
+     - `:keyboard:` Usage
+     - `:wrench:` Configuration
+     - `:chains:` Dependencies
+     - `:paperclip:` Appendix
+     - `:book:` Documentation
+     - `:hammer_and_wrench:` Development
+     - `:busts_in_silhouette:` Contributing
+
+4. **Link Prefix Rules**
+   - External links: `:globe_with_meridians:` prefix
+     - Example: `[:globe_with_meridians: Python Docs](https://docs.python.org)`
+   - Chimera-lab repos: `:open_file_folder:` prefix
+     - Example: `[:open_file_folder: chimera-lab/cli](https://github.com/chimera-lab/chimera-lab-cli)`
+   - Other repos: `:file_folder:` prefix
+     - Example: `[:file_folder: python/cpython](https://github.com/python/cpython)`
+   - Term references: `:mag:` prefix
+     - Example: `[:mag: Repository](https://github.com/chimera-lab/template.topic#repository)`
+   - Internal anchors: Use header emoji
+     - Example: `[:paperclip: Appendix](#paperclip-appendix)`
+
+5. **Docstring Validation**
+   - All public functions/classes must have docstrings
+   - Private functions (starting with `_`) are skipped
+   - Excludes: `.venv/`, `__pycache__/`, `src/`, `.git/`, `egg-info/`
+
+6. **Metadata Validation**
+   - `.chimera-lab/meta.json` should exist
+   - Required fields: `repo`, `org`
+   - Valid JSON structure
+
+7. **Topic Template Submodules** (for `topic.template` repos)
+   - Must have `## submodules` section
+   - Each submodule must have corresponding header
+   - Section should include intro from submodule README
+
+**Output**:
+- Rich formatted table with severity, type, file, line, message
+- Relative paths from execution directory
+- Summary: total errors and warnings
+- Exit code 1 if errors found, or warnings with `--strict`
+
+**Examples**:
+```bash
+# Check current directory
+cmr docs check
+
+# Check specific repository
+cmr docs check /path/to/repo
+
+# Strict mode (fail on warnings)
+cmr docs check --strict
+
+# Include external link validation
+cmr docs check --check-external
+```
 
 #### `cmr docs fix`
 Automatically fixes documentation issues.

@@ -554,3 +554,45 @@ Before submitting changes:
 - [ ] Commands work with `--help`
 - [ ] Updated knowledge base
 - [ ] Manual testing completed
+## Command Usage Examples
+
+### Documentation Validation
+
+**Basic check**:
+```bash
+# Check current repository
+cmr docs check
+
+# Check specific path
+cmr docs check /path/to/repository
+```
+
+**Strict mode (fail on warnings)**:
+```bash
+# Exit with error if any warnings found
+cmr docs check --strict
+```
+
+**External link validation**:
+```bash
+# Validate HTTP/HTTPS links are reachable
+cmr docs check --check-external
+```
+
+**Common validation scenarios**:
+```bash
+# Pre-commit validation
+cmr docs check --strict
+
+# Full validation before release
+cmr docs check --check-external --strict
+
+# CI/CD pipeline check
+cmr docs check || echo "Documentation validation failed"
+```
+
+**Understanding output**:
+- **ERROR** - Must be fixed (missing files, broken links, missing headers)
+- **WARNING** - Should be addressed (style issues, missing emojis, template matches)
+- **Relative paths** - Shown from execution directory for easy navigation
+- **Line numbers** - When available, pinpoints exact location
