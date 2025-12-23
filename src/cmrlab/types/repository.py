@@ -1,6 +1,9 @@
 from pydantic import BaseModel
 
 class RepoModel(BaseModel):
+    """Repository data model"""
+
+
     """Repository Name"""
     name: str = ""
     """Parent Repository Name"""

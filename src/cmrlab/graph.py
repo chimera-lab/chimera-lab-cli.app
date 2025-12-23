@@ -21,10 +21,10 @@ class Graph(Typer):
         ):
             """Manages analytics graphs"""
             if(not ignore_conf):
-                repos = loads(open(Walker.path()+'/'+config).read())
-                self.repos = Walker.repos(planned=repos['planned'], ignored=repos['ignored'])
+                repos = loads(open(Walker.get_org_path()+'/'+config).read())
+                self.repos = Walker.get_repos(planned=repos['planned'], ignored=repos['ignored'])
             else:
-                self.repos = Walker.repos()
+                self.repos = Walker.get_repos()
 
         @self.command()
         def repos(
