@@ -1,63 +1,65 @@
+````markdown
 # Architecture
 
-> 💡 **Quick Reference**: For AI-optimized CLI architecture reference, see [system.knowledge.md](../knowledge/system.knowledge.md). For command details, see [commands.knowledge.md](../knowledge/commands.knowledge.md).
+> 💡 Quick reference: AI-oriented overview in [knowledge/system.knowledge.md](../knowledge/system.knowledge.md). Command syntax in [knowledge/commands.knowledge.md](../knowledge/commands.knowledge.md).
 
-Technical architecture of chimera-lab-cli application.
+Technical architecture of chimera-lab-cli.
 
 ## Overview
 
-chimera-lab-cli is a Python-based command-line tool built with Typer for managing multi-repository organizations. It provides commands for repository management, documentation automation, graph generation, and project planning.
+chimera-lab-cli is a Typer-based CLI for managing multi-repository organizations (chimera-lab.*). It centralizes repository discovery, documentation validation, and organization utilities with consistent output via Rich and strict data modeling via Pydantic v2.
 
 ## Technology Stack
 
 | Component | Technology | Purpose |
 |-----------|------------|---------|
-| **CLI Framework** | Typer 0.14+ | Command-line interface and argument parsing |
-| **Output Formatting** | Rich 13.9+ | Terminal formatting, tables, colors, progress |
-| **Data Validation** | Pydantic 2.11+ | Type validation and serialization |
-| **Git Operations** | GitPython 3.1+ / pygit2 1.16+ | Repository traversal and operations |
-| **HTTP Requests** | requests 2.32+ | GitHub API communication |
-| **XML Processing** | lxml 5.3+ | GraphML generation |
-| **Markdown** | markdown-it-py 3.0+ | Documentation parsing |
+| CLI | Typer (0.12+) | Command groups, arguments/options |
+| Output | Rich (13.9+) | Tables, colors, progress, errors |
+| Models | Pydantic v2 | Validation and serialization |
+| Git | GitPython | Repository traversal, submodules |
+| HTTP | requests | GitHub API (future integration) |
+| XML | lxml | GraphML generation (graph module) |
+| Markdown | markdown-it-py | README/links parsing for checks |
 
 ## Architecture Layers
 
 ```
-┌─────────────────────────────────────────┐
-│         CLI Entry Point (main.py)       │
-└──────────────┬──────────────────────────┘
+┌───────────────────────────────────────┐
+│       CLI Entry Point (main.py)       │
+└──────────────┬────────────────────────┘
                │
-┌──────────────▼──────────────────────────┐
-│      ChimeraLab App (app.py)            │
-│      Aggregates command groups          │
-└──────────────┬──────────────────────────┘
+┌──────────────▼────────────────────────┐
+│        Application Core (app.py)      │
+│     Registers active command groups   │
+└──────────────┬────────────────────────┘
                │
-┌──────────────▼──────────────────────────┐
-│     Command Groups (Typer instances)    │
-│  ┌────────┬────────┬────────┬────────┐ │
-│  │  cwd   │  repo  │  docs  │ graph  │ │
-│  └────────┴────────┴────────┴────────┘ │
-└──────────────┬──────────────────────────┘
+┌──────────────▼────────────────────────┐
+│     Command Groups (Typer modules)    │
+│  ┌────────┬────────┬───────────────┐  │
+│  │  cwd   │  repo  │     docs      │  │
+│  └────────┴────────┴───────────────┘  │
+│  Available modules (not all wired):   │
+│  graph, rules, template, tree         │
+└──────────────┬────────────────────────┘
                │
-┌──────────────▼──────────────────────────┐
-│    Utilities and Helpers                │
-│  ┌────────────┬───────────────────────┐ │
-│  │   Walker   │   Pydantic Models     │ │
-│  │ (path nav) │  (data validation)    │ │
-│  └────────────┴───────────────────────┘ │
-└──────────────┬──────────────────────────┘
+┌──────────────▼────────────────────────┐
+│     Utilities and Data Models         │
+│  Walker (path discovery)              │
+│  Pydantic models (issues, labels, …)  │
+└──────────────┬────────────────────────┘
                │
-┌──────────────▼──────────────────────────┐
-│    External Systems                     │
-│  ┌────────────┬───────────────────────┐ │
-│  │ Filesystem │   GitHub API / Git    │ │
-│  └────────────┴───────────────────────┘ │
-└─────────────────────────────────────────┘
+┌──────────────▼────────────────────────┐
+│          External Systems             │
+│  Filesystem, Git, GitHub API          │
+└───────────────────────────────────────┘
 ```
 
 ## Core Components
 
-### 1. Entry Point (`main.py`)
+### Entry Point
+
+- File: [src/cmrlab/main.py](../../src/cmrlab/main.py)
+- Maps to console script `cmr` via pyproject.
 
 ```python
 from cmrlab.app import ChimeraLab
@@ -67,114 +69,69 @@ def main():
         name="cmr",
         no_args_is_help=True,
         invoke_without_command=True,
-        help="Manages chimera-lab based orgs"
+        help="Manages chimera-lab based orgs",
     )
     app()
 ```
 
-**Responsibilities**:
-- Define main entry point
-- Initialize ChimeraLab application
-- Registered as `cmr` command via `pyproject.toml`
+### Application Core
 
-### 2. Application Core (`app.py`)
+- File: [src/cmrlab/app.py](../../src/cmrlab/app.py)
+- Registers active command groups.
 
 ```python
 class ChimeraLab(Typer):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
         self.add_typer(cwd)
         self.add_typer(repo)
-        # ... other command groups
+        self.add_typer(docs)
 ```
 
-**Responsibilities**:
-- Extend Typer base class
-- Register command groups
-- Provide root command structure
+### Command Groups
 
-### 3. Command Groups
+- cwd: [src/cmrlab/cwd.py](../../src/cmrlab/cwd.py)
+  - Resolves and prints organization/repository paths using `Walker`.
+- repo: [src/cmrlab/repo.py](../../src/cmrlab/repo.py)
+  - Reads `.chimera-lab/issues.json` and validates with `IssueCollection`.
+  - Milestones/labels stubs prepared.
+- docs: [src/cmrlab/docs.py](../../src/cmrlab/docs.py)
+  - Implements documentation validation pipeline with structured issues/warnings.
+- graph: [src/cmrlab/graph.py](../../src/cmrlab/graph.py) (module present; not registered in `app.py`)
+  - Graph/summary utilities for repositories (text/table/json/graphml).
+- template/rules/tree: stubs ([src/cmrlab/template.py](../../src/cmrlab/template.py), [src/cmrlab/rules.py](../../src/cmrlab/rules.py), [src/cmrlab/tree.py](../../src/cmrlab/tree.py)).
 
-Each command group is a separate module implementing `Typer` instance:
+## Walker Utility
 
-#### `cwd.py` - Current Working Directory
-- Display organization/repository paths
-- Uses Walker for path discovery
+- File: [src/cmrlab/walker.py](../../src/cmrlab/walker.py)
+- Purpose: Robust path discovery for organization and repositories.
+- Key methods:
+  - `Walker.get_org_path(level: int = 1) -> str`: Walks upward until `.chimera-lab/` root with `.org` suffix; falls back to `CHIMERA_LAB_CLI_ORG_PATH`.
+  - `Walker.get_repo_path(level: int = 1) -> str`: Walks upward until a path containing `.chimera-lab/`.
+  - `Walker.get_repos(level: int = 1) -> List[RepoModel]`: Traverses git submodules recursively and assembles repository metadata.
 
-#### `repo.py` - Repository Management
-- Issue creation/synchronization
-- Milestone management
-- Label management
-- Reads JSON configurations
-- Integrates with GitHub API
+## Type System
 
-#### `docs.py` - Documentation (Stub)
-- Documentation validation (to be implemented)
-- Auto-fix documentation issues
+- Location: [src/cmrlab/types/](../../src/cmrlab/types)
 
-#### `graph.py` - Graph Generation
-- GraphML XML generation
-- Multiple output formats (JSON, table, text, graphml)
-- Enum-based output type selection
-- Repository relationship visualization
+Representative models:
 
-#### `template.py` - Template Management (Stub)
-- Template update operations
-
-#### `rules.py` - Rule Enforcement (Stub)
-- Rule checking and validation
-
-### 4. Walker Utility (`walker.py`)
-
-**Core navigation utility for path discovery**:
-
-```python
-class Walker:
-    dir: str = ".chimera-lab/"  # Marker directory
-    env: str = "CHIMERA_LAB_CLI_ORG_PATH"  # Env fallback
-    
-    @staticmethod
-    def get_org_path(level: int = 1) -> str:
-        # Walk up directory tree looking for .chimera-lab/
-        # Fall back to environment variable
-    
-    @staticmethod
-    def get_repo_path(level: int = 1) -> str:
-        # Find repository root
-    
-    @staticmethod
-    def get_repos(level: int = 1) -> List[RepoModel]:
-        # Recursively traverse Git submodules
-        # Build repository hierarchy
-```
-
-**Features**:
-- Directory tree traversal
-- Marker-based detection (`.chimera-lab/`)
-- Environment variable fallback
-- Git submodule recursion
-- Repository metadata extraction
-
-### 5. Type System (`types/`)
-
-Pydantic models for data validation and serialization:
-
-#### `repository.py`
+- Repository: [repository.py](../../src/cmrlab/types/repository.py)
 ```python
 class RepoModel(BaseModel):
-    name: str
-    template: str
-    path: str
-    level: int
+    name: str = ""
     parent: str = ""
-    is_template: bool = False
+    template: str = ""
+    path: str = ""
+    level: int = 0
     is_planned: bool = False
+    is_template: bool = False
 ```
 
-#### `issues.py`
+- Issues: [issues.py](../../src/cmrlab/types/issues.py)
 ```python
 class IssueModel(BaseModel):
-    title: str
+    title: str = ""
     id: Optional[int] = None
     milestone: Optional[str] = None
     estimate_hours: Optional[int] = None
@@ -184,159 +141,90 @@ class IssueCollection(BaseModel):
     items: List[IssueModel] = []
 ```
 
-#### Similar models for:
-- `labels.py` - Label definitions
-- `milestones.py` - Milestone definitions
+- Labels: [labels.py](../../src/cmrlab/types/labels.py)
+- Milestones: [milestones.py](../../src/cmrlab/types/milestones.py)
+- Validation (docs): [validation.py](../../src/cmrlab/types/validation.py)
+```python
+class ValidationIssue(BaseModel):
+    severity: str
+    check_type: str
+    file_path: str
+    line_number: Optional[int] = None
+    message: str
+    fixable: bool = False
 
-## Data Flow
-
-### Example: Creating Issues
-
-```
-User: cmr repo issues
-    │
-    ▼
-repo.py:issues()
-    │
-    ├─▶ Walker.get_repo_path()  # Find repository
-    │   └─▶ Filesystem traversal
-    │
-    ├─▶ Read ./.chimera-lab/issues.json
-    │   └─▶ JSON parsing
-    │
-    ├─▶ IssueCollection validation
-    │   └─▶ Pydantic validation
-    │
-    └─▶ GitHub API (future)
-        └─▶ Issue creation
+class ValidationResult(BaseModel):
+    issues: List[ValidationIssue] = []
+    total_errors: int = 0
+    total_warnings: int = 0
 ```
 
-### Example: Graph Generation
+## Documentation Validation Pipeline
 
+- Command: `cmr docs check [path] [--strict] [--check-external]`
+- Flow in [src/cmrlab/docs.py](../../src/cmrlab/docs.py):
+  - Load metadata: `.chimera-lab/meta.json` (warning if missing; parse errors as errors).
+  - Resolve template name (inferred from metadata or repo name).
+  - README checks: presence, minimum length, required template version comment.
+  - Template file parity: compare sections with `.github/.template/**/*.md`.
+  - Header emojis: enforce approved prefixes in README headings.
+  - Link rules: anchor validity, label-prefix conventions, optional external reachability.
+  - Topic submodules: require a Submodules section and per-submodule intro presence.
+  - Summarize and print Rich table with relative paths; nonzero errors cause nonzero exit; `--strict` also fails on warnings.
+
+## Data Flows
+
+- Repo issues
 ```
-User: cmr graph repos --output graphml
-    │
-    ▼
-graph.py:repos(output="graphml")
-    │
-    ├─▶ Walker.get_repos()  # Get all repos
-    │   ├─▶ Git submodule traversal
-    │   └─▶ Metadata extraction
-    │
-    ├─▶ Build GraphML XML
-    │   ├─▶ Define node keys
-    │   ├─▶ Create nodes (repositories)
-    │   └─▶ Create edges (relationships)
-    │
-    └─▶ Output XML
-        └─▶ stdout
+cmr repo issues
+  ├─ Walker.get_repo_path()
+  ├─ Read .chimera-lab/issues.json
+  └─ Pydantic-validate into IssueCollection
 ```
 
-## Configuration System
+- Docs check
+```
+cmr docs check
+  ├─ Load meta.json → resolve template
+  ├─ README + template + emoji + links
+  ├─ Submodules (topic repos)
+  └─ Summarize → Rich table + exit code
+```
 
-### Environment Variables
-- `CHIMERA_LAB_CLI_ORG_PATH` - Organization root path
-- `CHIMERA_LAB_CLI_GITHUB_API` - GitHub API configuration
+## Configuration
 
-### Configuration Files
-- `.chimera-lab/settings.json` - Organization defaults
-- `.chimera-lab/meta.json` - Repository metadata
-- `.chimera-lab/issues.json` - Issue definitions
-- `.chimera-lab/milestones.json` - Milestone definitions
-- `.chimera-lab/labels.json` - Label definitions
+- Environment variables
+  - `CHIMERA_LAB_CLI_ORG_PATH`: Organization root fallback
+  - `CHIMERA_LAB_CLI_GITHUB_API`: GitHub token (future repo ops)
+- Repository files
+  - `.chimera-lab/meta.json`, `issues.json`, `milestones.json`, `labels.json`
+  - `.github/.template/`: README and documentation templates (often submodule)
+
+## Build & Install
+
+- PyProject: [pyproject.toml](../../pyproject.toml)
+  - Console script: `cmr = "cmrlab.main:main"`
+- Development
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e .
+cmr --help
+```
 
 ## Error Handling
 
-### Console Output
-Uses Rich for formatted error messages:
-```python
-from rich import print
-from rich.console import Console
+- Rich-formatted messages and explicit exits via `typer.Exit(1)` for failure states.
+- Pydantic `ValidationError` is surfaced as readable Rich output where applicable.
 
-console = Console(stderr=True)
-console.print("[red]Error message[/red]")
-```
+## Extensibility
 
-### Validation
-Pydantic raises `ValidationError` for invalid data:
-```python
-try:
-    issues = IssueCollection(items=data)
-except ValidationError as e:
-    console.print(f"[red]Invalid data: {e}[/red]")
-    exit(1)
-```
+- Add a command: create a `Typer` module under `src/cmrlab/`, then `self.add_typer(new_group)` in [src/cmrlab/app.py](../../src/cmrlab/app.py).
+- Add a model: create under `src/cmrlab/types/` with strict fields; prefer v2 patterns and explicit types.
 
-## Extension Points
+## Notes & Future Work
 
-### Adding New Commands
+- `graph.py` exists and can output JSON/GraphML summaries but is not registered in the root app.
+- `rules.py`, `template.py`, and `tree.py` are placeholders for future features.
+- Planned GitHub API integrations will use requests with token from `CHIMERA_LAB_CLI_GITHUB_API`.
 
-1. Create new module in `src/cmrlab/`
-2. Define Typer instance
-3. Implement command methods
-4. Register in `app.py`:
-   ```python
-   from cmrlab.newmodule import newcommand
-   self.add_typer(newcommand)
-   ```
-
-### Adding New Types
-
-1. Create model in `src/cmrlab/types/`
-2. Extend BaseModel
-3. Define fields with types
-4. Use `Config.extra = "forbid"` for strict validation
-
-## Build System
-
-### Package Configuration (`pyproject.toml`)
-
-```toml
-[build-system]
-requires = ["setuptools", "setuptools-scm"]
-
-[project]
-name = "chimera-lab-cli"
-dependencies = [...]
-
-[project.scripts]
-cmr = "cmrlab.main:main"
-```
-
-### Installation
-```bash
-# Development (editable)
-pip install -e .
-
-# Production
-pip install .
-```
-
-## Testing Strategy
-
-- Unit tests for individual modules
-- Integration tests for command flows
-- Mock filesystem for Walker tests
-- Mock GitHub API for repo tests
-
-## Performance Considerations
-
-- Lazy loading of repositories (not all loaded at once)
-- Efficient Git submodule traversal
-- JSON caching for frequently accessed configs
-- Rich console optimization for large outputs
-
-## Security
-
-- No hardcoded credentials
-- Environment variables for sensitive data
-- Filesystem permissions respected
-- GitHub API token via `gh` CLI or environment
-
-## Future Enhancements
-
-- Async operations for parallel Git operations
-- Plugin system for custom commands
-- Configuration validation on startup
-- Progress bars for long-running operations
-- Caching layer for repository metadata
+````
