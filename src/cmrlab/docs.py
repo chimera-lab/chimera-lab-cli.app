@@ -1,3 +1,645 @@
-from typer import Typer
+"""Documentation validation commands."""
 
-docs = Typer()
+from __future__ import annotations
+
+import ast
+import json
+import re
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import typer
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
+from rich.console import Console
+from rich.table import Table
+
+from cmrlab.types.validation import ValidationIssue, ValidationResult
+from cmrlab.walker import Walker
+
+
+console = Console()
+
+
+class Docs(typer.Typer):
+	"""Manage documentation checks and fixes."""
+
+	def __init__(self, *args, **kwargs) -> None:
+		super().__init__(*args, **kwargs)
+
+		@self.callback()
+		def default():  # type: ignore[reportUnusedFunction]
+			"""Validate or fix repository documentation."""
+
+		@self.command()
+		def check(
+			path: str = typer.Argument(".", help="Path to check"),
+			strict: bool = typer.Option(False, "--strict", help="Fail on warnings"),
+			check_external: bool = typer.Option(False, "--check-external", help="Validate external links"),
+		) -> None:  # pyright: ignore[reportUnusedFunction]
+			"""Check documentation quality and template compliance."""
+
+			repo_path = Path(path).resolve()
+			issues: List[ValidationIssue] = []
+
+			meta_data, meta_issues = self._load_metadata(repo_path)
+			issues.extend(meta_issues)
+			template_name = self._resolve_template(meta_data, repo_path)
+
+			issues.extend(self._check_readme(repo_path))
+			issues.extend(self._check_template_files(repo_path))
+			issues.extend(self._check_header_emojis(repo_path))
+
+
+			result = self._summarize(issues)
+			self._print_report(result, repo_path)
+
+			if result.total_errors > 0:
+				raise typer.Exit(1)
+			if strict and result.total_warnings > 0:
+				raise typer.Exit(1)
+
+	@staticmethod
+	def _read_file(path: Path) -> Optional[str]:
+		if not path.exists():
+			return None
+		return path.read_text(encoding="utf-8")
+
+	@staticmethod
+	def _parse_markdown(content: str) -> List[Token]:
+		md = MarkdownIt()
+		return md.parse(content)
+
+	@staticmethod
+	def _extract_headers(tokens: List[Token]) -> List[Tuple[str, int]]:
+		headers: List[Tuple[str, int]] = []
+		for idx, token in enumerate(tokens):
+			if token.type == "heading_open" and token.tag.startswith("h"):
+				level = int(token.tag[1])
+				text = ""
+				if idx + 1 < len(tokens) and tokens[idx + 1].type == "inline":
+					text = tokens[idx + 1].content
+				headers.append((text, level))
+		return headers
+
+	@staticmethod
+	def _section_contents(tokens: List[Token]) -> Dict[str, str]:
+		sections: Dict[str, str] = {}
+		current: Optional[str] = None
+		content_chunks: List[str] = []
+		for idx, token in enumerate(tokens):
+			if token.type == "heading_open":
+				if current is not None:
+					sections[current] = "\n".join(content_chunks).strip()
+					content_chunks = []
+				if idx + 1 < len(tokens) and tokens[idx + 1].type == "inline":
+					current = tokens[idx + 1].content
+				else:
+					current = None
+				continue
+			if current is not None and token.type == "inline":
+				content_chunks.append(token.content)
+		if current is not None:
+			sections[current] = "\n".join(content_chunks).strip()
+		return sections
+
+	def _check_readme(self, repo_path: Path) -> List[ValidationIssue]:
+		issues: List[ValidationIssue] = []
+		readme = repo_path / "README.md"
+
+		if not readme.exists():
+			issues.append(
+				ValidationIssue(
+					severity="ERROR",
+					check_type="README",
+					file_path=str(readme),
+					line_number=None,
+					message="README.md not found",
+					fixable=True,
+				)
+			)
+			return issues
+
+		content = self._read_file(readme) or ""
+		if len(content.strip()) < 50:
+			issues.append(
+				ValidationIssue(
+					severity="WARNING",
+					check_type="README",
+					file_path=str(readme),
+					line_number=None,
+					message="README.md is too short",
+				)
+			)
+
+		version_match = re.search(r"<!--\(version=\d+\.\d+\.\d+\)-->", content)
+		if not version_match:
+			issues.append(
+				ValidationIssue(
+					severity="ERROR",
+					check_type="README",
+					file_path=str(readme),
+					line_number=3,
+					message="Template version comment <!--(version=a.b.c)--> is missing",
+					fixable=True,
+				)
+			)
+		return issues
+
+	def _check_template_files(self, repo_path: Path) -> List[ValidationIssue]:
+		issues: List[ValidationIssue] = []
+		template_root = repo_path / ".github" / ".template"
+		if not template_root.exists():
+			return issues
+
+		for template_file in template_root.rglob("*.md"):
+			if ".git" in template_file.parts:
+				continue
+			relative = template_file.relative_to(template_root)
+			target_file = repo_path / relative
+
+			template_content = self._read_file(template_file)
+			target_content = self._read_file(target_file)
+
+			if template_content is None:
+				continue
+			if target_content is None:
+				issues.append(
+					ValidationIssue(
+						severity="ERROR",
+						check_type="TEMPLATE",
+						file_path=str(target_file),
+						line_number=None,
+						message=f"Missing required file from template: {relative}",
+						fixable=True,
+					)
+				)
+				continue
+
+			template_tokens = self._parse_markdown(template_content)
+			target_tokens = self._parse_markdown(target_content)
+
+			template_sections = self._section_contents(template_tokens)
+			target_sections = self._section_contents(target_tokens)
+
+			for header in template_sections.keys():
+				if header not in target_sections:
+					issues.append(
+						ValidationIssue(
+							severity="ERROR",
+							check_type="TEMPLATE",
+							file_path=str(target_file),
+							line_number=None,
+							message=f"Missing required header from template: {header}",
+							fixable=True,
+						),
+					)
+					continue
+
+				template_body = template_sections[header].strip()
+				target_body = target_sections[header].strip()
+				if template_body and template_body == target_body:
+					issues.append(
+						ValidationIssue(
+							severity="WARNING",
+							check_type="TEMPLATE",
+							file_path=str(target_file),
+							line_number=None,
+							message=f"Content under header '{header}' matches template; customize it",
+						),
+					)
+		return issues
+
+	def _check_header_emojis(self, repo_path: Path) -> List[ValidationIssue]:
+		issues: List[ValidationIssue] = []
+		approved = {
+			":loudspeaker:",
+			":inbox_tray:",
+			":keyboard:",
+			":wrench:",
+			":chains:",
+			":paperclip:",
+			":book:",
+			":hammer_and_wrench:",
+			":busts_in_silhouette:",
+		}
+
+		readme_path = repo_path / "README.md"
+		content = self._read_file(readme_path)
+		if not content:
+			return issues
+
+		tokens = self._parse_markdown(content)
+		for idx, token in enumerate(tokens):
+			if token.type == "heading_open":
+				text = ""
+				if idx + 1 < len(tokens) and tokens[idx + 1].type == "inline":
+					text = tokens[idx + 1].content
+				if text and not any(text.startswith(emoji) for emoji in approved):
+					issues.append(
+						ValidationIssue(
+							severity="WARNING",
+							check_type="HEADER",
+							file_path=str(readme_path),
+							line_number=token.map[0] + 1 if token.map else None,
+							message=f"Header missing approved emoji prefix: {text}",
+						)
+					)
+		return issues
+
+	def _check_docstrings(self, repo_path: Path) -> List[ValidationIssue]:
+		issues: List[ValidationIssue] = []
+		for py_file in repo_path.rglob("*.py"):
+			if any(part in {".venv", "__pycache__", "src", ".git", "egg-info"} for part in py_file.parts):
+				continue
+			try:
+				tree = ast.parse(py_file.read_text(encoding="utf-8"))
+			except SyntaxError:
+				issues.append(
+					ValidationIssue(
+						severity="ERROR",
+						check_type="DOCSTRING",
+						file_path=str(py_file),
+						line_number=None,
+						message="Unable to parse file for docstring validation",
+					)
+				)
+				continue
+
+			for node in ast.walk(tree):
+				if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+					name = getattr(node, "name", "")
+					if name.startswith("_"):
+						continue
+					if ast.get_docstring(node) is None:
+						issues.append(
+							ValidationIssue(
+								severity="WARNING",
+								check_type="DOCSTRING",
+								file_path=str(py_file),
+								line_number=node.lineno,
+								message=f"Missing docstring for {name}",
+							)
+						)
+		return issues
+
+	def _check_links(self, repo_path: Path, check_external: bool = False) -> List[ValidationIssue]:
+		issues: List[ValidationIssue] = []
+		for md_file in repo_path.rglob("*.md"):
+			if ".github" in md_file.parts and md_file.name.lower() == "readme.md":
+				# Skip template README (used only for comparisons)
+				continue
+			if any(part in {".git", "src", "egg-info"} for part in md_file.parts):
+				continue
+
+			content = self._read_file(md_file)
+			if not content:
+				continue
+
+			tokens = self._parse_markdown(content)
+			headers = self._extract_headers(tokens)
+			header_slugs = {self._slugify(text): text for text, _ in headers}
+
+			for idx, token in enumerate(tokens):
+				if token.type != "link_open":
+					continue
+
+				href = token.attrGet("href") or ""
+				line = token.map[0] + 1 if token.map else None
+				label = self._link_label(tokens, idx)
+
+				if href.startswith("http://") or href.startswith("https://"):
+					if not label.startswith(":globe_with_meridians:"):
+						issues.append(
+							ValidationIssue(
+								severity="WARNING",
+								check_type="LINK",
+								file_path=str(md_file),
+								line_number=line,
+								message=f"External link missing :globe_with_meridians: prefix: {label or href}",
+								fixable=True,
+							),
+						)
+					if check_external and not self._check_external_link(href):
+						issues.append(
+							ValidationIssue(
+								severity="WARNING",
+								check_type="LINK",
+								file_path=str(md_file),
+								line_number=line,
+								message=f"External link unreachable: {href}",
+							),
+						)
+					continue
+
+				if href.startswith("#"):
+					slug = href[1:]
+					if slug not in header_slugs:
+						issues.append(
+							ValidationIssue(
+								severity="ERROR",
+								check_type="LINK",
+								file_path=str(md_file),
+								line_number=line,
+								message=f"Broken anchor link: {href}",
+							),
+						)
+					else:
+						header_text = header_slugs[slug]
+						header_emoji = self._leading_emoji(header_text)
+						if header_emoji and not label.startswith(header_emoji):
+							issues.append(
+								ValidationIssue(
+									severity="WARNING",
+									check_type="LINK",
+									file_path=str(md_file),
+									line_number=line,
+									message=f"Anchor link label should start with {header_emoji}: {label or href}",
+								),
+							)
+					continue
+
+				if href.startswith("https://github.com/"):
+					owner_repo = href[len("https://github.com/") :].split("/")
+					owner = owner_repo[0] if len(owner_repo) > 0 else ""
+					is_term_link = "template-topic" in href or "template.topic" in href
+					if is_term_link:
+						expected_prefix = ":mag:"
+					elif owner == "chimera-lab":
+						expected_prefix = ":open_file_folder:"
+					else:
+						expected_prefix = ":file_folder:"
+					if not label.startswith(expected_prefix):
+						issues.append(
+							ValidationIssue(
+								severity="WARNING",
+								check_type="LINK",
+								file_path=str(md_file),
+								line_number=line,
+								message=f"Repository link missing {expected_prefix} prefix: {label or href}",
+								fixable=True,
+							),
+						)
+					continue
+
+				target = (md_file.parent / href).resolve()
+				if not target.exists():
+					if href.startswith("/"):
+						root_target = (repo_path / href.lstrip("/")).resolve()
+						if not root_target.exists():
+							issues.append(
+								ValidationIssue(
+									severity="ERROR",
+									check_type="LINK",
+									file_path=str(md_file),
+									line_number=line,
+									message=f"Broken link: {href}",
+								),
+							)
+					else:
+						issues.append(
+							ValidationIssue(
+								severity="ERROR",
+								check_type="LINK",
+								file_path=str(md_file),
+								line_number=line,
+								message=f"Broken link: {href}",
+							),
+						)
+		return issues
+
+	@staticmethod
+	def _link_label(tokens: List[Token], link_open_index: int) -> str:
+		label_parts: List[str] = []
+		for token in tokens[link_open_index + 1 :]:
+			if token.type == "link_close":
+				break
+			if token.content:
+				label_parts.append(token.content)
+		return "".join(label_parts).strip()
+
+	@staticmethod
+	def _slugify(text: str) -> str:
+		slug = re.sub(r"[^a-zA-Z0-9\s-]", "", text).strip().lower()
+		return slug.replace(" ", "-")
+
+	@staticmethod
+	def _leading_emoji(text: str) -> str:
+		emoji_match = re.match(r"(:[^:]+:)", text.strip())
+		return emoji_match.group(1) if emoji_match else ""
+
+	@staticmethod
+	def _check_external_link(url: str) -> bool:
+		try:
+			import requests
+
+			resp = requests.head(url, timeout=5)
+			return resp.status_code < 400
+		except Exception:
+			return False
+
+	def _load_metadata(self, repo_path: Path) -> Tuple[Optional[Dict[str, object]], List[ValidationIssue]]:
+		meta_path = repo_path / ".chimera-lab" / "meta.json"
+		if not meta_path.exists():
+			return None, [
+				ValidationIssue(
+					severity="WARNING",
+					check_type="METADATA",
+					file_path=str(meta_path),
+					line_number=None,
+					message=".chimera-lab/meta.json missing",
+					fixable=True,
+				)
+			]
+
+		try:
+			data = json.loads(meta_path.read_text(encoding="utf-8"))
+			if not isinstance(data, dict):
+				raise ValueError("meta.json is not an object")
+			return data, []
+		except Exception as exc:  # pragma: no cover - defensive
+			return None, [
+				ValidationIssue(
+					severity="ERROR",
+					check_type="METADATA",
+					file_path=str(meta_path),
+					line_number=None,
+					message=f"Invalid meta.json: {exc}",
+				)
+			]
+
+	def _check_metadata(self, meta_data: Optional[Dict[str, object]], repo_path: Path) -> List[ValidationIssue]:
+		if meta_data is None:
+			return []
+
+		issues: List[ValidationIssue] = []
+		meta_path = repo_path / ".chimera-lab" / "meta.json"
+		required_top = {"repo", "org"}
+		missing = required_top - set(meta_data.keys())
+		if missing:
+			issues.append(
+				ValidationIssue(
+					severity="WARNING",
+					check_type="METADATA",
+					file_path=str(meta_path),
+					line_number=None,
+					message=f"meta.json missing keys: {', '.join(sorted(missing))}",
+				),
+			)
+		return issues
+
+	@staticmethod
+	def _resolve_template(meta_data: Optional[Dict[str, object]], repo_path: Path) -> Optional[str]:
+		if meta_data and isinstance(meta_data.get("template"), str):
+			return str(meta_data["template"])
+		repo_name = repo_path.name
+		if repo_name.endswith("topic.template"):
+			return "topic.template"
+		return None
+
+	def _check_submodules_section(self, repo_path: Path, template_name: Optional[str]) -> List[ValidationIssue]:
+		if template_name != "topic.template":
+			return []
+
+		issues: List[ValidationIssue] = []
+		submodules = self._load_submodules(repo_path)
+		if not submodules:
+			return issues
+
+		readme_path = repo_path / "README.md"
+		content = self._read_file(readme_path)
+		if not content:
+			issues.append(
+				ValidationIssue(
+					severity="ERROR",
+					check_type="SUBMODULES",
+					file_path=str(readme_path),
+					line_number=None,
+					message="README.md not found for submodule section validation",
+				),
+			)
+			return issues
+
+		tokens = self._parse_markdown(content)
+		sections = self._section_contents(tokens)
+		normalized_headers = {self._normalize_header(key): key for key in sections.keys()}
+
+		if "submodules" not in normalized_headers:
+			issues.append(
+				ValidationIssue(
+					severity="ERROR",
+					check_type="SUBMODULES",
+					file_path=str(readme_path),
+					line_number=None,
+					message="Missing 'submodules' section for topic.template",
+				),
+			)
+			return issues
+
+		header_map = {self._normalize_header(h): h for h in sections.keys()}
+
+		for submodule_name, submodule_path in submodules:
+			normalized_sub = self._normalize_header(submodule_name)
+			if normalized_sub not in header_map:
+				issues.append(
+					ValidationIssue(
+						severity="ERROR",
+						check_type="SUBMODULES",
+						file_path=str(readme_path),
+						line_number=None,
+						message=f"Missing submodule header for {submodule_name}",
+					),
+				)
+				continue
+
+			section_key = header_map[normalized_sub]
+			section_body = sections.get(section_key, "")
+			intro = self._load_submodule_intro(submodule_path)
+			if intro and intro not in section_body:
+				issues.append(
+					ValidationIssue(
+						severity="WARNING",
+						check_type="SUBMODULES",
+						file_path=str(readme_path),
+						line_number=None,
+						message=f"Submodule '{submodule_name}' section missing intro from its README",
+					),
+				)
+		return issues
+
+	@staticmethod
+	def _normalize_header(text: str) -> str:
+		normalized = re.sub(r"^:[^:]+:\s*", "", text.strip())
+		normalized = normalized.lower()
+		normalized = re.sub(r"[^a-z0-9]+", "-", normalized).strip("-")
+		return normalized
+
+	def _load_submodules(self, repo_path: Path) -> List[Tuple[str, Path]]:
+		gitmodules = repo_path / ".gitmodules"
+		if not gitmodules.exists():
+			return []
+
+		submodules: List[Tuple[str, Path]] = []
+		current_name: Optional[str] = None
+		current_path: Optional[Path] = None
+		for raw_line in gitmodules.read_text(encoding="utf-8").splitlines():
+			line = raw_line.strip()
+			if line.startswith("[submodule"):
+				if current_name and current_path:
+					submodules.append((current_name, repo_path / current_path))
+				current_name = line.split("\"")[1] if "\"" in line else None
+				current_path = None
+			elif line.startswith("path"):
+				path_value = line.split("=", maxsplit=1)[-1].strip()
+				current_path = Path(path_value)
+		if current_name and current_path:
+			submodules.append((current_name, repo_path / current_path))
+		return submodules
+
+	def _load_submodule_intro(self, submodule_path: Path) -> str:
+		readme = submodule_path / "README.md"
+		content = self._read_file(readme)
+		if not content:
+			return ""
+		for line in content.splitlines():
+			cleaned = line.strip()
+			if cleaned:
+				return cleaned
+		return ""
+
+	@staticmethod
+	def _summarize(issues: List[ValidationIssue]) -> ValidationResult:
+		errors = sum(1 for i in issues if i.severity.upper() == "ERROR")
+		warnings = sum(1 for i in issues if i.severity.upper() == "WARNING")
+		return ValidationResult(issues=issues, total_errors=errors, total_warnings=warnings)
+
+	@staticmethod
+	def _print_report(result: ValidationResult, repo_path: Path) -> None:
+		table = Table("Severity", "Type", "File", "Line", "Message")
+		for issue in result.issues:
+			try:
+				relative_path = Path(issue.file_path).relative_to(repo_path)
+			except ValueError:
+				relative_path = Path(issue.file_path)
+			table.add_row(
+				issue.severity,
+				issue.check_type,
+				str(relative_path),
+				str(issue.line_number) if issue.line_number else "-",
+				issue.message,
+			)
+		console.print(table)
+		if result.total_errors or result.total_warnings:
+			console.print(
+				f"Errors: {result.total_errors} | Warnings: {result.total_warnings}",
+				style="bold yellow" if result.total_errors == 0 else "bold red",
+			)
+		else:
+			console.print("[bold green]No issues found[/bold green]")
+
+
+docs = Docs(
+	name="docs",
+	invoke_without_command=True,
+	no_args_is_help=True,
+)
