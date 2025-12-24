@@ -1,0 +1,639 @@
+# CLI Command Implementation Roadmap
+
+Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-lab-cli.
+
+**Current Status**: 24 original commands → 5 completed/consolidated → 19 remaining  
+**Last Updated**: December 24, 2025  
+**Plan Duration**: ~8-12 weeks (with full-time team)
+
+---
+
+## Executive Summary
+
+### Inventory
+
+| Category | Count | Commands |
+|----------|-------|----------|
+| Documentation | 3 | docs check, docs fix, link checker |
+| Templates | 3 | template system design, templates update, issue templates |
+| Repository Operations | 4 | caching, repo issues sync, repo milestones sync, repo labels sync |
+| Graph Visualizations | 5 | graph terms, graph tree, graph commits, graph network, graph all |
+| Organization Management | 2 | org terms, org guides |
+| Data Validation | 1 | metadata validation |
+| Visual Identity | 1 | CLI branding (logo, colors, banners) |
+| **TOTAL** | **19** | |
+
+### Priority Distribution
+
+| Priority | Count | Impact |
+|----------|-------|--------|
+| 🔴 High | 8 | Core functionality, blocking others |
+| 🟡 Medium | 9 | Feature enhancement |
+| 🟢 Low | 2 | Polish, cosmetic |
+
+### Effort Distribution
+
+| Effort | Count | Avg Hours |
+|--------|-------|-----------|
+| Small (S) | 5 | 8-16 |
+| Medium (M) | 10 | 16-32 |
+| Large (L) | 4 | 32-48 |
+| **Total** | **19** | ~380 hours |
+
+---
+
+## Implementation Phases
+
+### Phase 1: Foundation & Infrastructure (Weeks 1-2) 🏗️
+
+**Goal**: Establish core validation, caching, and utility infrastructure
+
+**Commands**:
+1. **#70: Metadata Validation** ⭐
+   - Issue: Validate .chimera-lab metadata files
+   - Priority: 🔴 HIGH (foundation for all commands)
+   - Effort: M (16-24 hours)
+   - Agent: @python-architect
+   - Dependencies: None
+   - Deliverables:
+     - Pydantic schemas for meta.json, settings.json, issues.json, milestones.json
+     - Validation helpers with Rich error reporting
+     - Integration points for docs/repo commands
+   - Acceptance:
+     - All metadata file formats validated
+     - Clear error messages for validation failures
+     - Reusable validation utilities
+
+2. **#69: Link Checker Utility** 
+   - Issue: Scan markdown for broken links
+   - Priority: 🟡 MEDIUM (supports docs check)
+   - Effort: M (16-24 hours)
+   - Agent: @cli-developer
+   - Dependencies: None
+   - Deliverables:
+     - Markdown link parser and validator
+     - Local path and HTTP link validation
+     - Rich report with line numbers
+   - Acceptance:
+     - Detects broken internal links
+     - Optional external link validation
+     - Accurate line/column reporting
+
+3. **#66: Repository Caching** ⭐
+   - Issue: Cache GitHub API responses
+   - Priority: 🔴 HIGH (foundation for repo sync)
+   - Effort: M (16-24 hours)
+   - Agent: @python-architect
+   - Dependencies: None
+   - Deliverables:
+     - Cache layout in .chimera-lab/
+     - TTL/manual invalidation strategy
+     - Thread-safe read/write helpers
+   - Acceptance:
+     - Issues, milestones, labels cached
+     - Cache invalidation works correctly
+     - Clear cache command functional
+
+**Phase 1 Output**: 
+- 3 utility modules ready for consumption by Phase 2-3
+- ~50-70 hours
+- Enables GitHub API integration and advanced docs checking
+
+---
+
+### Phase 2: Documentation & Templates (Weeks 3-4) 📚
+
+**Goal**: Complete documentation validation and template system
+
+**Commands**:
+
+1. **#67: Docs Check** ⭐
+   - Issue: Validate documentation quality
+   - Priority: 🔴 HIGH (critical for quality gate)
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #70 (metadata validation), Task #69 (link checker)
+   - Deliverables:
+     - README presence check
+     - Docstring validation
+     - Metadata validation (Task #70)
+     - Link checking (Task #69)
+     - Rich severity-filtered output
+   - Acceptance:
+     - Identifies all documentation issues
+     - Supports strict mode
+     - Provides actionable error messages
+
+2. **#68: Docs Fix** 
+   - Issue: Auto-fix documentation issues
+   - Priority: 🔴 HIGH (enables automation)
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #67 (docs check)
+   - Deliverables:
+     - README generation from templates
+     - Relative link fixing
+     - Docstring stub generation
+     - Dry-run mode support
+   - Acceptance:
+     - Auto-generates missing READMEs
+     - Fixes common link issues
+     - Dry-run preview accurate
+
+3. **#72: Template System Design** ⭐
+   - Issue: Design customizable template system
+   - Priority: 🔴 HIGH (foundation for templates/issue-templates)
+   - Effort: L (32-40 hours)
+   - Agent: @python-architect
+   - Dependencies: None
+   - Deliverables:
+     - Manifest schema (JSON/YAML)
+     - Template inheritance mechanism
+     - Variable substitution support
+     - Local/global template resolution
+   - Acceptance:
+     - Manifest format documented
+     - Inheritance works correctly
+     - Variables substitute properly
+
+4. **#71: Templates Update Command**
+   - Issue: Apply templates with Jinja2
+   - Priority: 🟡 MEDIUM
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #72 (template system)
+   - Deliverables:
+     - Template loading and rendering
+     - Conflict strategies (overwrite/skip/diff)
+     - Recursive application support
+     - Typer command integration
+   - Acceptance:
+     - Templates apply correctly
+     - Conflicts handled gracefully
+     - Dry-run mode works
+
+5. **#65: Issue Templates**
+   - Issue: Manage .github/ISSUE_TEMPLATE
+   - Priority: 🟡 MEDIUM
+   - Effort: S (12-16 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #72 (template system)
+   - Deliverables:
+     - Template detection and validation
+     - Standard templates (bug_report, feature_request)
+     - Custom template support
+   - Acceptance:
+     - Detects existing templates
+     - Applies new templates correctly
+     - Validates template format
+
+**Phase 2 Output**:
+- Complete documentation validation pipeline
+- Fully functional template system
+- ~100-140 hours cumulative
+- Ready for organization-wide use
+
+---
+
+### Phase 3: GitHub Repository Integration (Weeks 5-6) 🔗
+
+**Goal**: Enable GitHub API synchronization for issues, milestones, and labels
+
+**Commands**:
+
+1. **#62: Repo Issues Sync** ⭐
+   - Issue: Sync issues with GitHub
+   - Priority: 🔴 HIGH (core feature)
+   - Effort: M (24-32 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #66 (caching), Task #70 (validation)
+   - Deliverables:
+     - GitHub API authentication
+     - Issue creation/update logic
+     - Rate limit handling
+     - Dry-run mode
+     - Rich status reporting
+   - Acceptance:
+     - Creates issues in GitHub
+     - Updates existing issues
+     - Respects rate limits
+     - Dry-run previews changes
+
+2. **#63: Repo Milestones Sync**
+   - Issue: Sync milestones with GitHub
+   - Priority: 🔴 HIGH (core feature)
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #66 (caching)
+   - Deliverables:
+     - Milestone creation/update
+     - Due date handling
+     - Status synchronization
+     - Dry-run mode
+   - Acceptance:
+     - Creates milestones in GitHub
+     - Syncs dates and status
+     - Clear reporting
+
+3. **#64: Repo Labels Sync**
+   - Issue: Sync labels with GitHub
+   - Priority: 🔴 HIGH (core feature)
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #66 (caching)
+   - Deliverables:
+     - Label creation/update
+     - Color and description sync
+     - Label categories support
+     - Dry-run mode
+   - Acceptance:
+     - Creates labels in GitHub
+     - Maintains colors/descriptions
+     - Category organization works
+
+**Phase 3 Output**:
+- Complete GitHub synchronization for repo management
+- ~65-90 hours
+- Production-ready GitHub integration
+
+---
+
+### Phase 4: Graph Visualizations & Organization (Weeks 7-9) 📊
+
+**Goal**: Implement graph-based visualization commands and organization management
+
+**Commands**:
+
+#### Graph Visualizations (Related - can parallelize)
+
+1. **#80: Graph Terms** 
+   - Issue: Visualize terminology relationships
+   - Priority: 🟡 MEDIUM
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: None
+   - Deliverables:
+     - Term extraction from .topic repos
+     - Relationship mapping
+     - GraphML export
+     - Clustering by topic
+   - Acceptance:
+     - Generates valid GraphML
+     - Shows relationships clearly
+     - Clustering helpful
+
+2. **#79: Graph Tree**
+   - Issue: Org tree visualization
+   - Priority: 🟡 MEDIUM
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: None
+   - Deliverables:
+     - Directory/repo tree generation
+     - Depth control
+     - Text and GraphML output
+     - Repository nesting display
+   - Acceptance:
+     - Generates accurate tree
+     - Supports custom depth
+     - Output formats work
+
+3. **#78: Graph Commits**
+   - Issue: Commit activity visualization
+   - Priority: 🟡 MEDIUM
+   - Effort: L (32-40 hours)
+   - Agent: @cli-developer
+   - Dependencies: None
+   - Deliverables:
+     - Git log analysis
+     - Activity graph generation
+     - Contributor frequency tracking
+     - Time range filtering
+     - Rich progress reporting
+   - Acceptance:
+     - Analyzes git history correctly
+     - Shows activity patterns
+     - Handles large repos
+
+4. **#77: Graph Network**
+   - Issue: Dependency network graph
+   - Priority: 🟡 MEDIUM
+   - Effort: M (24-32 hours)
+   - Agent: @cli-developer
+   - Dependencies: None
+   - Deliverables:
+     - Dependency parsing
+     - Internal/external edges
+     - Network graph generation
+     - Missing metadata handling
+   - Acceptance:
+     - Detects dependencies
+     - Shows network clearly
+     - Graceful error handling
+
+5. **#76: Graph All** 
+   - Issue: Full organization graph
+   - Priority: 🟢 LOW (consolidation)
+   - Effort: L (28-36 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #80, #79, #78, #77
+   - Deliverables:
+     - Comprehensive org graph
+     - Node filtering
+     - Large graph optimization
+     - Performance safeguards
+   - Acceptance:
+     - Generates valid GraphML
+     - Supports filtering
+     - Performs well on large orgs
+
+#### Organization Management
+
+6. **#61: Org Terms** (Graph-related)
+   - Issue: Terminology graph from topics
+   - Priority: 🟡 MEDIUM
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: None
+   - Deliverables:
+     - .topic repo discovery
+     - Term extraction
+     - Relationship mapping
+     - GraphML/JSON export
+   - Acceptance:
+     - Finds topic repos
+     - Extracts terms correctly
+     - Exports valid formats
+
+7. **#60: Org Guides**
+   - Issue: List documentation repositories
+   - Priority: 🟡 MEDIUM
+   - Effort: S (12-16 hours)
+   - Agent: @cli-developer
+   - Dependencies: None
+   - Deliverables:
+     - Guide repo detection
+     - README parsing
+     - Keyword search
+     - Table/JSON output
+   - Acceptance:
+     - Identifies guide repos
+     - Displays structure
+     - Search works
+
+**Phase 4 Output**:
+- Complete graph visualization suite
+- Organization exploration commands
+- ~160-220 hours
+- Rich data visualization capabilities
+
+---
+
+### Phase 5: Polish & Release (Week 10) ✨
+
+**Goal**: Final touches, branding, and release preparation
+
+**Commands**:
+
+1. **#52: Visual Identity**
+   - Issue: Logo, colors, banners
+   - Priority: 🟢 LOW (cosmetic)
+   - Effort: S (12-16 hours)
+   - Agent: @prompt-engineer
+   - Dependencies: None
+   - Deliverables:
+     - CLI logo and banner
+     - Color palette (terminal-friendly)
+     - README branding
+     - Asset documentation
+   - Acceptance:
+     - Logo visually appealing
+     - Colors work in terminal
+     - Brand consistent
+
+**Phase 5 Output**:
+- Polished CLI with visual branding
+- ~12-16 hours
+- Release-ready product
+
+---
+
+## Critical Path Analysis
+
+**Critical Path** (longest dependency chain, minimum 10 weeks):
+
+```
+#70 Metadata Validation (M)
+  ↓
+#69 Link Checker (M)
+  ↓
+#67 Docs Check (M) — #66 Caching (M) parallel
+  ↓
+#68 Docs Fix (M)
+  ↓
+#72 Template System (L) — #62-64 Repo Sync (M×3) parallel
+  ↓
+#71 Templates Update (M) — Graph Suite (M×4) parallel
+  ↓
+#76 Graph All (L)
+  ↓
+#52 Visual Identity (S)
+```
+
+**Non-Critical** (can move/adjust):
+- #60 Org Guides (independent)
+- #61 Org Terms (independent)
+- #65 Issue Templates (after #72)
+
+**Parallelization Opportunities**:
+- Phase 1 all 3 tasks (independent)
+- Phase 2: Tasks 4-5 after #72 is designed
+- Phase 3: All 3 repo sync tasks (minimal dependencies)
+- Phase 4: All graph commands (mostly independent)
+
+---
+
+## Team Allocation
+
+### Recommended Team Composition
+
+| Role | Count | Focus |
+|------|-------|-------|
+| Python Architect | 1 | Tasks #70, #72, #66 (3 weeks) |
+| CLI Developer | 2 | Tasks #4-6, #8, #10-21 (parallel) |
+| Prompt Engineer | 0.5 | Task #52 (final week) |
+| **Total** | **3.5** | Full-time equivalent |
+
+### Parallel Track Example (Full Team)
+
+**Week 1-2** (Python Architect):
+- Task #70 (metadata) + Task #69 (link checker) + Task #66 (cache)
+
+**Weeks 3-4** (All):
+- Python Architect: Task #72 (template system)
+- CLI Dev 1: Task #67 (docs check) + Task #68 (docs fix)
+- CLI Dev 2: Task #4 (link checker refinements)
+
+**Weeks 5-6** (All):
+- Python Architect: Code review + Bug fixes
+- CLI Dev 1: Task #62 (issues) + Task #63 (milestones)
+- CLI Dev 2: Task #64 (labels) + Task #71 (templates update)
+
+**Weeks 7-9** (All):
+- Python Architect: Code review
+- CLI Dev 1: Graph suite (Tasks #13-17)
+- CLI Dev 2: Org commands (Tasks #18-20)
+
+**Week 10** (All):
+- Python Architect: Final testing + release prep
+- CLI Dev 1-2: Task #52 (visual identity) + testing
+- Prompt Engineer: Polish + documentation
+
+---
+
+## Dependency Map
+
+### Foundation Layer (Must complete first)
+```
+#70 Metadata Validation
+#69 Link Checker
+#66 Repository Caching
+```
+
+### Documentation Layer (Depends on Foundation)
+```
+#67 Docs Check (depends on #70, #69)
+#68 Docs Fix (depends on #67)
+```
+
+### Template Layer (Independent Foundation)
+```
+#72 Template System Design (independent)
+#71 Templates Update (depends on #72)
+#65 Issue Templates (depends on #72)
+```
+
+### Repository Layer (Depends on Caching)
+```
+#62 Issues Sync (depends on #66)
+#63 Milestones Sync (depends on #66)
+#64 Labels Sync (depends on #66)
+```
+
+### Graph Layer (Independent)
+```
+#80 Graph Terms (independent)
+#79 Graph Tree (independent)
+#78 Graph Commits (independent)
+#77 Graph Network (independent)
+#76 Graph All (depends on #13-16)
+```
+
+### Organization Layer (Independent)
+```
+#61 Org Terms (independent)
+#60 Org Guides (independent)
+```
+
+### Polish Layer (Final)
+```
+#52 Visual Identity (independent, final week)
+```
+
+---
+
+## Effort & Timeline Estimates
+
+### By Phase
+
+| Phase | Name | Duration | Effort | Team |
+|-------|------|----------|--------|------|
+| 1 | Foundation | 2 weeks | 50-70h | 1 Architect |
+| 2 | Docs & Templates | 2 weeks | 100-140h | 2 Devs + Architect |
+| 3 | GitHub Sync | 2 weeks | 65-90h | 2 Devs |
+| 4 | Graphs & Org | 3 weeks | 160-220h | 2 Devs |
+| 5 | Polish | 1 week | 12-16h | All |
+| **Total** | | **10 weeks** | **~380h** | **3.5 FTE** |
+
+### Calendar Estimate (Assuming Dec 24 start)
+
+| Timeline | Phase | Status |
+|----------|-------|--------|
+| Dec 27 - Jan 8 | Phase 1 | Foundation |
+| Jan 9 - Jan 22 | Phase 2 | Docs & Templates |
+| Jan 23 - Feb 5 | Phase 3 | GitHub Integration |
+| Feb 6 - Feb 26 | Phase 4 | Graphs & Visualization |
+| Feb 27 - Mar 5 | Phase 5 | Polish & Release |
+
+---
+
+## Success Metrics
+
+### Quality Gates
+- ✅ All commands have `--help` text
+- ✅ 100% type hints on public APIs
+- ✅ ≥70% code coverage (by module)
+- ✅ Zero critical bugs in integration tests
+- ✅ All manual testing checklists passed
+
+### User Experience
+- ✅ Commands complete within 2 seconds (cold start)
+- ✅ Error messages actionable and color-coded
+- ✅ Table output fits terminal (max 80 chars)
+- ✅ Dry-run mode accurate for all commands
+
+### Documentation
+- ✅ All commands documented in knowledge base
+- ✅ Examples provided for each command
+- ✅ ROADMAP updated with progress
+- ✅ Release notes prepared
+
+---
+
+## Risk Mitigation
+
+### High-Risk Areas
+
+| Risk | Mitigation | Owner |
+|------|-----------|-------|
+| GitHub API rate limits | Cache strategy in Task #66 | @python-architect |
+| Large graph performance | Optimization in Task #76 | @cli-developer |
+| Link validation speed | Async/threading in Task #69 | @cli-developer |
+| Template complexity | Clear schema in Task #72 | @python-architect |
+
+### Fallback Plans
+
+- If graph visualization takes longer: **MVP with text output only** (skip GraphML initially)
+- If GitHub API issues: **Local-only mode** without sync (Tasks 10-12 become view-only)
+- If template system complex: **Simple string substitution** instead of Jinja2
+
+---
+
+## Next Steps
+
+### Immediate (This Week)
+1. ✅ Review and approve roadmap
+2. Team capacity planning
+3. Create implementation tickets (GitHub Issues)
+4. Set up CI/CD for automated testing
+
+### Phase 1 Kickoff (Next Week)
+1. Assign Python Architect to Tasks #70, #69, #66
+2. Set up testing environment
+3. Begin metadata validation schema design
+4. Daily standups start
+
+---
+
+## References
+
+- [CODE_STANDARDS.md](CODE_STANDARDS.md) - Development standards
+- [CLI_GUIDELINES.md](CLI_GUIDELINES.md) - CLI patterns
+- [DEVELOPMENT.md](DEVELOPMENT.md) - Development workflow
+- [Issue #56](https://github.com/chimera-lab/chimera-lab-cli.app/issues/56) - Original roadmap issue
+
+---
+
+**Status**: 📝 In Planning  
+**Last Updated**: Dec 24, 2025  
+**Next Review**: After Phase 1 completion

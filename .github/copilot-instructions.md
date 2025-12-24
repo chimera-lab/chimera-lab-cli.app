@@ -1,5 +1,7 @@
 # Copilot Instructions - chimera-lab-cli
 
+**Start here**: See [`.github/docs/CODE_STANDARDS.md`](.github/docs/CODE_STANDARDS.md) for complete code standards, type hints, testing, and CI/CD guidelines.
+
 ## Project Overview
 
 **chimera-lab-cli** is a Python CLI tool for managing chimera-lab organizations, repositories, documentation, templates, and automation rules. It provides a unified interface to work with multi-repository projects organized by semantic suffixes.
