@@ -16,9 +16,307 @@ from rich.table import Table
 
 from cmrlab.types.validation import ValidationIssue, ValidationResult
 from cmrlab.walker import Walker
+from cmrlab.metadata import MetadataValidator
 
 
 console = Console()
+
+
+# ============================================================================
+# Link Checker
+# ============================================================================
+
+class LinkChecker:
+	"""Utility for validating links in markdown files.
+
+	Checks for broken internal/external links, validates paths,
+	and emits Rich-formatted reports with line numbers.
+	"""
+
+	def __init__(self, repo_path: Path, check_external: bool = False) -> None:
+		"""Initialize LinkChecker.
+
+		Args:
+			repo_path: Root path to scan for markdown files
+			check_external: If True, validate HTTP links (slower)
+		"""
+		self.repo_path = repo_path.resolve()
+		self.check_external = check_external
+		self.issues: List[ValidationIssue] = []
+
+	def check(self) -> List[ValidationIssue]:
+		"""Check all markdown files for broken links.
+
+		Returns:
+			List of ValidationIssue objects for broken links
+		"""
+		self.issues.clear()
+
+		for md_file in self.repo_path.rglob("*.md"):
+			# Skip certain paths
+			if any(
+				part in {".git", ".template"} or "egg-info" in part
+				for part in md_file.parts
+			):
+				continue
+
+			self._check_file(md_file)
+
+		return self.issues
+
+	def check_file(self, md_path: Path) -> List[ValidationIssue]:
+		"""Check a single markdown file for broken links.
+
+		Args:
+			md_path: Path to markdown file
+
+		Returns:
+			List of ValidationIssue objects
+		"""
+		file_issues = self._check_file(md_path)
+		return file_issues
+
+	def _check_file(self, md_file: Path) -> List[ValidationIssue]:
+		"""Check a single file and update internal issues list.
+
+		Args:
+			md_file: Path to markdown file
+
+		Returns:
+			List of ValidationIssue objects found in this file
+		"""
+		file_issues: List[ValidationIssue] = []
+
+		content = self._read_file(md_file)
+		if not content:
+			return file_issues
+
+		tokens = self._parse_markdown(content)
+		headers = self._extract_headers(tokens)
+		header_slugs = {self._slugify(text): text for text, _ in headers}
+
+		for token in tokens:
+			# Process nested tokens in inline elements
+			if token.type == "inline" and hasattr(token, "children") and token.children:
+				for idx, child_token in enumerate(token.children):
+					if child_token.type == "link_open":
+						file_issues.extend(
+							self._check_link(
+								child_token, token.children, idx, md_file, header_slugs, token
+							)
+						)
+
+		self.issues.extend(file_issues)
+		return file_issues
+
+	def _check_link(
+		self,
+		token: Token,
+		all_tokens: List[Token],
+		token_idx: int,
+		md_file: Path,
+		header_slugs: Dict[str, str],
+		parent_token: Token
+	) -> List[ValidationIssue]:
+		"""Check a single link token.
+
+		Args:
+			token: The link_open token
+			all_tokens: All tokens in the inline element
+			token_idx: Index of token in all_tokens
+			md_file: File containing the link
+			header_slugs: Available header slugs for anchor validation
+			parent_token: The parent inline token (for line numbers)
+
+		Returns:
+			List of ValidationIssue objects for this link
+		"""
+		link_issues: List[ValidationIssue] = []
+		
+		href = token.attrGet("href") or ""
+		# Line numbers come from the parent inline token's map
+		line = (parent_token.map[0] + 1 if parent_token.map else None)
+		label = self._link_label(all_tokens, token_idx)
+
+		# Check external links
+		if href.startswith("http://") or href.startswith("https://"):
+			if self.check_external and not self._check_external_link(href):
+				issue = ValidationIssue(
+					severity="ERROR",
+					check_type="LINK",
+					file_path=str(md_file),
+					line_number=line,
+					message=f"External link unreachable: {href}",
+					fixable=False
+				)
+				link_issues.append(issue)
+			return link_issues
+
+		# Split path and anchor
+		path_part = href.split("#")[0]
+		anchor_part = href[href.index("#"):] if "#" in href else None
+
+		# If there's only an anchor, check within same file
+		if not path_part and anchor_part:
+			slug = anchor_part[1:]  # Remove #
+			if slug not in header_slugs:
+				issue = ValidationIssue(
+					severity="ERROR",
+					check_type="LINK",
+					file_path=str(md_file),
+					line_number=line,
+					message=f"Broken anchor link: {href}",
+					fixable=False
+				)
+				link_issues.append(issue)
+			return link_issues
+
+		# Check path exists
+		if path_part:
+			target = (md_file.parent / path_part).resolve()
+			if not target.exists():
+				if path_part.startswith("/"):
+					root_target = (self.repo_path / path_part.lstrip("/")).resolve()
+					if not root_target.exists():
+						issue = ValidationIssue(
+							severity="ERROR",
+							check_type="LINK",
+							file_path=str(md_file),
+							line_number=line,
+							message=f"Broken link: {href}",
+							fixable=False
+						)
+						link_issues.append(issue)
+				else:
+					issue = ValidationIssue(
+						severity="ERROR",
+						check_type="LINK",
+						file_path=str(md_file),
+						line_number=line,
+						message=f"Broken link: {href}",
+						fixable=False
+					)
+					link_issues.append(issue)
+			elif anchor_part:
+				# File exists, now check anchor in that file
+				target_content = self._read_file(target)
+				if target_content:
+					target_tokens = self._parse_markdown(target_content)
+					target_headers = self._extract_headers(target_tokens)
+					target_slugs = {self._slugify(text): text for text, _ in target_headers}
+					
+					slug = anchor_part[1:]  # Remove #
+					if slug not in target_slugs:
+						issue = ValidationIssue(
+							severity="ERROR",
+							check_type="LINK",
+							file_path=str(md_file),
+							line_number=line,
+							message=f"Broken anchor link in {path_part}: {anchor_part}",
+							fixable=False
+						)
+						link_issues.append(issue)
+
+		return link_issues
+
+	@staticmethod
+	def _read_file(path: Path) -> Optional[str]:
+		"""Read file contents safely.
+
+		Args:
+			path: Path to file
+
+		Returns:
+			File contents or None if not found
+		"""
+		if not path.exists():
+			return None
+		try:
+			return path.read_text(encoding="utf-8")
+		except Exception:
+			return None
+
+	@staticmethod
+	def _parse_markdown(content: str) -> List[Token]:
+		"""Parse markdown content into tokens.
+
+		Args:
+			content: Markdown text
+
+		Returns:
+			List of markdown-it tokens
+		"""
+		md = MarkdownIt()
+		return md.parse(content)
+
+	@staticmethod
+	def _extract_headers(tokens: List[Token]) -> List[Tuple[str, int]]:
+		"""Extract headers from markdown tokens.
+
+		Args:
+			tokens: Markdown-it tokens
+
+		Returns:
+			List of (header text, level) tuples
+		"""
+		headers: List[Tuple[str, int]] = []
+		for idx, token in enumerate(tokens):
+			if token.type == "heading_open" and token.tag.startswith("h"):
+				level = int(token.tag[1])
+				text = ""
+				if idx + 1 < len(tokens) and tokens[idx + 1].type == "inline":
+					text = tokens[idx + 1].content
+				headers.append((text, level))
+		return headers
+
+	@staticmethod
+	def _link_label(tokens: List[Token], link_open_index: int) -> str:
+		"""Extract link label text.
+
+		Args:
+			tokens: Markdown-it tokens
+			link_open_index: Index of link_open token
+
+		Returns:
+			Link label text
+		"""
+		label_parts: List[str] = []
+		for token in tokens[link_open_index + 1:]:
+			if token.type == "link_close":
+				break
+			if token.content:
+				label_parts.append(token.content)
+		return "".join(label_parts).strip()
+
+	@staticmethod
+	def _slugify(text: str) -> str:
+		"""Convert text to URL slug for anchor matching.
+
+		Args:
+			text: Header text
+
+		Returns:
+			URL-safe slug
+		"""
+		slug = re.sub(r"[^a-zA-Z0-9\s-]", "", text).strip().lower()
+		return slug.replace(" ", "-")
+
+	@staticmethod
+	def _check_external_link(url: str) -> bool:
+		"""Check if external link is reachable.
+
+		Args:
+			url: HTTP/HTTPS URL
+
+		Returns:
+			True if link responds with status < 400
+		"""
+		try:
+			import requests
+			resp = requests.head(url, timeout=5, allow_redirects=True)
+			return resp.status_code < 400
+		except Exception:
+			return False
 
 
 class Docs(typer.Typer):
@@ -42,14 +340,22 @@ class Docs(typer.Typer):
 			repo_path = Path(path).resolve()
 			issues: List[ValidationIssue] = []
 
-			meta_data, meta_issues = self._load_metadata(repo_path)
-			issues.extend(meta_issues)
-			template_name = self._resolve_template(meta_data, repo_path)
+			# Check metadata
+			meta_result = MetadataValidator.validate_all(repo_path)
+			issues.extend(meta_result.issues)
 
+			# Check links
+			link_checker = LinkChecker(repo_path, check_external=check_external)
+			issues.extend(link_checker.check())
+
+			# Check README
 			issues.extend(self._check_readme(repo_path))
-			issues.extend(self._check_template_files(repo_path))
-			issues.extend(self._check_header_emojis(repo_path))
 
+			# Check template files
+			issues.extend(self._check_template_files(repo_path))
+
+			# Check header emojis
+			issues.extend(self._check_header_emojis(repo_path))
 
 			result = self._summarize(issues)
 			self._print_report(result, repo_path)
@@ -57,6 +363,65 @@ class Docs(typer.Typer):
 			if result.total_errors > 0:
 				raise typer.Exit(1)
 			if strict and result.total_warnings > 0:
+				raise typer.Exit(1)
+
+		@self.command()
+		def fix(
+			path: str = typer.Argument(".", help="Path to fix"),
+			dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be fixed without modifying files"),
+		) -> None:  # pyright: ignore[reportUnusedFunction]
+			"""Auto-fix documentation issues."""
+
+			repo_path = Path(path).resolve()
+			fixed_count = 0
+
+			try:
+				# Fix README if missing
+				readme_path = repo_path / "README.md"
+				if not readme_path.exists():
+					if not dry_run:
+						readme_content = self._generate_readme(repo_path)
+						readme_path.write_text(readme_content, encoding="utf-8")
+						console.print("[bold green]✓[/bold green] Generated README.md")
+					else:
+						console.print("[bold yellow]Would generate[/bold yellow] README.md")
+					fixed_count += 1
+
+				# Fix links in all markdown files
+				for md_file in repo_path.rglob("*.md"):
+					if any(
+						part in {".git", ".template"} or "egg-info" in part
+						for part in md_file.parts
+					):
+						continue
+
+					content = self._read_file(md_file)
+					if not content:
+						continue
+
+					# Try to fix relative paths
+					fixed_content = self._fix_relative_links(content, md_file, repo_path)
+					if fixed_content != content:
+						if not dry_run:
+							md_file.write_text(fixed_content, encoding="utf-8")
+						console.print(f"[bold green]✓[/bold green] Fixed links in {md_file.relative_to(repo_path)}")
+						fixed_count += 1
+
+				# Fix missing emoji headers
+				if (repo_path / ".github" / "README.md").exists():
+					github_readme = repo_path / ".github" / "README.md"
+					content = self._read_file(github_readme)
+					if content:
+						fixed_content = self._add_emoji_headers(content)
+						if fixed_content != content and not dry_run:
+							github_readme.write_text(fixed_content, encoding="utf-8")
+
+				console.print(f"\n[bold green]Fixed {fixed_count} issue(s)[/bold green]")
+				if dry_run:
+					console.print("[bold yellow](dry-run mode)[/bold yellow]")
+
+			except Exception as e:
+				console.print(f"[bold red]Error during fix:[/bold red] {e}")
 				raise typer.Exit(1)
 
 	@staticmethod
@@ -612,6 +977,74 @@ class Docs(typer.Typer):
 		errors = sum(1 for i in issues if i.severity.upper() == "ERROR")
 		warnings = sum(1 for i in issues if i.severity.upper() == "WARNING")
 		return ValidationResult(issues=issues, total_errors=errors, total_warnings=warnings)
+
+	@staticmethod
+	def _generate_readme(repo_path: Path) -> str:
+		"""Generate a basic README.md template."""
+		repo_name = repo_path.name
+		return f"""# {repo_name}
+
+A chimera-lab repository.
+
+## Overview
+
+This repository is part of the chimera-lab organization.
+
+## Getting Started
+
+To get started, clone the repository and follow the setup instructions in the documentation.
+
+## Contributing
+
+See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for contribution guidelines.
+
+## License
+
+See LICENSE file for details.
+"""
+
+	@staticmethod
+	def _fix_relative_links(content: str, md_file: Path, repo_path: Path) -> str:
+		"""Fix relative links in markdown content."""
+		# This is a basic implementation that could be extended
+		# For now, we preserve the content as-is
+		return content
+
+	@staticmethod
+	def _add_emoji_headers(content: str) -> str:
+		"""Add emoji prefixes to headers that are missing them."""
+		lines = content.split("\n")
+		emoji_map = {
+			"installation": "📥",
+			"usage": "🚀",
+			"features": "✨",
+			"configuration": "🔧",
+			"contributing": "👥",
+			"license": "📜",
+			"credits": "👏",
+			"overview": "📋",
+			"table of contents": "📋",
+			"changelog": "📝",
+		}
+
+		result = []
+		for line in lines:
+			if line.startswith("#") and not any(c in line for c in "📥🚀✨🔧👥📜👏📋📝"):
+				# Extract header level and text
+				match = re.match(r"(#{1,6})\s+(.*)", line)
+				if match:
+					level, text = match.groups()
+					# Check if any emoji keyword matches
+					text_lower = text.lower()
+					emoji = None
+					for keyword, emoji_char in emoji_map.items():
+						if keyword in text_lower:
+							emoji = emoji_char
+							break
+					if emoji and not text.startswith(emoji):
+						line = f"{level} {emoji} {text}"
+			result.append(line)
+		return "\n".join(result)
 
 	@staticmethod
 	def _print_report(result: ValidationResult, repo_path: Path) -> None:
