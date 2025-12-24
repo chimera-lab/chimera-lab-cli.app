@@ -43,6 +43,13 @@ Streamline repository operations through:
 
 This is the **chimera-lab-cli.app** Python CLI tool repository for managing chimera-lab organizations, repositories, and automation.
 
+**Test Repository Submodule** (`test.repository/`):
+- **Git Submodule**: `git@github.com:chimera-lab/test.repository.git`
+- **Purpose**: Real chimera-lab structured repository for testing CLI functionality
+- **Contains**: `.chimera-lab/` metadata, docs, proper structure
+- **Initialize**: `git submodule update --init --recursive`
+- **NOT**: A directory for unit test scripts (tests are in the submodule itself)
+
 #### 1.1 Essential Discovery
 Before operations:
 ```bash

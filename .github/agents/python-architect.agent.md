@@ -69,7 +69,17 @@ rules.py        # Rule enforcement
 template.py     # Template application
 tree.py         # Directory tree generation
 cwd.py          # Current working directory operations
+utils.py        # Shared utilities (path validation, JSON, UI)
 types/          # Pydantic models
+```
+
+**Test Repository** (`test.repository/`):
+```
+Git submodule with real chimera-lab structure:
+- .chimera-lab/     # Metadata for CLI testing
+- docs/             # Sample documentation
+- test_*.py         # Integration tests inside test repo
+Purpose: Validate CLI against actual repository structure
 ```
 
 **Design Principles**:

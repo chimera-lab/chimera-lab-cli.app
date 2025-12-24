@@ -9,6 +9,15 @@ Technical architecture of chimera-lab-cli.
 
 chimera-lab-cli is a Typer-based CLI for managing multi-repository organizations (chimera-lab.*). It centralizes repository discovery, documentation validation, and organization utilities with consistent output via Rich and strict data modeling via Pydantic v2.
 
+## Test Repository
+
+**Important**: The `test.repository/` submodule is a **chimera-lab structured repository** used for testing CLI commands, NOT a directory containing test scripts.
+
+- **Purpose**: Provides a real chimera-lab repository structure to test commands like `cmr docs check`, `cmr repo sync`, etc.
+- **Location**: Git submodule at `test.repository/`
+- **Structure**: Contains `.chimera-lab/` metadata, docs, and files following chimera-lab conventions
+- **Not for**: Unit tests or test scripts (those are in the submodule itself)
+
 ## Technology Stack
 
 | Component | Technology | Purpose |

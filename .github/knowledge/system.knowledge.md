@@ -18,11 +18,15 @@ chimera-lab-cli.app/
 │   ├── template.py       # Template management
 │   ├── tree.py           # Tree visualization
 │   ├── walker.py         # Path navigation and repo discovery
+│   ├── utils.py          # Shared utilities (path validation, JSON ops, UI)
 │   └── types/            # Pydantic models
 │       ├── issues.py     # Issue models
 │       ├── labels.py     # Label models
 │       ├── milestones.py # Milestone models
-│       └── repository.py # Repository models
+│       ├── repository.py # Repository models
+│       └── validation.py # Validation models
+├── test.repository/      # SUBMODULE: chimera-lab test repository
+│   └── (see note below)  # Real chimera-lab repo for CLI testing
 ├── pyproject.toml        # Package configuration
 └── .github/              # Project documentation and agents
     ├── README.md         # Main documentation
@@ -31,6 +35,14 @@ chimera-lab-cli.app/
     ├── knowledge/        # Knowledge base (this file)
     └── docs/             # Technical documentation
 ```
+
+**IMPORTANT - test.repository/**:
+- **Git Submodule**: Separate repository at `git@github.com:chimera-lab/test.repository.git`
+- **Purpose**: Real chimera-lab structured repository for testing CLI functionality
+- **Contains**: `.chimera-lab/` metadata, docs, proper repository structure
+- **NOT**: A directory for unit test scripts
+- **Usage**: Test subject for commands like `cmr docs check`, `cmr repo sync`, `cmr repo setup`
+- **Scripts**: Test scripts are INSIDE test.repository, testing the CLI from outside perspective
 
 ## Core Architecture
 

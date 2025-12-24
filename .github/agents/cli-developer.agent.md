@@ -51,6 +51,9 @@ Implement robust CLI features that:
 
 **Environment Setup**:
 ```bash
+# Clone with test repository submodule
+git clone --recurse-submodules git@github.com:chimera-lab/chimera-lab-cli.app.git
+
 # Activate virtual environment
 source .venv/bin/activate  # Linux/Mac
 .venv\Scripts\activate     # Windows
@@ -58,6 +61,12 @@ source .venv/bin/activate  # Linux/Mac
 # Verify installation
 cmr --help
 ```
+
+**Test Repository** (`test.repository/`):
+- **Git Submodule**: Separate chimera-lab repository for testing CLI commands
+- **Purpose**: Real `.chimera-lab/` structure to test `cmr repo`, `cmr docs`, `cmr rules` commands
+- **NOT**: Directory for unit test scripts (those are in test.repository itself)
+- **Usage**: Run CLI commands against this repo to validate functionality
 
 ### 2. Implementing Commands
 

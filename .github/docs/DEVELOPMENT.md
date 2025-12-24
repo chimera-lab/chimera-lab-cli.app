@@ -16,13 +16,24 @@ Guide for developing, testing, and contributing to chimera-lab-cli.
 
 ## Initial Setup
 
-### 1. Clone Repository
+### 1. Clone Repository with Submodules
+
+**Important**: Clone with `--recurse-submodules` to get the test repository:
 
 ```bash
-# Clone the repository
-git clone https://github.com/chimera-lab/chimera-lab-cli.app.git
+# Clone the repository with submodules
+git clone --recurse-submodules https://github.com/chimera-lab/chimera-lab-cli.app.git
 cd chimera-lab-cli.app
+
+# If already cloned without submodules, initialize them:
+git submodule update --init --recursive
 ```
+
+**About test.repository submodule**:
+- This is a **real chimera-lab repository** used for testing CLI functionality
+- Contains `.chimera-lab/` metadata, docs, and proper repository structure
+- NOT a directory for test scripts - it's a test subject for the CLI
+- Used to validate commands like `cmr docs check`, `cmr repo sync`, `cmr repo setup`
 
 ### 2. Create Virtual Environment
 
@@ -95,7 +106,10 @@ chimera-lab-cli.app/
 │   ├── prompts/             # Prompt templates
 │   ├── knowledge/           # Knowledge base
 │   └── docs/                # Technical docs (this file)
-└── test.repository/         # Test fixtures
+└── test.repository/         # Submodule: chimera-lab test repository (NOT test scripts)
+    ├── .chimera-lab/        # Contains metadata for testing
+    ├── docs/                # Sample documentation for validation tests
+    └── [various files]      # Real chimera-lab structure for CLI testing
 ```
 
 ## Development Workflow
