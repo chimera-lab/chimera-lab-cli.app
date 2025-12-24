@@ -1,7 +1,6 @@
 from typer import Typer
 from typing import Any
-from cmrlab.cwd import cwd
-from cmrlab.cd import cd
+from cmrlab.wd import wd
 from cmrlab.repo import repo
 from cmrlab.docs import docs
 from cmrlab.org import org
@@ -16,8 +15,7 @@ config = "./.chimera-lab/config/repos.json"
 class ChimeraLab(Typer):
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
-        self.add_typer(cwd)
-        self.add_typer(cd)
+        self.add_typer(wd)
         self.add_typer(repo)
         self.add_typer(docs)
         self.add_typer(org)

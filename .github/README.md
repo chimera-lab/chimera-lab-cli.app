@@ -39,7 +39,7 @@
         - [:keyboard: repo labels](#keyboard-repo-labels)
       - [:keyboard: submodules](#keyboard-submodules)
         - [:keyboard: submodules update](#keyboard-submodules-update)
-      - [:keyboard: cd](#keyboard-cd)
+      - [:keyboard: wd](#keyboard-wd)
       - [:keyboard: docs](#keyboard-docs)
         - [:keyboard: docs check](#keyboard-docs-check)
         - [:keyboard: docs fix](#keyboard-docs-fix)
@@ -297,9 +297,9 @@ Manage Git submodules within super-repositories.
 
 Updates all submodules recursively, including reverse updates for nested super-repositories.
 
-#### :keyboard: cd
+#### :keyboard: wd
 
-Change directories within the organization or repository structure. The repository must exist in the organization, but not necessarily in the current working directory
+Display or navigate working directory paths. Prints paths for org or repo, and resolves repository locations with fuzzy search.
 
 #### :keyboard: docs
 
