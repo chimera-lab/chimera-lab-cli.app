@@ -127,6 +127,14 @@ class IssueDataModel(BaseModel):
         default=None,
         description="Estimated hours to complete"
     )
+    labels: List[str] = Field(
+        default_factory=list,
+        description="Associated labels"
+    )
+    assignees: List[str] = Field(
+        default_factory=list,
+        description="Issue assignees"
+    )
 
     @field_validator("estimate_hours")
     @classmethod

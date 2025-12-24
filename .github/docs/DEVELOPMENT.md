@@ -1,11 +1,59 @@
 # Development Workflow
 
-> 💡 **Quick Reference**: 
-> - **Code Standards**: [CODE_STANDARDS.md](CODE_STANDARDS.md) - Type hints, testing, CI/CD
-> - **Architecture**: [system.knowledge.md](../knowledge/system.knowledge.md)
-> - **CLI Guidelines**: [CLI_GUIDELINES.md](CLI_GUIDELINES.md)
+## Table of content
 
-Guide for developing, testing, and contributing to chimera-lab-cli.
+- [Table of content](#table-of-content)
+- [Prerequisites](#prerequisites)
+- [Initial Setup](#initial-setup)
+  - [1. Clone Repository with Submodules](#1-clone-repository-with-submodules)
+  - [2. Create Virtual Environment](#2-create-virtual-environment)
+  - [3. Install in Editable Mode](#3-install-in-editable-mode)
+  - [4. Install Development Dependencies (Optional)](#4-install-development-dependencies-optional)
+- [Project Structure](#project-structure)
+- [Development Workflow](#development-workflow)
+  - [1. Create Feature Branch](#1-create-feature-branch)
+  - [2. Implement Changes](#2-implement-changes)
+    - [Adding a New Command](#adding-a-new-command)
+    - [Adding a New Type](#adding-a-new-type)
+  - [3. Update Version](#3-update-version)
+  - [4. Test Changes](#4-test-changes)
+  - [5. Commit Changes](#5-commit-changes)
+- [Code Conventions](#code-conventions)
+  - [Naming](#naming)
+  - [Type Hints](#type-hints)
+  - [Documentation](#documentation)
+  - [Error Handling](#error-handling)
+  - [Command Decorators](#command-decorators)
+- [Debugging](#debugging)
+  - [Enable Verbose Output](#enable-verbose-output)
+  - [Python Debugger](#python-debugger)
+  - [Rich Inspect](#rich-inspect)
+- [Testing](#testing)
+  - [Manual Testing](#manual-testing)
+  - [Unit Testing (Future)](#unit-testing-future)
+- [Testing Framework and Guidelines](#testing-framework-and-guidelines)
+  - [Pytest Setup](#pytest-setup)
+  - [Test Layout and Fixtures](#test-layout-and-fixtures)
+  - [CLI Command Testing (Typer)](#cli-command-testing-typer)
+  - [Golden Output Tests (Rich)](#golden-output-tests-rich)
+  - [Coverage Targets](#coverage-targets)
+  - [Requests Mocking](#requests-mocking)
+  - [Manual Testing Checklist](#manual-testing-checklist)
+  - [CI Suggestions (Optional)](#ci-suggestions-optional)
+- [Release Process](#release-process)
+  - [1. Update Version](#1-update-version)
+  - [2. Update Documentation](#2-update-documentation)
+  - [3. Create Git Tag](#3-create-git-tag)
+  - [4. Build Distribution](#4-build-distribution)
+  - [5. Publish to PyPI (Future)](#5-publish-to-pypi-future)
+- [Troubleshooting](#troubleshooting)
+  - [Import Errors](#import-errors)
+  - [Command Not Found](#command-not-found)
+  - [Virtual Environment Issues](#virtual-environment-issues)
+  - [Type Checking Issues](#type-checking-issues)
+- [Contributing Guidelines](#contributing-guidelines)
+- [Resources](#resources)
+
 
 ## Prerequisites
 
@@ -21,15 +69,19 @@ Guide for developing, testing, and contributing to chimera-lab-cli.
 **Important**: Clone with `--recurse-submodules` to get the test repository:
 
 ```bash
-# Clone the repository with submodules
+
+## Clone the repository with submodules
+
 git clone --recurse-submodules https://github.com/chimera-lab/chimera-lab-cli.app.git
 cd chimera-lab-cli.app
 
-# If already cloned without submodules, initialize them:
+## If already cloned without submodules, initialize them:
+
 git submodule update --init --recursive
 ```
 
 **About test.repository submodule**:
+
 - This is a **real chimera-lab repository** used for testing CLI functionality
 - Contains `.chimera-lab/` metadata, docs, and proper repository structure
 - NOT a directory for test scripts - it's a test subject for the CLI
@@ -38,24 +90,32 @@ git submodule update --init --recursive
 ### 2. Create Virtual Environment
 
 ```bash
-# Using Python venv
+
+## Using Python venv
+
 python3 -m venv .venv
 
-# Activate virtual environment
-# Linux/macOS:
+## Activate virtual environment
+
+## Linux/macOS:
+
 source .venv/bin/activate
 
-# Windows:
+## Windows:
+
 .venv\Scripts\activate
 ```
 
 ### 3. Install in Editable Mode
 
 ```bash
-# Install package with dependencies
+
+## Install package with dependencies
+
 pip install -e .
 
-# Verify installation
+## Verify installation
+
 cmr --help
 ```
 
@@ -64,7 +124,9 @@ This installs the package in "editable" mode, meaning changes to source code are
 ### 4. Install Development Dependencies (Optional)
 
 ```bash
-# Add to pyproject.toml:
+
+## Add to pyproject.toml:
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0",
@@ -74,7 +136,8 @@ dev = [
     "mypy>=1.0"
 ]
 
-# Install dev dependencies
+## Install dev dependencies
+
 pip install -e ".[dev]"
 ```
 
@@ -212,29 +275,38 @@ __version__ = "0.0.2"  # Increment version
 ### 4. Test Changes
 
 ```bash
-# Manual testing
+
+## Manual testing
+
 cmr newfeature subcommand
 
-# Unit tests (if configured)
+## Unit tests (if configured)
+
 pytest
 
-# Type checking (if mypy configured)
+## Type checking (if mypy configured)
+
 mypy src/cmrlab
 
-# Code formatting (if black configured)
+## Code formatting (if black configured)
+
 black src/cmrlab
 ```
 
 ### 5. Commit Changes
 
 ```bash
-# Stage changes
+
+## Stage changes
+
 git add src/cmrlab/
 
-# Commit with descriptive message
+## Commit with descriptive message
+
 git commit -m "feat: add newfeature command for X functionality"
 
-# Push to remote
+## Push to remote
+
 git push origin feature/new-command
 ```
 
@@ -309,7 +381,8 @@ def mycommand() -> None:  # type: ignore[reportUnusedFunction]
 ```python
 from rich import print
 
-# Debug information
+## Debug information
+
 print(f"[yellow]Debug: repo_path={repo_path}[/yellow]")
 ```
 
@@ -332,17 +405,20 @@ inspect(some_object)  # Pretty-print object details
 ### Manual Testing
 
 1. Create test organization structure:
+
 ```bash
 mkdir -p test-org/.chimera-lab
 echo '{"items": []}' > test-org/.chimera-lab/issues.json
 ```
 
 2. Set environment variable:
+
 ```bash
 export CHIMERA_LAB_CLI_ORG_PATH=/path/to/test-org
 ```
 
 3. Test commands:
+
 ```bash
 cmr cwd org
 cmr repo issues
@@ -351,7 +427,9 @@ cmr repo issues
 ### Unit Testing (Future)
 
 ```python
-# tests/test_walker.py
+
+## tests/test_walker.py
+
 from cmrlab.walker import Walker
 
 def test_get_org_path(tmp_path):
@@ -455,7 +533,9 @@ def test_github_client_issues(requests_mock):
 ### 1. Update Version
 
 ```python
-# src/cmrlab/__init__.py
+
+## src/cmrlab/__init__.py
+
 __version__ = "1.0.0"
 ```
 
@@ -491,17 +571,22 @@ twine upload dist/*
 ### Import Errors
 
 ```bash
-# Reinstall in editable mode
+
+## Reinstall in editable mode
+
 pip install -e .
 ```
 
 ### Command Not Found
 
 ```bash
-# Check installation
+
+## Check installation
+
 which cmr
 
-# Reinstall
+## Reinstall
+
 pip uninstall chimera-lab-cli
 pip install -e .
 ```
@@ -509,7 +594,9 @@ pip install -e .
 ### Virtual Environment Issues
 
 ```bash
-# Deactivate and reactivate
+
+## Deactivate and reactivate
+
 deactivate
 source .venv/bin/activate
 ```
@@ -517,7 +604,9 @@ source .venv/bin/activate
 ### Type Checking Issues
 
 ```bash
-# Install type stubs
+
+## Install type stubs
+
 pip install types-requests
 ```
 

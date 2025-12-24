@@ -351,6 +351,12 @@ class Docs(typer.Typer):
 			# Check README
 			issues.extend(self._check_readme(repo_path))
 
+			# Check heading/TOC rules
+			issues.extend(self._check_heading_rules(repo_path))
+
+			# Check markdown spacing rules (blank lines around lists/headings)
+			issues.extend(self._check_markdown_spacing(repo_path))
+
 			# Check template files
 			issues.extend(self._check_template_files(repo_path))
 
@@ -415,6 +421,35 @@ class Docs(typer.Typer):
 						fixed_content = self._add_emoji_headers(content)
 						if fixed_content != content and not dry_run:
 							github_readme.write_text(fixed_content, encoding="utf-8")
+
+				# Fix Table of Content placement and content + spacing
+				for md_file in repo_path.rglob("*.md"):
+					if any(part in {".git", ".template"} or "egg-info" in part for part in md_file.parts):
+						continue
+					content = self._read_file(md_file)
+					if not content:
+						continue
+					fixed_content = self._ensure_table_of_content(md_file, repo_path, content)
+					fixed_content = self._fix_markdown_spacing(fixed_content)
+					if fixed_content != content:
+						if not dry_run:
+							md_file.write_text(fixed_content, encoding="utf-8")
+						console.print(f"[bold green]✓[/bold green] Updated markdown spacing/TOC in {md_file.relative_to(repo_path)}")
+						fixed_count += 1
+
+				# Fix Table of Content placement and content
+				for md_file in repo_path.rglob("*.md"):
+					if any(part in {".git", ".template"} or "egg-info" in part for part in md_file.parts):
+						continue
+					content = self._read_file(md_file)
+					if not content:
+						continue
+					fixed_content = self._ensure_table_of_content(md_file, repo_path, content)
+					if fixed_content != content:
+						if not dry_run:
+							md_file.write_text(fixed_content, encoding="utf-8")
+						console.print(f"[bold green]✓[/bold green] Updated Table of Content in {md_file.relative_to(repo_path)}")
+						fixed_count += 1
 
 				console.print(f"\n[bold green]Fixed {fixed_count} issue(s)[/bold green]")
 				if dry_run:
@@ -1047,28 +1082,304 @@ See LICENSE file for details.
 		return "\n".join(result)
 
 	@staticmethod
-	def _print_report(result: ValidationResult, repo_path: Path) -> None:
-		table = Table("Severity", "Type", "File", "Line", "Message")
-		for issue in result.issues:
-			try:
-				relative_path = Path(issue.file_path).relative_to(repo_path)
-			except ValueError:
-				relative_path = Path(issue.file_path)
-			table.add_row(
-				issue.severity,
-				issue.check_type,
-				str(relative_path),
-				str(issue.line_number) if issue.line_number else "-",
-				issue.message,
+	def _slugify_header(text: str) -> str:
+		"""Slugify header text for anchors."""
+		slug = re.sub(r"[^a-zA-Z0-9\s-]", "", text).strip().lower()
+		slug = re.sub(r"\s+", "-", slug)
+		return slug
+
+	def _check_heading_rules(self, repo_path: Path) -> List[ValidationIssue]:
+		"""Validate heading constraints and Table of Content presence."""
+		issues: List[ValidationIssue] = []
+		for md_file in repo_path.rglob("*.md"):
+			if any(part in {".git", ".template"} or "egg-info" in part for part in md_file.parts):
+				continue
+			content = self._read_file(md_file)
+			if not content:
+				continue
+			tokens = self._parse_markdown(content)
+			headers = self._extract_headers(tokens)
+			h1_count = sum(1 for _, lvl in headers if lvl == 1)
+			if h1_count == 0:
+				issues.append(
+					ValidationIssue(
+						severity="ERROR",
+						check_type="HEADERS",
+						file_path=str(md_file),
+						line_number=None,
+						message="Missing level 1 header (exactly one required)",
+					),
+				)
+			elif h1_count > 1:
+				issues.append(
+					ValidationIssue(
+						severity="ERROR",
+						check_type="HEADERS",
+						file_path=str(md_file),
+						line_number=None,
+						message=f"Found {h1_count} level 1 headers (only one allowed)",
+					),
+				)
+			# Table of content check
+			has_toc = any(
+				lvl == 2 and re.match(r"table of content", text, re.IGNORECASE)
+				for text, lvl in headers
 			)
-		console.print(table)
-		if result.total_errors or result.total_warnings:
-			console.print(
-				f"Errors: {result.total_errors} | Warnings: {result.total_warnings}",
-				style="bold yellow" if result.total_errors == 0 else "bold red",
-			)
+			if not has_toc:
+				issues.append(
+					ValidationIssue(
+						severity="ERROR",
+						check_type="TOC",
+						file_path=str(md_file),
+						line_number=None,
+						message="Missing '## Table of content' before first level 2 header",
+					),
+				)
+			else:
+				# Ensure TOC precedes first h2
+				first_h2_index = next((i for i, (_, lvl) in enumerate(headers) if lvl == 2), None)
+				toc_index = next(
+					i for i, (text, lvl) in enumerate(headers)
+					if lvl == 2 and re.match(r"table of content", text, re.IGNORECASE)
+				)
+				if first_h2_index is not None and toc_index is not None and toc_index > first_h2_index:
+					issues.append(
+						ValidationIssue(
+							severity="ERROR",
+							check_type="TOC",
+							file_path=str(md_file),
+							line_number=None,
+							message="'## Table of content' must appear before the first level 2 header",
+						),
+					)
+		return issues
+
+	def _ensure_table_of_content(self, md_file: Path, repo_path: Path, content: str) -> str:
+		"""Ensure a single H1 and a Table of Content before first H2."""
+		lines = content.split("\n")
+		# Ensure at least one H1; if missing, synthesize from filename
+		h1_indices = [i for i, line in enumerate(lines) if re.match(r"^#\s+", line)]
+		if not h1_indices:
+			title = md_file.stem.replace("_", " ").replace("-", " ").strip().title() or "Title"
+			lines = [f"# {title}", ""] + lines
+			h1_indices = [0]
+		# Enforce single H1: keep first, demote others to H2
+		if len(h1_indices) > 1:
+			first = h1_indices[0]
+			for idx in h1_indices[1:]:
+				lines[idx] = re.sub(r"^#", "##", lines[idx], count=1)
+
+		# Recompute headers
+		rebuilt = "\n".join(lines)
+		tokens = self._parse_markdown(rebuilt)
+		headers = [(text, lvl) for text, lvl in self._extract_headers(tokens) if lvl >= 2]
+
+		# Remove existing TOC block if present
+		start_toc = None
+		end_toc = None
+		for i, line in enumerate(lines):
+			if re.match(r"^##\s+table of content", line, re.IGNORECASE):
+				start_toc = i
+				j = i + 1
+				while j < len(lines) and not re.match(r"^##\s+|^#\s+", lines[j]):
+					j += 1
+				end_toc = j
+				break
+		if start_toc is not None and end_toc is not None:
+			lines = lines[:start_toc] + lines[end_toc:]
+
+		# Build TOC entries
+		toc_lines = ["## Table of content", ""]
+		for text, lvl in headers:
+			slug = self._slugify_header(text)
+			indent = "  " * (lvl - 2)
+			toc_lines.append(f"{indent}- [{text}](#{slug})")
+		toc_lines.append("")
+
+		# Find insertion point: after first H1 line
+		first_h1_idx = next((i for i, line in enumerate(lines) if re.match(r"^#\s+", line)), None)
+		insert_at = first_h1_idx + 1 if first_h1_idx is not None else 0
+		# Ensure blank line after H1
+		while insert_at < len(lines) and lines[insert_at].strip():
+			insert_at += 1
+		if insert_at >= len(lines):
+			lines.extend([""] + toc_lines)
 		else:
+			lines = lines[:insert_at] + [""] + toc_lines + lines[insert_at:]
+
+		return "\n".join(lines)
+
+	def _check_markdown_spacing(self, repo_path: Path) -> List[ValidationIssue]:
+		"""Check markdown spacing (blank lines around lists and headings)."""
+		issues: List[ValidationIssue] = []
+		list_pattern = re.compile(r"^(\s*)([-*+]\s+|\d+\.\s+)")
+		for md_file in repo_path.rglob("*.md"):
+			if any(part in {".git", ".template"} or "egg-info" in part for part in md_file.parts):
+				continue
+			text = self._read_file(md_file)
+			if text is None:
+				continue
+			lines = text.split("\n")
+			in_list = False
+			list_start = 0
+			for idx, line in enumerate(lines):
+				is_list = bool(list_pattern.match(line))
+				if is_list and not in_list:
+					in_list = True
+					list_start = idx
+				elif not is_list and in_list:
+					# list ended at idx-1
+					block_end = idx - 1
+					if list_start > 0 and lines[list_start-1].strip() != "":
+						issues.append(
+							ValidationIssue(
+								severity="WARNING",
+								check_type="MARKDOWN",
+								file_path=str(md_file),
+								line_number=list_start+1,
+								message="MD032/blanks-around-lists: need blank line before list",
+							),
+						)
+					if idx < len(lines) and lines[idx].strip() != "":
+						issues.append(
+							ValidationIssue(
+								severity="WARNING",
+								check_type="MARKDOWN",
+								file_path=str(md_file),
+								line_number=block_end+1,
+								message="MD032/blanks-around-lists: need blank line after list",
+							),
+						)
+					in_list = False
+
+				# Heading spacing
+				if re.match(r"^#{1,6}\s+", line):
+					if idx > 0 and lines[idx-1].strip() != "":
+						issues.append(
+							ValidationIssue(
+								severity="WARNING",
+								check_type="MARKDOWN",
+								file_path=str(md_file),
+								line_number=idx+1,
+								message="Missing blank line before heading",
+							),
+						)
+					if idx+1 < len(lines) and lines[idx+1].strip() != "":
+						issues.append(
+							ValidationIssue(
+								severity="WARNING",
+								check_type="MARKDOWN",
+								file_path=str(md_file),
+								line_number=idx+1,
+								message="Missing blank line after heading",
+							),
+						)
+
+			# If file ended inside a list block
+			if in_list:
+				if list_start > 0 and lines[list_start-1].strip() != "":
+					issues.append(
+						ValidationIssue(
+							severity="WARNING",
+							check_type="MARKDOWN",
+							file_path=str(md_file),
+							line_number=list_start+1,
+							message="MD032/blanks-around-lists: need blank line before list",
+						),
+					)
+				# after list at EOF is fine
+		return issues
+
+	@staticmethod
+	def _fix_markdown_spacing(content: str) -> str:
+		"""Auto-fix blank lines around headings and list blocks."""
+		lines = content.split("\n")
+		output: List[str] = []
+		list_pattern = re.compile(r"^(\s*)([-*+]\s+|\d+\.\s+)")
+		n = len(lines)
+		i = 0
+		while i < n:
+			line = lines[i]
+			is_heading = bool(re.match(r"^#{1,6}\s+", line))
+			is_list = bool(list_pattern.match(line))
+
+			if is_list:
+				# list block start
+				if output and output[-1].strip() != "":
+					output.append("")
+				# collect block
+				while i < n and list_pattern.match(lines[i]):
+					output.append(lines[i])
+					i += 1
+				# blank after block if next nonblank content
+				if i < n and lines[i].strip() != "":
+					output.append("")
+				continue
+
+			if is_heading:
+				if output and output[-1].strip() != "":
+					output.append("")
+				output.append(line)
+				if i+1 < n and lines[i+1].strip() != "":
+					output.append("")
+				i += 1
+				continue
+
+			# default line
+			output.append(line)
+			i += 1
+
+		return "\n".join(output)
+
+	@staticmethod
+	def _print_report(result: ValidationResult, repo_path: Path) -> None:
+		"""Print validation issues grouped by file."""
+		if not result.issues:
 			console.print("[bold green]No issues found[/bold green]")
+			return
+
+		# Group issues by file
+		issues_by_file: Dict[str, List[ValidationIssue]] = {}
+		for issue in result.issues:
+			key = issue.file_path or "(unknown)"
+			issues_by_file.setdefault(key, []).append(issue)
+
+		# Stable order: sort by relative path, then severity
+		first = True
+		for file_path in sorted(issues_by_file.keys()):
+			try:
+				rel_path = Path(file_path).relative_to(repo_path)
+			except ValueError:
+				rel_path = Path(file_path)
+
+			table = Table(title=str(rel_path), show_lines=False)
+			table.add_column("Severity", style="bold")
+			table.add_column("Type", style="cyan")
+			table.add_column("Line", style="magenta")
+			table.add_column("Message", style="white")
+
+			for issue in sorted(
+				issues_by_file[file_path],
+				key=lambda i: (i.line_number or 0, i.severity, i.check_type, i.message),
+			):
+				table.add_row(
+					issue.severity,
+					issue.check_type,
+					str(issue.line_number) if issue.line_number else "-",
+					issue.message,
+				)
+
+			if not first:
+				console.print()
+				console.rule("[dim]next file[/dim]", style="cyan")
+			console.print(table)
+			first = False
+
+		# Summary line
+		console.print(
+			f"Errors: {result.total_errors} | Warnings: {result.total_warnings}",
+			style="bold yellow" if result.total_errors == 0 else "bold red",
+		)
 
 
 docs = Docs(

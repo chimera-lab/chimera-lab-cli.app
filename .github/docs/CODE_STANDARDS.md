@@ -1,6 +1,38 @@
 # Code Standards & Testing Guidelines
 
-Comprehensive standards for code quality, testing, and CI/CD in chimera-lab-cli.
+## Table of content
+
+- [Table of content](#table-of-content)
+- [Python Code Standards](#python-code-standards)
+  - [PEP 8 Compliance](#pep-8-compliance)
+  - [Type Hints (100% Required)](#type-hints-100-required)
+  - [Docstrings (Google Style)](#docstrings-google-style)
+  - [Naming Conventions](#naming-conventions)
+- [Error Handling Standards](#error-handling-standards)
+  - [Custom Exceptions](#custom-exceptions)
+  - [Error Handling Pattern](#error-handling-pattern)
+  - [Exit Codes](#exit-codes)
+- [Pydantic v2 Models](#pydantic-v2-models)
+  - [Model Definition](#model-definition)
+  - [Validation & Usage](#validation-usage)
+- [Testing Framework & Guidelines](#testing-framework-guidelines)
+  - [Setup](#setup)
+  - [Project Structure](#project-structure)
+  - [Test Fixtures](#test-fixtures)
+  - [Unit Tests](#unit-tests)
+  - [CLI Command Tests](#cli-command-tests)
+  - [GitHub API Mocking](#github-api-mocking)
+  - [Coverage Targets](#coverage-targets)
+  - [Manual Testing Checklist](#manual-testing-checklist)
+- [CI/CD Configuration](#cicd-configuration)
+  - [GitHub Actions](#github-actions)
+  - [Pre-commit Hooks](#pre-commit-hooks)
+- [Code Review Checklist](#code-review-checklist)
+- [Best Practices Summary](#best-practices-summary)
+  - [✅ DO](#do)
+  - [❌ DON'T](#dont)
+- [References](#references)
+
 
 ## Python Code Standards
 
@@ -15,15 +47,19 @@ Follow [PEP 8](https://www.python.org/dev/peps/pep-0008/) with these specifics:
 
 **Linting & Formatting**:
 ```bash
-# Code formatting (auto-fix)
+
+## Code formatting (auto-fix)
+
 pip install black
 black src/cmrlab tests/
 
-# Linting
+## Linting
+
 pip install flake8
 flake8 src/cmrlab tests/
 
-# Import sorting
+## Import sorting
+
 pip install isort
 isort src/cmrlab tests/
 ```
@@ -33,6 +69,7 @@ isort src/cmrlab tests/
 All public functions and classes must have complete type hints.
 
 **Policy**:
+
 - Use `from __future__ import annotations` for forward references
 - Prefer `list[str]`, `dict[str, Any]` (PEP 585+) over `List`, `Dict`
 - Annotate all parameters and return types
@@ -63,11 +100,14 @@ def validate_repo(
 
 **Type Checking**:
 ```bash
-# Install and run Pylance/Pyright
+
+## Install and run Pylance/Pyright
+
 pip install pyright
 pyright src/cmrlab
 
-# Or mypy
+## Or mypy
+
 pip install mypy
 mypy src/cmrlab --strict
 ```
@@ -127,6 +167,7 @@ Environment Variables:
 | Protected | Prefix `_` | `_helper_function()` |
 
 **Command names**:
+
 - Lowercase with hyphens: `docs-check`, `repo-issues`
 - Action-first: `check`, `create`, `update`, `list`, `fix`
 
@@ -137,7 +178,9 @@ Environment Variables:
 Define domain-specific exceptions in a central module:
 
 ```python
-# src/cmrlab/errors.py
+
+## src/cmrlab/errors.py
+
 class ChimeraLabError(Exception):
     """Base exception for chimera-lab-cli."""
     pass
@@ -217,17 +260,21 @@ class IssueModel(BaseModel):
 ### Validation & Usage
 
 ```python
-# Validate external data
+
+## Validate external data
+
 try:
     issue = IssueModel.model_validate(api_response)
 except ValidationError as e:
     console.print(f"[red]Invalid issue data: {e}[/red]")
     raise typer.Exit(1)
 
-# Serialize for output
+## Serialize for output
+
 print(issue.model_dump_json(indent=2))
 
-# Update model
+## Update model
+
 updated = issue.model_copy(update={"state": "closed"})
 ```
 
@@ -236,13 +283,17 @@ updated = issue.model_copy(update={"state": "closed"})
 ### Setup
 
 ```bash
-# Install testing dependencies
+
+## Install testing dependencies
+
 pip install pytest pytest-cov pytest-mock requests-mock
 
-# Run tests
+## Run tests
+
 pytest -v
 
-# With coverage
+## With coverage
+
 pytest --cov=src/cmrlab --cov-report=html
 ```
 
@@ -411,13 +462,17 @@ For each command before committing:
 
 **Test scenario**:
 ```bash
-# Help text
+
+## Help text
+
 cmr docs --help
 
-# Success case
+## Success case
+
 cmr docs check
 
-# Error case
+## Error case
+
 cmr docs check /nonexistent
 ```
 
@@ -440,32 +495,40 @@ jobs:
         python-version: ["3.8", "3.9", "3.10", "3.11"]
     
     steps:
+
       - uses: actions/checkout@v3
       
       - name: Set up Python
+
         uses: actions/setup-python@v4
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
       
       - name: Install dependencies
+
         run: |
           pip install -e .
           pip install pytest pytest-cov black flake8 mypy
       
       - name: Lint with Black
+
         run: black --check src/cmrlab tests/
       
       - name: Lint with Flake8
+
         run: flake8 src/cmrlab tests/
       
       - name: Type check with Mypy
+
         run: mypy src/cmrlab --strict
       
       - name: Run tests
+
         run: pytest --cov=src/cmrlab --cov-report=xml
       
       - name: Upload coverage
+
         uses: codecov/codecov-action@v3
 ```
 
@@ -475,28 +538,41 @@ jobs:
 
 ```yaml
 repos:
+
   - repo: https://github.com/psf/black
+
     rev: 23.1.0
     hooks:
+
       - id: black
+
         language_version: python3.11
   
   - repo: https://github.com/PyCQA/flake8
+
     rev: 6.0.0
     hooks:
+
       - id: flake8
+
         args: [--max-line-length=88]
   
   - repo: https://github.com/PyCQA/isort
+
     rev: 5.12.0
     hooks:
+
       - id: isort
+
         args: [--profile=black]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
+
     rev: v1.0.0
     hooks:
+
       - id: mypy
+
         additional_dependencies: [types-requests]
 ```
 

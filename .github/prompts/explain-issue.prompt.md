@@ -5,7 +5,18 @@ description: Analyze GitHub issue using gh cli, determine responsible agent, and
 
 # Explain Issue
 
+## Table of content
+
+- [agent: project-manager
+description: Analyze GitHub issue using gh cli, determine responsible agent, and provide detailed context](#agent-project-manager-description-analyze-github-issue-using-gh-cli-determine-responsible-agent-and-provide-detailed-context)
+- [Table of content](#table-of-content)
+- [Objective](#objective)
+- [Instructions](#instructions)
+- [Output Format](#output-format)
+
+
 ## Objective
+
 Analyze a GitHub issue to understand its requirements and assign it to the appropriate specialized agent.
 
 ## Instructions
@@ -40,6 +51,7 @@ Analyze a GitHub issue to understand its requirements and assign it to the appro
 ## Output Format
 
 Provide a clear summary:
+
 - Issue number and title
 - Issue type and priority
 - **Recommended Agent**: [agent-name]

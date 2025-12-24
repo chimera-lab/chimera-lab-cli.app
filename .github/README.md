@@ -1,83 +1,79 @@
 # Chimera-lab - Chimera-LAB CLI
 
-<!--(version=1.0.0)-->
+## Table of content
 
-![Chimera-lab :lion: :goat: :snake:](https://github.com/chimera-lab/art/blob/main/logo/novem/chimera-lab-banner.png "Chimera-lab")
+- [Table of content](#table-of-content)
+- [:loudspeaker: Introduction](#loudspeaker-introduction)
+  - [:clipboard: Requirements](#clipboard-requirements)
+  - [:triangular_ruler: Technologies](#triangularruler-technologies)
+  - [:toolbox: Tools](#toolbox-tools)
+  - [📥 :inbox_tray: Installation](#inboxtray-installation)
+- [📋 :telescope: Overview](#telescope-overview)
+- [🔧 :wrench: Configuration](#wrench-configuration)
+  - [:wrench: Environment](#wrench-environment)
+    - [:wrench: CHIMERA_LAB_CLI_ORG_PATH](#wrench-chimeralabcliorgpath)
+    - [:wrench: CHIMERA_LAB_CLI_GITHUB_API](#wrench-chimeralabcligithubapi)
+  - [:wrench: Files](#wrench-files)
+    - [:wrench: ${ORGANIZATION_PATH}/.chimera-lab/settings.json](#wrench-organizationpathchimera-labsettingsjson)
+    - [:wrench: ${ORGANIZATION_PATH}/.chimera-lab/meta.json](#wrench-organizationpathchimera-labmetajson)
+    - [:wrench: ${REPOSITORY_PATH}/.chimera-lab/meta.json](#wrench-repositorypathchimera-labmetajson)
+- [:robot: AI Agents](#robot-ai-agents)
+  - [:robot: Available Agents](#robot-available-agents)
+  - [:robot: Knowledge Base](#robot-knowledge-base)
+- [🚀 :keyboard: Usage](#keyboard-usage)
+  - [:keyboard: Commands](#keyboard-commands)
+    - [:keyboard: org](#keyboard-org)
+      - [:keyboard: org list](#keyboard-org-list)
+      - [:keyboard: org topic](#keyboard-org-topic)
+      - [:keyboard: org terms](#keyboard-org-terms)
+      - [:keyboard: org guides](#keyboard-org-guides)
+      - [:keyboard: org projects](#keyboard-org-projects)
+    - [:keyboard: repo](#keyboard-repo)
+      - [:keyboard: repo issues](#keyboard-repo-issues)
+      - [:keyboard: repo milestones](#keyboard-repo-milestones)
+      - [:keyboard: repo labels](#keyboard-repo-labels)
+    - [:keyboard: submodules](#keyboard-submodules)
+      - [:keyboard: submodules update](#keyboard-submodules-update)
+    - [:keyboard: wd](#keyboard-wd)
+    - [:keyboard: docs](#keyboard-docs)
+      - [:keyboard: docs check](#keyboard-docs-check)
+      - [:keyboard: docs fix](#keyboard-docs-fix)
+    - [:keyboard: templates](#keyboard-templates)
+      - [:keyboard: templates update](#keyboard-templates-update)
+    - [:keyboard: rules](#keyboard-rules)
+      - [:keyboard: rules check](#keyboard-rules-check)
+      - [:keyboard: rules fix](#keyboard-rules-fix)
+    - [:keyboard: graph](#keyboard-graph)
+      - [:keyboard: level](#keyboard-level)
+      - [:keyboard: graph all](#keyboard-graph-all)
+      - [:keyboard: graph network](#keyboard-graph-network)
+      - [:keyboard: graph templates](#keyboard-graph-templates)
+      - [:keyboard: graph commits](#keyboard-graph-commits)
+      - [:keyboard: graph tree](#keyboard-graph-tree)
+      - [:keyboard: graph terms](#keyboard-graph-terms)
+    - [:keyboard: tree](#keyboard-tree)
+    - [:keyboard: terms](#keyboard-terms)
+      - [:keyboard: terms search](#keyboard-terms-search)
+      - [:keyboard: terms list](#keyboard-terms-list)
+      - [:keyboard: terms link](#keyboard-terms-link)
+    - [:keyboard: workspace](#keyboard-workspace)
+      - [:keyboard: workspace create](#keyboard-workspace-create)
+      - [:keyboard: workspace delete](#keyboard-workspace-delete)
+      - [:keyboard: workspace checkout](#keyboard-workspace-checkout)
+    - [:keyboard: project](#keyboard-project)
+      - [:keyboard: project issues](#keyboard-project-issues)
+      - [:keyboard: project docs](#keyboard-project-docs)
+      - [:keyboard: project plan](#keyboard-project-plan)
+  - [:keyboard: Examples](#keyboard-examples)
+    - [:keyboard: Navigating on an organization based on chimera-lab](#keyboard-navigating-on-an-organization-based-on-chimera-lab)
+    - [:keyboard: Creating a new repository with template, default lables and default milestones](#keyboard-creating-a-new-repository-with-template-default-lables-and-default-milestones)
+    - [:keyboard: Creating a new project with dedicated project repository](#keyboard-creating-a-new-project-with-dedicated-project-repository)
+- [:paperclip: Appendix](#paperclip-appendix)
+  - [:notebook: Notes](#notebook-notes)
+  - [:books: References](#books-references)
+  - [👥 :busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
+  - [👏 :medal_military: Credits](#medalmilitary-credits)
 
-## Table of Content
-
-- [Chimera-lab - Chimera-LAB CLI](#chimera-lab---chimera-lab-cli)
-  - [Table of Content](#table-of-content)
-  - [:loudspeaker: Introduction](#loudspeaker-introduction)
-    - [:clipboard: Requirements](#clipboard-requirements)
-    - [:triangular\_ruler: Technologies](#triangular_ruler-technologies)
-    - [:toolbox: Tools](#toolbox-tools)
-    - [:inbox\_tray: Installation](#inbox_tray-installation)
-  - [:telescope: Overview](#telescope-overview)
-  - [:wrench: Configuration](#wrench-configuration)
-    - [:wrench: Environment](#wrench-environment)
-      - [:wrench: CHIMERA\_LAB\_CLI\_ORG\_PATH](#wrench-chimera_lab_cli_org_path)
-      - [:wrench: CHIMERA\_LAB\_CLI\_GITHUB\_API](#wrench-chimera_lab_cli_github_api)
-    - [:wrench: Files](#wrench-files)
-      - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/settings.json](#wrench-organization_pathchimera-labsettingsjson)
-      - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/meta.json](#wrench-organization_pathchimera-labmetajson)
-      - [:wrench: ${REPOSITORY\_PATH}/.chimera-lab/meta.json](#wrench-repository_pathchimera-labmetajson)
-  - [:robot: AI Agents](#robot-ai-agents)
-    - [:robot: Available Agents](#robot-available-agents)
-    - [:robot: Knowledge Base](#robot-knowledge-base)
-  - [:keyboard: Usage](#keyboard-usage)
-    - [:keyboard: Commands](#keyboard-commands)
-      - [:keyboard: org](#keyboard-org)
-        - [:keyboard: org list](#keyboard-org-list)
-        - [:keyboard: org topic](#keyboard-org-topic)
-        - [:keyboard: org terms](#keyboard-org-terms)
-        - [:keyboard: org guides](#keyboard-org-guides)
-        - [:keyboard: org projects](#keyboard-org-projects)
-      - [:keyboard: repo](#keyboard-repo)
-        - [:keyboard: repo issues](#keyboard-repo-issues)
-        - [:keyboard: repo milestones](#keyboard-repo-milestones)
-        - [:keyboard: repo labels](#keyboard-repo-labels)
-      - [:keyboard: submodules](#keyboard-submodules)
-        - [:keyboard: submodules update](#keyboard-submodules-update)
-      - [:keyboard: wd](#keyboard-wd)
-      - [:keyboard: docs](#keyboard-docs)
-        - [:keyboard: docs check](#keyboard-docs-check)
-        - [:keyboard: docs fix](#keyboard-docs-fix)
-      - [:keyboard: templates](#keyboard-templates)
-        - [:keyboard: templates update](#keyboard-templates-update)
-      - [:keyboard: rules](#keyboard-rules)
-        - [:keyboard: rules check](#keyboard-rules-check)
-        - [:keyboard: rules fix](#keyboard-rules-fix)
-      - [:keyboard: graph](#keyboard-graph)
-        - [:keyboard: level](#keyboard-level)
-        - [:keyboard: graph all](#keyboard-graph-all)
-        - [:keyboard: graph network](#keyboard-graph-network)
-        - [:keyboard: graph templates](#keyboard-graph-templates)
-        - [:keyboard: graph commits](#keyboard-graph-commits)
-        - [:keyboard: graph tree](#keyboard-graph-tree)
-        - [:keyboard: graph terms](#keyboard-graph-terms)
-      - [:keyboard: tree](#keyboard-tree)
-      - [:keyboard: terms](#keyboard-terms)
-        - [:keyboard: terms search](#keyboard-terms-search)
-        - [:keyboard: terms list](#keyboard-terms-list)
-        - [:keyboard: terms link](#keyboard-terms-link)
-      - [:keyboard: workspace](#keyboard-workspace)
-        - [:keyboard: workspace create](#keyboard-workspace-create)
-        - [:keyboard: workspace delete](#keyboard-workspace-delete)
-        - [:keyboard: workspace checkout](#keyboard-workspace-checkout)
-      - [:keyboard: project](#keyboard-project)
-        - [:keyboard: project issues](#keyboard-project-issues)
-        - [:keyboard: project docs](#keyboard-project-docs)
-        - [:keyboard: project plan](#keyboard-project-plan)
-    - [:keyboard: Examples](#keyboard-examples)
-      - [:keyboard: Navigating on an organization based on chimera-lab](#keyboard-navigating-on-an-organization-based-on-chimera-lab)
-      - [:keyboard: Creating a new repository with template, default lables and default milestones](#keyboard-creating-a-new-repository-with-template-default-lables-and-default-milestones)
-      - [:keyboard: Creating a new project with dedicated project repository](#keyboard-creating-a-new-project-with-dedicated-project-repository)
-  - [:paperclip: Appendix](#paperclip-appendix)
-    - [:notebook: Notes](#notebook-notes)
-    - [:books: References](#books-references)
-    - [:busts\_in\_silhouette: Contributing](#busts_in_silhouette-contributing)
-    - [:medal\_military: Credits](#medal_military-credits)
 
 ## :loudspeaker: Introduction
 
@@ -112,31 +108,40 @@ Designed to help organizations and individuals managing multiple repositories ma
 - Graphviz (optional, for graph rendering)
 - jq (optional, for JSON handling)
 
-### :inbox_tray: Installation
+### 📥 :inbox_tray: Installation
 
 ```sh
-# Clone the repository
+
+## Clone the repository
+
 git clone https://github.com/chimera-lab/chimera-lab-cli.app.git
 
-# Enter the directory
+## Enter the directory
+
 cd chimera-lab-cli.app
 
-# Create virtual environment (recommended)
+## Create virtual environment (recommended)
+
 python -m venv .venv
 
-# Activate virtual environment
+## Activate virtual environment
+
 source .venv/bin/activate  # Linux/Mac
-# or
+
+## or
+
 .venv\Scripts\activate     # Windows
 
-# Install the CLI in editable mode
+## Install the CLI in editable mode
+
 pip install -e .
 
-# Verify installation
+## 📥 Verify installation
+
 cmr --help
 ```
 
-## :telescope: Overview
+## 📋 :telescope: Overview
 
 The goal is to simplify technical knowledge management, keeping projects structured, adaptable, and under control.  
 This is particularly useful in large organizations with multiple teams, but also scales well for personal learning projects.
@@ -157,7 +162,7 @@ This is particularly useful in large organizations with multiple teams, but also
   - Monitors documentation updates
   - Monitors submodules
 
-## :wrench: Configuration
+## 🔧 :wrench: Configuration
 
 Configuration centralizes and standardizes project paths, templates, and rules to ensure consistency across repositories.
 
@@ -243,7 +248,7 @@ Detailed documentation in `.github/docs/`:
 - **CLI_GUIDELINES.md** - Command implementation standards
 - **ORGANIZATION_STRUCTURE.md** - Repository structure conventions
 
-## :keyboard: Usage
+## 🚀 :keyboard: Usage
 
 Chimera-LAB CLI provides a set of commands to manage organizations, repositories, projects, templates, documentation, graphs, workspaces, and terms efficiently.
 
@@ -422,27 +427,37 @@ Generates project planning based on milestones, templates, and rules.
 #### :keyboard: Navigating on an organization based on chimera-lab
 
 ```sh
-# Changes directory to the main organization.
+
+## Changes directory to the main organization.
+
 cmr cd
 
-# Changes directory repository website.laravel_app
-# Searches the project recursively
+## Changes directory repository website.laravel_app
+
+## Searches the project recursively
+
 cmr cd website.laravel_app
 ```
 
 #### :keyboard: Creating a new repository with template, default lables and default milestones
 
 ```sh
-# Creates a new repository with the laravel_app.template as template. 
-# Default lables and milestones will be added to the repository
+
+## Creates a new repository with the laravel_app.template as template. 
+
+## Default lables and milestones will be added to the repository
+
 cmr repo create website.laravel_app
 ```
 
 #### :keyboard: Creating a new project with dedicated project repository
 
 ```sh
-# Creates a new project for the organization named website@${ORGANIZATION}.
-# Also create a dedicated repository, website.project and adds it to projects.topic.
+
+## Creates a new project for the organization named website@${ORGANIZATION}.
+
+## Also create a dedicated repository, website.project and adds it to projects.topic.
+
 cmr project create website
 ```
 
@@ -455,6 +470,6 @@ cmr project create website
 
 ### :books: References
 
-### :busts_in_silhouette: Contributing
+### 👥 :busts_in_silhouette: Contributing
 
-### :medal_military: Credits
+### 👏 :medal_military: Credits

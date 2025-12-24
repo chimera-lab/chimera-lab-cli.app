@@ -57,13 +57,28 @@ def main(
 ) -> None:
     """Navigate to a repository within the organization.
     
-    Examples:
-        cmr cd chimera-lab-cli.app
-        cmr cd cli
-        cmr cd template.topic
+    This command outputs the path to stdout. To actually change directory,
+    you need a shell wrapper function.
     
-    Note: To actually change directory, use:
-        cd $(cmr cd repository-name)
+    Installation (add to ~/.bashrc or ~/.zshrc):
+        cmr() {
+            if [ "$1" = "cd" ]; then
+                local dest=$(command cmr cd "${@:2}")
+                if [ -n "$dest" ] && [ -d "$dest" ]; then
+                    builtin cd "$dest" || return 1
+                fi
+            else
+                command cmr "$@"
+            fi
+        }
+    
+    After installation, use:
+        cmr cd chimera-lab-cli.app    # Changes directory
+        cmr cd cli                    # Fuzzy search
+        cmr cd template.topic         # Navigate to template
+    
+    Without wrapper:
+        cd $(cmr cd repository-name)  # Manual command substitution
     """
     # Get organization path
     org_path = require_org_path()

@@ -1,9 +1,10 @@
 ````markdown
+
 # Architecture
 
-> 💡 Quick reference: AI-oriented overview in [knowledge/system.knowledge.md](../knowledge/system.knowledge.md). Command syntax in [knowledge/commands.knowledge.md](../knowledge/commands.knowledge.md).
+## Table of content
 
-Technical architecture of chimera-lab-cli.
+
 
 ## Overview
 
@@ -126,6 +127,7 @@ class ChimeraLab(Typer):
 Representative models:
 
 - Repository: [repository.py](../../src/cmrlab/types/repository.py)
+
 ```python
 class RepoModel(BaseModel):
     name: str = ""
@@ -138,6 +140,7 @@ class RepoModel(BaseModel):
 ```
 
 - Issues: [issues.py](../../src/cmrlab/types/issues.py)
+
 ```python
 class IssueModel(BaseModel):
     title: str = ""
@@ -153,6 +156,7 @@ class IssueCollection(BaseModel):
 - Labels: [labels.py](../../src/cmrlab/types/labels.py)
 - Milestones: [milestones.py](../../src/cmrlab/types/milestones.py)
 - Validation (docs): [validation.py](../../src/cmrlab/types/validation.py)
+
 ```python
 class ValidationIssue(BaseModel):
     severity: str
@@ -184,6 +188,7 @@ class ValidationResult(BaseModel):
 ## Data Flows
 
 - Repo issues
+
 ```
 cmr repo issues
   ├─ Walker.get_repo_path()
@@ -192,6 +197,7 @@ cmr repo issues
 ```
 
 - Docs check
+
 ```
 cmr docs check
   ├─ Load meta.json → resolve template
@@ -214,6 +220,7 @@ cmr docs check
 - PyProject: [pyproject.toml](../../pyproject.toml)
   - Console script: `cmr = "cmrlab.main:main"`
 - Development
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e .

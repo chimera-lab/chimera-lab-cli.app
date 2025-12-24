@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List
 
 class IssueModel(BaseModel):
@@ -18,6 +18,12 @@ class IssueModel(BaseModel):
 
     """Issue estimation in hours"""
     is_created: bool = False
+
+    """Issue labels"""
+    labels: List[str] = Field(default_factory=list)
+
+    """Issue assignees"""
+    assignees: List[str] = Field(default_factory=list)
 
     class Config:
         extra = "forbid"

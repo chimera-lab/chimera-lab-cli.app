@@ -5,7 +5,16 @@ description: Recover and restore the todo list from previous context or conversa
 
 # /recover-task - Recover Todo List
 
-Recover and restore the todo list from previous work context.
+## Table of content
+
+- [agent: project-manager
+description: Recover and restore the todo list from previous context or conversation](#agent-project-manager-description-recover-and-restore-the-todo-list-from-previous-context-or-conversation)
+- [Table of content](#table-of-content)
+- [Execution Steps](#execution-steps)
+- [Recovery Sources (Priority Order)](#recovery-sources-priority-order)
+- [Expected Output](#expected-output)
+- [Error Handling](#error-handling)
+
 
 ## Execution Steps
 

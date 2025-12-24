@@ -1,6 +1,37 @@
 # Code Refactoring Summary
 
+## Table of content
+
+- [Table of content](#table-of-content)
+- [Overview](#overview)
+- [Changes Made](#changes-made)
+  - [New Module: `src/cmrlab/utils.py`](#new-module-srccmrlabutilspy)
+    - [Path Validation Functions](#path-validation-functions)
+    - [File Operations](#file-operations)
+    - [Repository Metadata](#repository-metadata)
+    - [.chimera-lab Directory Helpers](#chimera-lab-directory-helpers)
+    - [Interactive Selection (Questionary)](#interactive-selection-questionary)
+    - [Filtering Utilities](#filtering-utilities)
+    - [Console Output Helpers](#console-output-helpers)
+- [Files Refactored](#files-refactored)
+  - [`src/cmrlab/cd.py`](#srccmrlabcdpy)
+  - [`src/cmrlab/repo.py`](#srccmrlabrepopy)
+  - [`src/cmrlab/org.py`](#srccmrlaborgpy)
+- [Impact](#impact)
+  - [Code Reduction](#code-reduction)
+  - [Maintainability Improvements](#maintainability-improvements)
+  - [Pattern Identification](#pattern-identification)
+- [Testing](#testing)
+- [Detailed Changes](#detailed-changes)
+  - [Questionary Pattern Centralization](#questionary-pattern-centralization)
+  - [.chimera-lab Path Centralization](#chimera-lab-path-centralization)
+- [Future Opportunities](#future-opportunities)
+- [Best Practices Followed](#best-practices-followed)
+- [Summary Statistics](#summary-statistics)
+
+
 ## Overview
+
 Refactored CLI codebase to eliminate code duplication and improve maintainability by creating a centralized utilities module with reusable functions and patterns.
 
 ## Changes Made
@@ -10,6 +41,7 @@ Refactored CLI codebase to eliminate code duplication and improve maintainabilit
 Created comprehensive utility module with reusable functions organized by category:
 
 #### Path Validation Functions
+
 - **`require_org_path()`**: Validates organization path or exits with error
   - Eliminates 8 instances of `if not org_path:` validation
   - Provides consistent error messaging
@@ -21,6 +53,7 @@ Created comprehensive utility module with reusable functions organized by catego
   - Example: `repo_path = require_repo_path()`
 
 #### File Operations
+
 - **`load_json_file()`**: Load JSON file with error handling
   - Eliminates 3+ instances of `loads(file.read_text())` pattern
   - Built-in file existence checking
@@ -32,6 +65,7 @@ Created comprehensive utility module with reusable functions organized by catego
   - Example: `save_json_file(path, data)`
 
 #### Repository Metadata
+
 - **`load_repo_metadata()`**: Load `.chimera-lab/meta.json`
   - Centralized metadata loading
   - Eliminates 5 instances of manual meta.json loading
@@ -46,6 +80,7 @@ Created comprehensive utility module with reusable functions organized by catego
   - Consistent error handling
 
 #### .chimera-lab Directory Helpers
+
 - **`get_chimera_lab_dir()`**: Get `.chimera-lab` directory path
 - **`ensure_chimera_lab_dir()`**: Ensure directory exists
 - **`get_chimera_lab_file()`**: Get path to file in `.chimera-lab`
@@ -54,6 +89,7 @@ Created comprehensive utility module with reusable functions organized by catego
   - Example: `meta_path = get_chimera_lab_file(repo_path, "meta.json")`
 
 #### Interactive Selection (Questionary)
+
 - **`QUESTIONARY_STYLE`**: Shared style configuration constant
   - Eliminates duplicate Style([...]) definitions
   - Consistent UI appearance across commands
@@ -68,12 +104,14 @@ Created comprehensive utility module with reusable functions organized by catego
   - Example: `path = select_with_preview("Select repo:", items)`
 
 #### Filtering Utilities
+
 - **`filter_repos_by_pattern()`**: Filter repositories by suffix or glob
   - Supports suffix filtering (`.project`)
   - Supports glob patterns (`cli*`)
   - Eliminates duplicate filtering logic
 
 #### Console Output Helpers
+
 - **`print_error()`**: Consistent error messages
 - **`print_success()`**: Consistent success messages
 - **`print_warning()`**: Consistent warning messages
@@ -82,7 +120,9 @@ Created comprehensive utility module with reusable functions organized by catego
 ## Files Refactored
 
 ### `src/cmrlab/cd.py`
+
 **Before**: 
+
 - Manual org path validation
 - Inline questionary.Style definition
 - questionary.select() with repeated configuration
@@ -94,6 +134,7 @@ selected = select_with_preview("Select:", items)
 ```
 
 **Changes**: 
+
 - 1 org path validation replaced
 - 1 questionary pattern simplified
 - Removed duplicate Style configuration
@@ -104,7 +145,9 @@ selected = select_with_preview("Select:", items)
 ---
 
 ### `src/cmrlab/repo.py`
+
 **Changes**:
+
 1. **Org path validation** (1 instance):
    - Replaced manual validation with `require_org_path()`
 
@@ -138,7 +181,9 @@ selected = select_with_preview("Select:", items)
 ---
 
 ### `src/cmrlab/org.py`
+
 **Changes**:
+
 1. **Org path validation** (4 instances):
    - Replaced all manual org path checks with `require_org_path()`
    - Eliminated 12 lines of duplicate error handling
@@ -157,6 +202,7 @@ selected = select_with_preview("Select:", items)
 ## Impact
 
 ### Code Reduction
+
 - **Lines eliminated**: ~60-70 lines of duplicate code
 - **Functions centralized**: 20 utility functions
 - **Files refactored**: 3 command modules
@@ -167,6 +213,7 @@ selected = select_with_preview("Select:", items)
   - 5 repo path validations
 
 ### Maintainability Improvements
+
 1. **Single Source of Truth**: All path validation, file operations, and UI patterns in one place
 2. **Consistent Error Messages**: Unified error formatting across commands
 3. **Easier Testing**: Utilities can be unit tested independently
@@ -175,7 +222,9 @@ selected = select_with_preview("Select:", items)
 6. **Consistent UX**: Same colors, styles, and behaviors everywhere
 
 ### Pattern Identification
+
 Successfully identified and eliminated:
+
 - ✅ 8 instances of org path validation
 - ✅ 5+ instances of repo path validation
 - ✅ 6+ instances of JSON loading patterns
@@ -187,7 +236,9 @@ Successfully identified and eliminated:
 - ✅ Duplicate filtering logic (suffix vs glob)
 
 ## Testing
+
 All commands tested and working:
+
 - ✅ `cmr --help` - CLI still functional
 - ✅ `cmr org list` - Organization listing works with refactored utils
 - ✅ `cmr repo sync --help` - Sync command help accessible
@@ -198,6 +249,7 @@ All commands tested and working:
 ## Detailed Changes
 
 ### Questionary Pattern Centralization
+
 **Before** (cd.py, repo.py):
 ```python
 import questionary
@@ -223,6 +275,7 @@ selected = select_from_list("Question:", choices)
 ```
 
 ### .chimera-lab Path Centralization
+
 **Before** (scattered across files):
 ```python
 chimera_lab_dir = repo_path / ".chimera-lab"
@@ -241,7 +294,9 @@ settings_path = get_chimera_lab_file(repo_path, "settings.json")
 ```
 
 ## Future Opportunities
+
 Additional patterns that could be centralized:
+
 1. ~~GitHub API headers/authentication~~ (no instances found)
 2. Rich table creation patterns (13 instances across files - consider if worth centralizing)
 3. Progress tracking patterns (org sync, template operations)
@@ -249,6 +304,7 @@ Additional patterns that could be centralized:
 5. Exception handling patterns (11 instances of `except Exception as e:`)
 
 ## Best Practices Followed
+
 1. ✅ Type hints on all utility functions
 2. ✅ Comprehensive docstrings with examples
 3. ✅ Consistent parameter naming
@@ -261,6 +317,7 @@ Additional patterns that could be centralized:
 10. ✅ Helper functions for common operations
 
 ## Summary Statistics
+
 - **Total utility functions**: 20
 - **Files refactored**: 3
 - **Duplicate code removed**: ~60-70 lines

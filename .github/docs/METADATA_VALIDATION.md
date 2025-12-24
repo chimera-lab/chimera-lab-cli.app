@@ -1,10 +1,42 @@
 # Metadata Validation System
 
+## Table of content
+
+- [Table of content](#table-of-content)
+- [Overview](#overview)
+- [Architecture](#architecture)
+  - [Pydantic Models (`src/cmrlab/types/validation.py`)](#pydantic-models-srccmrlabtypesvalidationpy)
+  - [Validation Utilities (`src/cmrlab/metadata.py`)](#validation-utilities-srccmrlabmetadatapy)
+- [Model Details](#model-details)
+  - [MetaModel (meta.json)](#metamodel-metajson)
+  - [SettingsModel (settings.json)](#settingsmodel-settingsjson)
+  - [IssueDataModel (issues.json)](#issuedatamodel-issuesjson)
+  - [MilestoneModel (milestones.json)](#milestonemodel-milestonesjson)
+  - [LabelModel (labels.json)](#labelmodel-labelsjson)
+- [ValidationIssue & ValidationResult](#validationissue-validationresult)
+  - [ValidationIssue](#validationissue)
+  - [ValidationResult](#validationresult)
+- [Integration Examples](#integration-examples)
+  - [Integration with docs check command](#integration-with-docs-check-command)
+  - [Bulk organization validation](#bulk-organization-validation)
+  - [Custom validation pipeline](#custom-validation-pipeline)
+- [Testing](#testing)
+- [API Reference](#api-reference)
+  - [MetadataValidator](#metadatavalidator)
+- [Error Handling](#error-handling)
+  - [JSON Parsing Errors](#json-parsing-errors)
+  - [Validation Errors](#validation-errors)
+  - [Missing Files](#missing-files)
+- [Future Enhancements](#future-enhancements)
+- [See Also](#see-also)
+
+
 ## Overview
 
 The metadata validation system provides Pydantic v2 models and validation utilities for all `.chimera-lab/` metadata files used in chimera-lab-cli.
 
 **Files & Models**:
+
 - `meta.json` → `MetaModel`
 - `settings.json` → `SettingsModel`
 - `issues.json` → `IssueDataModel` (list)
@@ -18,6 +50,7 @@ The metadata validation system provides Pydantic v2 models and validation utilit
 ### Pydantic Models (`src/cmrlab/types/validation.py`)
 
 All models use Pydantic v2 with:
+
 - `ConfigDict(extra="ignore")` - Unknown fields silently ignored
 - Field validators for complex logic
 - JSON schema examples for documentation
@@ -33,7 +66,8 @@ import json
 meta_path = Path("repo/.chimera-lab/meta.json")
 data = json.loads(meta_path.read_text())
 
-# Validate and catch errors
+## Validate and catch errors
+
 try:
     meta = MetaModel.model_validate(data)
     print(f"Description: {meta.description}")
@@ -44,11 +78,13 @@ except ValidationError as e:
 ### Validation Utilities (`src/cmrlab/metadata.py`)
 
 `MetadataValidator` class provides:
+
 - **Load methods**: `load_meta()`, `load_settings()`, `load_issues()`, `load_milestones()`, `load_labels()`
 - **Validation method**: `validate_all()` - validates all files in one call
 - **Reporting**: `report_result()` - Rich-formatted error output
 
 Each load method returns `Tuple[Model|None, List[ValidationIssue]]`:
+
 - **Model**: Validated data or None if file missing/invalid
 - **ValidationIssue list**: All problems found during validation
 
@@ -60,10 +96,12 @@ from cmrlab.metadata import MetadataValidator
 
 repo_path = Path("repo")
 
-# Validate all files at once
+## Validate all files at once
+
 result = MetadataValidator.validate_all(repo_path)
 
-# Check for errors
+## Check for errors
+
 if result.has_errors:
     print(f"Found {result.total_errors} errors")
     MetadataValidator.report_result(result, verbose=True)
@@ -92,6 +130,7 @@ Repository metadata with optional fields:
 ```
 
 **Fields**:
+
 - `description` (str, optional): Repository description
 - `tags` (list[str], default=[]): Keywords/categories
 - `authors` (list[str], default=[]): Maintainers
@@ -116,6 +155,7 @@ Repository configuration:
 ```
 
 **Fields**:
+
 - `visibility` (str, default="public"): public or private
 - `default_branch` (str, default="main"): Default branch
 - `protect_main` (bool, default=False): Require status checks
@@ -139,12 +179,14 @@ Issue data for synchronization:
 ```
 
 **Fields**:
+
 - `id` (int, required): Issue ID
 - `title` (str, required): Issue title
 - `milestone` (str, optional): Associated milestone
 - `estimate_hours` (int, optional): Hours estimate (non-negative)
 
 **Validation**:
+
 - `estimate_hours` must be >= 0 if provided
 
 ### MilestoneModel (milestones.json)
@@ -165,6 +207,7 @@ Release milestones organized by sets:
 ```
 
 **Fields**:
+
 - `title` (str, required): Milestone title
 - `description` (str, optional): Description
 - `due_on` (str, optional): Due date (ISO format YYYY-MM-DD)
@@ -187,11 +230,13 @@ Issue labels organized by sets:
 ```
 
 **Fields**:
+
 - `name` (str, required): Label name
 - `description` (str, optional): Description
 - `color` (str, optional): Hex color (normalized to lowercase, # optional)
 
 **Validation**:
+
 - `color` must be valid 6-digit hex (e.g., "d73a4a" or "#d73a4a")
 
 ---
@@ -220,18 +265,21 @@ Aggregated validation results:
 ```python
 result = MetadataValidator.validate_all(repo_path)
 
-# Check status
+## Check status
+
 if result.has_errors:
     print(f"Found {result.total_errors} errors")
 
 if result.is_valid:
     print("All valid!")
 
-# List issues
+## List issues
+
 for issue in result.issues:
     print(f"{issue.severity}: {issue.message}")
 
-# Report with Rich formatting
+## Report with Rich formatting
+
 MetadataValidator.report_result(result, verbose=True)
 ```
 
@@ -335,6 +383,7 @@ def custom_validate(repo_path: Path) -> ValidationResult:
 Comprehensive test suite in `test.repository/test_metadata_validation.py`:
 
 **Test Classes**:
+
 - `TestMetaModel` - MetaModel validation
 - `TestSettingsModel` - SettingsModel validation
 - `TestIssueDataModel` - Issue validation
@@ -345,13 +394,17 @@ Comprehensive test suite in `test.repository/test_metadata_validation.py`:
 
 **Run Tests**:
 ```bash
-# Run all metadata validation tests
+
+## Run all metadata validation tests
+
 pytest test.repository/test_metadata_validation.py -v
 
-# Run specific test class
+## Run specific test class
+
 pytest test.repository/test_metadata_validation.py::TestLabelModel -v
 
-# Run with coverage
+## Run with coverage
+
 pytest test.repository/test_metadata_validation.py --cov=cmrlab.metadata
 ```
 
@@ -399,16 +452,23 @@ class MetadataValidator:
 ### JSON Parsing Errors
 
 ```python
-# Invalid JSON is caught with line number
+
+## Invalid JSON is caught with line number
+
 meta, issues = MetadataValidator.load_meta(repo_path)
-# issues[0].message: "Invalid JSON: Expecting value: line 5 column 3"
-# issues[0].line_number: 5
+
+## issues[0].message: "Invalid JSON: Expecting value: line 5 column 3"
+
+## issues[0].line_number: 5
+
 ```
 
 ### Validation Errors
 
 ```python
-# Pydantic validation errors are detailed
+
+## Pydantic validation errors are detailed
+
 try:
     IssueDataModel.model_validate({"id": 1, "estimate_hours": -5})
 except ValidationError as e:
@@ -418,11 +478,17 @@ except ValidationError as e:
 ### Missing Files
 
 ```python
-# Missing files don't produce errors (optional)
+
+## Missing files don't produce errors (optional)
+
 meta, issues = MetadataValidator.load_meta(repo_path)
-# If meta.json doesn't exist:
-# meta is None
-# issues is [] (empty list)
+
+## If meta.json doesn't exist:
+
+## meta is None
+
+## issues is [] (empty list)
+
 ```
 
 ---

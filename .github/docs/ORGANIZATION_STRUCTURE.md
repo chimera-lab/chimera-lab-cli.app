@@ -1,12 +1,51 @@
 # Organization Structure
 
-> 💡 **Quick Reference**: For concise organization reference, see [organization.knowledge.md](../knowledge/organization.knowledge.md).
+## Table of content
 
-Conventions and standards for organizing repositories within chimera-lab organizations.
+- [Table of content](#table-of-content)
+- [Overview](#overview)
+- [Repository Suffixes](#repository-suffixes)
+  - [`.topic` - Knowledge Topics](#topic---knowledge-topics)
+  - [`.project` - Dedicated Projects](#project---dedicated-projects)
+  - [`.app` - Applications](#app---applications)
+  - [`.package` - Packages/Libraries](#package---packageslibraries)
+  - [`.scaffold` - Scaffolds/Boilerplates](#scaffold---scaffoldsboilerplates)
+  - [`.template` - Repository Templates](#template---repository-templates)
+- [Hierarchy Levels](#hierarchy-levels)
+  - [Level Guidelines](#level-guidelines)
+- [Directory Structure Example](#directory-structure-example)
+- [Naming Conventions](#naming-conventions)
+  - [Repository Names](#repository-names)
+  - [Topic Names](#topic-names)
+- [Metadata Requirements](#metadata-requirements)
+  - [Fields](#fields)
+- [Git Structure](#git-structure)
+  - [Super-Repository](#super-repository)
+  - [Submodules](#submodules)
+- [Decision Tree](#decision-tree)
+  - [Which Suffix to Use?](#which-suffix-to-use)
+- [Common Patterns](#common-patterns)
+  - [Multi-Component Project](#multi-component-project)
+  - [Package with Example](#package-with-example)
+  - [Topic with Related Projects](#topic-with-related-projects)
+- [Migration from Other Systems](#migration-from-other-systems)
+  - [From Flat Structure](#from-flat-structure)
+  - [Adding Suffixes to Existing Repos](#adding-suffixes-to-existing-repos)
+- [Best Practices](#best-practices)
+  - [Do's](#dos)
+  - [Don'ts](#donts)
+- [Validation](#validation)
+- [Examples from Real Organizations](#examples-from-real-organizations)
+- [Migrating Between Types](#migrating-between-types)
+  - [Project → Package](#project-package)
+  - [App → Package](#app-package)
+- [Tools and Automation](#tools-and-automation)
+
 
 ## Overview
 
 Chimera Lab uses a **suffix-based naming convention** to categorize repositories by their purpose and type. This enables:
+
 - Clear identification of repository purpose
 - Automated tooling and graph generation
 - Template inheritance and management
@@ -19,6 +58,7 @@ Chimera Lab uses a **suffix-based naming convention** to categorize repositories
 **Purpose**: Organizational unit for related knowledge, study materials, or grouped repositories.
 
 **Characteristics**:
+
 - Can contain other repositories as submodules
 - Groups related concepts
 - May have nested sub-topics
@@ -41,6 +81,7 @@ security.topic/
 ```
 
 **When to Use**:
+
 - Organizing knowledge areas
 - Grouping related projects
 - Creating documentation hierarchies
@@ -53,6 +94,7 @@ security.topic/
 **Purpose**: Complete project with dedicated repository and independent lifecycle.
 
 **Characteristics**:
+
 - Full application or service
 - Has own development lifecycle
 - May use templates
@@ -69,6 +111,7 @@ organizer.project/
 ```
 
 **When to Use**:
+
 - Complete applications
 - Services or microservices
 - Standalone projects with multiple components
@@ -81,6 +124,7 @@ organizer.project/
 **Purpose**: Standalone executable application or tool.
 
 **Characteristics**:
+
 - End-user facing
 - Executable/deployable
 - Has entry point (CLI, GUI, web server)
@@ -94,6 +138,7 @@ php-to-plantuml_vscode.app/ # VSCode extension
 ```
 
 **When to Use**:
+
 - Command-line tools
 - Desktop applications
 - Mobile apps
@@ -107,6 +152,7 @@ php-to-plantuml_vscode.app/ # VSCode extension
 **Purpose**: Reusable code library or package.
 
 **Characteristics**:
+
 - Importable by other projects
 - Provides APIs/interfaces
 - Not directly executable
@@ -121,6 +167,7 @@ data-processing.package/        # Data processing library
 ```
 
 **When to Use**:
+
 - Shared code libraries
 - Framework plugins
 - Utility collections
@@ -134,6 +181,7 @@ data-processing.package/        # Data processing library
 **Purpose**: Code generators and project scaffolding tools.
 
 **Characteristics**:
+
 - Generates code or project structure
 - Provides boilerplate code
 - May include CLI for generation
@@ -147,6 +195,7 @@ react-component-scaffold/
 ```
 
 **When to Use**:
+
 - Project generators
 - Boilerplate code creators
 - Template expansion tools
@@ -159,6 +208,7 @@ react-component-scaffold/
 **Purpose**: GitHub repository template for creating new repositories.
 
 **Characteristics**:
+
 - GitHub template repository
 - Defines structure and files
 - Used via GitHub's template mechanism
@@ -174,6 +224,7 @@ react_app.template/
 ```
 
 **When to Use**:
+
 - Standard repository structures
 - Reusable project patterns
 - Organization-wide standards
@@ -273,6 +324,7 @@ chimera-lab.org/                           # Organization root
 **Format**: `<name>.<suffix>`
 
 **Rules**:
+
 - Use lowercase
 - Use hyphens for multi-word names: `chimera-lab-cli.app`
 - Keep names descriptive but concise
@@ -343,7 +395,9 @@ git submodule add <repo-url> projects.topic/new-project.project
 
 Each repository is a Git submodule:
 ```
-# .gitmodules
+
+## .gitmodules
+
 [submodule "projects.topic/chimera-lab-blog.project"]
     path = projects.topic/chimera-lab-blog.project
     url = https://github.com/chimera-lab/chimera-lab-blog
@@ -459,13 +513,17 @@ After:
 Use CLI to validate structure:
 
 ```bash
-# Check organization rules
+
+## Check organization rules
+
 cmr rules check
 
-# Verify metadata
+## Verify metadata
+
 cmr docs check
 
-# Generate graph to visualize
+## Generate graph to visualize
+
 cmr graph all --output graphml
 ```
 
@@ -498,6 +556,7 @@ If a project becomes a reusable package:
 If an app's core becomes reusable:
 
 Option 1: Split into two repos
+
 - `my-tool.app` - CLI/GUI wrapper
 - `my-tool-core.package` - Core functionality
 
@@ -506,18 +565,24 @@ Option 2: Keep as monorepo with both
 ## Tools and Automation
 
 ```bash
-# Create from template
+
+## Create from template
+
 cmr repo create my-new-project.project --template python_project
 
-# List all projects
+## List all projects
+
 cmr org projects
 
-# List all topics
+## List all topics
+
 cmr org topics
 
-# Graph organization structure
+## Graph organization structure
+
 cmr graph all --output graphml
 
-# Validate naming conventions
+## Validate naming conventions
+
 cmr rules check
 ```

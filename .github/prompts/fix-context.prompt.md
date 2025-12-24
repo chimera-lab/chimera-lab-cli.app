@@ -5,6 +5,39 @@ description: Validate and improve agents, prompts and knowledge files following 
 
 # Fix Context Prompt
 
+## Table of content
+
+- [agent: prompt-engineer
+description: Validate and improve agents, prompts and knowledge files following Chimera Lab conventions](#agent-prompt-engineer-description-validate-and-improve-agents-prompts-and-knowledge-files-following-chimera-lab-conventions)
+- [Table of content](#table-of-content)
+- [Purpose](#purpose)
+- [Validation Rules](#validation-rules)
+  - [Agents (`.agent.md`)](#agents-agentmd)
+  - [Prompts (`.prompt.md`)](#prompts-promptmd)
+  - [Knowledge (`.knowledge.md`)](#knowledge-knowledgemd)
+- [Execution Workflow](#execution-workflow)
+- [Validation Process](#validation-process)
+  - [Step 0: Information Gathering (MANDATORY FIRST STEP)](#step-0-information-gathering-mandatory-first-step)
+  - [Step 1: Naming Validation](#step-1-naming-validation)
+  - [Step 2: Content Validation](#step-2-content-validation)
+  - [Step 3: Reference Validation](#step-3-reference-validation)
+  - [Step 4: Improvement Suggestions](#step-4-improvement-suggestions)
+- [Output Format](#output-format)
+  - [For Each File Validated](#for-each-file-validated)
+  - [Summary Report](#summary-report)
+- [Common Issues to Check](#common-issues-to-check)
+  - [Agents](#agents)
+  - [Prompts](#prompts)
+  - [Knowledge](#knowledge)
+- [Execution Steps](#execution-steps)
+  - [1. Planning Phase](#1-planning-phase)
+  - [2. Execute Information Gathering (Step 0)](#2-execute-information-gathering-step-0)
+  - [3. Execute Validations (Steps 1-3)](#3-execute-validations-steps-1-3)
+  - [4. Generate Improvements (Step 4)](#4-generate-improvements-step-4)
+  - [5. Deliver Reports](#5-deliver-reports)
+- [Success Criteria](#success-criteria)
+
+
 ## Purpose
 
 This prompt validates and improves agents, prompts and knowledge files to ensure they follow Chimera Lab conventions, maintain proper separation of concerns, and provide optimal AI guidance.
@@ -14,15 +47,18 @@ This prompt validates and improves agents, prompts and knowledge files to ensure
 ### Agents (`.agent.md`)
 
 **Content Requirements**:
+
 - Contains only information necessary for its specific function
 - Information used by multiple agents must be centralized in knowledge
 - Clear Role, Main Goal, Limitations, and Operational Instructions sections
 
 **Naming Requirements**:
+
 - Descriptive name ending with `.agent.md`
 - Uses lowercase-with-hyphens format (e.g., `prompt-engineer.agent.md`)
 
 **Reference Requirements**:
+
 - References only knowledge files (`.github/knowledge/`)
 - No direct references to other agents, prompts, or project files
 - All shared information must be abstracted to knowledge
@@ -30,16 +66,19 @@ This prompt validates and improves agents, prompts and knowledge files to ensure
 ### Prompts (`.prompt.md`)
 
 **Content Requirements**:
+
 - Contains only information necessary for its specific task
 - Information used by multiple prompts must be centralized in knowledge
 - Valid frontmatter with `agent` and `description` fields
 - Clear purpose and execution steps
 
 **Naming Requirements**:
+
 - Descriptive name ending with `.prompt.md`
 - Uses lowercase-with-hyphens format (e.g., `integrate-component.prompt.md`)
 
 **Reference Requirements**:
+
 - References only knowledge files (`.github/knowledge/`)
 - No direct references to other prompts, agents, or project files
 - All shared information must be abstracted to knowledge
@@ -47,16 +86,19 @@ This prompt validates and improves agents, prompts and knowledge files to ensure
 ### Knowledge (`.knowledge.md`)
 
 **Content Requirements**:
+
 - Simple and AI-optimized (not massive documentation)
 - Focused on providing guidance, not exhaustive details
 - Contains information used by multiple agents or prompts
 - Structured for quick lookup and reference
 
 **Naming Requirements**:
+
 - Descriptive name ending with `.knowledge.md`
 - Uses lowercase-with-hyphens format (e.g., `tokens.knowledge.md`)
 
 **Reference Requirements**:
+
 - Self-contained, no references to other files
 - Can be safely referenced by agents and prompts
 - Acts as single source of truth for shared information
@@ -183,33 +225,41 @@ For each validated file:
 ### For Each File Validated
 
 ```markdown
+
 ## File: {filename}
 
 ### Status: [PASS | FAIL | NEEDS IMPROVEMENT]
 
 ### Issues Found:
+
 - [ ] Issue 1 description
 - [ ] Issue 2 description
 
 ### Suggested Changes:
+
 1. Change description
 2. Change description
 
 ### Knowledge References:
+
 - Refer to `{knowledge-filename}` for shared information on {topic}
 - Refer to `{knowledge-topic}` for specific patterns on {topic}
 
 ### Knowledge Extraction Needed:
+
 - Information that should be moved to knowledge
 - Suggested knowledge file name
+
 ```
 
 ### Summary Report
 
 ```markdown
+
 ## Validation Summary
 
 **Total Files Checked**: X
+
 - Agents: X (Pass: X, Fail: X, Needs Improvement: X)
 - Prompts: X (Pass: X, Fail: X, Needs Improvement: X)
 - Knowledge: X (Pass: X, Fail: X, Needs Improvement: X)
@@ -219,13 +269,16 @@ For each validated file:
 **Knowledge Files to Create/Update**: X
 
 ### Priority Actions:
+
 1. Action item
 2. Action item
+
 ```
 
 ## Common Issues to Check
 
 ### Agents
+
 - ❌ Contains project structure details (should be in knowledge)
 - ❌ References specific file paths outside knowledge
 - ❌ Duplicates information from other agents
@@ -234,6 +287,7 @@ For each validated file:
 - ❌ Wrong file extension or naming
 
 ### Prompts
+
 - ❌ Contains reusable information (should be in knowledge)
 - ❌ References specific implementation details
 - ❌ Duplicates information from other prompts
@@ -242,6 +296,7 @@ For each validated file:
 - ❌ Wrong file extension or naming
 
 ### Knowledge
+
 - ❌ Too verbose or documentation-style (should be AI-guidance focused)
 - ❌ References other files (must be self-contained)
 - ❌ Contains agent-specific instructions (should be general guidance)
@@ -256,8 +311,10 @@ For each validated file:
 **MANDATORY WORKFLOW** - Follow this sequence exactly:
 
 ### 1. Planning Phase
+
 **Use `manage_todo_list` tool to create complete task breakdown:**
 ```markdown
+
 1. Information Gathering - Discover and read all files
 2. Information Gathering - Map relationships between files  
 3. Information Gathering - Identify patterns and duplication
@@ -266,18 +323,23 @@ For each validated file:
 6. Reference Validation - Validate all file references
 7. Improvement Suggestions - Optimize content and structure
 8. Generate Reports - Create validation reports
+
 ```
 
 ### 2. Execute Information Gathering (Step 0)
+
 Complete all discovery and reading tasks before proceeding.
 
 ### 3. Execute Validations (Steps 1-3)
+
 Process each validation step systematically.
 
 ### 4. Generate Improvements (Step 4)
+
 Create actionable improvement suggestions.
 
 ### 5. Deliver Reports
+
 Provide formatted validation output and summary.
 
 ---
@@ -285,21 +347,25 @@ Provide formatted validation output and summary.
 ## Success Criteria
 
 ✅ **All files validated**:
+
 - Correct naming conventions
 - Valid frontmatter
 - Proper structure
 
 ✅ **References optimized**:
+
 - Agents/prompts only reference knowledge
 - Knowledge is self-contained
 - No circular references
 
 ✅ **Information centralized**:
+
 - Shared information in knowledge
 - No duplication across files
 - Clear separation of concerns
 
 ✅ **Content optimized**:
+
 - AI-friendly language
 - Concise and focused
 - Clear instructions

@@ -5,17 +5,29 @@ description: Execute SSH key setup and perform git operations with submodule syn
 
 # /commit - Git Commit and Push with Submodules
 
-Execute the following tasks in order:
+## Table of content
+
+- [agent: repository-manager
+description: Execute SSH key setup and perform git operations with submodule sync](#agent-repository-manager-description-execute-ssh-key-setup-and-perform-git-operations-with-submodule-sync)
+- [Table of content](#table-of-content)
+- [1. Verify SSH Access](#1-verify-ssh-access)
+- [2. SSH Key Setup](#2-ssh-key-setup)
+- [3. Git Operations](#3-git-operations)
+- [Expected Output](#expected-output)
+- [Error Handling](#error-handling)
+
 
 ## 1. Verify SSH Access
 
 Check if SSH is accessible:
+
 - Test connection: `ssh -T git@github.com`
 - If fails, check terminal history for previous SSH setup commands
 
 ## 2. SSH Key Setup
 
 Show one line execution for:
+
 - Eval ssh socket: `eval "$(ssh-agent -s)"`
 - Add SSH key with "github" in name: `ssh-add ~/.ssh/*github.com`
 

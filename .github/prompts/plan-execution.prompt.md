@@ -5,7 +5,23 @@ description: Read GitHub issues, validate decomposition quality, and create exec
 
 # Plan Execution
 
-Transform GitHub issues into well-structured, executable task lists with detailed descriptions and appropriate agent assignments for chimera-lab-cli development.
+## Table of content
+
+- [agent: project-manager
+description: Read GitHub issues, validate decomposition quality, and create executable task lists with agent assignments](#agent-project-manager-description-read-github-issues-validate-decomposition-quality-and-create-executable-task-lists-with-agent-assignments)
+- [Table of content](#table-of-content)
+- [Required Information](#required-information)
+- [Execution Steps](#execution-steps)
+  - [1. Read and Analyze Issues](#1-read-and-analyze-issues)
+  - [2. Validate Decomposition Quality](#2-validate-decomposition-quality)
+  - [3. Create Task List](#3-create-task-list)
+  - [4. Task Ordering and Dependencies](#4-task-ordering-and-dependencies)
+  - [5. Execute Task Creation](#5-execute-task-creation)
+- [Output Format](#output-format)
+- [Validation Checklist](#validation-checklist)
+- [Best Practices](#best-practices)
+- [Common Patterns](#common-patterns)
+
 
 ## Required Information
 
@@ -19,14 +35,18 @@ Transform GitHub issues into well-structured, executable task lists with detaile
 
 Fetch issue details using GitHub CLI:
 ```bash
-# Single issue
+
+## Single issue
+
 gh issue view <number> --json number,title,body,labels,milestone,assignees
 
-# All issues in milestone
+## All issues in milestone
+
 gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ```
 
 **Analyze Each Issue**:
+
 - ✅ Clear acceptance criteria defined
 - ✅ Technical requirements specified
 - ✅ Module/component identified
@@ -38,6 +58,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 **Check if issue is properly decomposed**:
 
 **Well-Decomposed Issue** (ready for execution):
+
 - Single, focused objective
 - Actionable steps clear
 - Estimated effort < 1 day
@@ -46,6 +67,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 - Testing approach defined
 
 **Needs Further Decomposition** (create sub-tasks):
+
 - Multiple objectives in one issue
 - Complexity > 1 day (Large or XL)
 - Cross-cutting concerns (affects multiple modules)
@@ -53,6 +75,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 - Missing technical details
 
 **Action**:
+
 - If decomposition needed: Comment on issue with breakdown suggestions and stop
 - If well-decomposed: Proceed to task creation
 
@@ -63,6 +86,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 **Task Title Format**: `#<issue-number>: <action> - @<agent>`
 
 **Examples**:
+
 - `#42: Implement graph templates command - @cli-developer`
 - `#43: Add RepositoryGraph type model - @python-architect`
 - `#44: Update graph documentation - @technical-writer`
@@ -75,6 +99,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 **Goal**: <what-needs-to-be-done>
 
 **Implementation Details**:
+
 - Step 1: Specific action with file/function references
 - Step 2: Another specific action
 - Step 3: Testing/validation step
@@ -84,6 +109,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ```
 
 **Agent Assignment Guide**:
+
 - `@cli-developer`: Commands, Typer integration, Rich formatting, CLI logic
 - `@python-architect`: Type models, architecture, patterns, module design
 - `@technical-writer`: Documentation, knowledge base, README updates
@@ -93,6 +119,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ### 4. Task Ordering and Dependencies
 
 **Sequence tasks by**:
+
 1. **Foundation first**: Type models, core utilities, base patterns
 2. **Implementation**: Commands, modules, integrations
 3. **Validation**: Tests, error handling, edge cases
@@ -145,11 +172,13 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ✅ Task list created: <N> tasks from <M> issues
 
 **Execution Order**:
+
 1. Task #1: #43 - Add RepositoryGraph type model (@python-architect)
 2. Task #2: #42 - Implement graph templates command (@cli-developer)  
 3. Task #3: #44 - Update graph documentation (@technical-writer)
 
 **Agent Distribution**:
+
 - @python-architect: 1 task
 - @cli-developer: 1 task
 - @technical-writer: 1 task
@@ -160,6 +189,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ## Validation Checklist
 
 Before creating task list:
+
 - [ ] All issues read and analyzed
 - [ ] Decomposition quality validated
 - [ ] Tasks have clear titles with issue ID and agent
@@ -172,24 +202,28 @@ Before creating task list:
 ## Best Practices
 
 **Task Granularity**:
+
 - ✅ 1 task = 1-4 hours of focused work
 - ✅ Clear start and end state
 - ❌ Avoid multi-day monolithic tasks
 - ❌ Don't split atomic operations
 
 **Agent Selection**:
+
 - Match task type to agent expertise
 - Consider workload distribution
 - Respect module ownership patterns
 - Enable parallel execution when possible
 
 **Description Quality**:
+
 - Specific file and function references
 - Clear acceptance criteria
 - Testing requirements included
 - Context links to knowledge base
 
 **Dependency Management**:
+
 - Explicit dependency IDs in descriptions
 - Logical execution sequence
 - Avoid circular dependencies
@@ -198,6 +232,7 @@ Before creating task list:
 ## Common Patterns
 
 **Feature Implementation Sequence**:
+
 1. Type models (@python-architect)
 2. Core logic/utilities (@cli-developer)
 3. CLI command integration (@cli-developer)
@@ -205,12 +240,14 @@ Before creating task list:
 5. Documentation updates (@technical-writer)
 
 **Bug Fix Sequence**:
+
 1. Root cause analysis (@relevant-agent)
 2. Fix implementation (@relevant-agent)
 3. Regression test (@cli-developer)
 4. Documentation update if needed (@technical-writer)
 
 **Refactor Sequence**:
+
 1. Design new structure (@python-architect)
 2. Implement changes (@cli-developer)
 3. Migration of existing code (@cli-developer)

@@ -5,7 +5,18 @@ description: Close a task and optionally commit with issue reference if applicab
 
 # /close-task - Close Task with Optional Issue Commit
 
-Close the current task, and if it's associated with a GitHub issue, create a commit with proper issue reference.
+## Table of content
+
+- [agent: repository-manager
+description: Close a task and optionally commit with issue reference if applicable](#agent-repository-manager-description-close-a-task-and-optionally-commit-with-issue-reference-if-applicable)
+- [Table of content](#table-of-content)
+- [Execution Steps](#execution-steps)
+- [Commit Message Format](#commit-message-format)
+  - [With Issue Reference:](#with-issue-reference)
+  - [Without Issue Reference:](#without-issue-reference)
+- [Expected Output](#expected-output)
+- [Error Handling](#error-handling)
+
 
 ## Execution Steps
 
@@ -22,12 +33,15 @@ Close the current task, and if it's associated with a GitHub issue, create a com
 3. **For Issue-Related Tasks**
    
    **a) Gather Issue Information**
+
    - Get issue number from context or ask user
    - Use `gh issue view {number}` to get issue title and details
    
    **b) Create Commit with Issue Reference**
+
    - Stage all changes: `git add .`
    - Create commit with conventional format and issue reference:
+
      ```
      {type}: {brief description}
      
@@ -35,9 +49,11 @@ Close the current task, and if it's associated with a GitHub issue, create a com
      
      Closes #{issue-number}
      ```
+
    - Commit types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`
    
    **c) Push and Close Issue**
+
    - Push changes: `git push`
    - Verify issue closure: `gh issue view {number}` (should show as closed)
 
@@ -59,6 +75,7 @@ Close the current task, and if it's associated with a GitHub issue, create a com
 ## Commit Message Format
 
 ### With Issue Reference:
+
 ```
 {type}: {brief description}
 
@@ -68,6 +85,7 @@ Closes #{issue-number}
 ```
 
 ### Without Issue Reference:
+
 ```
 {type}: {brief description}
 

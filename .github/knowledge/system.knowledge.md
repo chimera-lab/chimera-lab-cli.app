@@ -1,6 +1,26 @@
 # System Knowledge
 
-CLI architecture, module structure, configuration, and core concepts for chimera-lab-cli.
+## Table of content
+
+- [Table of content](#table-of-content)
+- [Package Structure](#package-structure)
+- [Core Architecture](#core-architecture)
+  - [Entry Point Flow](#entry-point-flow)
+  - [Command Groups](#command-groups)
+  - [Walker Pattern](#walker-pattern)
+  - [Type System](#type-system)
+- [Configuration](#configuration)
+  - [Environment Variables](#environment-variables)
+  - [Configuration Files](#configuration-files)
+    - [Organization Level](#organization-level)
+    - [Repository Level](#repository-level)
+- [Organization Structure Conventions](#organization-structure-conventions)
+  - [Repository Suffixes](#repository-suffixes)
+  - [Hierarchy](#hierarchy)
+- [Git Integration](#git-integration)
+- [CLI Framework](#cli-framework)
+- [Build System](#build-system)
+
 
 ## Package Structure
 
@@ -37,6 +57,7 @@ chimera-lab-cli.app/
 ```
 
 **IMPORTANT - test.repository/**:
+
 - **Git Submodule**: Separate repository at `git@github.com:chimera-lab/test.repository.git`
 - **Purpose**: Real chimera-lab structured repository for testing CLI functionality
 - **Contains**: `.chimera-lab/` metadata, docs, proper repository structure
@@ -47,24 +68,31 @@ chimera-lab-cli.app/
 ## Core Architecture
 
 ### Entry Point Flow
+
 1. **main.py** → Defines `main()` function
 2. **app.py** → `ChimeraLab(Typer)` class aggregates command groups
 3. Command groups (`cwd`, `repo`, etc.) → Registered via `add_typer()`
 
 ### Command Groups
+
 Each module (cwd, repo, docs, etc.) is a `Typer` instance with:
+
 - `@callback()` → Group-level help/context
 - `@command()` → Individual commands
 
 ### Walker Pattern
+
 `Walker` class provides path navigation:
+
 - `get_org_path()` → Find organization root (looks for `.chimera-lab/` directory)
 - `get_repo_path()` → Find repository root
 - `get_repos()` → Recursively iterate repositories with submodules
 - Uses environment variable fallback: `CHIMERA_LAB_CLI_ORG_PATH`
 
 ### Type System
+
 Pydantic models for data validation:
+
 - `IssueModel` / `IssueCollection`
 - `LabelModel` / `LabelCollection`
 - `MilestoneModel` / `MilestoneCollection`
@@ -109,40 +137,50 @@ ${ORG_PATH}/.chimera-lab/
 ```
 
 **`${ORG_PATH}/.chimera-lab/config/labels.json`**
+
 - Label definitions by category (common, general, infrastructure, interface, embedded, study)
 - Used as defaults for all repositories
 - Full reference: [labels-org.json](/.github/docs/reference/labels-org.json)
 
 **`${ORG_PATH}/.chimera-lab/config/milestones.json`**
+
 - Default milestone stages (1-Ideating through 7-Releasing)
 - Used when repository doesn't have custom milestones
 - Full reference: [milestones-default.json](/.github/docs/reference/milestones-default.json)
 
 **`${ORG_PATH}/.chimera-lab/config/repo.json`**
+
 - Lists planned repositories (not yet created)
 - Lists ignored repositories (excluded from operations)
 
 **`${ORG_PATH}/.chimera-lab/domains/domains.json`**
+
 - Organization domain hierarchy
 - Maps topics to subtopics and repositories
 
 **`${ORG_PATH}/.github/` files**:
+
 - `README.md` - Organization overview
 - `RULES.md` - Complete organization rules and conventions
 - `labels.json` - Alternative label definitions
 - `*.puml` - PlantUML diagrams
 
 #### Repository Level
+
 **`${REPO_PATH}/.chimera-lab/meta.json`**
+
 - Repository-specific metadata
 
 **`${REPO_PATH}/.chimera-lab/issues.json`**
+
 - Issue definitions for `repo issues` command
 
 **`${REPO_PATH}/.chimera-lab/milestones.json`**
+
 - Milestone definitions for `repo milestones` command
 
 **`${REPO_PATH}/.chimera-lab/labels.json`**
+
 - Label definitions for `repo labels` command
 
 ## Organization Structure Conventions
@@ -159,6 +197,7 @@ ${ORG_PATH}/.chimera-lab/
 | `.template` | Repository template | `laravel_app.template` |
 
 ### Hierarchy
+
 - **Organization** → Root repository (super-repository with submodules)
   - **Topics** → Categorized knowledge areas
   - **Projects** → Individual projects with dedicated repositories

@@ -8,7 +8,7 @@ from rich.console import Console
 
 from cmrlab.walker import Walker
 from cmrlab.types.repository import RepoModel
-from cmrlab.utils import require_org_path, select_with_preview
+from cmrlab.utils import require_org_path, select_with_preview, filter_repos_by_pattern
 
 console = Console()
 
@@ -135,7 +135,12 @@ class Wd(typer.Typer):
             raise typer.Exit(1)
         
         # Search for matching repositories
-        matches = fuzzy_search(target, repos)
+        # If target looks like a filter pattern (suffix or glob), use pattern filter
+        pattern_chars = set("*?[")
+        if target.startswith(".") or any(ch in target for ch in pattern_chars):
+            matches = filter_repos_by_pattern(repos, target)
+        else:
+            matches = fuzzy_search(target, repos)
         
         if not matches:
             console.print(f"[red]Error:[/red] No repository found matching '{target}'", style="bold red")

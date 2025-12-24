@@ -1,10 +1,54 @@
 # Context Validation Report
 
-**Date**: 2025-01-30  
-**Validated Files**: 21 files (6 agents + 10 prompts + 5 knowledge)  
-**Status**: ✅ **EXCELLENT** - All conventions followed
+## Table of content
 
----
+- [Table of content](#table-of-content)
+- [Executive Summary](#executive-summary)
+  - [Quick Stats](#quick-stats)
+- [File Inventory](#file-inventory)
+  - [Agents (`.github/agents/`)](#agents-githubagents)
+  - [Prompts (`.github/prompts/`)](#prompts-githubprompts)
+  - [Knowledge Files (`.github/knowledge/`)](#knowledge-files-githubknowledge)
+- [Naming Validation](#naming-validation)
+- [Frontmatter Validation](#frontmatter-validation)
+  - [Agents](#agents)
+  - [Prompts](#prompts)
+- [Structure Validation](#structure-validation)
+  - [Agents](#agents)
+  - [Prompts](#prompts)
+  - [Knowledge](#knowledge)
+- [Reference Validation](#reference-validation)
+  - [Agents → Knowledge/Docs](#agents-knowledgedocs)
+  - [Prompts → Knowledge](#prompts-knowledge)
+  - [Knowledge → Self-Contained](#knowledge-self-contained)
+- [Issues Found](#issues-found)
+  - [🔴 Priority 1: Invalid References (2 issues)](#priority-1-invalid-references-2-issues)
+    - [1. plan-milestone.prompt.md (lines 171-173)](#1-plan-milestonepromptmd-lines-171-173)
+    - [2. explain-issue.prompt.md (agent list)](#2-explain-issuepromptmd-agent-list)
+  - [🟡 Priority 2: Improvements (1 suggestion)](#priority-2-improvements-1-suggestion)
+    - [repository-manager.agent.md](#repository-manageragentmd)
+- [Content Distribution Analysis](#content-distribution-analysis)
+  - [✅ Excellent Separation](#excellent-separation)
+- [Common Patterns Identified](#common-patterns-identified)
+  - [1. Knowledge Base Section Pattern (5/6 agents)](#1-knowledge-base-section-pattern-56-agents)
+  - [2. Command Group Structure (knowledge files)](#2-command-group-structure-knowledge-files)
+  - [3. Prompt Structure](#3-prompt-structure)
+- [Recommendations](#recommendations)
+  - [Immediate Actions (Before Next Release)](#immediate-actions-before-next-release)
+  - [Nice-to-Have Improvements](#nice-to-have-improvements)
+- [Validation Checklist](#validation-checklist)
+  - [Naming Conventions](#naming-conventions)
+  - [Frontmatter](#frontmatter)
+  - [Structure](#structure)
+  - [References](#references)
+  - [Content Separation](#content-separation)
+- [Migration Success Metrics](#migration-success-metrics)
+  - [✅ Achieved Goals](#achieved-goals)
+  - [Files Created/Updated (from previous tasks)](#files-createdupdated-from-previous-tasks)
+- [Next Steps](#next-steps)
+  - [Task #12: Create MIGRATION.md (pending)](#task-12-create-migrationmd-pending)
+- [Conclusion](#conclusion)
+
 
 ## Executive Summary
 
@@ -167,12 +211,16 @@ The chimera-lab-cli.app context structure has been successfully migrated from bl
 ✅ **ALL PASS**
 
 ### Agents
+
 All 6 agents have valid YAML frontmatter with required fields:
+
 - ✅ `name: agent-name`
 - ✅ `description: Clear description`
 
 ### Prompts
+
 9/10 prompts have valid frontmatter:
+
 - ✅ `agent: target-agent` (8 prompts)
 - ✅ `description: Task description` (10 prompts)
 - ⚠️ `go.prompt.md` - Missing `agent` field (acceptable for generic prompt)
@@ -182,9 +230,11 @@ All 6 agents have valid YAML frontmatter with required fields:
 ## Structure Validation
 
 ### Agents
+
 ✅ **ALL PASS** - All agents follow required structure:
 
 Required sections present in all 6 agents:
+
 - ✅ Role
 - ✅ Main Goal
 - ✅ Limitations
@@ -192,9 +242,11 @@ Required sections present in all 6 agents:
 - ✅ Operational Instructions
 
 ### Prompts
+
 ✅ **ALL PASS** - All prompts have clear purpose/steps
 
 ### Knowledge
+
 ✅ **ALL PASS** - All knowledge files have clear sections with proper headers
 
 ---
@@ -215,6 +267,7 @@ Required sections present in all 6 agents:
 | repository-manager | Generic ref | None listed | Could improve |
 
 **Expected Knowledge Files Referenced**:
+
 - ✅ system.knowledge.md
 - ✅ commands.knowledge.md
 - ✅ organization.knowledge.md
@@ -222,6 +275,7 @@ Required sections present in all 6 agents:
 - ✅ automation.knowledge.md
 
 **Expected Docs Files Referenced**:
+
 - ✅ ARCHITECTURE.md
 - ✅ DEVELOPMENT.md
 - ✅ CLI_GUIDELINES.md
@@ -252,28 +306,37 @@ Required sections present in all 6 agents:
 ### 🔴 Priority 1: Invalid References (2 issues)
 
 #### 1. plan-milestone.prompt.md (lines 171-173)
+
 **Issue**: References OLD blade-components knowledge files that don't exist:
 ```markdown
+
 - `.github/knowledge/catalog.knowledge.md` - Component inventory
 - `.github/knowledge/tokens.knowledge.md` - Token system
+
 ```
 
 **Impact**: Medium - Agents following this prompt will look for non-existent files
 
 **Fix**:
 ```bash
-# Remove lines 171-173 from plan-milestone.prompt.md
-# Replace with CLI-specific knowledge references if needed
+
+## Remove lines 171-173 from plan-milestone.prompt.md
+
+## Replace with CLI-specific knowledge references if needed
+
 ```
 
 #### 2. explain-issue.prompt.md (agent list)
+
 **Issue**: Mentions OLD blade-components agents:
+
 - `design-token` (doesn't exist)
 - `frontend-developer` (doesn't exist)
 
 **Impact**: Medium - Incorrect agent routing
 
 **Fix**: Update agent list to chimera-lab-cli agents:
+
 - cli-developer
 - python-architect
 - technical-writer
@@ -284,6 +347,7 @@ Required sections present in all 6 agents:
 ### 🟡 Priority 2: Improvements (1 suggestion)
 
 #### repository-manager.agent.md
+
 **Issue**: No explicit knowledge/docs references in "Operational Instructions"
 
 **Impact**: Low - Agent still functions but less guidance
@@ -307,30 +371,38 @@ Required sections present in all 6 agents:
 ## Common Patterns Identified
 
 ### 1. Knowledge Base Section Pattern (5/6 agents)
+
 ```markdown
+
 ## Knowledge Base
 
 **Core References** (`.github/knowledge/`):
+
 - `system.knowledge.md` - ...
 - `commands.knowledge.md` - ...
 - ...
 
 **Detailed Docs** (`.github/docs/`):
+
 - `ARCHITECTURE.md` - ...
 - ...
+
 ```
 
 **Used by**: cli-developer, python-architect, project-manager, technical-writer, prompt-engineer  
 **Missing in**: repository-manager
 
 ### 2. Command Group Structure (knowledge files)
+
 All knowledge files use consistent structure:
+
 - Clear header hierarchy (## → ###)
 - Table-based reference sections
 - Code examples in fenced blocks
 - Consistent terminology
 
 ### 3. Prompt Structure
+
 - Frontmatter with agent/description
 - Clear "Purpose" or intro
 - Numbered "Steps" or "Instructions"
@@ -365,6 +437,7 @@ All knowledge files use consistent structure:
 ## Validation Checklist
 
 ### Naming Conventions
+
 - [x] All agents end with `.agent.md`
 - [x] All prompts end with `.prompt.md`
 - [x] All knowledge files end with `.knowledge.md`
@@ -372,22 +445,26 @@ All knowledge files use consistent structure:
 - [x] No special characters or spaces in filenames
 
 ### Frontmatter
+
 - [x] All agents have `name` and `description`
 - [x] All prompts have `description` (9/10 have `agent`)
 - [x] All YAML syntax valid
 
 ### Structure
+
 - [x] All agents have Role, Main Goal, Limitations, Operational Instructions
 - [x] All prompts have clear purpose/steps
 - [x] All knowledge files have logical sections
 
 ### References
+
 - [x] Agents reference only `.github/knowledge/` and `.github/docs/`
 - [ ] ⚠️ 1 prompt (plan-milestone) has invalid knowledge refs
 - [ ] ⚠️ 1 prompt (explain-issue) mentions old agents
 - [x] Knowledge files are self-contained
 
 ### Content Separation
+
 - [x] Agents contain workflows, not code examples
 - [x] Knowledge files concise (< 400 lines)
 - [x] No duplicate content across files
@@ -409,30 +486,36 @@ All knowledge files use consistent structure:
 ### Files Created/Updated (from previous tasks)
 
 **Created** (9 files):
+
 - 5 knowledge files
 - 4 docs files
 
 **Created Agents** (2 files):
+
 - cli-developer.agent.md
 - python-architect.agent.md
 
 **Updated Agents** (4 files):
+
 - prompt-engineer.agent.md
 - project-manager.agent.md
 - technical-writer.agent.md
 - repository-manager.agent.md
 
 **Removed Agents** (2 files):
+
 - design-token.agent.md
 - frontend-developer.agent.md
 
 **Updated Prompts** (4 files):
+
 - work.prompt.md (expanded from 3 lines to 235 lines)
 - plan-milestone.prompt.md (adapted, **needs final fix**)
 - fix-docs.prompt.md (adapted)
 - update-team.prompt.md (adapted)
 
 **Removed Prompts** (3 files):
+
 - generate-component-spec.prompt.md
 - integrate-component.prompt.md
 - update-component-spec.prompt.md
@@ -444,6 +527,7 @@ All knowledge files use consistent structure:
 ### Task #12: Create MIGRATION.md (pending)
 
 After completing these fixes, create `.github/docs/MIGRATION.md` documenting:
+
 1. What was migrated (blade-components → chimera-lab-cli)
 2. New structure (6 agents, 10 prompts, 5 knowledge)
 3. Agent responsibilities
@@ -456,6 +540,7 @@ After completing these fixes, create `.github/docs/MIGRATION.md` documenting:
 **Overall Assessment**: ✅ **EXCELLENT**
 
 The chimera-lab-cli.app context structure successfully follows Chimera Lab conventions with:
+
 - Proper file naming (21/21 files)
 - Valid frontmatter (21/21 files)
 - Correct structure (21/21 files)
