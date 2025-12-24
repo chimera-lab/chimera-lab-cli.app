@@ -2,9 +2,9 @@
 
 Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-lab-cli.
 
-**Current Status**: 24 original commands → 5 completed/consolidated → 19 remaining  
+**Current Status**: 24 original commands → 5 completed/consolidated → **24 remaining** (5 new added)  
 **Last Updated**: December 24, 2025  
-**Plan Duration**: ~8-12 weeks (with full-time team)
+**Plan Duration**: ~10-13 weeks (with full-time team)
 
 ---
 
@@ -14,31 +14,31 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 
 | Category | Count | Commands |
 |----------|-------|----------|
-| Documentation | 3 | docs check, docs fix, link checker |
+| Documentation | 4 | docs check, docs fix, docs sync, link checker |
 | Templates | 3 | template system design, templates update, issue templates |
-| Repository Operations | 4 | caching, repo issues sync, repo milestones sync, repo labels sync |
+| Repository Operations | 8 | repo init, repo sync, caching, repo issues sync, repo milestones sync, repo labels sync, org sync |
 | Graph Visualizations | 5 | graph terms, graph tree, graph commits, graph network, graph all |
 | Organization Management | 2 | org terms, org guides |
 | Data Validation | 1 | metadata validation |
 | Visual Identity | 1 | CLI branding (logo, colors, banners) |
-| **TOTAL** | **19** | |
+| **TOTAL** | **24** | |
 
 ### Priority Distribution
 
 | Priority | Count | Impact |
 |----------|-------|--------|
-| 🔴 High | 8 | Core functionality, blocking others |
-| 🟡 Medium | 9 | Feature enhancement |
+| 🔴 High | 12 | Core functionality, blocking others |
+| 🟡 Medium | 11 | Feature enhancement |
 | 🟢 Low | 2 | Polish, cosmetic |
 
 ### Effort Distribution
 
 | Effort | Count | Avg Hours |
 |--------|-------|-----------|
-| Small (S) | 5 | 8-16 |
-| Medium (M) | 10 | 16-32 |
+| Small (S) | 6 | 8-16 |
+| Medium (M) | 14 | 16-32 |
 | Large (L) | 4 | 32-48 |
-| **Total** | **19** | ~380 hours |
+| **Total** | **24** | ~480 hours |
 
 ---
 
@@ -195,7 +195,136 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 
 ---
 
-### Phase 3: GitHub Repository Integration (Weeks 5-6) 🔗
+### Phase 2.5: File Management & Installation (Week 5) 📦
+
+**Goal**: Enable easy installation and synchronization of standard files across repositories
+
+**New Commands**:
+
+1. **#73: Repo Init** ⭐
+   - Issue: Initialize new repositories from templates
+   - Priority: 🔴 HIGH (critical for workflow)
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #72 (template system)
+   - Deliverables:
+     - Repository creation with template
+     - Standard file generation (.chimera-lab/, .github/, docs/)
+     - Git initialization support
+     - Variable substitution (repo name, description, etc)
+   - Acceptance:
+     - Creates complete repo structure
+     - Applies correct template based on suffix
+     - Generates all metadata files
+   - **Command**:
+     ```bash
+     cmr repo init <name> --template <template-type>
+     
+     # Examples
+     cmr repo init new-feature.overview --template overview.template
+     cmr repo init my-tool.app --template app.template
+     ```
+
+2. **#74: Repo Sync** ⭐
+   - Issue: Synchronize files from template to existing repository
+   - Priority: 🔴 HIGH (maintenance workflow)
+   - Effort: M (24-32 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #72 (template system)
+   - Deliverables:
+     - Template file detection and comparison
+     - Conflict resolution strategies:
+       - `--skip-existing` (default): Only add missing files
+       - `--overwrite`: Update all files from template
+       - `--interactive`: Ask for each conflict
+     - Dry-run mode (--dry-run, default: preview)
+     - Respects .chimera-lab/settings.json (skip_files list)
+     - Rich diff preview
+   - Acceptance:
+     - Detects template changes
+     - Handles conflicts gracefully
+     - Preserves custom modifications when appropriate
+   - **Command**:
+     ```bash
+     cmr repo sync [PATH] [OPTIONS]
+     
+     # Examples
+     cmr repo sync                          # Preview changes (dry-run by default)
+     cmr repo sync --execute                # Apply changes
+     cmr repo sync --overwrite --execute    # Force overwrite all template files
+     cmr repo sync --interactive            # Ask for each conflict
+     ```
+
+3. **#75: Docs Sync**
+   - Issue: Sync standard documentation files only
+   - Priority: 🟡 MEDIUM (specialized workflow)
+   - Effort: S (12-16 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #72 (template system)
+   - Deliverables:
+     - Focused on docs/ directory
+     - Creates: CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, README.md
+     - Preserves existing content (append mode for READMEs)
+     - Template-aware (uses correct template for repo type)
+   - Acceptance:
+     - Creates missing standard docs
+     - Doesn't overwrite customized docs
+     - Follows template structure
+   - **Command**:
+     ```bash
+     cmr docs sync [PATH]
+     
+     # Examples
+     cmr docs sync                    # Sync docs in current repo
+     cmr docs sync ../other-repo      # Sync docs in specific repo
+     ```
+
+4. **#76: Org Sync** 
+   - Issue: Bulk synchronization across organization
+   - Priority: 🟡 MEDIUM (bulk operations)
+   - Effort: M (20-28 hours)
+   - Agent: @cli-developer
+   - Dependencies: Task #74 (repo sync)
+   - Deliverables:
+     - Applies sync to all/filtered repositories
+     - Filter by: suffix (.topic, .project, .app, etc), template, pattern
+     - Parallel processing support
+     - Progress bar with Rich
+     - Summary report (updated/skipped/failed)
+   - Acceptance:
+     - Syncs multiple repos efficiently
+     - Filtering works correctly
+     - Error handling per-repo (continue on failure)
+   - **Command**:
+     ```bash
+     cmr org sync [OPTIONS]
+     
+     # Examples
+     cmr org sync --dry-run                       # Preview all changes
+     cmr org sync --execute                       # Apply to all repos
+     cmr org sync --filter .project --execute     # Only sync projects
+     cmr org sync --filter "cli*" --execute       # Sync repos matching pattern
+     ```
+
+**Sync Behavior Design**:
+
+| Scenario | Default (--skip-existing) | --overwrite | --interactive |
+|----------|---------------------------|-------------|---------------|
+| File missing | ✅ Add from template | ✅ Add | ✅ Ask to add |
+| File exists, unchanged | ⏭️ Skip | ✅ Overwrite | ✅ Ask to overwrite |
+| File exists, modified | ⏭️ Skip (preserve) | ✅ Overwrite (lose changes) | ✅ Show diff, ask |
+| File in skip_files | ⏭️ Always skip | ⏭️ Always skip | ⏭️ Always skip |
+
+**Phase 2.5 Output**:
+- Complete file management workflow
+- Repository initialization system
+- Bulk synchronization capabilities
+- ~75-105 hours
+- Enables organization-wide template maintenance
+
+---
+
+### Phase 3: GitHub Repository Integration (Weeks 6-7) 🔗
 
 **Goal**: Enable GitHub API synchronization for issues, milestones, and labels
 
@@ -550,10 +679,11 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 |-------|------|----------|--------|------|
 | 1 | Foundation | 2 weeks | 50-70h | 1 Architect |
 | 2 | Docs & Templates | 2 weeks | 100-140h | 2 Devs + Architect |
+| 2.5 | File Management | 1 week | 75-105h | 2 Devs |
 | 3 | GitHub Sync | 2 weeks | 65-90h | 2 Devs |
 | 4 | Graphs & Org | 3 weeks | 160-220h | 2 Devs |
 | 5 | Polish | 1 week | 12-16h | All |
-| **Total** | | **10 weeks** | **~380h** | **3.5 FTE** |
+| **Total** | | **11-13 weeks** | **~480h** | **3.5 FTE** |
 
 ### Calendar Estimate (Assuming Dec 24 start)
 

@@ -27,7 +27,81 @@ Shows repository root path.
 
 ### `repo` - Repository Management
 
-Manage repository issues, milestones, and labels.
+Manage repository lifecycle, issues, milestones, and labels.
+
+#### `cmr repo init <name> --template <template-type>` 🆕
+Initializes a new repository from a template.
+
+**Arguments**:
+- `name` - Repository name (e.g., `new-feature.overview`)
+- `--template` - Template to use (e.g., `overview.template`, `app.template`)
+
+**Behavior**:
+- Creates complete repository structure
+- Generates .chimera-lab/ metadata files
+- Creates .github/ directory with templates
+- Initializes docs/ with standard documentation
+- Applies variable substitution (name, description, etc)
+- Optionally initializes Git repository
+
+**Examples**:
+```bash
+# Create new overview
+cmr repo init blockchain.overview --template overview.template
+
+# Create new app
+cmr repo init my-tool.app --template app.template
+
+# Create new project
+cmr repo init website-redesign.project --template project.template
+```
+
+#### `cmr repo sync [PATH] [OPTIONS]` 🆕
+Synchronizes repository files with its template.
+
+**Arguments**:
+- `PATH` - Repository path (default: current directory)
+
+**Options**:
+- `--dry-run` - Preview changes without applying (default: true)
+- `--execute` - Apply changes (required to actually sync)
+- `--skip-existing` - Only add missing files (default)
+- `--overwrite` - Update all template files
+- `--interactive` - Ask for each conflict
+
+**Behavior**:
+- Detects template from .chimera-lab/meta.json
+- Compares repository files with template
+- Respects .chimera-lab/settings.json skip_files
+- Shows rich diff preview in dry-run
+- Applies changes based on strategy
+
+**Sync Strategies**:
+
+| File State | --skip-existing | --overwrite | --interactive |
+|------------|----------------|-------------|---------------|
+| Missing | ✅ Add | ✅ Add | Ask to add |
+| Exists, unchanged | Skip | Overwrite | Ask |
+| Exists, modified | Skip | Overwrite | Show diff, ask |
+| In skip_files | Always skip | Always skip | Always skip |
+
+**Examples**:
+```bash
+# Preview changes
+cmr repo sync
+
+# Apply changes
+cmr repo sync --execute
+
+# Force update all template files
+cmr repo sync --overwrite --execute
+
+# Interactive mode
+cmr repo sync --interactive --execute
+
+# Sync specific repository
+cmr repo sync ../other-repo --execute
+```
 
 #### `cmr repo issues`
 Creates/syncs issues from `./.chimera-lab/issues.json`
@@ -142,10 +216,39 @@ cmr docs check --check-external
 #### `cmr docs fix`
 Automatically fixes documentation issues.
 
-### `templates` - Template Management
+#### `cmr docs sync [PATH]` 🆕
+Synchronizes standard documentation files only.
 
-#### `cmr templates update`
-Updates repository to latest template version.
+**Arguments**:
+- `PATH` - Repository path (default: current directory)
+
+**Behavior**:
+- Focuses on docs/ directory and root documentation
+- Creates missing standard files:
+  - CONTRIBUTING.md
+  - CODE_OF_CONDUCT.md
+  - SECURITY.md
+  - README.md (if missing)
+- Preserves existing content
+- Uses correct template based on repository type
+- Dry-run by default
+
+**Examples**:
+```bash
+# Sync docs in current repo
+cmr docs sync
+
+# Sync docs in specific repo
+cmr docs sync ../other-repo
+
+# Execute sync
+cmr docs sync --execute
+```
+
+### `template` - Template Management
+
+#### `cmr template update [MANIFEST] DEST [OPTIONS]`
+Applies a template manifest to a destination repository.
 - Applies template inheritance and migrations
 
 ### `rules` - Rule Enforcement
@@ -231,7 +334,59 @@ Generates project planning.
 ### `org` - Organization Management
 
 #### `cmr org list`
-Lists all organizations under `CHIMERA_LAB_CLI_ORG_PATH`.
+Lists all repositories under organization.
+
+**Output**:
+- Rich table with: Name, Template, Level, Path
+- Sorted by level and name
+- Can filter by pattern
+
+**Examples**:
+```bash
+# List all repos
+cmr org list
+
+# Filter by name
+cmr org list cli
+```
+
+#### `cmr org sync [OPTIONS]` 🆕
+Bulk synchronization across organization repositories.
+
+**Options**:
+- `--dry-run` - Preview changes without applying (default: true)
+- `--execute` - Apply changes (required to actually sync)
+- `--filter <pattern>` - Filter repositories by suffix or pattern
+- `--skip-existing` - Only add missing files (default)
+- `--overwrite` - Update all template files
+- `--jobs <N>` - Parallel processing (default: 4)
+
+**Behavior**:
+- Applies `repo sync` to all matching repositories
+- Supports filtering by:
+  - Suffix: `.topic`, `.project`, `.app`, `.overview`, etc.
+  - Pattern: Glob-style matching (e.g., `cli*`)
+- Shows progress bar with Rich
+- Continues on per-repo failures
+- Generates summary report
+
+**Examples**:
+```bash
+# Preview sync for all repos
+cmr org sync --dry-run
+
+# Sync all repos
+cmr org sync --execute
+
+# Sync only projects
+cmr org sync --filter .project --execute
+
+# Sync repos matching pattern
+cmr org sync --filter "cli*" --execute
+
+# Force update with parallel processing
+cmr org sync --overwrite --jobs 8 --execute
+```
 
 #### `cmr org topic`
 Manages organization topics.
