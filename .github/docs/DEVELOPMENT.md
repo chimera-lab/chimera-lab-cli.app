@@ -1,6 +1,9 @@
 # Development Workflow
 
-> 💡 **Quick Reference**: For package structure and architecture, see [system.knowledge.md](../knowledge/system.knowledge.md).
+> 💡 **Quick Reference**: 
+> - **Code Standards**: [CODE_STANDARDS.md](CODE_STANDARDS.md) - Type hints, testing, CI/CD
+> - **Architecture**: [system.knowledge.md](../knowledge/system.knowledge.md)
+> - **CLI Guidelines**: [CLI_GUIDELINES.md](CLI_GUIDELINES.md)
 
 Guide for developing, testing, and contributing to chimera-lab-cli.
 

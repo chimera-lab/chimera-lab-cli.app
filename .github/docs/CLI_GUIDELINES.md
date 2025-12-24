@@ -1,6 +1,9 @@
 # CLI Guidelines
 
-> 💡 **Quick Reference**: For command syntax reference, see [commands.knowledge.md](../knowledge/commands.knowledge.md). For CLI architecture, see [system.knowledge.md](../knowledge/system.knowledge.md).
+> 💡 **Quick Reference**: 
+> - **Code Standards**: [CODE_STANDARDS.md](CODE_STANDARDS.md) - Type hints, docstrings, testing, CI/CD
+> - **Commands Reference**: [commands.knowledge.md](../knowledge/commands.knowledge.md)
+> - **Architecture**: [system.knowledge.md](../knowledge/system.knowledge.md)
 
 Standards and conventions for implementing commands in chimera-lab-cli.
 
