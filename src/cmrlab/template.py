@@ -22,7 +22,7 @@ from cmrlab.types import (
 from cmrlab.walker import Walker
 
 console = Console()
-template = typer.Typer()
+template = typer.Typer(name="template", help="Manage and apply repository templates")
 
 
 class TemplateSystem:

@@ -44,6 +44,7 @@ dependencies = [
     "pydantic_core==2.33.2",
     "pygit2==1.16.0",
     "Pygments==2.18.0",
+    "questionary==2.0.1",
     "requests==2.32.5",
     "rich==13.9.2",
     "Send2Trash==1.8.3",

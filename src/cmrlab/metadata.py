@@ -108,6 +108,10 @@ class MetadataValidator:
     @staticmethod
     def load_milestones(path: Path) -> Tuple[Optional[Dict[str, List[MilestoneModel]]], List[ValidationIssue]]:
         """Load and validate milestones.json from .chimera-lab directory.
+        
+        Supports two formats:
+        1. Dict[str, List[MilestoneModel]] - Named sets of milestones
+        2. List[MilestoneModel] - Simple list (will be stored under "default" key)
 
         Args:
             path: Path to repository or .chimera-lab directory
@@ -115,54 +119,62 @@ class MetadataValidator:
         Returns:
             Tuple of (dict of milestone sets or None, list of validation issues)
         """
-        milestones, validation_issues = MetadataValidator._load_json_file(
+        milestones_data, validation_issues = MetadataValidator._load_json_file(
             path,
             "milestones.json",
-            dict,  # type: ignore
+            (dict, list),  # type: ignore
             "Milestone data"
         )
         
-        # Validate each milestone set if dict was loaded
-        if milestones is not None:
-            validated_milestones: Dict[str, List[MilestoneModel]] = {}
-            for set_name, milestone_list in milestones.items():
-                validated_set: List[MilestoneModel] = []
-                if not isinstance(milestone_list, list):
+        if milestones_data is None:
+            return None, validation_issues
+        
+        # Convert list format to dict format
+        if isinstance(milestones_data, list):
+            milestones_data = {"default": milestones_data}
+        
+        # Validate each milestone set
+        validated_milestones: Dict[str, List[MilestoneModel]] = {}
+        for set_name, milestone_list in milestones_data.items():
+            validated_set: List[MilestoneModel] = []
+            if not isinstance(milestone_list, list):
+                validation_issues.append(
+                    ValidationIssue(
+                        severity="ERROR",
+                        check_type="METADATA",
+                        file_path=str(path / ".chimera-lab" / "milestones.json"),
+                        message=f"Milestone set '{set_name}' is not a list",
+                        fixable=False
+                    )
+                )
+                continue
+            
+            for idx, milestone_data in enumerate(milestone_list):
+                try:
+                    validated_set.append(MilestoneModel.model_validate(milestone_data))
+                except ValidationError as e:
                     validation_issues.append(
                         ValidationIssue(
                             severity="ERROR",
                             check_type="METADATA",
                             file_path=str(path / ".chimera-lab" / "milestones.json"),
-                            message=f"Milestone set '{set_name}' is not a list",
+                            message=f"Invalid milestone in set '{set_name}' at index {idx}: {str(e)[:100]}",
                             fixable=False
                         )
                     )
-                    continue
-                
-                for idx, milestone_data in enumerate(milestone_list):
-                    try:
-                        validated_set.append(MilestoneModel.model_validate(milestone_data))
-                    except ValidationError as e:
-                        validation_issues.append(
-                            ValidationIssue(
-                                severity="ERROR",
-                                check_type="METADATA",
-                                file_path=str(path / ".chimera-lab" / "milestones.json"),
-                                message=f"Invalid milestone in set '{set_name}' at index {idx}: {str(e)[:100]}",
-                                fixable=False
-                            )
-                        )
-                
-                if validated_set:
-                    validated_milestones[set_name] = validated_set
             
-            return validated_milestones if validated_milestones else None, validation_issues
+            if validated_set:
+                validated_milestones[set_name] = validated_set
         
-        return milestones, validation_issues
+        return validated_milestones if validated_milestones else None, validation_issues
 
     @staticmethod
     def load_labels(path: Path) -> Tuple[Optional[Dict[str, List[LabelModel]]], List[ValidationIssue]]:
         """Load and validate labels.json from .chimera-lab directory.
+        
+        Supports two formats:
+        1. Dict[str, List[LabelModel]] - Named sets of labels
+        2. List[LabelModel] - Simple list (will be stored under "default" key)
 
         Args:
             path: Path to repository or .chimera-lab directory
@@ -170,50 +182,54 @@ class MetadataValidator:
         Returns:
             Tuple of (dict of label sets or None, list of validation issues)
         """
-        labels, validation_issues = MetadataValidator._load_json_file(
+        labels_data, validation_issues = MetadataValidator._load_json_file(
             path,
             "labels.json",
-            dict,  # type: ignore
+            (dict, list),  # type: ignore
             "Label data"
         )
         
-        # Validate each label set if dict was loaded
-        if labels is not None:
-            validated_labels: Dict[str, List[LabelModel]] = {}
-            for set_name, label_list in labels.items():
-                validated_set: List[LabelModel] = []
-                if not isinstance(label_list, list):
+        if labels_data is None:
+            return None, validation_issues
+        
+        # Convert list format to dict format
+        if isinstance(labels_data, list):
+            labels_data = {"default": labels_data}
+        
+        # Validate each label set
+        validated_labels: Dict[str, List[LabelModel]] = {}
+        for set_name, label_list in labels_data.items():
+            validated_set: List[LabelModel] = []
+            if not isinstance(label_list, list):
+                validation_issues.append(
+                    ValidationIssue(
+                        severity="ERROR",
+                        check_type="METADATA",
+                        file_path=str(path / ".chimera-lab" / "labels.json"),
+                        message=f"Label set '{set_name}' is not a list",
+                        fixable=False
+                    )
+                )
+                continue
+            
+            for idx, label_data in enumerate(label_list):
+                try:
+                    validated_set.append(LabelModel.model_validate(label_data))
+                except ValidationError as e:
                     validation_issues.append(
                         ValidationIssue(
                             severity="ERROR",
                             check_type="METADATA",
                             file_path=str(path / ".chimera-lab" / "labels.json"),
-                            message=f"Label set '{set_name}' is not a list",
+                            message=f"Invalid label in set '{set_name}' at index {idx}: {str(e)[:100]}",
                             fixable=False
                         )
                     )
-                    continue
-                
-                for idx, label_data in enumerate(label_list):
-                    try:
-                        validated_set.append(LabelModel.model_validate(label_data))
-                    except ValidationError as e:
-                        validation_issues.append(
-                            ValidationIssue(
-                                severity="ERROR",
-                                check_type="METADATA",
-                                file_path=str(path / ".chimera-lab" / "labels.json"),
-                                message=f"Invalid label in set '{set_name}' at index {idx}: {str(e)[:100]}",
-                                fixable=False
-                            )
-                        )
-                
-                if validated_set:
-                    validated_labels[set_name] = validated_set
             
-            return validated_labels if validated_labels else None, validation_issues
+            if validated_set:
+                validated_labels[set_name] = validated_set
         
-        return labels, validation_issues
+        return validated_labels if validated_labels else None, validation_issues
 
     @staticmethod
     def validate_all(path: Path) -> ValidationResult:

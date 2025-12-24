@@ -5,6 +5,9 @@ from enum import Enum
 from json import dumps, loads
 from cmrlab.walker import Walker
 
+# Configuration path
+config = ".chimera-lab/config/repos.json"
+
 class GraphTemplatesTypes(str, Enum):
     text = "text"
     table = "table"
@@ -31,7 +34,9 @@ class Graph(Typer):
             output: GraphTemplatesTypes = GraphTemplatesTypes.json
         ):
             if output == "json":
-                print(dumps(self.repos, indent=4, sort_keys=True))
+                # Convert Pydantic models to dicts
+                repos_data = [repo.model_dump() for repo in self.repos]
+                print(dumps(repos_data, indent=4, sort_keys=True))
             if output == "graphml":
                 import xml.etree.ElementTree as ET
 
@@ -41,7 +46,7 @@ class Graph(Typer):
                     ("template", "string"),
                     ("level", "int"),
                     ("node_label", "string"),
-                    ("is_created", "string")
+                    ("is_planned", "string")
                 ]
 
                 for node in node_keys:
@@ -53,15 +58,15 @@ class Graph(Typer):
                 graph = ET.SubElement(graphml, "graph", edgedefault="directed")
 
                 for repo in self.repos:
-                    node = ET.SubElement(graph, "node", id=repo["name"], label=repo["name"])
+                    node = ET.SubElement(graph, "node", id=repo.name, label=repo.name)
                     data = ET.SubElement(node, "data", key="template")
-                    data.text = str(repo["template"])
+                    data.text = str(repo.template)
                     data = ET.SubElement(node, "data", key="level")
-                    data.text = str(repo["level"])
-                    data = ET.SubElement(node, "data", key="is_created")
-                    data.text = str(repo["is_created"])
-                    if "parent" in repo:
-                        edge = ET.SubElement(graph, "edge", source=str(repo["name"]), target=str(repo["parent"]))
+                    data.text = str(repo.level)
+                    data = ET.SubElement(node, "data", key="is_planned")
+                    data.text = str(repo.is_planned)
+                    if repo.parent:
+                        edge = ET.SubElement(graph, "edge", source=str(repo.name), target=str(repo.parent))
 
                 xml_declaration = '<?xml version="1.0" encoding="utf-8"?>\n'
                 xml_string = xml_declaration + ET.tostring(graphml, encoding="utf-8").decode("utf-8")
@@ -75,10 +80,10 @@ class Graph(Typer):
             """Return analytics about the organization templates"""
             repos_count = {}
             for repo in self.repos:
-                if repo["template"] in repos_count:
-                    repos_count[repo["template"]] += 1
+                if repo.template in repos_count:
+                    repos_count[repo.template] += 1
                 else:
-                    repos_count[repo["template"]] = 1
+                    repos_count[repo.template] = 1
 
             if output == "text":
                 for key in repos_count.keys():
@@ -100,7 +105,7 @@ class Graph(Typer):
             if output == "graphml":
                 import xml.etree.ElementTree as ET
 
-                if repo['name'] == 'repository.template':
+                if repo.name == 'repository.template':
                     pass
 
                 graphml = ET.Element("graphml", xmlns="http://graphml.graphdrawing.org/xmlns")
@@ -118,17 +123,14 @@ class Graph(Typer):
                 graph = ET.SubElement(graphml, "graph", edgedefault="directed")
 
                 for repo in self.repos:
-                    node = ET.SubElement(graph, "node", id=repo["name"], label=repo["name"])
+                    node = ET.SubElement(graph, "node", id=repo.name, label=repo.name)
                     data = ET.SubElement(node, "data", key="is_created")
-                    data.text = str(repo["is_created"])
+                    data.text = str(repo.is_planned)
                     data = ET.SubElement(node, "data", key="is_template")
-                    if("is_template" in repo):
-                        data.text = str(repo["is_template"])
-                    else:
-                        data.text = "0"
+                    data.text = str(repo.is_template)
 
-                    if "parent" in repo:
-                        edge = ET.SubElement(graph, "edge", source=str(repo["name"]), target=str(repo["template"]))
+                    if repo.parent:
+                        edge = ET.SubElement(graph, "edge", source=str(repo.name), target=str(repo.template))
 
                 xml_declaration = '<?xml version="1.0" encoding="utf-8"?>\n'
                 xml_string = xml_declaration + ET.tostring(graphml, encoding="utf-8").decode("utf-8")

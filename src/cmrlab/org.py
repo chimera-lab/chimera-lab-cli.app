@@ -1,6 +1,7 @@
 """Organization management commands."""
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from enum import Enum
@@ -8,9 +9,18 @@ from enum import Enum
 import typer
 from rich.console import Console
 from rich.table import Table
+from rich.progress import track
 
 from cmrlab.walker import Walker
 from cmrlab.types.repository import RepoModel
+from cmrlab.utils import (
+    require_org_path,
+    load_repo_metadata,
+    filter_repos_by_pattern,
+    print_error,
+    print_success,
+    print_warning,
+)
 
 
 console = Console()
@@ -47,13 +57,7 @@ class Org(typer.Typer):
             paths, template types, and hierarchy levels. Supports table and JSON output.
             """
             try:
-                org_path = Walker.get_org_path()
-                if not org_path:
-                    console.print(
-                        "[bold red]Error:[/bold red] Unable to locate organization path. "
-                        "Set CHIMERA_LAB_CLI_ORG_PATH or run from within a chimera-lab organization."
-                    )
-                    raise typer.Exit(1)
+                org_path = require_org_path()
 
                 repos = Walker.get_repos()
                 if not repos:
@@ -84,13 +88,7 @@ class Org(typer.Typer):
             Includes parent relationships and metadata from .chimera-lab/meta.json when available.
             """
             try:
-                org_path = Walker.get_org_path()
-                if not org_path:
-                    console.print(
-                        "[bold red]Error:[/bold red] Unable to locate organization path. "
-                        "Set CHIMERA_LAB_CLI_ORG_PATH or run from within a chimera-lab organization."
-                    )
-                    raise typer.Exit(1)
+                org_path = require_org_path()
 
                 repos = Walker.get_repos()
                 topic_repos = [r for r in repos if r.name.endswith(".topic")]
@@ -123,13 +121,7 @@ class Org(typer.Typer):
             Includes parent relationships and metadata from .chimera-lab/meta.json when available.
             """
             try:
-                org_path = Walker.get_org_path()
-                if not org_path:
-                    console.print(
-                        "[bold red]Error:[/bold red] Unable to locate organization path. "
-                        "Set CHIMERA_LAB_CLI_ORG_PATH or run from within a chimera-lab organization."
-                    )
-                    raise typer.Exit(1)
+                org_path = require_org_path()
 
                 repos = Walker.get_repos()
                 project_repos = [r for r in repos if r.name.endswith(".project")]
@@ -142,6 +134,92 @@ class Org(typer.Typer):
                     self._output_project_json(project_repos, org_path)
                 else:
                     self._output_project_table(project_repos, org_path)
+
+            except Exception as e:
+                console.print(f"[bold red]Error:[/bold red] {e}")
+                raise typer.Exit(1)
+
+        @self.command()
+        def sync(
+            pattern: Optional[str] = typer.Option(None, "--filter", "-f", help="Filter repos by suffix or pattern (e.g., .project, cli*)"),
+            dry_run: bool = typer.Option(True, "--dry-run/--execute", help="Preview changes without applying"),
+            overwrite: bool = typer.Option(False, "--overwrite", help="Overwrite existing files"),
+        ) -> None:  # pyright: ignore[reportUnusedFunction]
+            """Synchronize all repositories with their templates.
+            
+            Examples:
+                cmr org sync                          # Preview all
+                cmr org sync --execute                # Apply to all
+                cmr org sync --filter .project --execute   # Only projects
+                cmr org sync --filter "cli*" --execute     # Pattern match
+            """
+            try:
+                org_path = require_org_path()
+
+                repos = Walker.get_repos()
+                
+                # Filter repositories
+                if pattern:
+                    repos = filter_repos_by_pattern(repos, pattern)
+                    console.print(f"[cyan]Filter applied:[/cyan] {pattern}")
+                
+                if not repos:
+                    console.print("[yellow]No repositories found matching filter[/yellow]")
+                    return
+                
+                console.print(f"[bold]Found {len(repos)} repositories[/bold]")
+                console.print(f"[bold]Mode:[/bold] {'DRY RUN' if dry_run else 'EXECUTE'}\n")
+                
+                # Sync each repository
+                results = {"success": 0, "skipped": 0, "failed": 0}
+                
+                for repo in track(repos, description="Synchronizing..."):
+                    repo_path = Path(repo.path)
+                    
+                    # Check if repo has metadata
+                    meta_file = repo_path / ".chimera-lab" / "meta.json"
+                    if not meta_file.exists():
+                        console.print(f"[yellow]⊘[/yellow] {repo.name}: No metadata, skipping")
+                        results["skipped"] += 1
+                        continue
+                    
+                    # Call repo sync command
+                    try:
+                        cmd = [
+                            "cmr", "repo", "sync", str(repo_path),
+                            "--execute" if not dry_run else "--dry-run"
+                        ]
+                        
+                        if overwrite:
+                            cmd.append("--overwrite")
+                        
+                        result = subprocess.run(
+                            cmd,
+                            capture_output=True,
+                            text=True,
+                            cwd=org_path
+                        )
+                        
+                        if result.returncode == 0:
+                            console.print(f"[green]✓[/green] {repo.name}")
+                            results["success"] += 1
+                        else:
+                            console.print(f"[red]✗[/red] {repo.name}: {result.stderr.strip()}")
+                            results["failed"] += 1
+                            
+                    except Exception as e:
+                        console.print(f"[red]✗[/red] {repo.name}: {e}")
+                        results["failed"] += 1
+                
+                # Summary
+                console.print(f"\n[bold]Summary:[/bold]")
+                console.print(f"  [green]Success:[/green] {results['success']}")
+                console.print(f"  [yellow]Skipped:[/yellow] {results['skipped']}")
+                console.print(f"  [red]Failed:[/red] {results['failed']}")
+                
+                if dry_run:
+                    console.print(f"\n[yellow]Dry run:[/yellow] No changes applied")
+                    console.print("Run with [cyan]--execute[/cyan] to apply changes")
 
             except Exception as e:
                 console.print(f"[bold red]Error:[/bold red] {e}")
