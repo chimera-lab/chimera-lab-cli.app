@@ -228,7 +228,7 @@ class ValidationRules(BaseModel):
         rules.submodules.enabled = True
         rules.submodules.require_submodules_section = True
         rules.submodules.validate_intro = True
-        rules.toc.required = True
+        rules.toc.require_toc = True
         return rules
     
     @classmethod
@@ -241,9 +241,9 @@ class ValidationRules(BaseModel):
             ValidationRules optimized for application repositories
         """
         rules = cls.default()
-        rules.headers.require_emoji = False
+        rules.headers.require_emoji_prefix = False
         rules.links.require_emoji_prefix = False
-        rules.toc.required = False
+        rules.toc.require_toc = False
         return rules
     
     def to_dict(self) -> Dict:

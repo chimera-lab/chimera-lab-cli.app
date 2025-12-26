@@ -178,8 +178,8 @@ class TemplateConfig:
             True if template requires strict validation (emoji, TOC, etc.)
         """
         return (
-            self.validation_rules.headers.require_emoji and
-            self.validation_rules.toc.required
+            self.validation_rules.headers.require_emoji_prefix and
+            self.validation_rules.toc.require_toc
         )
     
     def get_approved_emojis(self) -> list[str]:
