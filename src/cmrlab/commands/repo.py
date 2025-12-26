@@ -6,10 +6,10 @@ from typer import Typer, Argument, Option
 import questionary
 import subprocess
 import re
-from cmrlab.walker import Walker
-from cmrlab.template import TemplateSystem
-from cmrlab.file_filter import get_markdown_files as get_repo_markdown_files
-from cmrlab.utils import (
+from cmrlab.core.walker import Walker
+from cmrlab.commands.template import TemplateSystem
+from cmrlab.core.file_filter import get_markdown_files as get_repo_markdown_files
+from cmrlab.utils.console import (
     require_org_path,
     require_repo_path,
     load_json_file,
@@ -25,7 +25,7 @@ from cmrlab.utils import (
     get_chimera_lab_file,
 )
 from cmrlab.types.validation import LabelModel, MilestoneModel
-from .types.issues import IssueCollection, IssueModel
+from cmrlab.types.issues import IssueCollection, IssueModel
 from rich.console import Console
 from rich.table import Table
 

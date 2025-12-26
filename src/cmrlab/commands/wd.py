@@ -6,9 +6,9 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
-from cmrlab.walker import Walker
+from cmrlab.core.walker import Walker
 from cmrlab.types.repository import RepoModel
-from cmrlab.utils import require_org_path, select_with_preview, filter_repos_by_pattern
+from cmrlab.utils.console import require_org_path, select_with_preview, filter_repos_by_pattern
 
 console = Console()
 

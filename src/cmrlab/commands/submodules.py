@@ -16,7 +16,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from typer import Option, Typer
 import subprocess
 
-from cmrlab.utils import print_warning, print_error, require_repo_path
+from cmrlab.utils.console import print_warning, print_error, require_repo_path
 
 console = Console()
 

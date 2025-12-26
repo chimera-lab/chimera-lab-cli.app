@@ -9,8 +9,8 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from cmrlab.walker import Walker
-from cmrlab.utils import filter_repos_by_pattern
+from cmrlab.core.walker import Walker
+from cmrlab.utils.console import filter_repos_by_pattern
 from cmrlab.types.repository import RepoModel
 
 

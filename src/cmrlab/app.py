@@ -1,12 +1,12 @@
 from typer import Typer
 from typing import Any
-from cmrlab.wd import wd
-from cmrlab.repo import repo
-from cmrlab.docs import docs
-from cmrlab.org import org
-from cmrlab.template import template
-from cmrlab.submodules import submodules
-from cmrlab.graph import Graph
+from cmrlab.commands.wd import wd
+from cmrlab.commands.repo import repo
+from cmrlab.commands.docs import docs
+from cmrlab.commands.org import org
+from cmrlab.commands.template import template
+from cmrlab.commands.submodules import submodules
+from cmrlab.commands.graph import Graph
 
 """Env variable name with the fallback path"""
 config = "./.chimera-lab/config/repos.json"

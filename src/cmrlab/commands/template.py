@@ -19,7 +19,7 @@ from cmrlab.types import (
 	ValidationIssue,
 	ValidationResult,
 )
-from cmrlab.walker import Walker
+from cmrlab.core.walker import Walker
 
 console = Console()
 template = typer.Typer(name="template", help="Manage and apply repository templates")

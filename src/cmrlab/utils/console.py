@@ -32,7 +32,7 @@ def require_org_path(error_message: Optional[str] = None) -> str:
     Raises:
         typer.Exit: If organization path not found
     """
-    from cmrlab.walker import Walker
+    from cmrlab.core.walker import Walker
     
     org_path = Walker.get_org_path()
     if not org_path:
@@ -58,7 +58,7 @@ def require_repo_path(error_message: Optional[str] = None) -> str:
     Raises:
         typer.Exit: If repository path not found
     """
-    from cmrlab.walker import Walker
+    from cmrlab.core.walker import Walker
     
     repo_path = Walker.get_repo_path()
     if not repo_path:

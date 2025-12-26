@@ -15,7 +15,7 @@ KEY FEATURES:
 TYPICAL USAGE:
 
     from pathlib import Path
-    from cmrlab.file_filter import get_markdown_files, get_repo_files
+    from cmrlab.core.file_filter import get_markdown_files, get_repo_files
 
     repo_path = Path('/path/to/repo')
     

@@ -27,6 +27,15 @@ from cmrlab.types.repository import RepoModel
 from cmrlab.types.issues import IssueModel, IssueCollection
 from cmrlab.types.milestones import MilestoneModel as GithubMilestoneModel
 from cmrlab.types.labels import LabelModel as GithubLabelModel
+from cmrlab.types.template_rules import (
+    ValidationRules,
+    HeaderRules,
+    LinkRules,
+    TOCRules,
+    MarkdownRules,
+    TemplateFileRules,
+    SubmoduleRules,
+)
 
 __all__ = [
     # Metadata models
@@ -46,6 +55,14 @@ __all__ = [
     "TemplateVariable",
     "TemplateFile",
     "TemplateManifest",
+    # Template Rules
+    "ValidationRules",
+    "HeaderRules",
+    "LinkRules",
+    "TOCRules",
+    "MarkdownRules",
+    "TemplateFileRules",
+    "SubmoduleRules",
     # Repository
     "RepoModel",
     "IssueModel",

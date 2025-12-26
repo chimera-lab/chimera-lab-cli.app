@@ -5,7 +5,7 @@ from rich.table import Table
 from enum import Enum
 from json import dumps, loads
 from pathlib import Path
-from cmrlab.walker import Walker
+from cmrlab.core.walker import Walker
 
 # Configuration path
 config = ".chimera-lab/config/repo.json"
