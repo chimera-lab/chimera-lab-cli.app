@@ -23,7 +23,7 @@ class Walker:
         Returns:
             List[RepoModel]: List of discovered repositories
         """
-        org_path = Walker.get_org_path()
+        org_path = Walker.get_repo_path()
         if not org_path:
             return []
         

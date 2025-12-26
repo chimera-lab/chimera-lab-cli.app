@@ -8,6 +8,7 @@ import subprocess
 import re
 from cmrlab.walker import Walker
 from cmrlab.template import TemplateSystem
+from cmrlab.file_filter import get_markdown_files as get_repo_markdown_files
 from cmrlab.utils import (
     require_org_path,
     require_repo_path,
@@ -279,12 +280,21 @@ def load_template_reference(repo_path: Path) -> Optional[str]:
 
 
 def get_markdown_files(directory: Path) -> Set[Path]:
-    """Get all .md files in directory and subdirectories."""
-    md_files = set()
-    for item in directory.rglob("*.md"):
-        if ".git" not in str(item):
-            md_files.add(item.relative_to(directory))
-    return md_files
+    """Get all .md files in directory as relative paths.
+    
+    Uses the file_filter module which respects .gitignore and excludes
+    files outside the repository and in ignored directories.
+    
+    Args:
+        directory: Root directory to scan
+        
+    Returns:
+        Set of Path objects (relative to directory) for all markdown files
+    """
+    # Use the file_filter module which respects .gitignore
+    absolute_files = get_repo_markdown_files(directory)
+    # Convert to relative paths to maintain compatibility
+    return {f.relative_to(directory) for f in absolute_files}
 
 
 def extract_headers(file_path: Path) -> List[str]:
@@ -645,6 +655,7 @@ class Repo(Typer):
             template: Optional[str] = Option(None, "--template", "-t", help="Template to apply (auto-detected if not provided)"),
             validate: bool = Option(True, "--validate/--no-validate", help="Validate markdown structure and headers"),
             create_structure: bool = Option(True, "--create/--no-create", help="Create .chimera-lab structure if missing"),
+            copy_missing: bool = Option(True, "--copy/--no-copy", help="Copy missing files from template"),
         ) -> None: #type: ignore[reportUnusedFunction]
             """Initialize chimera-lab architecture in existing repository.
             
@@ -653,17 +664,20 @@ class Repo(Typer):
             - Prompts for template selection from organization if auto-detection fails
             - Creates .chimera-lab/ directory with required files (meta.json, settings.json, etc.)
             - Saves template reference to .chimera-lab/.template
+            - Copies missing files from template to repository
             - Validates repository structure against template (optional)
             
             Use this when:
             - Repository exists but lacks chimera-lab structure
             - Need to document template origin for existing repo
             - Want to validate compliance with template standards
+            - Need to add missing template files
             
             Examples:
                 cmr repo init                           # Initialize current directory
                 cmr repo init --template topic.template # Force specific template
                 cmr repo init --no-validate             # Skip validation
+                cmr repo init --no-copy                 # Don't copy missing files
                 cmr repo init /path/to/repo            # Initialize specific repository
             """
             # Determine repository path
@@ -780,6 +794,63 @@ class Repo(Typer):
                     return
                 raise SystemExit(1)
             
+            # 4.5. Copy missing files from template
+            if copy_missing:
+                console.print("[bold cyan]Checking for missing files...[/bold cyan]")
+                
+                # Get all files from template (not just markdown)
+                template_files = set()
+                for item in template_dir.rglob("*"):
+                    if item.is_file() and ".git" not in str(item):
+                        rel_path = item.relative_to(template_dir)
+                        # Skip .chimera-lab directory
+                        if not str(rel_path).startswith(".chimera-lab"):
+                            template_files.add(rel_path)
+                
+                # Get all files from repo
+                repo_files = set()
+                for item in repo_path.rglob("*"):
+                    if item.is_file() and ".git" not in str(item):
+                        rel_path = item.relative_to(repo_path)
+                        if not str(rel_path).startswith(".chimera-lab"):
+                            repo_files.add(rel_path)
+                
+                # Find missing files
+                missing_files = template_files - repo_files
+                
+                if missing_files:
+                    console.print(f"\n[cyan]Copying {len(missing_files)} missing file(s) from template...[/cyan]")
+                    
+                    copied = []
+                    errors = []
+                    
+                    for missing_file in sorted(missing_files):
+                        src = template_dir / missing_file
+                        dst = repo_path / missing_file
+                        
+                        try:
+                            # Create parent directories
+                            dst.parent.mkdir(parents=True, exist_ok=True)
+                            
+                            # Copy file
+                            import shutil
+                            shutil.copy2(src, dst)
+                            
+                            copied.append(missing_file)
+                            console.print(f"  [green]✓[/green] {missing_file}")
+                        except Exception as e:
+                            errors.append((missing_file, str(e)))
+                            console.print(f"  [red]✗[/red] {missing_file}: {e}")
+                    
+                    if copied:
+                        console.print(f"\n[bold green]Copied {len(copied)} file(s)[/bold green]")
+                    if errors:
+                        console.print(f"[bold red]Failed to copy {len(errors)} file(s)[/bold red]")
+                else:
+                    console.print(f"[green]✓[/green] No missing files to copy")
+                
+                console.print()
+            
             # 4. Validate markdown structure
             if validate:
                 console.print("[bold cyan]Validating markdown structure...[/bold cyan]")
@@ -838,6 +909,10 @@ class Repo(Typer):
             console.print(f"\n[cyan]Repository:[/cyan] {repo_name}")
             console.print(f"[cyan]Template:[/cyan] {template}")
             console.print(f"[cyan]Location:[/cyan] {repo_path}")
+            
+            if copy_missing and missing_files:
+                copied_count = len([f for f in missing_files if (repo_path / f).exists()])
+                console.print(f"\n[bold]Files copied:[/bold] {copied_count}/{len(missing_files)}")
             
             console.print(f"\n[bold]Next steps:[/bold]")
             console.print(f"  • Fix any validation issues found above")
