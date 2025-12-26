@@ -9,6 +9,7 @@ from rich.table import Table
 
 from cmrlab.validators.docs_validator import DocsValidator
 from cmrlab.utils.fixers import DocsFixerOrchestrator
+from cmrlab.utils.template_rules import add_validation_to_meta, apply_validation_to_all_repos
 
 
 console = Console()
@@ -299,6 +300,71 @@ def _print_detailed_format(validator: DocsValidator) -> None:
                 f"{issue.check_type}{line_str}"
             )
             console.print(f"    {issue.message}")
+
+
+@docs_app.command()
+def apply_validation(
+    path: str = typer.Argument(
+        ".",
+        help="Path to repository"
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Preview changes without writing to disk"
+    ),
+) -> None:
+    """Apply template-specific validation rules to .chimera-lab/meta.json.
+    
+    Automatically adds a 'validation' section to meta.json based on the
+    repository's template type. This enables template-aware validation
+    for all cmr docs commands.
+    """
+    try:
+        repo_path = Path(path).resolve()
+        
+        if not repo_path.exists():
+            console.print(f"[bold red]Error:[/bold red] Path not found: {path}")
+            raise typer.Exit(1)
+        
+        meta_path = repo_path / ".chimera-lab" / "meta.json"
+        
+        if not meta_path.exists():
+            console.print(
+                f"[bold red]Error:[/bold red] "
+                f".chimera-lab/meta.json not found at {repo_path}"
+            )
+            raise typer.Exit(1)
+        
+        console.print(
+            f"\n✍️  [bold]Apply Validation Rules[/bold] - "
+            f"{'[bold yellow]DRY-RUN[/bold yellow]' if dry_run else '[green]APPLY[/green]'}"
+        )
+        console.print(f"   Repository: {repo_path.name}")
+        console.print(f"   Meta file: .chimera-lab/meta.json\n")
+        
+        # Apply validation rules
+        changed = add_validation_to_meta(repo_path, dry_run=dry_run)
+        
+        if changed:
+            console.print(
+                "[bold green]✅ Validation rules added[/bold green] "
+                "to .chimera-lab/meta.json"
+            )
+            if dry_run:
+                console.print(
+                    "[yellow]Run without --dry-run to apply changes[/yellow]"
+                )
+        else:
+            console.print(
+                "[blue]ℹ️ [/blue] Validation rules already up-to-date"
+            )
+    
+    except typer.Exit:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
 
 
 # Export as 'docs' for CLI

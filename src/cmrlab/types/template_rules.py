@@ -246,5 +246,44 @@ class ValidationRules(BaseModel):
         rules.toc.required = False
         return rules
     
+    def to_dict(self) -> Dict:
+        """Convert ValidationRules to dictionary for JSON serialization.
+        
+        Returns:
+            Dictionary representation suitable for meta.json
+        """
+        return {
+            "headers": {
+                "enabled": self.headers.enabled,
+                "require_emoji_prefix": self.headers.require_emoji_prefix,
+                "check_hierarchy": self.headers.check_hierarchy,
+                "check_duplicates": self.headers.check_duplicates,
+            },
+            "links": {
+                "enabled": self.links.enabled,
+                "require_emoji_prefix": self.links.require_emoji_prefix,
+                "check_external": self.links.check_external,
+            },
+            "toc": {
+                "enabled": self.toc.enabled,
+                "require_toc": self.toc.require_toc,
+                "auto_generate": self.toc.auto_generate,
+            },
+            "markdown": {
+                "enabled": self.markdown.enabled,
+                "check_list_spacing": self.markdown.check_list_spacing,
+                "check_trailing_whitespace": self.markdown.check_trailing_whitespace,
+                "check_list_markers": self.markdown.check_list_markers,
+            },
+            "template_files": {
+                "enabled": self.template_files.enabled,
+                "require_settings": self.template_files.require_settings,
+            },
+            "submodules": {
+                "enabled": self.submodules.enabled,
+                "require_submodules_section": self.submodules.require_submodules_section,
+            },
+        }
+    
     class Config:
         extra = "ignore"
