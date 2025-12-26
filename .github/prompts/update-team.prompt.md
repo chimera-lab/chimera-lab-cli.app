@@ -1,14 +1,45 @@
----
-agent: prompt-engineer
-description: Update copilot-team-components.plantuml diagram with actual chimera-lab-cli agents, prompts and knowledge architecture
----
+______________________________________________________________________
 
-# Update Team Architecture Diagram
+## :building_construction: agent: prompt-engineer description: Update copilot-team-components.plantuml diagram with actual chimera-lab-cli agents, prompts and knowledge architecture
 
-## Table of content
+# :building_construction: Update Team Architecture Diagram
+
+## :book: Table of Contents
+
+- [:building_construction: Update Team Architecture Diagram](#buildingconstruction-update-team-architecture-diagram)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:building_construction: agent: prompt-engineer description: Update copilot-team-components.plantuml diagram with actual chimera-lab-cli agents, prompts and knowledge architecture](#buildingconstruction-agent-prompt-engineer-description-update-copilot-team-componentsplantuml-diagram-with-actual-chimera-lab-cli-agents-prompts-and-knowledge-architecture)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Steps](#steps)
+    - [:books: 1. List Existing Resources](#books-1-list-existing-resources)
+    - [2. Read Each Prompt](#2-read-each-prompt)
+    - [3. Read Each Agent](#3-read-each-agent)
+    - [4. Read Each Knowledge File](#4-read-each-knowledge-file)
+    - [5. Update PlantUML File](#5-update-plantuml-file)
+    - [6. Validation](#6-validation)
+  - [Expected Output](#expected-output)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [agent: prompt-engineer
+    description: Update copilot-team-components.plantuml diagram with actual chimera-lab-cli agents, prompts and knowledge architecture](#agent-prompt-engineer-description-update-copilot-team-componentsplantuml-diagram-with-actual-chimera-lab-cli-agents-prompts-and-knowledge-architecture)
+- [:building_construction: Update Team Architecture Diagram](#buildingconstruction-update-team-architecture-diagram)
+  - [:book: Table of content](#book-table-of-content)
+  - [Steps](#steps)
+    - [:books: 1. List Existing Resources](#books-1-list-existing-resources)
+    - [2. Read Each Prompt](#2-read-each-prompt)
+    - [3. Read Each Agent](#3-read-each-agent)
+    - [4. Read Each Knowledge File](#4-read-each-knowledge-file)
+    - [5. Update PlantUML File](#5-update-plantuml-file)
+    - [6. Validation](#6-validation)
+  - [Expected Output](#expected-output)
+
+## :book: Table of content
 
 - [agent: prompt-engineer
-description: Update copilot-team-components.plantuml diagram with actual chimera-lab-cli agents, prompts and knowledge architecture](#agent-prompt-engineer-description-update-copilot-team-componentsplantuml-diagram-with-actual-chimera-lab-cli-agents-prompts-and-knowledge-architecture)
+  description: Update copilot-team-components.plantuml diagram with actual chimera-lab-cli agents, prompts and knowledge architecture](#agent-prompt-engineer-description-update-copilot-team-componentsplantuml-diagram-with-actual-chimera-lab-cli-agents-prompts-and-knowledge-architecture)
 - [Table of content](#table-of-content)
 - [Steps](#steps)
   - [1. List Existing Resources](#1-list-existing-resources)
@@ -19,10 +50,9 @@ description: Update copilot-team-components.plantuml diagram with actual chimera
   - [6. Validation](#6-validation)
 - [Expected Output](#expected-output)
 
-
 ## Steps
 
-### 1. List Existing Resources
+### :books: 1. List Existing Resources
 
 First, scan the repository structure to identify all existing resources:
 
@@ -74,7 +104,7 @@ For each knowledge file in `.github/knowledge/`:
 Update `.github/copilot-team-components.plantuml` with:
 
 - Keep the header and package structure
-- Update color definitions (keep existing COLOR_* defines)
+- Update color definitions (keep existing COLOR\_\* defines)
 - Update knowledge database entries to match actual files
 - Update agent components to match actual agents
 - Update prompt file entries to match actual prompts

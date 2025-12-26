@@ -1,17 +1,60 @@
----
-description: Execute the assigned task with proper planning before implementation
----
-agent: cli-developer
-description: Execute CLI development tasks following chimera-lab-cli patterns and conventions.
----
+______________________________________________________________________
+
+## description: Execute the assigned task with proper planning before implementation
+
+## :hammer_and_wrench: agent: cli-developer description: Execute CLI development tasks following chimera-lab-cli patterns and conventions.
 
 # Work
 
-## Table of content
+## :book: Table of Contents
+
+- [Work](#work)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [description: Execute the assigned task with proper planning before implementation](#description-execute-the-assigned-task-with-proper-planning-before-implementation)
+  - [:hammer_and_wrench: agent: cli-developer description: Execute CLI development tasks following chimera-lab-cli patterns and conventions.](#hammerandwrench-agent-cli-developer-description-execute-cli-development-tasks-following-chimera-lab-cli-patterns-and-conventions)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Pre-Work Context Gathering](#pre-work-context-gathering)
+  - [Planning Phase](#planning-phase)
+  - [:book: Implementation Guidelines](#book-implementation-guidelines)
+    - [Adding New Commands](#adding-new-commands)
+    - [Working with Walker](#working-with-walker)
+    - [Using Pydantic Models](#using-pydantic-models)
+    - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+    - [Rich Output](#rich-output)
+  - [Quality Checklist](#quality-checklist)
+  - [:test_tube: Testing Workflow](#testtube-testing-workflow)
+  - [:books: Documentation Updates](#books-documentation-updates)
+  - [Completion Criteria](#completion-criteria)
+  - [Common Pitfalls to Avoid](#common-pitfalls-to-avoid)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [description: Execute the assigned task with proper planning before implementation](#description-execute-the-assigned-task-with-proper-planning-before-implementation)
+  - [agent: cli-developer
+    description: Execute CLI development tasks following chimera-lab-cli patterns and conventions.](#agent-cli-developer-description-execute-cli-development-tasks-following-chimera-lab-cli-patterns-and-conventions)
+- [Work](#work)
+  - [:book: Table of content](#book-table-of-content)
+  - [Pre-Work Context Gathering](#pre-work-context-gathering)
+  - [Planning Phase](#planning-phase)
+  - [:book: Implementation Guidelines](#book-implementation-guidelines)
+    - [Adding New Commands](#adding-new-commands)
+    - [Working with Walker](#working-with-walker)
+    - [Using Pydantic Models](#using-pydantic-models)
+    - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+    - [Rich Output](#rich-output)
+  - [Quality Checklist](#quality-checklist)
+  - [:test_tube: Testing Workflow](#testtube-testing-workflow)
+  - [:books: Documentation Updates](#books-documentation-updates)
+  - [Completion Criteria](#completion-criteria)
+  - [Common Pitfalls to Avoid](#common-pitfalls-to-avoid)
+
+## :book: Table of content
 
 - [description: Execute the assigned task with proper planning before implementation](#description-execute-the-assigned-task-with-proper-planning-before-implementation)
 - [agent: cli-developer
-description: Execute CLI development tasks following chimera-lab-cli patterns and conventions.](#agent-cli-developer-description-execute-cli-development-tasks-following-chimera-lab-cli-patterns-and-conventions)
+  description: Execute CLI development tasks following chimera-lab-cli patterns and conventions.](#agent-cli-developer-description-execute-cli-development-tasks-following-chimera-lab-cli-patterns-and-conventions)
 - [Table of content](#table-of-content)
 - [Pre-Work Context Gathering](#pre-work-context-gathering)
 - [Planning Phase](#planning-phase)
@@ -27,15 +70,14 @@ description: Execute CLI development tasks following chimera-lab-cli patterns an
 - [Completion Criteria](#completion-criteria)
 - [Common Pitfalls to Avoid](#common-pitfalls-to-avoid)
 
-
 ## Pre-Work Context Gathering
 
 **FIRST: Understand the Task**
 
 1. Read issue description completely (`gh issue view <number>`)
-2. Identify affected components: command, module, type, documentation
-3. Consult relevant knowledge base files
-4. Review related code in `src/cmrlab/`
+1. Identify affected components: command, module, type, documentation
+1. Consult relevant knowledge base files
+1. Review related code in `src/cmrlab/`
 
 **SECOND: Gather Technical Context**
 
@@ -48,6 +90,7 @@ description: Execute CLI development tasks following chimera-lab-cli patterns an
 ## Planning Phase
 
 **Create TODO List** with `manage_todo_list`:
+
 ```json
 {
   "id": 1,
@@ -81,11 +124,12 @@ description: Execute CLI development tasks following chimera-lab-cli patterns an
 }
 ```
 
-## Implementation Guidelines
+## :book: Implementation Guidelines
 
 ### Adding New Commands
 
 **Structure** (Typer pattern):
+
 ```python
 @app.command()
 def command_name(
@@ -107,6 +151,7 @@ def command_name(
 ### Working with Walker
 
 **Path Resolution**:
+
 ```python
 from cmrlab.walker import Walker
 
@@ -131,15 +176,17 @@ repos = walker.discover_repositories()  # Returns dict[str, Path]
 - `RepositoryModel` - Repository metadata
 
 **Pattern**:
+
 ```python
 from cmrlab.types.issues import IssueModel
 
 issue = IssueModel.model_validate(issue_data)
 ```
 
-### GitHub API Integration
+### :electric_plug: GitHub API Integration
 
 **Using requests**:
+
 ```python
 import os
 import requests
@@ -159,6 +206,7 @@ response = requests.get(url, headers=headers)
 ### Rich Output
 
 **Console Formatting**:
+
 ```python
 from rich.console import Console
 from rich.table import Table
@@ -187,16 +235,17 @@ console.print(table)
 - [ ] No hardcoded paths or credentials
 - [ ] Pydantic models used for data validation
 
-## Testing Workflow
+## :test_tube: Testing Workflow
 
 **Manual Testing**:
+
 ```bash
 
 ## Activate virtual environment
 
 source .venv/bin/activate
 
-## Install in editable mode if needed
+## :inbox_tray: Install in editable mode if needed
 
 pip install -e .
 
@@ -204,7 +253,7 @@ pip install -e .
 
 cmr <command> [args] [options]
 
-## Verify help text
+## :sos: Verify help text
 
 cmr <command> --help
 
@@ -220,14 +269,14 @@ cmr <command> --invalid-option
 - Missing configuration → helpful guidance
 - Missing GitHub token → clear instructions
 
-## Documentation Updates
+## :books: Documentation Updates
 
 **Required Updates**:
 
 1. **Docstrings**: Command and function documentation
-2. **Knowledge Base**: Update if new patterns introduced
-3. **README**: Add usage examples for new commands
-4. **CHANGELOG**: Document changes (coordinate with Project Manager)
+1. **Knowledge Base**: Update if new patterns introduced
+1. **README**: Add usage examples for new commands
+1. **CHANGELOG**: Document changes (coordinate with Project Manager)
 
 **Knowledge Base Updates**:
 
@@ -238,12 +287,12 @@ cmr <command> --invalid-option
 
 ## Completion Criteria
 
-✅ **Implementation**: Feature works as specified  
-✅ **Standards**: Follows CLI_GUIDELINES patterns  
-✅ **Types**: Complete type hints and Pydantic validation  
-✅ **Documentation**: Docstrings, help text, knowledge base updated  
-✅ **Testing**: Manual testing passed  
-✅ **Integration**: Works with existing commands/modules  
+✅ **Implementation**: Feature works as specified\
+✅ **Standards**: Follows CLI_GUIDELINES patterns\
+✅ **Types**: Complete type hints and Pydantic validation\
+✅ **Documentation**: Docstrings, help text, knowledge base updated\
+✅ **Testing**: Manual testing passed\
+✅ **Integration**: Works with existing commands/modules\
 ✅ **Errors**: Clear error messages for edge cases
 
 ## Common Pitfalls to Avoid
@@ -266,6 +315,6 @@ cmr <command> --invalid-option
 - Test manually before completing
 - Follow existing code patterns
 
----
+______________________________________________________________________
 
 **Start by marking first TODO as in-progress, execute systematically, mark completed immediately after each step.**

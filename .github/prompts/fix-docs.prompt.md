@@ -1,14 +1,81 @@
----
-agent: technical-writer
-description: Validate and improve documentation files for chimera-lab-cli following CLI documentation conventions
----
+______________________________________________________________________
 
-# Fix Docs Prompt
+## :books: agent: technical-writer description: Validate and improve documentation files for chimera-lab-cli following CLI documentation conventions
 
-## Table of content
+# :books: Fix Docs Prompt
+
+## :book: Table of Contents
+
+- [:books: Fix Docs Prompt](#books-fix-docs-prompt)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:books: agent: technical-writer description: Validate and improve documentation files for chimera-lab-cli following CLI documentation conventions](#books-agent-technical-writer-description-validate-and-improve-documentation-files-for-chimera-lab-cli-following-cli-documentation-conventions)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Purpose](#purpose)
+  - [:books: Documentation Philosophy](#books-documentation-philosophy)
+  - [Validation Rules](#validation-rules)
+    - [:books: Documentation Files](#books-documentation-files)
+  - [Execution Workflow](#execution-workflow)
+  - [Validation Process](#validation-process)
+    - [Step 0: Information Gathering (MANDATORY FIRST STEP)](#step-0-information-gathering-mandatory-first-step)
+    - [Step 1: Content Type Validation](#step-1-content-type-validation)
+      - [:books: Core Documentation](#books-core-documentation)
+      - [:sos: Supporting Documentation](#sos-supporting-documentation)
+      - [:bar_chart: Status/Temporary Files](#barchart-statustemporary-files)
+    - [Step 2: Content Quality Validation](#step-2-content-quality-validation)
+    - [Step 3: Knowledge Integration Check](#step-3-knowledge-integration-check)
+    - [Step 4: Cleanup and Organization](#step-4-cleanup-and-organization)
+  - [Output Format](#output-format)
+    - [For Each File Validated](#for-each-file-validated)
+    - [Summary Report](#summary-report)
+  - [:warning: Common Issues to Check](#warning-common-issues-to-check)
+    - [:cross_mark: Delete Candidates](#delete-candidates)
+    - [:warning: :cross_mark: Content Issues](#warning-content-issues)
+    - [:books: :check_mark_button: Good Documentation Patterns](#books-good-documentation-patterns)
+  - [Execution Steps](#execution-steps)
+    - [1. Planning Phase](#1-planning-phase)
+    - [2. Execute Validation](#2-execute-validation)
+    - [3. Generate Report](#3-generate-report)
+  - [Success Criteria](#success-criteria)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [agent: technical-writer
+    description: Validate and improve documentation files for chimera-lab-cli following CLI documentation conventions](#agent-technical-writer-description-validate-and-improve-documentation-files-for-chimera-lab-cli-following-cli-documentation-conventions)
+- [:books: Fix Docs Prompt](#books-fix-docs-prompt)
+  - [:book: Table of content](#book-table-of-content)
+  - [Purpose](#purpose)
+  - [:books: Documentation Philosophy](#books-documentation-philosophy)
+  - [Validation Rules](#validation-rules)
+    - [:books: Documentation Files](#books-documentation-files)
+  - [Execution Workflow](#execution-workflow)
+  - [Validation Process](#validation-process)
+    - [Step 0: Information Gathering (MANDATORY FIRST STEP)](#step-0-information-gathering-mandatory-first-step)
+    - [Step 1: Content Type Validation](#step-1-content-type-validation)
+      - [:books: Core Documentation](#books-core-documentation)
+      - [:sos: Supporting Documentation](#sos-supporting-documentation)
+      - [:bar_chart: Status/Temporary Files](#barchart-statustemporary-files)
+    - [Step 2: Content Quality Validation](#step-2-content-quality-validation)
+    - [Step 3: Knowledge Integration Check](#step-3-knowledge-integration-check)
+    - [Step 4: Cleanup and Organization](#step-4-cleanup-and-organization)
+  - [Output Format](#output-format)
+    - [For Each File Validated](#for-each-file-validated)
+    - [Summary Report](#summary-report)
+  - [:warning: Common Issues to Check](#warning-common-issues-to-check)
+    - [:cross_mark: Delete Candidates](#delete-candidates)
+    - [:warning: :cross_mark: Content Issues](#warning-content-issues)
+    - [:books: :check_mark_button: Good Documentation Patterns](#books-good-documentation-patterns)
+  - [Execution Steps](#execution-steps)
+    - [1. Planning Phase](#1-planning-phase)
+    - [2. Execute Validation](#2-execute-validation)
+    - [3. Generate Report](#3-generate-report)
+  - [Success Criteria](#success-criteria)
+
+## :book: Table of content
 
 - [agent: technical-writer
-description: Validate and improve documentation files for chimera-lab-cli following CLI documentation conventions](#agent-technical-writer-description-validate-and-improve-documentation-files-for-chimera-lab-cli-following-cli-documentation-conventions)
+  description: Validate and improve documentation files for chimera-lab-cli following CLI documentation conventions](#agent-technical-writer-description-validate-and-improve-documentation-files-for-chimera-lab-cli-following-cli-documentation-conventions)
 - [Table of content](#table-of-content)
 - [Purpose](#purpose)
 - [Documentation Philosophy](#documentation-philosophy)
@@ -37,12 +104,11 @@ description: Validate and improve documentation files for chimera-lab-cli follow
   - [3. Generate Report](#3-generate-report)
 - [Success Criteria](#success-criteria)
 
-
 ## Purpose
 
 This prompt validates and improves documentation files in `.github/docs/` to ensure they follow chimera-lab-cli CLI documentation conventions, maintain appropriate detail level, and complement knowledge files effectively.
 
-## Documentation Philosophy
+## :books: Documentation Philosophy
 
 **Docs vs Knowledge**:
 
@@ -53,7 +119,7 @@ This prompt validates and improves documentation files in `.github/docs/` to ens
 
 ## Validation Rules
 
-### Documentation Files
+### :books: Documentation Files
 
 **Content Requirements**:
 
@@ -91,7 +157,7 @@ This prompt validates and improves documentation files in `.github/docs/` to ens
 
 **CRITICAL**: Before starting any work, you MUST use `manage_todo_list` tool to create a complete task plan.
 
----
+______________________________________________________________________
 
 ## Validation Process
 
@@ -100,28 +166,32 @@ This prompt validates and improves documentation files in `.github/docs/` to ens
 **Before validation, complete the information gathering phase:**
 
 1. **Discover all files**:
+
    - List all files in `.github/docs/`
    - List all files in `.github/knowledge/`
    - Note file types and purposes
 
-2. **Read and catalog**:
+1. **Read and catalog**:
+
    - Read each doc file (note length, structure, topics)
    - Identify main documentation files vs supporting files
    - Note which knowledge files exist for cross-reference
 
-3. **Map relationships**:
+1. **Map relationships**:
+
    - Which docs reference knowledge files (correctly)?
    - Which docs reference non-existent files?
    - Which docs duplicate knowledge content?
    - Which docs lack cross-references?
 
-4. **Identify issues**:
+1. **Identify issues**:
+
    - Temporary/status files (delete candidates)
    - Exhaustive catalogs (should reference instead)
    - Missing cross-references to knowledge
    - Outdated or duplicate information
 
----
+______________________________________________________________________
 
 ### Step 1: Content Type Validation
 
@@ -135,7 +205,7 @@ For each file in `.github/docs/`:
 
 **Validation by type**:
 
-#### Core Documentation
+#### :books: Core Documentation
 
 - ✅ Has cross-reference to knowledge file at top (e.g., "Quick reference: `.github/knowledge/commands.knowledge.md`")
 - ✅ Focuses on CLI architecture, patterns, and workflows
@@ -156,56 +226,62 @@ For each file in `.github/docs/`:
 - ❌ Does not export exhaustive lists
 - ❌ Does not duplicate knowledge content
 
-#### Supporting Documentation
+#### :sos: Supporting Documentation
 
 - ✅ Clear, specific purpose
 - ✅ References core docs when needed
 - ✅ Concise and actionable
 - ❌ Not outdated or temporary
 
-#### Status/Temporary Files
+#### :bar_chart: Status/Temporary Files
 
 - ❌ **Should be deleted** (e.g., `*-status.md`, `*-inventory.md`, `*-analysis.md`)
 - Exception: Templates for issues/PRs are acceptable
 
----
+______________________________________________________________________
 
 ### Step 2: Content Quality Validation
 
 For each documentation file:
 
 1. **Structure Check**:
+
    - Clear hierarchy (H1 → H2 → H3)
    - Logical section flow
    - Table of contents if > 300 lines
    - Examples are properly formatted
 
-2. **Cross-Reference Check**:
+1. **Cross-Reference Check**:
+
    - Has quick reference to knowledge at top: `> 💡 Quick Reference: see [file.knowledge.md](../knowledge/file.knowledge.md)`
    - References to other docs are valid
    - References to project files are accurate
    - No broken links
 
-3. **Content Depth Check**:
+1. **Content Depth Check**:
+
    - **Appropriate Detail** (✅):
+
      - Explains "how" and "why"
      - Provides context and rationale
      - Shows practical examples
      - Describes workflows step-by-step
-   
+
    - **Excessive Detail** (❌):
+
      - Lists all tokens (summarize instead: "See tokens.knowledge.md for complete list")
      - Lists all components (summarize: "See catalog.knowledge.md")
      - Exports entire configs (show representative samples)
      - Duplicates knowledge file content verbatim
 
-4. **Examples Check**:
+1. **Examples Check**:
+
    - Examples are realistic and practical
    - Code samples are complete but concise
    - Variants/options summarized, not exhaustively listed
    - Each example has clear purpose
 
----
+______________________________________________________________________
 
 ### Step 3: Knowledge Integration Check
 
@@ -217,15 +293,17 @@ For each doc file, verify:
    > 💡 **Quick Reference**: For AI-optimized reference, see [system.knowledge.md](../knowledge/system.knowledge.md)
    ```
 
-2. **Complements Knowledge**: Doc provides depth knowledge doesn't
+1. **Complements Knowledge**: Doc provides depth knowledge doesn't
+
    - Knowledge: "Token system has 3 layers"
    - Doc: "Here's how to use the 3-layer system in practice [detailed workflow]"
 
-3. **Doesn't Duplicate Knowledge**: Doc references instead of repeating
+1. **Doesn't Duplicate Knowledge**: Doc references instead of repeating
+
    - ❌ Don't: Copy token list from knowledge
    - ✅ Do: "For token reference, see tokens.knowledge.md. Here's how to use tokens in components..."
 
----
+______________________________________________________________________
 
 ### Step 4: Cleanup and Organization
 
@@ -252,7 +330,7 @@ Identify files to:
 - Update README to mention knowledge files
 - Fix broken references
 
----
+______________________________________________________________________
 
 ## Output Format
 
@@ -262,11 +340,11 @@ Identify files to:
 
 ## File: {filename}
 
-### Classification: [CORE | SUPPORTING | TEMPORARY]
+### :sos: Classification: [CORE | SUPPORTING | TEMPORARY]
 
-### Status: [KEEP | DELETE | NEEDS IMPROVEMENT]
+### :bar_chart: Status: [KEEP | DELETE | NEEDS IMPROVEMENT]
 
-### Issues Found:
+### :warning: Issues Found:
 
 - [ ] Issue description
 - [ ] Issue description
@@ -321,9 +399,9 @@ Identify files to:
 
 ```
 
----
+______________________________________________________________________
 
-## Common Issues to Check
+## :warning: Common Issues to Check
 
 ### ❌ Delete Candidates
 
@@ -333,7 +411,7 @@ Identify files to:
 - Outdated roadmaps
 - Working documents not finalized
 
-### ❌ Content Issues
+### :warning: ❌ Content Issues
 
 - **Exhaustive Catalogs**: Lists all tokens, components, or configs
   - Fix: Summarize and reference knowledge
@@ -344,7 +422,7 @@ Identify files to:
 - **Broken Structure**: Poor hierarchy, missing TOC
   - Fix: Reorganize with clear sections
 
-### ✅ Good Documentation Patterns
+### :books: ✅ Good Documentation Patterns
 
 - Starts with cross-reference to knowledge
 - Explains workflows step-by-step
@@ -353,13 +431,14 @@ Identify files to:
 - Has clear purpose and audience
 - Length justified by content depth
 
----
+______________________________________________________________________
 
 ## Execution Steps
 
 ### 1. Planning Phase
 
 Use `manage_todo_list` tool:
+
 ```markdown
 
 1. Discover all docs and knowledge files
@@ -385,7 +464,7 @@ Use `manage_todo_list` tool:
 - Provide specific improvement actions
 - Prioritize actions (delete, update, improve)
 
----
+______________________________________________________________________
 
 ## Success Criteria
 

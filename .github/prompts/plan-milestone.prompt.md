@@ -1,14 +1,49 @@
----
-agent: project-manager
-description: Plan and structure a milestone with MVP definition, issue prioritization, and task decomposition for chimera-lab-cli
----
+______________________________________________________________________
+
+## :file_folder: agent: project-manager description: Plan and structure a milestone with MVP definition, issue prioritization, and task decomposition for chimera-lab-cli
 
 # Plan Milestone Prompt
 
-## Table of content
+## :book: Table of Contents
+
+- [Plan Milestone Prompt](#plan-milestone-prompt)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:file_folder: agent: project-manager description: Plan and structure a milestone with MVP definition, issue prioritization, and task decomposition for chimera-lab-cli](#filefolder-agent-project-manager-description-plan-and-structure-a-milestone-with-mvp-definition-issue-prioritization-and-task-decomposition-for-chimera-lab-cli)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Required Information](#required-information)
+  - [Execution Steps](#execution-steps)
+    - [1. Define MVP Scope](#1-define-mvp-scope)
+    - [:warning: 2. Identify and Prioritize Issues](#warning-2-identify-and-prioritize-issues)
+    - [:warning: 3. Decompose Complex Issues](#warning-3-decompose-complex-issues)
+    - [4. Plan Communication](#4-plan-communication)
+    - [5. Validate Plan](#5-validate-plan)
+  - [Output Template](#output-template)
+  - [:rocket: Usage Example](#rocket-usage-example)
+  - [Related Knowledge](#related-knowledge)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [agent: project-manager
+    description: Plan and structure a milestone with MVP definition, issue prioritization, and task decomposition for chimera-lab-cli](#agent-project-manager-description-plan-and-structure-a-milestone-with-mvp-definition-issue-prioritization-and-task-decomposition-for-chimera-lab-cli)
+- [Plan Milestone Prompt](#plan-milestone-prompt)
+  - [:book: Table of content](#book-table-of-content)
+  - [Required Information](#required-information)
+  - [Execution Steps](#execution-steps)
+    - [1. Define MVP Scope](#1-define-mvp-scope)
+    - [:warning: 2. Identify and Prioritize Issues](#warning-2-identify-and-prioritize-issues)
+    - [:warning: 3. Decompose Complex Issues](#warning-3-decompose-complex-issues)
+    - [4. Plan Communication](#4-plan-communication)
+    - [5. Validate Plan](#5-validate-plan)
+  - [Output Template](#output-template)
+  - [:rocket: Usage Example](#rocket-usage-example)
+  - [Related Knowledge](#related-knowledge)
+
+## :book: Table of content
 
 - [agent: project-manager
-description: Plan and structure a milestone with MVP definition, issue prioritization, and task decomposition for chimera-lab-cli](#agent-project-manager-description-plan-and-structure-a-milestone-with-mvp-definition-issue-prioritization-and-task-decomposition-for-chimera-lab-cli)
+  description: Plan and structure a milestone with MVP definition, issue prioritization, and task decomposition for chimera-lab-cli](#agent-project-manager-description-plan-and-structure-a-milestone-with-mvp-definition-issue-prioritization-and-task-decomposition-for-chimera-lab-cli)
 - [Table of content](#table-of-content)
 - [Required Information](#required-information)
 - [Execution Steps](#execution-steps)
@@ -20,7 +55,6 @@ description: Plan and structure a milestone with MVP definition, issue prioritiz
 - [Output Template](#output-template)
 - [Usage Example](#usage-example)
 - [Related Knowledge](#related-knowledge)
-
 
 ## Required Information
 
@@ -36,6 +70,7 @@ description: Plan and structure a milestone with MVP definition, issue prioritiz
 Review `.github/knowledge/commands.knowledge.md` and organization requirements.
 
 **Output**:
+
 ```markdown
 
 ## MVP: [Milestone Name]
@@ -56,9 +91,10 @@ Review `.github/knowledge/commands.knowledge.md` and organization requirements.
 
 ```
 
-### 2. Identify and Prioritize Issues
+### :warning: 2. Identify and Prioritize Issues
 
 **Issue Format**:
+
 ```markdown
 
 ### Issue: [Title]
@@ -79,6 +115,7 @@ Review `.github/knowledge/commands.knowledge.md` and organization requirements.
 - **P3 - Low**: Future enhancements
 
 **Dependency Chain Example**:
+
 ```markdown
 
 ### P0
@@ -97,7 +134,7 @@ Review `.github/knowledge/commands.knowledge.md` and organization requirements.
 
 ```
 
-### 3. Decompose Complex Issues
+### :warning: 3. Decompose Complex Issues
 
 Break L/XL issues into M/S sub-tasks:
 
@@ -127,9 +164,10 @@ Break L/XL issues into M/S sub-tasks:
 ### 4. Plan Communication
 
 **CHANGELOG**:
+
 ```markdown
 
-## [Version] - Date
+## :pushpin: [Version] - Date
 
 ### Added
 
@@ -167,7 +205,7 @@ Break L/XL issues into M/S sub-tasks:
 
 ## Milestone: [Name]
 
-## Overview
+## :clipboard: Overview
 
 - **Goal**: [objective]
 - **Target**: [date]
@@ -178,7 +216,7 @@ Break L/XL issues into M/S sub-tasks:
 
 [Use template from Step 1]
 
-## Issues (Priority Ordered)
+## :warning: Issues (Priority Ordered)
 
 [Use format from Step 2]
 
@@ -204,7 +242,7 @@ Break L/XL issues into M/S sub-tasks:
 
 ```
 
-## Usage Example
+## :rocket: Usage Example
 
 ```
 Plan milestone:
