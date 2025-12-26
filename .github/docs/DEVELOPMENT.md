@@ -1,6 +1,119 @@
-# Development Workflow
+# :hammer_and_wrench: Development Workflow
 
-## Table of content
+## :book: Table of Contents
+
+- [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Prerequisites](#clipboard-prerequisites)
+  - [:gear: Initial Setup](#gear-initial-setup)
+    - [1. Clone Repository with Submodules](#1-clone-repository-with-submodules)
+    - [2. Create Virtual Environment](#2-create-virtual-environment)
+    - [:inbox_tray: 3. Install in Editable Mode](#inboxtray-3-install-in-editable-mode)
+    - [:inbox_tray: 4. Install Development Dependencies (Optional)](#inboxtray-4-install-development-dependencies-optional)
+  - [:file_folder: Project Structure](#filefolder-project-structure)
+  - [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+    - [1. Create Feature Branch](#1-create-feature-branch)
+    - [2. Implement Changes](#2-implement-changes)
+      - [Adding a New Command](#adding-a-new-command)
+      - [Adding a New Type](#adding-a-new-type)
+    - [:pushpin: 3. Update Version](#pushpin-3-update-version)
+    - [4. Test Changes](#4-test-changes)
+    - [5. Commit Changes](#5-commit-changes)
+  - [Code Conventions](#code-conventions)
+    - [Naming](#naming)
+    - [Type Hints](#type-hints)
+    - [:books: Documentation](#books-documentation)
+    - [Error Handling](#error-handling)
+    - [Command Decorators](#command-decorators)
+  - [Debugging](#debugging)
+    - [Enable Verbose Output](#enable-verbose-output)
+    - [Python Debugger](#python-debugger)
+    - [Rich Inspect](#rich-inspect)
+  - [:test_tube: Testing](#testtube-testing)
+    - [:test_tube: Manual Testing](#testtube-manual-testing)
+    - [:test_tube: Unit Testing (Future)](#testtube-unit-testing-future)
+  - [:test_tube: Testing Framework and Guidelines](#testtube-testing-framework-and-guidelines)
+    - [:gear: Pytest Setup](#gear-pytest-setup)
+    - [Test Layout and Fixtures](#test-layout-and-fixtures)
+    - [:test_tube: CLI Command Testing (Typer)](#testtube-cli-command-testing-typer)
+    - [:test_tube: Golden Output Tests (Rich)](#testtube-golden-output-tests-rich)
+    - [Coverage Targets](#coverage-targets)
+    - [Requests Mocking](#requests-mocking)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+    - [CI Suggestions (Optional)](#ci-suggestions-optional)
+  - [:tada: Release Process](#tada-release-process)
+    - [:pushpin: 1. Update Version](#pushpin-1-update-version)
+    - [:books: 2. Update Documentation](#books-2-update-documentation)
+    - [3. Create Git Tag](#3-create-git-tag)
+    - [4. Build Distribution](#4-build-distribution)
+    - [5. Publish to PyPI (Future)](#5-publish-to-pypi-future)
+  - [:mag: Troubleshooting](#mag-troubleshooting)
+    - [Import Errors](#import-errors)
+    - [Command Not Found](#command-not-found)
+    - [:warning: Virtual Environment Issues](#warning-virtual-environment-issues)
+    - [:warning: Type Checking Issues](#warning-type-checking-issues)
+  - [:busts_in_silhouette: Contributing Guidelines](#bustsinsilhouette-contributing-guidelines)
+  - [:books: Resources](#books-resources)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Prerequisites](#clipboard-prerequisites)
+  - [:gear: Initial Setup](#gear-initial-setup)
+    - [1. Clone Repository with Submodules](#1-clone-repository-with-submodules)
+    - [2. Create Virtual Environment](#2-create-virtual-environment)
+    - [:inbox_tray: 3. Install in Editable Mode](#inboxtray-3-install-in-editable-mode)
+    - [:inbox_tray: 4. Install Development Dependencies (Optional)](#inboxtray-4-install-development-dependencies-optional)
+  - [:file_folder: Project Structure](#filefolder-project-structure)
+  - [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+    - [1. Create Feature Branch](#1-create-feature-branch)
+    - [2. Implement Changes](#2-implement-changes)
+      - [Adding a New Command](#adding-a-new-command)
+      - [Adding a New Type](#adding-a-new-type)
+    - [:pushpin: 3. Update Version](#pushpin-3-update-version)
+    - [4. Test Changes](#4-test-changes)
+    - [5. Commit Changes](#5-commit-changes)
+  - [Code Conventions](#code-conventions)
+    - [Naming](#naming)
+    - [Type Hints](#type-hints)
+    - [:books: Documentation](#books-documentation)
+    - [Error Handling](#error-handling)
+    - [Command Decorators](#command-decorators)
+  - [Debugging](#debugging)
+    - [Enable Verbose Output](#enable-verbose-output)
+    - [Python Debugger](#python-debugger)
+    - [Rich Inspect](#rich-inspect)
+  - [:test_tube: Testing](#testtube-testing)
+    - [:test_tube: Manual Testing](#testtube-manual-testing)
+    - [:test_tube: Unit Testing (Future)](#testtube-unit-testing-future)
+  - [:test_tube: Testing Framework and Guidelines](#testtube-testing-framework-and-guidelines)
+    - [:gear: Pytest Setup](#gear-pytest-setup)
+    - [Test Layout and Fixtures](#test-layout-and-fixtures)
+    - [:test_tube: CLI Command Testing (Typer)](#testtube-cli-command-testing-typer)
+    - [:test_tube: Golden Output Tests (Rich)](#testtube-golden-output-tests-rich)
+    - [Coverage Targets](#coverage-targets)
+    - [Requests Mocking](#requests-mocking)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+    - [CI Suggestions (Optional)](#ci-suggestions-optional)
+  - [:tada: Release Process](#tada-release-process)
+    - [:pushpin: 1. Update Version](#pushpin-1-update-version)
+    - [:books: 2. Update Documentation](#books-2-update-documentation)
+    - [3. Create Git Tag](#3-create-git-tag)
+    - [4. Build Distribution](#4-build-distribution)
+    - [5. Publish to PyPI (Future)](#5-publish-to-pypi-future)
+  - [:mag: Troubleshooting](#mag-troubleshooting)
+    - [Import Errors](#import-errors)
+    - [Command Not Found](#command-not-found)
+    - [:warning: Virtual Environment Issues](#warning-virtual-environment-issues)
+    - [:warning: Type Checking Issues](#warning-type-checking-issues)
+  - [:busts_in_silhouette: Contributing Guidelines](#bustsinsilhouette-contributing-guidelines)
+  - [:books: Resources](#books-resources)
+
+## :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Prerequisites](#prerequisites)
@@ -54,15 +167,14 @@
 - [Contributing Guidelines](#contributing-guidelines)
 - [Resources](#resources)
 
-
-## Prerequisites
+## :clipboard: Prerequisites
 
 - **Python** 3.8 or higher
 - **Git** 2.x
 - **GitHub CLI** (`gh`) - for GitHub integration
 - **Virtual environment** tool (venv, virtualenv, or conda)
 
-## Initial Setup
+## :gear: Initial Setup
 
 ### 1. Clone Repository with Submodules
 
@@ -106,22 +218,22 @@ source .venv/bin/activate
 .venv\Scripts\activate
 ```
 
-### 3. Install in Editable Mode
+### :inbox_tray: 3. Install in Editable Mode
 
 ```bash
 
-## Install package with dependencies
+## :inbox_tray: Install package with dependencies
 
 pip install -e .
 
-## Verify installation
+## :inbox_tray: Verify installation
 
 cmr --help
 ```
 
 This installs the package in "editable" mode, meaning changes to source code are immediately reflected without reinstalling.
 
-### 4. Install Development Dependencies (Optional)
+### :inbox_tray: 4. Install Development Dependencies (Optional)
 
 ```bash
 
@@ -136,12 +248,12 @@ dev = [
     "mypy>=1.0"
 ]
 
-## Install dev dependencies
+## :inbox_tray: Install dev dependencies
 
 pip install -e ".[dev]"
 ```
 
-## Project Structure
+## :file_folder: Project Structure
 
 ```
 chimera-lab-cli.app/
@@ -175,7 +287,7 @@ chimera-lab-cli.app/
     └── [various files]      # Real chimera-lab structure for CLI testing
 ```
 
-## Development Workflow
+## :hammer_and_wrench: Development Workflow
 
 ### 1. Create Feature Branch
 
@@ -264,7 +376,7 @@ data = loads(Path(".chimera-lab/data.json").read_text())
 collection = NewCollection(items=data)
 ```
 
-### 3. Update Version
+### :pushpin: 3. Update Version
 
 Edit `src/cmrlab/__init__.py`:
 
@@ -276,19 +388,19 @@ __version__ = "0.0.2"  # Increment version
 
 ```bash
 
-## Manual testing
+## :test_tube: Manual testing
 
 cmr newfeature subcommand
 
-## Unit tests (if configured)
+## :wrench: Unit tests (if configured)
 
 pytest
 
-## Type checking (if mypy configured)
+## :wrench: Type checking (if mypy configured)
 
 mypy src/cmrlab
 
-## Code formatting (if black configured)
+## :wrench: Code formatting (if black configured)
 
 black src/cmrlab
 ```
@@ -332,7 +444,7 @@ def process_repo(path: Path, level: int = 1) -> Optional[str]:
     pass
 ```
 
-### Documentation
+### :books: Documentation
 
 Use docstrings for all public functions and classes:
 
@@ -400,9 +512,9 @@ from rich import inspect
 inspect(some_object)  # Pretty-print object details
 ```
 
-## Testing
+## :test_tube: Testing
 
-### Manual Testing
+### :test_tube: Manual Testing
 
 1. Create test organization structure:
 
@@ -424,11 +536,11 @@ cmr cwd org
 cmr repo issues
 ```
 
-### Unit Testing (Future)
+### :test_tube: Unit Testing (Future)
 
 ```python
 
-## tests/test_walker.py
+## :test_tube: tests/test_walker.py
 
 from cmrlab.walker import Walker
 
@@ -441,9 +553,9 @@ def test_get_org_path(tmp_path):
     assert str(tmp_path) == Walker.get_org_path()
 ```
 
-## Testing Framework and Guidelines
+## :test_tube: Testing Framework and Guidelines
 
-### Pytest Setup
+### :gear: Pytest Setup
 
 ```bash
 python3 -m venv .venv
@@ -453,6 +565,7 @@ pip install pytest requests-mock coverage
 ```
 
 Run tests:
+
 ```bash
 pytest -q
 ```
@@ -465,6 +578,7 @@ pytest -q
   - `tests/<module>/test_<feature>.py` for module-specific tests
 
 Example fixture (in `tests/conftest.py`):
+
 ```python
 import json
 from pathlib import Path
@@ -478,9 +592,10 @@ def temp_repo(tmp_path: Path) -> Path:
     return tmp_path
 ```
 
-### CLI Command Testing (Typer)
+### :test_tube: CLI Command Testing (Typer)
 
 Use Typer’s `CliRunner` to invoke commands deterministically:
+
 ```python
 from typer.testing import CliRunner
 from cmrlab.main import main
@@ -493,7 +608,7 @@ def test_docs_check_runs(temp_repo):
     assert "Severity" in result.stdout
 ```
 
-### Golden Output Tests (Rich)
+### :test_tube: Golden Output Tests (Rich)
 
 Capture output and compare to a baseline string/file for stable table formatting. Keep baselines small and update cautiously.
 
@@ -502,6 +617,7 @@ Capture output and compare to a baseline string/file for stable table formatting
 Aim for ≥80% line coverage on core modules (`walker.py`, `docs.py`, `repo.py`, `types/*`).
 
 Commands:
+
 ```bash
 coverage run -m pytest
 coverage report -m
@@ -510,13 +626,14 @@ coverage report -m
 ### Requests Mocking
 
 Use `requests-mock` for GitHub client tests; never hit live APIs in unit tests.
+
 ```python
 def test_github_client_issues(requests_mock):
     requests_mock.get("https://api.github.com/repos/o/r/issues", json=[{"number": 1, "title": "x"}])
     # exercise client and assert
 ```
 
-### Manual Testing Checklist
+### :test_tube: Manual Testing Checklist
 
 - `cmr <group> --help` shows accurate help.
 - `cmr docs check` exits with 1 when errors or `--strict` warnings present.
@@ -528,9 +645,9 @@ def test_github_client_issues(requests_mock):
 - GitHub Actions: set up Python, install deps, run tests and coverage, archive coverage report.
 - Cache `.venv` and pip wheels; pin Python version per project.
 
-## Release Process
+## :tada: Release Process
 
-### 1. Update Version
+### :pushpin: 1. Update Version
 
 ```python
 
@@ -539,7 +656,7 @@ def test_github_client_issues(requests_mock):
 __version__ = "1.0.0"
 ```
 
-### 2. Update Documentation
+### :books: 2. Update Documentation
 
 - Update `.github/README.md` with new features
 - Update knowledge base if needed
@@ -566,13 +683,13 @@ pip install twine
 twine upload dist/*
 ```
 
-## Troubleshooting
+## :mag: Troubleshooting
 
 ### Import Errors
 
 ```bash
 
-## Reinstall in editable mode
+## :inbox_tray: Reinstall in editable mode
 
 pip install -e .
 ```
@@ -581,17 +698,17 @@ pip install -e .
 
 ```bash
 
-## Check installation
+## :inbox_tray: Check installation
 
 which cmr
 
-## Reinstall
+## :inbox_tray: Reinstall
 
 pip uninstall chimera-lab-cli
 pip install -e .
 ```
 
-### Virtual Environment Issues
+### :warning: Virtual Environment Issues
 
 ```bash
 
@@ -601,25 +718,25 @@ deactivate
 source .venv/bin/activate
 ```
 
-### Type Checking Issues
+### :warning: Type Checking Issues
 
 ```bash
 
-## Install type stubs
+## :inbox_tray: Install type stubs
 
 pip install types-requests
 ```
 
-## Contributing Guidelines
+## :busts_in_silhouette: Contributing Guidelines
 
 1. **Fork** the repository
-2. **Create feature branch** from `main`
-3. **Implement changes** with tests
-4. **Update documentation**
-5. **Submit pull request** with clear description
-6. **Address review feedback**
+1. **Create feature branch** from `main`
+1. **Implement changes** with tests
+1. **Update documentation**
+1. **Submit pull request** with clear description
+1. **Address review feedback**
 
-## Resources
+## :books: Resources
 
 - [Typer Documentation](https://typer.tiangolo.com/)
 - [Rich Documentation](https://rich.readthedocs.io/)

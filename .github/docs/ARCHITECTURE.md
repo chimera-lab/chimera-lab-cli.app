@@ -1,12 +1,22 @@
 ````markdown
 
-# Architecture
+# :building_construction: Architecture
 
-## Table of content
+## :book: Table of Contents
+
+  - [:book: Table of Contents](#book-table-of-contents)
+
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+
+
+## :book: Table of content
 
 
 
-## Overview
+## :clipboard: Overview
 
 chimera-lab-cli is a Typer-based CLI for managing multi-repository organizations (chimera-lab.*). It centralizes repository discovery, documentation validation, and organization utilities with consistent output via Rich and strict data modeling via Pydantic v2.
 
@@ -31,7 +41,7 @@ chimera-lab-cli is a Typer-based CLI for managing multi-repository organizations
 | XML | lxml | GraphML generation (graph module) |
 | Markdown | markdown-it-py | README/links parsing for checks |
 
-## Architecture Layers
+## :building_construction: Architecture Layers
 
 ```
 ┌───────────────────────────────────────┐
@@ -172,7 +182,7 @@ class ValidationResult(BaseModel):
     total_warnings: int = 0
 ```
 
-## Documentation Validation Pipeline
+## :books: Documentation Validation Pipeline
 
 - Command: `cmr docs check [path] [--strict] [--check-external]`
 - Flow in [src/cmrlab/docs.py](../../src/cmrlab/docs.py):
@@ -206,7 +216,7 @@ cmr docs check
   └─ Summarize → Rich table + exit code
 ```
 
-## Configuration
+## :wrench: Configuration
 
 - Environment variables
   - `CHIMERA_LAB_CLI_ORG_PATH`: Organization root fallback
@@ -215,7 +225,7 @@ cmr docs check
   - `.chimera-lab/meta.json`, `issues.json`, `milestones.json`, `labels.json`
   - `.github/.template/`: README and documentation templates (often submodule)
 
-## Build & Install
+## :inbox_tray: Build & Install
 
 - PyProject: [pyproject.toml](../../pyproject.toml)
   - Console script: `cmr = "cmrlab.main:main"`

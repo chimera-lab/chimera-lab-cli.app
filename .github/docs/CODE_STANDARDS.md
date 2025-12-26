@@ -1,6 +1,77 @@
-# Code Standards & Testing Guidelines
+# :test_tube: Code Standards & Testing Guidelines
 
-## Table of content
+## :book: Table of Contents
+
+- [:test_tube: Code Standards & Testing Guidelines](#testtube-code-standards-testing-guidelines)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Python Code Standards](#python-code-standards)
+    - [PEP 8 Compliance](#pep-8-compliance)
+    - [Type Hints (100% Required)](#type-hints-100-required)
+    - [:books: Docstrings (Google Style)](#books-docstrings-google-style)
+    - [Naming Conventions](#naming-conventions)
+  - [Error Handling Standards](#error-handling-standards)
+    - [Custom Exceptions](#custom-exceptions)
+    - [Error Handling Pattern](#error-handling-pattern)
+    - [Exit Codes](#exit-codes)
+  - [Pydantic v2 Models](#pydantic-v2-models)
+    - [Model Definition](#model-definition)
+    - [:rocket: Validation & Usage](#rocket-validation-usage)
+  - [:test_tube: Testing Framework & Guidelines](#testtube-testing-framework-guidelines)
+    - [:gear: Setup](#gear-setup)
+    - [:file_folder: Project Structure](#filefolder-project-structure)
+    - [Test Fixtures](#test-fixtures)
+    - [:test_tube: Unit Tests](#testtube-unit-tests)
+    - [:test_tube: CLI Command Tests](#testtube-cli-command-tests)
+    - [:electric_plug: GitHub API Mocking](#electricplug-github-api-mocking)
+    - [Coverage Targets](#coverage-targets)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+  - [:wrench: CI/CD Configuration](#wrench-cicd-configuration)
+    - [GitHub Actions](#github-actions)
+    - [Pre-commit Hooks](#pre-commit-hooks)
+  - [Code Review Checklist](#code-review-checklist)
+  - [Best Practices Summary](#best-practices-summary)
+    - [:check_mark_button: DO](#do)
+    - [:cross_mark: DON'T](#dont)
+  - [:books: References](#books-references)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [:test_tube: Code Standards & Testing Guidelines](#testtube-code-standards-testing-guidelines)
+  - [:book: Table of content](#book-table-of-content)
+  - [Python Code Standards](#python-code-standards)
+    - [PEP 8 Compliance](#pep-8-compliance)
+    - [Type Hints (100% Required)](#type-hints-100-required)
+    - [:books: Docstrings (Google Style)](#books-docstrings-google-style)
+    - [Naming Conventions](#naming-conventions)
+  - [Error Handling Standards](#error-handling-standards)
+    - [Custom Exceptions](#custom-exceptions)
+    - [Error Handling Pattern](#error-handling-pattern)
+    - [Exit Codes](#exit-codes)
+  - [Pydantic v2 Models](#pydantic-v2-models)
+    - [Model Definition](#model-definition)
+    - [:rocket: Validation & Usage](#rocket-validation-usage)
+  - [:test_tube: Testing Framework & Guidelines](#testtube-testing-framework-guidelines)
+    - [:gear: Setup](#gear-setup)
+    - [:file_folder: Project Structure](#filefolder-project-structure)
+    - [Test Fixtures](#test-fixtures)
+    - [:test_tube: Unit Tests](#testtube-unit-tests)
+    - [:test_tube: CLI Command Tests](#testtube-cli-command-tests)
+    - [:electric_plug: GitHub API Mocking](#electricplug-github-api-mocking)
+    - [Coverage Targets](#coverage-targets)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+  - [:wrench: CI/CD Configuration](#wrench-cicd-configuration)
+    - [GitHub Actions](#github-actions)
+    - [Pre-commit Hooks](#pre-commit-hooks)
+  - [Code Review Checklist](#code-review-checklist)
+  - [Best Practices Summary](#best-practices-summary)
+    - [:check_mark_button: DO](#do)
+    - [:cross_mark: DON'T](#dont)
+  - [:books: References](#books-references)
+
+## :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Python Code Standards](#python-code-standards)
@@ -33,7 +104,6 @@
   - [❌ DON'T](#dont)
 - [References](#references)
 
-
 ## Python Code Standards
 
 ### PEP 8 Compliance
@@ -46,6 +116,7 @@ Follow [PEP 8](https://www.python.org/dev/peps/pep-0008/) with these specifics:
 - **Blank lines**: 2 between top-level definitions, 1 between methods
 
 **Linting & Formatting**:
+
 ```bash
 
 ## Code formatting (auto-fix)
@@ -76,6 +147,7 @@ All public functions and classes must have complete type hints.
 - Use `Annotated` for Typer parameters
 
 **Example**:
+
 ```python
 from typing import Optional, Any
 from typing_extensions import Annotated
@@ -99,9 +171,10 @@ def validate_repo(
 ```
 
 **Type Checking**:
+
 ```bash
 
-## Install and run Pylance/Pyright
+## :inbox_tray: Install and run Pylance/Pyright
 
 pip install pyright
 pyright src/cmrlab
@@ -112,11 +185,12 @@ pip install mypy
 mypy src/cmrlab --strict
 ```
 
-### Docstrings (Google Style)
+### :books: Docstrings (Google Style)
 
 All public modules, classes, and functions require docstrings.
 
 **Format**:
+
 ```python
 def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
     """Fetch issues from GitHub API.
@@ -143,6 +217,7 @@ def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
 ```
 
 **Module-level docstring**:
+
 ```python
 """Module for GitHub API operations.
 
@@ -257,7 +332,7 @@ class IssueModel(BaseModel):
     description: Optional[str] = None
 ```
 
-### Validation & Usage
+### :rocket: Validation & Usage
 
 ```python
 
@@ -278,17 +353,17 @@ print(issue.model_dump_json(indent=2))
 updated = issue.model_copy(update={"state": "closed"})
 ```
 
-## Testing Framework & Guidelines
+## :test_tube: Testing Framework & Guidelines
 
-### Setup
+### :gear: Setup
 
 ```bash
 
-## Install testing dependencies
+## :inbox_tray: Install testing dependencies
 
 pip install pytest pytest-cov pytest-mock requests-mock
 
-## Run tests
+## :test_tube: Run tests
 
 pytest -v
 
@@ -297,7 +372,7 @@ pytest -v
 pytest --cov=src/cmrlab --cov-report=html
 ```
 
-### Project Structure
+### :file_folder: Project Structure
 
 ```
 tests/
@@ -347,7 +422,7 @@ def mock_github_api(requests_mock):
     return requests_mock
 ```
 
-### Unit Tests
+### :test_tube: Unit Tests
 
 **Example: `tests/test_walker.py`**:
 
@@ -377,7 +452,7 @@ class TestWalker:
         assert path == temp_repo
 ```
 
-### CLI Command Tests
+### :test_tube: CLI Command Tests
 
 **Using Typer's CliRunner**:
 
@@ -412,7 +487,7 @@ class TestDocsCommand:
         assert "not found" in result.stdout.lower()
 ```
 
-### GitHub API Mocking
+### :electric_plug: GitHub API Mocking
 
 ```python
 def test_fetch_issues(requests_mock, github_token):
@@ -443,11 +518,12 @@ def test_fetch_issues(requests_mock, github_token):
 | Utilities | ≥75% | Helper functions |
 
 **Coverage report**:
+
 ```bash
 pytest --cov=src/cmrlab --cov-report=term-missing
 ```
 
-### Manual Testing Checklist
+### :test_tube: Manual Testing Checklist
 
 For each command before committing:
 
@@ -461,9 +537,10 @@ For each command before committing:
 - [ ] Exit codes are correct (0 for success, 1 for errors)
 
 **Test scenario**:
+
 ```bash
 
-## Help text
+## :sos: Help text
 
 cmr docs --help
 
@@ -476,7 +553,7 @@ cmr docs check
 cmr docs check /nonexistent
 ```
 
-## CI/CD Configuration
+## :wrench: CI/CD Configuration
 
 ### GitHub Actions
 
@@ -577,6 +654,7 @@ repos:
 ```
 
 **Setup**:
+
 ```bash
 pip install pre-commit
 pre-commit install
@@ -628,7 +706,7 @@ Before submitting pull request:
 - Force push to main branch
 - Deploy without CI/CD passing
 
-## References
+## :books: References
 
 - [Python PEP 8](https://www.python.org/dev/peps/pep-0008/)
 - [Google Style Guide - Python](https://google.github.io/styleguide/pyguide.html)

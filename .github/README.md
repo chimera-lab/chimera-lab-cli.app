@@ -1,6 +1,159 @@
 # Chimera-lab - Chimera-LAB CLI
 
-## Table of content
+## :book: Table of Contents
+
+- [Chimera-lab - Chimera-LAB CLI](#chimera-lab---chimera-lab-cli)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:books: :book: Table of content](#book-table-of-content)
+  - [:books: :book: Table of content](#book-table-of-content)
+  - [:loudspeaker: Introduction](#loudspeaker-introduction)
+    - [:clipboard: Requirements](#clipboard-requirements)
+    - [:triangular_ruler: Technologies](#triangularruler-technologies)
+    - [:toolbox: Tools](#toolbox-tools)
+    - [:inbox_tray: :inbox_tray: Installation](#inboxtray-installation)
+  - [:clipboard: :telescope: Overview](#telescope-overview)
+  - [:wrench: :wrench: Configuration](#wrench-configuration)
+    - [:wrench: Environment](#wrench-environment)
+      - [:wrench: CHIMERA_LAB_CLI_ORG_PATH](#wrench-chimeralabcliorgpath)
+      - [:wrench: CHIMERA_LAB_CLI_GITHUB_API](#wrench-chimeralabcligithubapi)
+    - [:wrench: Files](#wrench-files)
+      - [:wrench: ${ORGANIZATION_PATH}/.chimera-lab/settings.json](#wrench-organizationpathchimera-labsettingsjson)
+      - [:wrench: ${ORGANIZATION_PATH}/.chimera-lab/meta.json](#wrench-organizationpathchimera-labmetajson)
+      - [:wrench: ${REPOSITORY_PATH}/.chimera-lab/meta.json](#wrench-repositorypathchimera-labmetajson)
+  - [:robot: AI Agents](#robot-ai-agents)
+    - [:robot: Available Agents](#robot-available-agents)
+    - [:robot: Knowledge Base](#robot-knowledge-base)
+  - [:rocket: :keyboard: Usage](#keyboard-usage)
+    - [:keyboard: Commands](#keyboard-commands)
+      - [:keyboard: org](#keyboard-org)
+        - [:keyboard: org list](#keyboard-org-list)
+        - [:keyboard: org topic](#keyboard-org-topic)
+        - [:keyboard: org terms](#keyboard-org-terms)
+        - [:keyboard: org guides](#keyboard-org-guides)
+        - [:keyboard: org projects](#keyboard-org-projects)
+      - [:keyboard: repo](#keyboard-repo)
+        - [:keyboard: repo issues](#keyboard-repo-issues)
+        - [:keyboard: repo milestones](#keyboard-repo-milestones)
+        - [:keyboard: repo labels](#keyboard-repo-labels)
+      - [:keyboard: submodules](#keyboard-submodules)
+        - [:keyboard: submodules update](#keyboard-submodules-update)
+      - [:keyboard: wd](#keyboard-wd)
+      - [:keyboard: docs](#keyboard-docs)
+        - [:keyboard: docs check](#keyboard-docs-check)
+        - [:keyboard: docs fix](#keyboard-docs-fix)
+      - [:keyboard: templates](#keyboard-templates)
+        - [:keyboard: templates update](#keyboard-templates-update)
+      - [:keyboard: rules](#keyboard-rules)
+        - [:keyboard: rules check](#keyboard-rules-check)
+        - [:keyboard: rules fix](#keyboard-rules-fix)
+      - [:keyboard: graph](#keyboard-graph)
+        - [:keyboard: level](#keyboard-level)
+        - [:keyboard: graph all](#keyboard-graph-all)
+        - [:keyboard: graph network](#keyboard-graph-network)
+        - [:keyboard: graph templates](#keyboard-graph-templates)
+        - [:keyboard: graph commits](#keyboard-graph-commits)
+        - [:keyboard: graph tree](#keyboard-graph-tree)
+        - [:keyboard: graph terms](#keyboard-graph-terms)
+      - [:keyboard: tree](#keyboard-tree)
+      - [:keyboard: terms](#keyboard-terms)
+        - [:keyboard: terms search](#keyboard-terms-search)
+        - [:keyboard: terms list](#keyboard-terms-list)
+        - [:keyboard: terms link](#keyboard-terms-link)
+      - [:keyboard: workspace](#keyboard-workspace)
+        - [:keyboard: workspace create](#keyboard-workspace-create)
+        - [:keyboard: workspace delete](#keyboard-workspace-delete)
+        - [:keyboard: workspace checkout](#keyboard-workspace-checkout)
+      - [:keyboard: project](#keyboard-project)
+        - [:keyboard: project issues](#keyboard-project-issues)
+        - [:keyboard: project docs](#keyboard-project-docs)
+        - [:keyboard: project plan](#keyboard-project-plan)
+    - [:keyboard: Examples](#keyboard-examples)
+      - [:keyboard: Navigating on an organization based on chimera-lab](#keyboard-navigating-on-an-organization-based-on-chimera-lab)
+      - [:keyboard: Creating a new repository with template, default lables and default milestones](#keyboard-creating-a-new-repository-with-template-default-lables-and-default-milestones)
+      - [:keyboard: Creating a new project with dedicated project repository](#keyboard-creating-a-new-project-with-dedicated-project-repository)
+  - [:paperclip: Appendix](#paperclip-appendix)
+    - [:notebook: Notes](#notebook-notes)
+    - [:books: References](#books-references)
+    - [:busts_in_silhouette: :busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
+    - [:clapping_hands: :medal_military: Credits](#medalmilitary-credits)
+
+## 📚 :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Chimera-lab - Chimera-LAB CLI](#chimera-lab---chimera-lab-cli)
+  - [:book: Table of content](#book-table-of-content)
+  - [:loudspeaker: Introduction](#loudspeaker-introduction)
+    - [:clipboard: Requirements](#clipboard-requirements)
+    - [:triangular_ruler: Technologies](#triangularruler-technologies)
+    - [:toolbox: Tools](#toolbox-tools)
+    - [:inbox_tray: :inbox_tray: Installation](#inboxtray-installation)
+  - [:clipboard: :telescope: Overview](#telescope-overview)
+  - [:wrench: :wrench: Configuration](#wrench-configuration)
+    - [:wrench: Environment](#wrench-environment)
+      - [:wrench: CHIMERA_LAB_CLI_ORG_PATH](#wrench-chimeralabcliorgpath)
+      - [:wrench: CHIMERA_LAB_CLI_GITHUB_API](#wrench-chimeralabcligithubapi)
+    - [:wrench: Files](#wrench-files)
+      - [:wrench: ${ORGANIZATION_PATH}/.chimera-lab/settings.json](#wrench-organizationpathchimera-labsettingsjson)
+      - [:wrench: ${ORGANIZATION_PATH}/.chimera-lab/meta.json](#wrench-organizationpathchimera-labmetajson)
+      - [:wrench: ${REPOSITORY_PATH}/.chimera-lab/meta.json](#wrench-repositorypathchimera-labmetajson)
+  - [:robot: AI Agents](#robot-ai-agents)
+    - [:robot: Available Agents](#robot-available-agents)
+    - [:robot: Knowledge Base](#robot-knowledge-base)
+  - [:rocket: :keyboard: Usage](#keyboard-usage)
+    - [:keyboard: Commands](#keyboard-commands)
+      - [:keyboard: org](#keyboard-org)
+        - [:keyboard: org list](#keyboard-org-list)
+        - [:keyboard: org topic](#keyboard-org-topic)
+        - [:keyboard: org terms](#keyboard-org-terms)
+        - [:keyboard: org guides](#keyboard-org-guides)
+        - [:keyboard: org projects](#keyboard-org-projects)
+      - [:keyboard: repo](#keyboard-repo)
+        - [:keyboard: repo issues](#keyboard-repo-issues)
+        - [:keyboard: repo milestones](#keyboard-repo-milestones)
+        - [:keyboard: repo labels](#keyboard-repo-labels)
+      - [:keyboard: submodules](#keyboard-submodules)
+        - [:keyboard: submodules update](#keyboard-submodules-update)
+      - [:keyboard: wd](#keyboard-wd)
+      - [:keyboard: docs](#keyboard-docs)
+        - [:keyboard: docs check](#keyboard-docs-check)
+        - [:keyboard: docs fix](#keyboard-docs-fix)
+      - [:keyboard: templates](#keyboard-templates)
+        - [:keyboard: templates update](#keyboard-templates-update)
+      - [:keyboard: rules](#keyboard-rules)
+        - [:keyboard: rules check](#keyboard-rules-check)
+        - [:keyboard: rules fix](#keyboard-rules-fix)
+      - [:keyboard: graph](#keyboard-graph)
+        - [:keyboard: level](#keyboard-level)
+        - [:keyboard: graph all](#keyboard-graph-all)
+        - [:keyboard: graph network](#keyboard-graph-network)
+        - [:keyboard: graph templates](#keyboard-graph-templates)
+        - [:keyboard: graph commits](#keyboard-graph-commits)
+        - [:keyboard: graph tree](#keyboard-graph-tree)
+        - [:keyboard: graph terms](#keyboard-graph-terms)
+      - [:keyboard: tree](#keyboard-tree)
+      - [:keyboard: terms](#keyboard-terms)
+        - [:keyboard: terms search](#keyboard-terms-search)
+        - [:keyboard: terms list](#keyboard-terms-list)
+        - [:keyboard: terms link](#keyboard-terms-link)
+      - [:keyboard: workspace](#keyboard-workspace)
+        - [:keyboard: workspace create](#keyboard-workspace-create)
+        - [:keyboard: workspace delete](#keyboard-workspace-delete)
+        - [:keyboard: workspace checkout](#keyboard-workspace-checkout)
+      - [:keyboard: project](#keyboard-project)
+        - [:keyboard: project issues](#keyboard-project-issues)
+        - [:keyboard: project docs](#keyboard-project-docs)
+        - [:keyboard: project plan](#keyboard-project-plan)
+    - [:keyboard: Examples](#keyboard-examples)
+      - [:keyboard: Navigating on an organization based on chimera-lab](#keyboard-navigating-on-an-organization-based-on-chimera-lab)
+      - [:keyboard: Creating a new repository with template, default lables and default milestones](#keyboard-creating-a-new-repository-with-template-default-lables-and-default-milestones)
+      - [:keyboard: Creating a new project with dedicated project repository](#keyboard-creating-a-new-project-with-dedicated-project-repository)
+  - [:paperclip: Appendix](#paperclip-appendix)
+    - [:notebook: Notes](#notebook-notes)
+    - [:books: References](#books-references)
+    - [:busts_in_silhouette: :busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
+    - [:clapping_hands: :medal_military: Credits](#medalmilitary-credits)
+
+## 📚 :book: Table of content
 
 - [Table of content](#table-of-content)
 - [:loudspeaker: Introduction](#loudspeaker-introduction)
@@ -74,7 +227,6 @@
   - [👥 :busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
   - [👏 :medal_military: Credits](#medalmilitary-credits)
 
-
 ## :loudspeaker: Introduction
 
 Chimera-LAB CLI is a Python-powered command-line tool that provides a structured and modular way to maintain and share projects, ideas, and study materials across chimera-lab organizations. It enables template reuse, automated documentation, project visualization, and intelligent automation with AI agent coordination to simplify knowledge and planning management.
@@ -116,7 +268,7 @@ Designed to help organizations and individuals managing multiple repositories ma
 
 git clone https://github.com/chimera-lab/chimera-lab-cli.app.git
 
-## Enter the directory
+## :file_folder: Enter the directory
 
 cd chimera-lab-cli.app
 
@@ -132,7 +284,7 @@ source .venv/bin/activate  # Linux/Mac
 
 .venv\Scripts\activate     # Windows
 
-## Install the CLI in editable mode
+## :inbox_tray: Install the CLI in editable mode
 
 pip install -e .
 
@@ -143,7 +295,7 @@ cmr --help
 
 ## 📋 :telescope: Overview
 
-The goal is to simplify technical knowledge management, keeping projects structured, adaptable, and under control.  
+The goal is to simplify technical knowledge management, keeping projects structured, adaptable, and under control.\
 This is particularly useful in large organizations with multiple teams, but also scales well for personal learning projects.
 
 - **Template versioning**
@@ -197,35 +349,41 @@ Chimera-LAB CLI uses AI agents for coordinated development, documentation, and r
 ### :robot: Available Agents
 
 - **prompt-engineer** (`.github/agents/prompt-engineer.agent.md`)
+
   - Creates and maintains agents and prompts
   - Ensures consistency across agent definitions
   - Updates knowledge base references
 
 - **project-manager** (`.github/agents/project-manager.agent.md`)
+
   - Coordinates CLI feature development and releases
   - Manages milestones and versioning (semantic versioning)
   - Plans feature implementation with other agents
   - Tracks documentation coverage
 
 - **cli-developer** (`.github/agents/cli-developer.agent.md`)
+
   - Implements CLI commands using Typer framework
   - Works with Rich for formatted output
   - Integrates Pydantic models for data validation
   - Uses Walker pattern for repository discovery
 
 - **python-architect** (`.github/agents/python-architect.agent.md`)
+
   - Designs module architecture and type systems
   - Defines Pydantic models and interfaces
   - Ensures code quality and maintainability
   - Reviews architectural decisions
 
 - **technical-writer** (`.github/agents/technical-writer.agent.md`)
+
   - Maintains CLI documentation and knowledge base
   - Documents commands with usage examples
   - Updates README, ARCHITECTURE, and guidelines
   - Ensures documentation stays synchronized with code
 
 - **repository-manager** (`.github/agents/repository-manager.agent.md`)
+
   - Manages Git operations and GitHub workflows
   - Handles issue/PR lifecycle and labeling
   - Creates releases and tags
@@ -428,11 +586,11 @@ Generates project planning based on milestones, templates, and rules.
 
 ```sh
 
-## Changes directory to the main organization.
+## :file_folder: Changes directory to the main organization.
 
 cmr cd
 
-## Changes directory repository website.laravel_app
+## :file_folder: Changes directory repository website.laravel_app
 
 ## Searches the project recursively
 

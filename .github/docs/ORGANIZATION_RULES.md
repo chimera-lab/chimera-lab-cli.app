@@ -1,6 +1,125 @@
 # Chimera-lab - README Documents Syntax Rules
 
-## Table of content
+## :book: Table of Contents
+
+- [Chimera-lab - README Documents Syntax Rules](#chimera-lab---readme-documents-syntax-rules)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Repository](#repository)
+    - [Name](#name)
+    - [Projects](#projects)
+      - [Stages](#stages)
+    - [Commits](#commits)
+    - [:warning: Issues](#warning-issues)
+      - [Milestones](#milestones)
+      - [Labels](#labels)
+        - [Common](#common)
+        - [General](#general)
+        - [:file_folder: Infrastructure](#filefolder-infrastructure)
+        - [Interface](#interface)
+        - [Embedded](#embedded)
+        - [Study](#study)
+    - [Branchs](#branchs)
+    - [Templates](#templates)
+      - [List of Templates](#list-of-templates)
+      - [:books: Child MarkDown Documentation](#books-child-markdown-documentation)
+      - [Document Headers](#document-headers)
+        - [:paperclip: Appendix](#paperclip-appendix)
+        - [:book: Chapter](#book-chapter)
+        - [:hammer_and_wrench: Common problems](#hammerandwrench-common-problems)
+        - [:wrench: Configuration](#wrench-configuration)
+        - [:busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
+        - [:medal_military: Credits](#medalmilitary-credits)
+        - [:control_knobs: Customization](#controlknobs-customization)
+        - [:chains: Dependencies](#chains-dependencies)
+        - [:page_facing_up: Files](#pagefacingup-files)
+        - [:inbox_tray: Installation](#inboxtray-installation)
+        - [:loudspeaker: Introduction](#loudspeaker-introduction)
+        - [:package: Material](#package-material)
+        - [:notebook: Notes](#notebook-notes)
+        - [:telescope: Overview](#telescope-overview)
+        - [:books: References](#books-references)
+        - [:clipboard: Requirements](#clipboard-requirements)
+        - [:link: See also](#link-see-also)
+        - [:gear: Software](#gear-software)
+        - [:building_construction: Structure](#buildingconstruction-structure)
+        - [:newspaper: Sources](#newspaper-sources)
+        - [:file_cabinet: Submodule](#filecabinet-submodule)
+        - [:triangular_ruler: Technologies](#triangularruler-technologies)
+        - [:mag: Terminology](#mag-terminology)
+        - [:memo: To-do list](#memo-to-do-list)
+        - [:toolbox: Tools](#toolbox-tools)
+        - [:keyboard: Usage](#keyboard-usage)
+        - [:scroll: License](#scroll-license)
+        - [:warning: Warnings](#warning-warnings)
+      - [Link prefixes](#link-prefixes)
+        - [:globe_with_meridians: External link](#globewithmeridians-external-link)
+        - [:file_cabinet: Chimera LAB's repositories](#filecabinet-chimera-labs-repositories)
+        - [:file_folder: Other repositories](#filefolder-other-repositories)
+        - [:mag: Terms](#mag-terms)
+      - [Links](#links)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Chimera-lab - README Documents Syntax Rules](#chimera-lab---readme-documents-syntax-rules)
+  - [:book: Table of content](#book-table-of-content)
+  - [Repository](#repository)
+    - [Name](#name)
+    - [Projects](#projects)
+      - [Stages](#stages)
+    - [Commits](#commits)
+    - [:warning: Issues](#warning-issues)
+      - [Milestones](#milestones)
+      - [Labels](#labels)
+        - [Common](#common)
+        - [General](#general)
+        - [:file_folder: Infrastructure](#filefolder-infrastructure)
+        - [Interface](#interface)
+        - [Embedded](#embedded)
+        - [Study](#study)
+    - [Branchs](#branchs)
+    - [Templates](#templates)
+      - [List of Templates](#list-of-templates)
+      - [:books: Child MarkDown Documentation](#books-child-markdown-documentation)
+      - [Document Headers](#document-headers)
+        - [:paperclip: Appendix](#paperclip-appendix)
+        - [:book: Chapter](#book-chapter)
+        - [:hammer_and_wrench: Common problems](#hammerandwrench-common-problems)
+        - [:wrench: Configuration](#wrench-configuration)
+        - [:busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
+        - [:medal_military: Credits](#medalmilitary-credits)
+        - [:control_knobs: Customization](#controlknobs-customization)
+        - [:chains: Dependencies](#chains-dependencies)
+        - [:page_facing_up: Files](#pagefacingup-files)
+        - [:inbox_tray: Installation](#inboxtray-installation)
+        - [:loudspeaker: Introduction](#loudspeaker-introduction)
+        - [:package: Material](#package-material)
+        - [:notebook: Notes](#notebook-notes)
+        - [:telescope: Overview](#telescope-overview)
+        - [:books: References](#books-references)
+        - [:clipboard: Requirements](#clipboard-requirements)
+        - [:link: See also](#link-see-also)
+        - [:gear: Software](#gear-software)
+        - [:building_construction: Structure](#buildingconstruction-structure)
+        - [:newspaper: Sources](#newspaper-sources)
+        - [:file_cabinet: Submodule](#filecabinet-submodule)
+        - [:triangular_ruler: Technologies](#triangularruler-technologies)
+        - [:mag: Terminology](#mag-terminology)
+        - [:memo: To-do list](#memo-to-do-list)
+        - [:toolbox: Tools](#toolbox-tools)
+        - [:keyboard: Usage](#keyboard-usage)
+        - [:scroll: License](#scroll-license)
+        - [:warning: Warnings](#warning-warnings)
+      - [Link prefixes](#link-prefixes)
+        - [:globe_with_meridians: External link](#globewithmeridians-external-link)
+        - [:file_cabinet: Chimera LAB's repositories](#filecabinet-chimera-labs-repositories)
+        - [:file_folder: Other repositories](#filefolder-other-repositories)
+        - [:mag: Terms](#mag-terms)
+      - [Links](#links)
+
+## :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Repository](#repository)
@@ -57,7 +176,6 @@
       - [:mag: Terms](#mag-terms)
     - [Links](#links)
 
-
 ## Repository
 
 ### Name
@@ -68,19 +186,19 @@
 
 #### Stages
 
-| Stage           | Goal                | Exit Criteria Questions                                         |
+| Stage | Goal | Exit Criteria Questions |
 |-----------------|---------------------|-----------------------------------------------------------------|
-| **Ideating**    | Generate ideas      | Is there a clear problem and a viable solution idea?            |
-| **Planning**    | Define direction    | Is there a basic roadmap with tasks and time estimates?         |
-| **Building**    | Create MVP          | Are the main features working without critical crashes?         |
-| **Presenting**  | Make it usable      | Can someone use or demo the basic interface with guidance?      |
-| **Sharing**     | Show to the world   | Is it published with clear info and a way to get feedback?      |
-| **Polishing**   | Refine              | Is the code clean, modular, and the infra/configs stable?       |
-| **Releasing**   | Launch as product   | Is it ready for public use with support and monetization?       |
+| **Ideating** | Generate ideas | Is there a clear problem and a viable solution idea? |
+| **Planning** | Define direction | Is there a basic roadmap with tasks and time estimates? |
+| **Building** | Create MVP | Are the main features working without critical crashes? |
+| **Presenting** | Make it usable | Can someone use or demo the basic interface with guidance? |
+| **Sharing** | Show to the world | Is it published with clear info and a way to get feedback? |
+| **Polishing** | Refine | Is the code clean, modular, and the infra/configs stable? |
+| **Releasing** | Launch as product | Is it ready for public use with support and monetization? |
 
 ### Commits
 
-### Issues
+### :warning: Issues
 
 #### Milestones
 
@@ -109,7 +227,7 @@
 - **authentication** — Verifying user or system identity `#8a2be2`
 - **authorization** — Controlling access permissions `#ff1493`
 
-##### Infrastructure
+##### :file_folder: Infrastructure
 
 - **software** — General-purpose software project `#00bfff`
 - **infrastructure** — System infrastructure provisioning or configuration `#1d76db`
@@ -175,7 +293,7 @@
     - [:open_file_folder: chimera-lab/docker_scaffold.template](https://github.com/chimera-lab/docker_scaffold.template)
   - [:open_file_folder: chimera-lab/org.template](https://github.com/chimera-lab/org.template)
 
-#### Child MarkDown Documentation
+#### :books: Child MarkDown Documentation
 
 Child documents should be presented in the template prefixed with "README.".
 
@@ -252,15 +370,19 @@ Document headers must always have an emoji, must match the following terms or be
 #### Links
 
 - External link names shoud be prefixed with `:globe_with_meridians:` :globe_with_meridians:.
+
   - Example: `:globe_with_meridians: [Wikipedia](https://www.wikipedia.org/)` [:globe_with_meridians: Wikipedia](https://www.wikipedia.org/)
 
 - Link associated to Organization repositories shoud have their name prefixed with `:open_file_folder:` :open_file_folder:.
+
   - Example chimera-lab: `[:open_file_folder: Chimera-lab](https://github.com/chimera-lab/chimera-lab)` [:open_file_folder: chimera-lab/chimera-lab](https://github.com/chimera-lab/chimera-lab)
   - Example others: `[:file_folder: github/docs](https://github.com/github/docs)` [:file_folder: github/docs](https://github.com/github/docs)
 
 - Links related to Organization Terms should have their name prefixed with `:mag:` :mag:.
+
   - Example: `[:mag: Term](https://github.com/chimera-lab/template.topic?tab=readme-ov-file#repository)` [:mag: Term](https://github.com/chimera-lab/template.topic?tab=readme-ov-file#repository)
 
-- Links related to the document should have their name prefixed with their icon as documented in  [Document Headers](#document-headers).
+- Links related to the document should have their name prefixed with their icon as documented in [Document Headers](#document-headers).
+
   - Example: `[:paperclip: Appendix](#paperclip-appendix)` [:paperclip: Appendix](#paperclip-appendix)
   - Example: `[:notebook: Notes](#notebook-notes)` [:notebook: Notes](#notebook-notes)

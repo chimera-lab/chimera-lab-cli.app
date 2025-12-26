@@ -1,6 +1,147 @@
-# CLI Guidelines
+# :book: CLI Guidelines
 
-## Table of content
+## :book: Table of Contents
+
+- [:book: CLI Guidelines](#book-cli-guidelines)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Command Structure Patterns](#filefolder-command-structure-patterns)
+    - [Basic Command Group](#basic-command-group)
+    - [Required Parameters](#required-parameters)
+  - [Naming Conventions](#naming-conventions)
+    - [Command Names](#command-names)
+    - [Subcommand Names](#subcommand-names)
+    - [:bulb: Examples](#bulb-examples)
+  - [Argument and Option Patterns](#argument-and-option-patterns)
+    - [Arguments (Positional)](#arguments-positional)
+    - [Options (Flags)](#options-flags)
+    - [Enum Options](#enum-options)
+  - [Output Formatting](#output-formatting)
+    - [Rich Console](#rich-console)
+    - [JSON Output](#json-output)
+    - [Error Output](#error-output)
+  - [Error Handling](#error-handling)
+    - [Validation Errors](#validation-errors)
+    - [File Not Found](#file-not-found)
+    - [Git Errors](#git-errors)
+  - [:wrench: Configuration and Paths](#wrench-configuration-and-paths)
+    - [Using Walker](#using-walker)
+    - [:wrench: Reading Configuration](#wrench-reading-configuration)
+  - [Data Validation with Pydantic](#data-validation-with-pydantic)
+    - [Define Models](#define-models)
+    - [Use Models](#use-models)
+  - [Progress Indication](#progress-indication)
+    - [For Long Operations](#for-long-operations)
+    - [Spinner](#spinner)
+  - [Type Hints](#type-hints)
+    - [Always Use Type Hints](#always-use-type-hints)
+    - [Type Ignore Comments](#type-ignore-comments)
+  - [:test_tube: Testing Guidelines](#testtube-testing-guidelines)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+    - [Test Command Flow](#test-command-flow)
+  - [:books: Documentation Requirements](#books-documentation-requirements)
+    - [:books: Command Docstrings](#books-command-docstrings)
+    - [Update Knowledge Base](#update-knowledge-base)
+  - [:zap: Performance Best Practices](#zap-performance-best-practices)
+    - [Lazy Loading](#lazy-loading)
+    - [Caching](#caching)
+    - [Avoid Unnecessary Git Operations](#avoid-unnecessary-git-operations)
+  - [:lock: Security Considerations](#lock-security-considerations)
+    - [No Hardcoded Credentials](#no-hardcoded-credentials)
+    - [Validate Paths](#validate-paths)
+    - [Sanitize Output](#sanitize-output)
+  - [Common Patterns](#common-patterns)
+    - [File Read with Validation](#file-read-with-validation)
+    - [Conditional Output Format](#conditional-output-format)
+  - [Anti-Patterns to Avoid](#anti-patterns-to-avoid)
+    - [✗ Don't Use Generic Exceptions](#dont-use-generic-exceptions)
+    - [✗ Don't Print Without Rich](#dont-print-without-rich)
+    - [✗ Don't Ignore Type Hints](#dont-ignore-type-hints)
+    - [✗ Don't Hardcode Paths](#dont-hardcode-paths)
+  - [Review Checklist](#review-checklist)
+  - [:rocket: Command Usage Examples](#rocket-command-usage-examples)
+    - [:books: Documentation Validation](#books-documentation-validation)
+  - [:books: Docstring Style](#books-docstring-style)
+  - [Type Hints Policy](#type-hints-policy)
+  - [Error Handling Standards](#error-handling-standards)
+  - [CLI Command Patterns](#cli-command-patterns)
+  - [:rocket: Pydantic v2 Usage](#rocket-pydantic-v2-usage)
+  - [Output Formatting (Rich)](#output-formatting-rich)
+  - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+  - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [:book: CLI Guidelines](#book-cli-guidelines)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Command Structure Patterns](#filefolder-command-structure-patterns)
+    - [Basic Command Group](#basic-command-group)
+    - [Required Parameters](#required-parameters)
+  - [Naming Conventions](#naming-conventions)
+    - [Command Names](#command-names)
+    - [Subcommand Names](#subcommand-names)
+    - [:bulb: Examples](#bulb-examples)
+  - [Argument and Option Patterns](#argument-and-option-patterns)
+    - [Arguments (Positional)](#arguments-positional)
+    - [Options (Flags)](#options-flags)
+    - [Enum Options](#enum-options)
+  - [Output Formatting](#output-formatting)
+    - [Rich Console](#rich-console)
+    - [JSON Output](#json-output)
+    - [Error Output](#error-output)
+  - [Error Handling](#error-handling)
+    - [Validation Errors](#validation-errors)
+    - [File Not Found](#file-not-found)
+    - [Git Errors](#git-errors)
+  - [:wrench: Configuration and Paths](#wrench-configuration-and-paths)
+    - [Using Walker](#using-walker)
+    - [:wrench: Reading Configuration](#wrench-reading-configuration)
+  - [Data Validation with Pydantic](#data-validation-with-pydantic)
+    - [Define Models](#define-models)
+    - [Use Models](#use-models)
+  - [Progress Indication](#progress-indication)
+    - [For Long Operations](#for-long-operations)
+    - [Spinner](#spinner)
+  - [Type Hints](#type-hints)
+    - [Always Use Type Hints](#always-use-type-hints)
+    - [Type Ignore Comments](#type-ignore-comments)
+  - [:test_tube: Testing Guidelines](#testtube-testing-guidelines)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+    - [Test Command Flow](#test-command-flow)
+  - [:books: Documentation Requirements](#books-documentation-requirements)
+    - [:books: Command Docstrings](#books-command-docstrings)
+    - [Update Knowledge Base](#update-knowledge-base)
+  - [:zap: Performance Best Practices](#zap-performance-best-practices)
+    - [Lazy Loading](#lazy-loading)
+    - [Caching](#caching)
+    - [Avoid Unnecessary Git Operations](#avoid-unnecessary-git-operations)
+  - [:lock: Security Considerations](#lock-security-considerations)
+    - [No Hardcoded Credentials](#no-hardcoded-credentials)
+    - [Validate Paths](#validate-paths)
+    - [Sanitize Output](#sanitize-output)
+  - [Common Patterns](#common-patterns)
+    - [File Read with Validation](#file-read-with-validation)
+    - [Conditional Output Format](#conditional-output-format)
+  - [Anti-Patterns to Avoid](#anti-patterns-to-avoid)
+    - [✗ Don't Use Generic Exceptions](#dont-use-generic-exceptions)
+    - [✗ Don't Print Without Rich](#dont-print-without-rich)
+    - [✗ Don't Ignore Type Hints](#dont-ignore-type-hints)
+    - [✗ Don't Hardcode Paths](#dont-hardcode-paths)
+  - [Review Checklist](#review-checklist)
+  - [:rocket: Command Usage Examples](#rocket-command-usage-examples)
+    - [:books: Documentation Validation](#books-documentation-validation)
+  - [:books: Docstring Style](#books-docstring-style)
+  - [Type Hints Policy](#type-hints-policy)
+  - [Error Handling Standards](#error-handling-standards)
+  - [CLI Command Patterns](#cli-command-patterns)
+  - [:rocket: Pydantic v2 Usage](#rocket-pydantic-v2-usage)
+  - [Output Formatting (Rich)](#output-formatting-rich)
+  - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+  - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+
+## :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Command Structure Patterns](#command-structure-patterns)
@@ -68,8 +209,7 @@
 - [GitHub API Integration](#github-api-integration)
 - [Manual Testing Checklist](#manual-testing-checklist)
 
-
-## Command Structure Patterns
+## :file_folder: Command Structure Patterns
 
 ### Basic Command Group
 
@@ -116,7 +256,7 @@ mycommand = MyCommand(
 - **Verb-noun** pattern: `list-repos`, `create-issue`, `update-template`
 - **Or just verb** if context clear: `check`, `fix`, `update`
 
-### Examples
+### :bulb: Examples
 
 ```
 ✓ cmr repo issues
@@ -272,7 +412,7 @@ except InvalidGitRepositoryError:
     exit(1)
 ```
 
-## Configuration and Paths
+## :wrench: Configuration and Paths
 
 ### Using Walker
 
@@ -291,7 +431,7 @@ if not org_path:
 repo_path = Walker.get_repo_path()
 ```
 
-### Reading Configuration
+### :wrench: Reading Configuration
 
 ```python
 from pathlib import Path
@@ -390,9 +530,9 @@ def mycommand() -> None:  # type: ignore[reportUnusedFunction]
     pass
 ```
 
-## Testing Guidelines
+## :test_tube: Testing Guidelines
 
-### Manual Testing Checklist
+### :test_tube: Manual Testing Checklist
 
 - [ ] Command appears in `--help`
 - [ ] Required arguments validated
@@ -406,7 +546,7 @@ def mycommand() -> None:  # type: ignore[reportUnusedFunction]
 
 ```bash
 
-## Test help
+## :sos: Test help
 
 cmr mycommand --help
 
@@ -423,9 +563,9 @@ cmr mycommand required_arg --option value
 cmr mycommand invalid_arg  # Should show clear error
 ```
 
-## Documentation Requirements
+## :books: Documentation Requirements
 
-### Command Docstrings
+### :books: Command Docstrings
 
 ```python
 @self.command()
@@ -450,7 +590,7 @@ When adding new commands, update:
 - `.github/knowledge/commands.knowledge.md`
 - `.github/README.md` (if major feature)
 
-## Performance Best Practices
+## :zap: Performance Best Practices
 
 ### Lazy Loading
 
@@ -493,7 +633,7 @@ else:
     repo = Repo(path)
 ```
 
-## Security Considerations
+## :lock: Security Considerations
 
 ### No Hardcoded Credentials
 
@@ -652,11 +792,12 @@ Before submitting changes:
 - [ ] Updated knowledge base
 - [ ] Manual testing completed
 
-## Command Usage Examples
+## :rocket: Command Usage Examples
 
-### Documentation Validation
+### :books: Documentation Validation
 
 **Basic check**:
+
 ```bash
 
 ## Check current repository
@@ -669,6 +810,7 @@ cmr docs check /path/to/repository
 ```
 
 **Strict mode (fail on warnings)**:
+
 ```bash
 
 ## Exit with error if any warnings found
@@ -677,6 +819,7 @@ cmr docs check --strict
 ```
 
 **External link validation**:
+
 ```bash
 
 ## Validate HTTP/HTTPS links are reachable
@@ -685,13 +828,14 @@ cmr docs check --check-external
 ```
 
 **Common validation scenarios**:
+
 ```bash
 
 ## Pre-commit validation
 
 cmr docs check --strict
 
-## Full validation before release
+## :tada: Full validation before release
 
 cmr docs check --check-external --strict
 
@@ -707,11 +851,12 @@ cmr docs check || echo "Documentation validation failed"
 - **Relative paths** - Shown from execution directory for easy navigation
 - **Line numbers** - When available, pinpoints exact location
 
-## Docstring Style
+## :books: Docstring Style
 
 Use Google-style docstrings for all public modules, classes, and functions.
 
 Example:
+
 ```python
 def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
     """Fetch issues from GitHub.
@@ -740,6 +885,7 @@ def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
 - For Typer parameters, use `typing_extensions.Annotated` with `Argument`/`Option`.
 
 Example:
+
 ```python
 from typing_extensions import Annotated
 from typer import Argument, Option
@@ -779,7 +925,7 @@ class ConfigurationError(ChimeraLabError):
 - Config precedence: env vars → `.chimera-lab/settings.json` → defaults.
 - Provide concise `--help` descriptions and examples.
 
-## Pydantic v2 Usage
+## :rocket: Pydantic v2 Usage
 
 - Use `ConfigDict(extra="ignore")` to accept superset inputs.
 - Validate external data via `Model.model_validate(raw)`.
@@ -791,13 +937,13 @@ class ConfigurationError(ChimeraLabError):
 - Tables: consistent columns and styles; keep data concise.
 - JSON output: serialize validated models with `indent=2`.
 
-## GitHub API Integration
+## :electric_plug: GitHub API Integration
 
 - Encapsulate API calls in a client; read token from `CHIMERA_LAB_CLI_GITHUB_API`.
 - Handle rate limits and network errors with actionable messages.
 - Cache responses in `.chimera-lab/*.json` when appropriate.
 
-## Manual Testing Checklist
+## :test_tube: Manual Testing Checklist
 
 - `--help` renders correctly for groups and commands.
 - Required args validate; options have sensible defaults.
