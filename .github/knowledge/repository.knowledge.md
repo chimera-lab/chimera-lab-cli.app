@@ -1,6 +1,85 @@
 # Repository Knowledge
 
-## Table of content
+## :book: Table of Contents
+
+- [Repository Knowledge](#repository-knowledge)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Repository Structure](#filefolder-repository-structure)
+  - [Repository Metadata (`meta.json`)](#repository-metadata-metajson)
+    - [Fields](#fields)
+  - [:warning: Issues Management](#warning-issues-management)
+    - [:warning: Issue Definition (`issues.json`)](#warning-issue-definition-issuesjson)
+    - [Issue Model Fields](#issue-model-fields)
+    - [Commands](#commands)
+  - [Milestones Management](#milestones-management)
+    - [Milestone Stages System](#milestone-stages-system)
+    - [Milestone Definition (`milestones.json`)](#milestone-definition-milestonesjson)
+    - [Commands](#commands)
+  - [Labels Management](#labels-management)
+    - [Label Categories System](#label-categories-system)
+    - [Label Definition (`labels.json`)](#label-definition-labelsjson)
+    - [Commands](#commands)
+  - [Repository Discovery](#repository-discovery)
+    - [Walker Pattern](#walker-pattern)
+    - [Discovery Algorithm](#discovery-algorithm)
+  - [Repository Models (Pydantic)](#repository-models-pydantic)
+    - [`RepoModel`](#repomodel)
+    - [`IssueModel`](#issuemodel)
+    - [Collections](#collections)
+  - [GitHub Integration](#github-integration)
+    - [:clipboard: Requirements](#clipboard-requirements)
+    - [Operations](#operations)
+  - [Template Application](#template-application)
+    - [Creating from Template](#creating-from-template)
+    - [Updating Template](#updating-template)
+  - [Repository Validation](#repository-validation)
+    - [:books: Documentation Check](#books-documentation-check)
+    - [Rules Check](#rules-check)
+  - [Submodule Relationships](#submodule-relationships)
+  - [Best Practices](#best-practices)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Repository Knowledge](#repository-knowledge)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Repository Structure](#filefolder-repository-structure)
+  - [Repository Metadata (`meta.json`)](#repository-metadata-metajson)
+    - [Fields](#fields)
+  - [:warning: Issues Management](#warning-issues-management)
+    - [:warning: Issue Definition (`issues.json`)](#warning-issue-definition-issuesjson)
+    - [Issue Model Fields](#issue-model-fields)
+    - [Commands](#commands)
+  - [Milestones Management](#milestones-management)
+    - [Milestone Stages System](#milestone-stages-system)
+    - [Milestone Definition (`milestones.json`)](#milestone-definition-milestonesjson)
+    - [Commands](#commands)
+  - [Labels Management](#labels-management)
+    - [Label Categories System](#label-categories-system)
+    - [Label Definition (`labels.json`)](#label-definition-labelsjson)
+    - [Commands](#commands)
+  - [Repository Discovery](#repository-discovery)
+    - [Walker Pattern](#walker-pattern)
+    - [Discovery Algorithm](#discovery-algorithm)
+  - [Repository Models (Pydantic)](#repository-models-pydantic)
+    - [`RepoModel`](#repomodel)
+    - [`IssueModel`](#issuemodel)
+    - [Collections](#collections)
+  - [GitHub Integration](#github-integration)
+    - [:clipboard: Requirements](#clipboard-requirements)
+    - [Operations](#operations)
+  - [Template Application](#template-application)
+    - [Creating from Template](#creating-from-template)
+    - [Updating Template](#updating-template)
+  - [Repository Validation](#repository-validation)
+    - [:books: Documentation Check](#books-documentation-check)
+    - [Rules Check](#rules-check)
+  - [Submodule Relationships](#submodule-relationships)
+  - [Best Practices](#best-practices)
+
+## :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Repository Structure](#repository-structure)
@@ -37,8 +116,7 @@
 - [Submodule Relationships](#submodule-relationships)
 - [Best Practices](#best-practices)
 
-
-## Repository Structure
+## :file_folder: Repository Structure
 
 Each repository within a chimera-lab organization should have:
 
@@ -80,9 +158,9 @@ repository-name.suffix/
 | `is_template` | bool | Is this repository a template? |
 | `is_planned` | bool | Planned but not yet created |
 
-## Issues Management
+## :warning: Issues Management
 
-### Issue Definition (`issues.json`)
+### :warning: Issue Definition (`issues.json`)
 
 ```json
 {
@@ -103,20 +181,20 @@ repository-name.suffix/
 | Field | Type | Description |
 |-------|------|-------------|
 | `title` | string | Issue title |
-| `id` | int \| null | GitHub issue number (null if not created) |
-| `milestone` | string \| null | Associated milestone |
-| `estimate_hours` | int \| null | Time estimate |
+| `id` | int | null | GitHub issue number (null if not created) |
+| `milestone` | string | null | Associated milestone |
+| `estimate_hours` | int | null | Time estimate |
 | `is_created` | bool | Has been created on GitHub |
 
 ### Commands
 
 ```bash
 
-## Create issues from JSON
+## :warning: Create issues from JSON
 
 cmr repo issues
 
-## Requires: ./.chimera-lab/issues.json
+## :warning: Requires: ./.chimera-lab/issues.json
 
 ```
 
@@ -255,9 +333,9 @@ repos = Walker.get_repos(level=1)
 ### Discovery Algorithm
 
 1. Start from current directory
-2. Walk up directory tree
-3. Look for `.chimera-lab/` marker
-4. Fall back to `CHIMERA_LAB_CLI_ORG_PATH` environment variable
+1. Walk up directory tree
+1. Look for `.chimera-lab/` marker
+1. Fall back to `CHIMERA_LAB_CLI_ORG_PATH` environment variable
 
 ## Repository Models (Pydantic)
 
@@ -293,7 +371,7 @@ class IssueModel:
 
 ## GitHub Integration
 
-### Requirements
+### :clipboard: Requirements
 
 - GitHub CLI (`gh`) installed and authenticated
 - Repository must be on GitHub
@@ -325,14 +403,14 @@ cmr repo create website.laravel_app
 
 ```bash
 
-## Update repository to latest template version
+## :pushpin: Update repository to latest template version
 
 cmr templates update
 ```
 
 ## Repository Validation
 
-### Documentation Check
+### :books: Documentation Check
 
 ```bash
 cmr docs check  # Validate documentation consistency
@@ -356,9 +434,9 @@ cmr rules fix    # Auto-fix rule violations
 ## Best Practices
 
 1. **Always include `.chimera-lab/meta.json`** in repositories
-2. **Use JSON files for bulk issue/milestone/label creation**
-3. **Keep repository suffixes consistent** (`.app`, `.project`, etc.)
-4. **Update templates regularly** via `cmr templates update`
-5. **Validate before commit** with `cmr docs check` and `cmr rules check`
-6. **Use milestones** for version planning
-7. **Tag issues with labels** for better organization
+1. **Use JSON files for bulk issue/milestone/label creation**
+1. **Keep repository suffixes consistent** (`.app`, `.project`, etc.)
+1. **Update templates regularly** via `cmr templates update`
+1. **Validate before commit** with `cmr docs check` and `cmr rules check`
+1. **Use milestones** for version planning
+1. **Tag issues with labels** for better organization

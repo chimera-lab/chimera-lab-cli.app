@@ -1,6 +1,89 @@
 # Automation Knowledge
 
-## Table of content
+## :book: Table of Contents
+
+- [Automation Knowledge](#automation-knowledge)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Rules System](#rules-system)
+    - [Purpose](#purpose)
+    - [Rule Files](#rule-files)
+    - [Commands](#commands)
+    - [Rule Types](#rule-types)
+  - [Template System](#template-system)
+    - [Purpose](#purpose)
+    - [:file_folder: Template Structure](#filefolder-template-structure)
+    - [Template Metadata](#template-metadata)
+    - [:pushpin: Template Versioning](#pushpin-template-versioning)
+    - [Template Application](#template-application)
+    - [Template Hierarchy](#template-hierarchy)
+  - [:books: Documentation Automation](#books-documentation-automation)
+    - [Purpose](#purpose)
+    - [Auto-Generated Content](#auto-generated-content)
+    - [Commands](#commands)
+    - [:books: Documentation Rules](#books-documentation-rules)
+    - [:books: Project Documentation](#books-project-documentation)
+  - [Graph Generation](#graph-generation)
+    - [Purpose](#purpose)
+    - [Graph Types](#graph-types)
+    - [Output Formats](#output-formats)
+    - [:file_folder: GraphML Structure](#filefolder-graphml-structure)
+  - [Workspace Management](#workspace-management)
+    - [Purpose](#purpose)
+    - [:file_folder: Workspace Structure](#filefolder-workspace-structure)
+    - [Commands](#commands)
+  - [Project Planning](#project-planning)
+    - [Purpose](#purpose)
+    - [Commands](#commands)
+  - [Submodule Automation](#submodule-automation)
+    - [Purpose](#purpose)
+    - [Commands](#commands)
+    - [Reverse Updates](#reverse-updates)
+  - [Best Practices](#best-practices)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Automation Knowledge](#automation-knowledge)
+  - [:book: Table of content](#book-table-of-content)
+  - [Rules System](#rules-system)
+    - [Purpose](#purpose)
+    - [Rule Files](#rule-files)
+    - [Commands](#commands)
+    - [Rule Types](#rule-types)
+  - [Template System](#template-system)
+    - [Purpose](#purpose)
+    - [:file_folder: Template Structure](#filefolder-template-structure)
+    - [Template Metadata](#template-metadata)
+    - [:pushpin: Template Versioning](#pushpin-template-versioning)
+    - [Template Application](#template-application)
+    - [Template Hierarchy](#template-hierarchy)
+  - [:books: Documentation Automation](#books-documentation-automation)
+    - [Purpose](#purpose)
+    - [Auto-Generated Content](#auto-generated-content)
+    - [Commands](#commands)
+    - [:books: Documentation Rules](#books-documentation-rules)
+    - [:books: Project Documentation](#books-project-documentation)
+  - [Graph Generation](#graph-generation)
+    - [Purpose](#purpose)
+    - [Graph Types](#graph-types)
+    - [Output Formats](#output-formats)
+    - [:file_folder: GraphML Structure](#filefolder-graphml-structure)
+  - [Workspace Management](#workspace-management)
+    - [Purpose](#purpose)
+    - [:file_folder: Workspace Structure](#filefolder-workspace-structure)
+    - [Commands](#commands)
+  - [Project Planning](#project-planning)
+    - [Purpose](#purpose)
+    - [Commands](#commands)
+  - [Submodule Automation](#submodule-automation)
+    - [Purpose](#purpose)
+    - [Commands](#commands)
+    - [Reverse Updates](#reverse-updates)
+  - [Best Practices](#best-practices)
+
+## :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Rules System](#rules-system)
@@ -39,7 +122,6 @@
   - [Reverse Updates](#reverse-updates)
 - [Best Practices](#best-practices)
 
-
 ## Rules System
 
 ### Purpose
@@ -49,6 +131,7 @@ Enforce consistency and standards across repositories in an organization.
 ### Rule Files
 
 **Organization Level**: `${ORG_PATH}/.chimera-lab/rules.json`
+
 ```json
 {
   "rules": [
@@ -95,9 +178,10 @@ cmr rules fix
 
 Maintain consistency across similar repositories through reusable templates.
 
-### Template Structure
+### :file_folder: Template Structure
 
 Templates are GitHub repository templates with suffix `.template`:
+
 ```
 laravel_app.template/
 ├── .chimera-lab/
@@ -132,9 +216,10 @@ laravel_app.template/
 }
 ```
 
-### Template Versioning
+### :pushpin: Template Versioning
 
 Templates use HTML comment versioning in README:
+
 ```html
 <!--(version=a.b.c)-->
 ```
@@ -153,6 +238,7 @@ Templates use HTML comment versioning in README:
 ### Template Application
 
 **Create from Template**:
+
 ```bash
 
 ## Create new repository from template
@@ -168,6 +254,7 @@ cmr repo create my-website.laravel_app
 ```
 
 **Update from Template**:
+
 ```bash
 
 ## Update existing repository to latest template
@@ -176,7 +263,7 @@ cmr templates update
 
 ## 1. Detects current template from meta.json
 
-## 2. Fetches latest template version
+## :pushpin: 2. Fetches latest template version
 
 ## 3. Applies updates (respects local changes)
 
@@ -208,7 +295,7 @@ cmr templates update
 - Update mechanism preserves local customizations
 - Use `cmr templates update` to sync with latest template version
 
-## Documentation Automation
+## :books: Documentation Automation
 
 ### Purpose
 
@@ -227,11 +314,11 @@ Generate and maintain consistent documentation across repositories.
 
 ```bash
 
-## Validate documentation
+## :books: Validate documentation
 
 cmr docs check
 
-## Auto-fix documentation issues
+## :books: Auto-fix documentation issues
 
 cmr docs fix
 
@@ -247,7 +334,7 @@ cmr docs fix
 
 ```
 
-### Documentation Rules
+### :books: Documentation Rules
 
 **Required Files**:
 
@@ -257,7 +344,7 @@ cmr docs fix
 **Required Sections**:
 
 - :loudspeaker: Introduction
-- :inbox_tray: Installation  
+- :inbox_tray: Installation
 - :keyboard: Usage
 
 **Header Emoji Requirements**:
@@ -312,15 +399,15 @@ Full list in [ORGANIZATION_RULES.md](/.github/docs/ORGANIZATION_RULES.md)
 - Valid internal links
 - Updated table of contents
 
-### Project Documentation
+### :books: Project Documentation
 
 ```bash
 
-## Project-specific documentation
+## :books: Project-specific documentation
 
 cmr project docs
 
-## Validates/fixes documentation in project context
+## :books: Validates/fixes documentation in project context
 
 ```
 
@@ -333,6 +420,7 @@ Visualize repository relationships, hierarchies, and dependencies.
 ### Graph Types
 
 **All Repositories**:
+
 ```bash
 cmr graph all --output graphml
 
@@ -341,6 +429,7 @@ cmr graph all --output graphml
 ```
 
 **Network Graph**:
+
 ```bash
 cmr graph network
 
@@ -349,14 +438,16 @@ cmr graph network
 ```
 
 **Template Graph**:
+
 ```bash
 cmr graph templates
 
-## Template usage and relationships
+## :rocket: Template usage and relationships
 
 ```
 
 **Commit Graph**:
+
 ```bash
 cmr graph commits
 
@@ -365,14 +456,16 @@ cmr graph commits
 ```
 
 **Tree Graph**:
+
 ```bash
 cmr graph tree
 
-## Hierarchical tree structure
+## :file_folder: Hierarchical tree structure
 
 ```
 
 **Terms Graph**:
+
 ```bash
 cmr graph terms
 
@@ -387,7 +480,7 @@ cmr graph terms
 - `--output table` → Rich terminal table
 - `--output text` → Plain text
 
-### GraphML Structure
+### :file_folder: GraphML Structure
 
 ```xml
 <graphml>
@@ -410,7 +503,7 @@ cmr graph terms
 
 Manage development environments with preconfigured paths, tabs, and settings.
 
-### Workspace Structure
+### :file_folder: Workspace Structure
 
 ```json
 {
@@ -468,9 +561,9 @@ cmr project plan
 
 ## - Milestones in .chimera-lab/milestones.json
 
-## - Issues in .chimera-lab/issues.json
+## :warning: - Issues in .chimera-lab/issues.json
 
-## - Template requirements
+## :clipboard: - Template requirements
 
 ## - Organization rules
 
@@ -516,10 +609,10 @@ For nested super-repositories, updates propagate both directions:
 ## Best Practices
 
 1. **Rules**: Define organization-wide rules early
-2. **Templates**: Use templates for all similar projects
-3. **Documentation**: Run `cmr docs check` before commits
-4. **Updates**: Regularly `cmr templates update` to stay current
-5. **Graphs**: Generate graphs periodically for visualization
-6. **Workspaces**: Create workspaces for complex multi-repo projects
-7. **Planning**: Use `cmr project plan` at milestone start
-8. **Submodules**: Run `cmr submodules update` after pulls
+1. **Templates**: Use templates for all similar projects
+1. **Documentation**: Run `cmr docs check` before commits
+1. **Updates**: Regularly `cmr templates update` to stay current
+1. **Graphs**: Generate graphs periodically for visualization
+1. **Workspaces**: Create workspaces for complex multi-repo projects
+1. **Planning**: Use `cmr project plan` at milestone start
+1. **Submodules**: Run `cmr submodules update` after pulls

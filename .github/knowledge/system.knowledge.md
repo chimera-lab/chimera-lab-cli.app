@@ -1,6 +1,53 @@
 # System Knowledge
 
-## Table of content
+## :book: Table of Contents
+
+- [System Knowledge](#system-knowledge)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Package Structure](#filefolder-package-structure)
+  - [:building_construction: Core Architecture](#buildingconstruction-core-architecture)
+    - [Entry Point Flow](#entry-point-flow)
+    - [Command Groups](#command-groups)
+    - [Walker Pattern](#walker-pattern)
+    - [Type System](#type-system)
+  - [:wrench: Configuration](#wrench-configuration)
+    - [Environment Variables](#environment-variables)
+    - [:wrench: Configuration Files](#wrench-configuration-files)
+      - [Organization Level](#organization-level)
+      - [Repository Level](#repository-level)
+  - [:file_folder: Organization Structure Conventions](#filefolder-organization-structure-conventions)
+    - [Repository Suffixes](#repository-suffixes)
+    - [Hierarchy](#hierarchy)
+  - [Git Integration](#git-integration)
+  - [CLI Framework](#cli-framework)
+  - [Build System](#build-system)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [System Knowledge](#system-knowledge)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Package Structure](#filefolder-package-structure)
+  - [:building_construction: Core Architecture](#buildingconstruction-core-architecture)
+    - [Entry Point Flow](#entry-point-flow)
+    - [Command Groups](#command-groups)
+    - [Walker Pattern](#walker-pattern)
+    - [Type System](#type-system)
+  - [:wrench: Configuration](#wrench-configuration)
+    - [Environment Variables](#environment-variables)
+    - [:wrench: Configuration Files](#wrench-configuration-files)
+      - [Organization Level](#organization-level)
+      - [Repository Level](#repository-level)
+  - [:file_folder: Organization Structure Conventions](#filefolder-organization-structure-conventions)
+    - [Repository Suffixes](#repository-suffixes)
+    - [Hierarchy](#hierarchy)
+  - [Git Integration](#git-integration)
+  - [CLI Framework](#cli-framework)
+  - [Build System](#build-system)
+
+## :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Package Structure](#package-structure)
@@ -21,8 +68,7 @@
 - [CLI Framework](#cli-framework)
 - [Build System](#build-system)
 
-
-## Package Structure
+## :file_folder: Package Structure
 
 ```
 chimera-lab-cli.app/
@@ -65,13 +111,13 @@ chimera-lab-cli.app/
 - **Usage**: Test subject for commands like `cmr docs check`, `cmr repo sync`, `cmr repo setup`
 - **Scripts**: Test scripts are INSIDE test.repository, testing the CLI from outside perspective
 
-## Core Architecture
+## :building_construction: Core Architecture
 
 ### Entry Point Flow
 
 1. **main.py** → Defines `main()` function
-2. **app.py** → `ChimeraLab(Typer)` class aggregates command groups
-3. Command groups (`cwd`, `repo`, etc.) → Registered via `add_typer()`
+1. **app.py** → `ChimeraLab(Typer)` class aggregates command groups
+1. Command groups (`cwd`, `repo`, etc.) → Registered via `add_typer()`
 
 ### Command Groups
 
@@ -98,7 +144,7 @@ Pydantic models for data validation:
 - `MilestoneModel` / `MilestoneCollection`
 - `RepoModel` → Repository metadata (name, path, template, level, parent)
 
-## Configuration
+## :wrench: Configuration
 
 ### Environment Variables
 
@@ -107,11 +153,12 @@ Pydantic models for data validation:
 | `CHIMERA_LAB_CLI_ORG_PATH` | Organization root path | Current directory walk-up search |
 | `CHIMERA_LAB_CLI_GITHUB_API` | GitHub API token/config | - |
 
-### Configuration Files
+### :wrench: Configuration Files
 
 #### Organization Level
 
 **Directory Structure**:
+
 ```
 ${ORG_PATH}/.chimera-lab/
 ├── config/
@@ -183,7 +230,7 @@ ${ORG_PATH}/.chimera-lab/
 
 - Label definitions for `repo labels` command
 
-## Organization Structure Conventions
+## :file_folder: Organization Structure Conventions
 
 ### Repository Suffixes
 
