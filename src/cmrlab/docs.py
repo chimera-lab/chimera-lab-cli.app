@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import emoji
 import typer
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -435,20 +436,6 @@ class Docs(typer.Typer):
 						if not dry_run:
 							md_file.write_text(fixed_content, encoding="utf-8")
 						console.print(f"[bold green]✓[/bold green] Updated markdown spacing/TOC in {md_file.relative_to(repo_path)}")
-						fixed_count += 1
-
-				# Fix Table of Content placement and content
-				for md_file in repo_path.rglob("*.md"):
-					if any(part in {".git", ".template"} or "egg-info" in part for part in md_file.parts):
-						continue
-					content = self._read_file(md_file)
-					if not content:
-						continue
-					fixed_content = self._ensure_table_of_content(md_file, repo_path, content)
-					if fixed_content != content:
-						if not dry_run:
-							md_file.write_text(fixed_content, encoding="utf-8")
-						console.print(f"[bold green]✓[/bold green] Updated Table of Content in {md_file.relative_to(repo_path)}")
 						fixed_count += 1
 
 				console.print(f"\n[bold green]Fixed {fixed_count} issue(s)[/bold green]")
@@ -1154,8 +1141,15 @@ See LICENSE file for details.
 					)
 		return issues
 
+	@staticmethod
+	def _normalize_emoji_in_text(text: str) -> str:
+		"""Convert emoji Unicode to :emoji: text format for consistency."""
+		return emoji.demojize(text)
+
 	def _ensure_table_of_content(self, md_file: Path, repo_path: Path, content: str) -> str:
 		"""Ensure a single H1 and a Table of Content before first H2."""
+		# Normalize emojis to :emoji: format FIRST
+		content = self._normalize_emoji_in_text(content)
 		lines = content.split("\n")
 		# Ensure at least one H1; if missing, synthesize from filename
 		h1_indices = [i for i, line in enumerate(lines) if re.match(r"^#\s+", line)]
