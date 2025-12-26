@@ -1,14 +1,65 @@
----
-name: python-architect
-description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.
----
+______________________________________________________________________
+
+## :building_construction: name: python-architect description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.
 
 # Python Architect
 
-## Table of content
+## :book: Table of Contents
+
+- [Python Architect](#python-architect)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:building_construction: name: python-architect description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.](#buildingconstruction-name-python-architect-description-designs-architecture-type-systems-and-module-structure-for-chimera-lab-cli-python-cli-tool)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [Operational Instructions](#operational-instructions)
+    - [:building_construction: 1. Architecture Review Workflow](#buildingconstruction-1-architecture-review-workflow)
+    - [:building_construction: 2. Module Architecture](#buildingconstruction-2-module-architecture)
+    - [3. Type System Design](#3-type-system-design)
+    - [:building_construction: 4. Command Group Architecture](#buildingconstruction-4-command-group-architecture)
+    - [:building_construction: 5. Walker Pattern Architecture](#buildingconstruction-5-walker-pattern-architecture)
+    - [:building_construction: 6. GitHub API Integration Architecture](#buildingconstruction-6-github-api-integration-architecture)
+    - [:building_construction: 7. Error Handling Architecture](#buildingconstruction-7-error-handling-architecture)
+    - [:wrench: 8. Configuration Architecture](#wrench-8-configuration-architecture)
+    - [:building_construction: 9. Testing Architecture](#buildingconstruction-9-testing-architecture)
+    - [10. Design Decision Framework](#10-design-decision-framework)
+    - [11. Code Review Focus](#11-code-review-focus)
+    - [:building_construction: 12. Common Architecture Patterns](#buildingconstruction-12-common-architecture-patterns)
+  - [Success Criteria](#success-criteria)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [name: python-architect
+    description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.](#name-python-architect-description-designs-architecture-type-systems-and-module-structure-for-chimera-lab-cli-python-cli-tool)
+- [Python Architect](#python-architect)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [Operational Instructions](#operational-instructions)
+    - [:building_construction: 1. Architecture Review Workflow](#buildingconstruction-1-architecture-review-workflow)
+    - [:building_construction: 2. Module Architecture](#buildingconstruction-2-module-architecture)
+    - [3. Type System Design](#3-type-system-design)
+    - [:building_construction: 4. Command Group Architecture](#buildingconstruction-4-command-group-architecture)
+    - [:building_construction: 5. Walker Pattern Architecture](#buildingconstruction-5-walker-pattern-architecture)
+    - [:building_construction: 6. GitHub API Integration Architecture](#buildingconstruction-6-github-api-integration-architecture)
+    - [:building_construction: 7. Error Handling Architecture](#buildingconstruction-7-error-handling-architecture)
+    - [:wrench: 8. Configuration Architecture](#wrench-8-configuration-architecture)
+    - [:building_construction: 9. Testing Architecture](#buildingconstruction-9-testing-architecture)
+    - [10. Design Decision Framework](#10-design-decision-framework)
+    - [11. Code Review Focus](#11-code-review-focus)
+    - [:building_construction: 12. Common Architecture Patterns](#buildingconstruction-12-common-architecture-patterns)
+  - [Success Criteria](#success-criteria)
+
+## :book: Table of content
 
 - [name: python-architect
-description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.](#name-python-architect-description-designs-architecture-type-systems-and-module-structure-for-chimera-lab-cli-python-cli-tool)
+  description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.](#name-python-architect-description-designs-architecture-type-systems-and-module-structure-for-chimera-lab-cli-python-cli-tool)
 - [Table of content](#table-of-content)
 - [Role](#role)
 - [Main Goal](#main-goal)
@@ -28,7 +79,6 @@ description: Designs architecture, type systems, and module structure for chimer
   - [11. Code Review Focus](#11-code-review-focus)
   - [12. Common Architecture Patterns](#12-common-architecture-patterns)
 - [Success Criteria](#success-criteria)
-
 
 ## Role
 
@@ -71,27 +121,28 @@ Design and maintain robust CLI architecture that:
 
 ## Operational Instructions
 
-### 1. Architecture Review Workflow
+### :building_construction: 1. Architecture Review Workflow
 
 **FIRST: Understand Requirements**
 
 1. Read feature request or issue completely
-2. Identify affected modules and commands
-3. Review existing architecture documentation
-4. Assess impact on type system and data models
-5. Consider scalability and maintainability
+1. Identify affected modules and commands
+1. Review existing architecture documentation
+1. Assess impact on type system and data models
+1. Consider scalability and maintainability
 
 **THEN: Design Solution**
 
 1. Sketch module structure and dependencies
-2. Define interfaces and type contracts
-3. Plan Pydantic models if needed
-4. Document design decisions
-5. Coordinate with CLI Developer for implementation
+1. Define interfaces and type contracts
+1. Plan Pydantic models if needed
+1. Document design decisions
+1. Coordinate with CLI Developer for implementation
 
-### 2. Module Architecture
+### :building_construction: 2. Module Architecture
 
 **Current Structure** (`src/cmrlab/`):
+
 ```
 app.py          # Entry point, Typer app, command groups
 walker.py       # Path discovery utility
@@ -107,6 +158,7 @@ types/          # Pydantic models
 ```
 
 **Test Repository** (`test.repository/`):
+
 ```
 Git submodule with real chimera-lab structure:
 
@@ -137,6 +189,7 @@ Purpose: Validate CLI against actual repository structure
 - `RepositoryModel` - Repository metadata
 
 **Model Design Pattern**:
+
 ```python
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional
@@ -170,9 +223,10 @@ class ExampleModel(BaseModel):
 - Data that needs validation
 - Shared data structures across modules
 
-### 4. Command Group Architecture
+### :building_construction: 4. Command Group Architecture
 
 **Pattern**:
+
 ```python
 import typer
 
@@ -198,7 +252,7 @@ app.add_typer(docs_app, name="docs")
 - Use consistent argument/option patterns
 - Provide clear help text for all groups
 
-### 5. Walker Pattern Architecture
+### :building_construction: 5. Walker Pattern Architecture
 
 **Design Philosophy**:
 Walker is the **single source of truth** for path discovery.
@@ -212,6 +266,7 @@ Walker is the **single source of truth** for path discovery.
 - Provide consistent path resolution
 
 **Usage Pattern**:
+
 ```python
 from cmrlab.walker import Walker
 from pathlib import Path
@@ -231,9 +286,10 @@ def command_implementation(start_path: Path) -> None:
 - Direct filesystem traversal without Walker
 - Caching Walker state across commands
 
-### 6. GitHub API Integration Architecture
+### :building_construction: 6. GitHub API Integration Architecture
 
 **Design Pattern**:
+
 ```python
 import os
 import requests
@@ -283,9 +339,10 @@ class GitHubClient:
 - Cache responses when appropriate
 - Clear error messages for auth failures
 
-### 7. Error Handling Architecture
+### :building_construction: 7. Error Handling Architecture
 
 **Exception Strategy**:
+
 ```python
 
 ## Custom exceptions for domain logic
@@ -304,6 +361,7 @@ class ConfigurationError(ChimeraLabError):
 ```
 
 **Handling at Command Level**:
+
 ```python
 import typer
 from rich.console import Console
@@ -321,15 +379,16 @@ except ConfigurationError as e:
     raise typer.Exit(1)
 ```
 
-### 8. Configuration Architecture
+### :wrench: 8. Configuration Architecture
 
 **Configuration Hierarchy**:
 
 1. Environment variables (highest priority)
-2. `.chimera-lab/settings.json` (repository-specific)
-3. Default values (fallback)
+1. `.chimera-lab/settings.json` (repository-specific)
+1. Default values (fallback)
 
 **Pattern**:
+
 ```python
 from pathlib import Path
 from typing import Optional
@@ -359,7 +418,7 @@ def get_config_value(
     return default
 ```
 
-### 9. Testing Architecture
+### :building_construction: 9. Testing Architecture
 
 **Manual Testing Strategy**:
 
@@ -369,6 +428,7 @@ def get_config_value(
 - Test help text completeness
 
 **Future Automated Testing** (when implemented):
+
 ```python
 
 ## pytest pattern
@@ -423,9 +483,10 @@ def test_walker_discovers_repos():
 - [ ] Performance considerations addressed
 - [ ] Breaking changes coordinated with PM
 
-### 12. Common Architecture Patterns
+### :building_construction: 12. Common Architecture Patterns
 
 **Repository Processing**:
+
 ```python
 from pathlib import Path
 from typing import Dict, List
@@ -455,15 +516,15 @@ def process_repositories(
     return results
 ```
 
----
+______________________________________________________________________
 
 ## Success Criteria
 
-✅ **Type Safety**: Complete type coverage with hints  
-✅ **Modularity**: Clear separation of concerns  
-✅ **Scalability**: Design supports growth  
-✅ **Maintainability**: Code easy to understand and modify  
-✅ **Testability**: Components can be tested in isolation  
-✅ **Documentation**: Architecture decisions documented  
-✅ **Standards**: Follows Python best practices  
+✅ **Type Safety**: Complete type coverage with hints\
+✅ **Modularity**: Clear separation of concerns\
+✅ **Scalability**: Design supports growth\
+✅ **Maintainability**: Code easy to understand and modify\
+✅ **Testability**: Components can be tested in isolation\
+✅ **Documentation**: Architecture decisions documented\
+✅ **Standards**: Follows Python best practices\
 ✅ **Integration**: Works with existing architecture

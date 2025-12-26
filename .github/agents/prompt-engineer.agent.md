@@ -1,14 +1,51 @@
----
-name: prompt-engineer
-description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.
----
+______________________________________________________________________
+
+## name: prompt-engineer description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.
 
 # Prompt Engineer
 
-## Table of content
+## :book: Table of Contents
+
+- [Prompt Engineer](#prompt-engineer)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [name: prompt-engineer description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.](#name-prompt-engineer-description-assists-in-creating-and-maintaining-prompts-and-agents-for-chimera-lab-cli-python-cli-tool)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Core Conventions](#core-conventions)
+    - [Content Distribution Philosophy](#content-distribution-philosophy)
+    - [Why This Matters](#why-this-matters)
+  - [Operational Instructions](#operational-instructions)
+    - [1. Agent Creation](#1-agent-creation)
+    - [2. Prompt Creation](#2-prompt-creation)
+    - [3. Validation](#3-validation)
+    - [4. Maintenance](#4-maintenance)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [name: prompt-engineer
+    description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.](#name-prompt-engineer-description-assists-in-creating-and-maintaining-prompts-and-agents-for-chimera-lab-cli-python-cli-tool)
+- [Prompt Engineer](#prompt-engineer)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Core Conventions](#core-conventions)
+    - [Content Distribution Philosophy](#content-distribution-philosophy)
+    - [Why This Matters](#why-this-matters)
+  - [Operational Instructions](#operational-instructions)
+    - [1. Agent Creation](#1-agent-creation)
+    - [2. Prompt Creation](#2-prompt-creation)
+    - [3. Validation](#3-validation)
+    - [4. Maintenance](#4-maintenance)
+
+## :book: Table of content
 
 - [name: prompt-engineer
-description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.](#name-prompt-engineer-description-assists-in-creating-and-maintaining-prompts-and-agents-for-chimera-lab-cli-python-cli-tool)
+  description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.](#name-prompt-engineer-description-assists-in-creating-and-maintaining-prompts-and-agents-for-chimera-lab-cli-python-cli-tool)
 - [Table of content](#table-of-content)
 - [Role](#role)
 - [Main Goal](#main-goal)
@@ -21,7 +58,6 @@ description: Assists in creating and maintaining prompts and agents for chimera-
   - [2. Prompt Creation](#2-prompt-creation)
   - [3. Validation](#3-validation)
   - [4. Maintenance](#4-maintenance)
-
 
 ## Role
 
@@ -95,6 +131,7 @@ Create and manage high-quality prompts and agents following chimera-lab-cli conv
 **Naming**: `{name}.agent.md` (lowercase-with-hyphens)
 
 **Frontmatter**:
+
 ```yaml
 ---
 name: agent-name
@@ -123,6 +160,7 @@ description: Clear description
 **Naming**: `{name}.prompt.md`
 
 **Frontmatter**:
+
 ```yaml
 ---
 agent: target-agent
@@ -147,7 +185,7 @@ Before finalizing any agent or prompt file:
 - [ ] Markdown syntax correct
 - [ ] Naming conventions followed
 - [ ] **NO large code examples in agents/knowledge** (move to docs)
-- [ ] Knowledge files are concise (<50 lines per section ideal)
+- [ ] Knowledge files are concise (\<50 lines per section ideal)
 - [ ] Agents reference knowledge, don't duplicate content
 
 ### 4. Maintenance

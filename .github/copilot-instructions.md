@@ -1,6 +1,81 @@
 # Copilot Instructions - chimera-lab-cli
 
-## Table of content
+## :book: Table of Contents
+
+- [Copilot Instructions - chimera-lab-cli](#copilot-instructions---chimera-lab-cli)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Project Overview](#clipboard-project-overview)
+  - [Tech Stack](#tech-stack)
+  - [:file_folder: Project Structure](#filefolder-project-structure)
+  - [Code Conventions](#code-conventions)
+    - [:file_folder: Command Structure](#filefolder-command-structure)
+    - [Type Hints (Required)](#type-hints-required)
+    - [Pydantic Models](#pydantic-models)
+    - [Walker Pattern (Path Discovery)](#walker-pattern-path-discovery)
+    - [Rich Output Formatting](#rich-output-formatting)
+    - [Error Handling](#error-handling)
+    - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+  - [:file_folder: Organization Structure](#filefolder-organization-structure)
+  - [Command Groups](#command-groups)
+    - [Tier 1: Organization & Repository](#tier-1-organization-repository)
+    - [:books: Tier 2: Documentation & Automation](#books-tier-2-documentation-automation)
+    - [Tier 3: Visualization & Utilities](#tier-3-visualization-utilities)
+  - [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+    - [:gear: Setup](#gear-setup)
+    - [Adding New Commands](#adding-new-commands)
+    - [:test_tube: Testing](#testtube-testing)
+  - [:books: AI Agent References](#books-ai-agent-references)
+  - [Best Practices](#best-practices)
+    - [:check_mark_button: DO](#do)
+    - [:cross_mark: DON'T](#dont)
+  - [Common Patterns](#common-patterns)
+    - [Repository Discovery](#repository-discovery)
+    - [:electric_plug: GitHub API Call](#electricplug-github-api-call)
+    - [Rich Table Output](#rich-table-output)
+    - [:wrench: Configuration Loading](#wrench-configuration-loading)
+  - [:zap: Performance Tips](#zap-performance-tips)
+  - [Commit Message Convention](#commit-message-convention)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Copilot Instructions - chimera-lab-cli](#copilot-instructions---chimera-lab-cli)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Project Overview](#clipboard-project-overview)
+  - [Tech Stack](#tech-stack)
+  - [:file_folder: Project Structure](#filefolder-project-structure)
+  - [Code Conventions](#code-conventions)
+    - [:file_folder: Command Structure](#filefolder-command-structure)
+    - [Type Hints (Required)](#type-hints-required)
+    - [Pydantic Models](#pydantic-models)
+    - [Walker Pattern (Path Discovery)](#walker-pattern-path-discovery)
+    - [Rich Output Formatting](#rich-output-formatting)
+    - [Error Handling](#error-handling)
+    - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+  - [:file_folder: Organization Structure](#filefolder-organization-structure)
+  - [Command Groups](#command-groups)
+    - [Tier 1: Organization & Repository](#tier-1-organization-repository)
+    - [:books: Tier 2: Documentation & Automation](#books-tier-2-documentation-automation)
+    - [Tier 3: Visualization & Utilities](#tier-3-visualization-utilities)
+  - [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+    - [:gear: Setup](#gear-setup)
+    - [Adding New Commands](#adding-new-commands)
+    - [:test_tube: Testing](#testtube-testing)
+  - [:books: AI Agent References](#books-ai-agent-references)
+  - [Best Practices](#best-practices)
+    - [:check_mark_button: DO](#do)
+    - [:cross_mark: DON'T](#dont)
+  - [Common Patterns](#common-patterns)
+    - [Repository Discovery](#repository-discovery)
+    - [:electric_plug: GitHub API Call](#electricplug-github-api-call)
+    - [Rich Table Output](#rich-table-output)
+    - [:wrench: Configuration Loading](#wrench-configuration-loading)
+  - [:zap: Performance Tips](#zap-performance-tips)
+  - [Commit Message Convention](#commit-message-convention)
+
+## :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Project Overview](#project-overview)
@@ -35,8 +110,7 @@
 - [Performance Tips](#performance-tips)
 - [Commit Message Convention](#commit-message-convention)
 
-
-## Project Overview
+## :clipboard: Project Overview
 
 **chimera-lab-cli** is a Python CLI tool for managing chimera-lab organizations, repositories, documentation, templates, and automation rules. It provides a unified interface to work with multi-repository projects organized by semantic suffixes.
 
@@ -59,7 +133,7 @@
 - **XML/HTML**: lxml (documentation parsing, graph generation)
 - **Build**: setuptools (editable install via `pip install -e .`)
 
-## Project Structure
+## :file_folder: Project Structure
 
 ```
 src/cmrlab/
@@ -84,9 +158,10 @@ src/cmrlab/
 
 ## Code Conventions
 
-### Command Structure
+### :file_folder: Command Structure
 
 **Pattern** (all commands follow this):
+
 ```python
 import typer
 from rich.console import Console
@@ -144,6 +219,7 @@ class IssueModel(BaseModel):
 ```
 
 **Usage**:
+
 ```python
 issue = IssueModel.model_validate(github_api_response)
 ```
@@ -213,7 +289,7 @@ except Exception as e:
     raise typer.Exit(1)
 ```
 
-### GitHub API Integration
+### :electric_plug: GitHub API Integration
 
 ```python
 import os
@@ -238,7 +314,7 @@ def fetch_issues(owner: str, repo: str) -> list:
     return response.json()
 ```
 
-## Organization Structure
+## :file_folder: Organization Structure
 
 **Suffix-Based Naming Convention**:
 
@@ -274,7 +350,7 @@ def fetch_issues(owner: str, repo: str) -> list:
 - `cmr repo labels` - Manage labels
 - `cmr submodules *` - Submodule operations
 
-### Tier 2: Documentation & Automation
+### :books: Tier 2: Documentation & Automation
 
 - `cmr docs check` - Validate documentation
 - `cmr docs fix` - Fix documentation issues
@@ -290,9 +366,9 @@ def fetch_issues(owner: str, repo: str) -> list:
 - `cmr workspace *` - Workspace management
 - `cmr project *` - Project operations
 
-## Development Workflow
+## :hammer_and_wrench: Development Workflow
 
-### Setup
+### :gear: Setup
 
 ```bash
 
@@ -302,7 +378,7 @@ python -m venv .venv
 source .venv/bin/activate  # Linux/Mac
 .venv\Scripts\activate     # Windows
 
-## Install editable
+## :inbox_tray: Install editable
 
 pip install -e .
 
@@ -314,24 +390,24 @@ cmr --help
 ### Adding New Commands
 
 1. **Add to app.py** command group
-2. **Create module** in `src/cmrlab/` if needed
-3. **Add Pydantic models** in `src/cmrlab/types/` for data validation
-4. **Use Walker** for path discovery
-5. **Format with Rich** for output
-6. **Add type hints** to all functions
-7. **Write docstrings** for --help text
-8. **Test manually**: `cmr <command> --help` and actual execution
-9. **Update knowledge base** if introducing new patterns
+1. **Create module** in `src/cmrlab/` if needed
+1. **Add Pydantic models** in `src/cmrlab/types/` for data validation
+1. **Use Walker** for path discovery
+1. **Format with Rich** for output
+1. **Add type hints** to all functions
+1. **Write docstrings** for --help text
+1. **Test manually**: `cmr <command> --help` and actual execution
+1. **Update knowledge base** if introducing new patterns
 
-### Testing
+### :test_tube: Testing
 
 ```bash
 
-## Manual testing with editable install
+## :inbox_tray: Manual testing with editable install
 
 cmr <command> <args> <options>
 
-## Verify help text
+## :sos: Verify help text
 
 cmr <command> --help
 
@@ -340,7 +416,7 @@ cmr <command> --help
 cmr <command> --invalid-flag
 ```
 
-## AI Agent References
+## :books: AI Agent References
 
 This repository uses AI agents for development coordination:
 
@@ -407,7 +483,7 @@ for name, path in repos.items():
     print(f"{name}: {path}")
 ```
 
-### GitHub API Call
+### :electric_plug: GitHub API Call
 
 ```python
 import requests
@@ -433,7 +509,7 @@ for item in items:
 console.print(table)
 ```
 
-### Configuration Loading
+### :wrench: Configuration Loading
 
 ```python
 from pathlib import Path
@@ -447,7 +523,7 @@ def load_settings(repo_path: Path) -> dict:
     return {}
 ```
 
-## Performance Tips
+## :zap: Performance Tips
 
 - Cache GitHub API responses to avoid rate limits
 - Use `.chimera-lab/issues.json` and `.chimera-lab/milestones.json` for caching
@@ -467,6 +543,6 @@ chore: bump version to v0.2.0
 refactor: simplify repo discovery logic
 ```
 
----
+______________________________________________________________________
 
 **When suggesting code**: Follow these patterns, use type hints, prefer Pydantic models, format with Rich, and handle errors gracefully. Always check existing implementations in `src/cmrlab/` before creating new patterns.

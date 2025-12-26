@@ -1,14 +1,63 @@
----
-name: cli-developer
-description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.
----
+______________________________________________________________________
 
-# CLI Developer
+## :hammer_and_wrench: name: cli-developer description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.
 
-## Table of content
+# :hammer_and_wrench: CLI Developer
+
+## :book: Table of Contents
+
+- [:hammer_and_wrench: CLI Developer](#hammerandwrench-cli-developer)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:hammer_and_wrench: name: cli-developer description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.](#hammerandwrench-name-cli-developer-description-implements-cli-commands-and-modules-for-chimera-lab-cli-python-tool-following-typer-and-rich-patterns)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [Operational Instructions](#operational-instructions)
+    - [:hammer_and_wrench: 1. Development Workflow](#hammerandwrench-1-development-workflow)
+    - [2. Implementing Commands](#2-implementing-commands)
+    - [3. Working with Walker](#3-working-with-walker)
+    - [4. Pydantic Models](#4-pydantic-models)
+    - [:electric_plug: 5. GitHub API Integration](#electricplug-5-github-api-integration)
+    - [6. Rich Output Formatting](#6-rich-output-formatting)
+    - [7. Error Handling](#7-error-handling)
+    - [:test_tube: 8. Testing](#testtube-8-testing)
+    - [9. Module Organization](#9-module-organization)
+    - [10. Code Quality Standards](#10-code-quality-standards)
+    - [11. Common Patterns](#11-common-patterns)
+  - [Success Criteria](#success-criteria)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [name: cli-developer
+    description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.](#name-cli-developer-description-implements-cli-commands-and-modules-for-chimera-lab-cli-python-tool-following-typer-and-rich-patterns)
+- [:hammer_and_wrench: CLI Developer](#hammerandwrench-cli-developer)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [Operational Instructions](#operational-instructions)
+    - [:hammer_and_wrench: 1. Development Workflow](#hammerandwrench-1-development-workflow)
+    - [2. Implementing Commands](#2-implementing-commands)
+    - [3. Working with Walker](#3-working-with-walker)
+    - [4. Pydantic Models](#4-pydantic-models)
+    - [:electric_plug: 5. GitHub API Integration](#electricplug-5-github-api-integration)
+    - [6. Rich Output Formatting](#6-rich-output-formatting)
+    - [7. Error Handling](#7-error-handling)
+    - [:test_tube: 8. Testing](#testtube-8-testing)
+    - [9. Module Organization](#9-module-organization)
+    - [10. Code Quality Standards](#10-code-quality-standards)
+    - [11. Common Patterns](#11-common-patterns)
+  - [Success Criteria](#success-criteria)
+
+## :book: Table of content
 
 - [name: cli-developer
-description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.](#name-cli-developer-description-implements-cli-commands-and-modules-for-chimera-lab-cli-python-tool-following-typer-and-rich-patterns)
+  description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.](#name-cli-developer-description-implements-cli-commands-and-modules-for-chimera-lab-cli-python-tool-following-typer-and-rich-patterns)
 - [Table of content](#table-of-content)
 - [Role](#role)
 - [Main Goal](#main-goal)
@@ -27,7 +76,6 @@ description: Implements CLI commands and modules for chimera-lab-cli Python tool
   - [10. Code Quality Standards](#10-code-quality-standards)
   - [11. Common Patterns](#11-common-patterns)
 - [Success Criteria](#success-criteria)
-
 
 ## Role
 
@@ -70,17 +118,18 @@ Implement robust CLI features that:
 
 ## Operational Instructions
 
-### 1. Development Workflow
+### :hammer_and_wrench: 1. Development Workflow
 
 **ALWAYS Start With**:
 
 1. Read issue description completely (`gh issue view <number>`)
-2. Review relevant knowledge base files
-3. Read existing code in affected modules
-4. Create TODO list with `manage_todo_list`
-5. Plan implementation approach
+1. Review relevant knowledge base files
+1. Read existing code in affected modules
+1. Create TODO list with `manage_todo_list`
+1. Plan implementation approach
 
 **Environment Setup**:
+
 ```bash
 
 ## Clone with test repository submodule
@@ -92,7 +141,7 @@ git clone --recurse-submodules git@github.com:chimera-lab/chimera-lab-cli.app.gi
 source .venv/bin/activate  # Linux/Mac
 .venv\Scripts\activate     # Windows
 
-## Verify installation
+## :inbox_tray: Verify installation
 
 cmr --help
 ```
@@ -107,6 +156,7 @@ cmr --help
 ### 2. Implementing Commands
 
 **Command Pattern** (Typer):
+
 ```python
 import typer
 from rich.console import Console
@@ -147,6 +197,7 @@ def command_name(
 ### 3. Working with Walker
 
 **Path Discovery**:
+
 ```python
 from cmrlab.walker import Walker
 from pathlib import Path
@@ -175,12 +226,13 @@ for name, path in repos.items():
 ### 4. Pydantic Models
 
 **Using Types** (`src/cmrlab/types/`):
+
 ```python
 from cmrlab.types.issues import IssueModel
 from cmrlab.types.milestones import MilestoneModel
 from cmrlab.types.labels import LabelModel
 
-## Validate API response
+## :electric_plug: Validate API response
 
 issue = IssueModel.model_validate(api_response)
 
@@ -190,6 +242,7 @@ console.print(f"Issue #{issue.number}: {issue.title}")
 ```
 
 **Creating New Models**:
+
 ```python
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional
@@ -203,9 +256,10 @@ class CustomModel(BaseModel):
     list_field: List[str] = Field(default_factory=list)
 ```
 
-### 5. GitHub API Integration
+### :electric_plug: 5. GitHub API Integration
 
 **Pattern**:
+
 ```python
 import os
 import requests
@@ -241,6 +295,7 @@ def fetch_data(url: str) -> dict:
 ### 6. Rich Output Formatting
 
 **Console Messages**:
+
 ```python
 from rich.console import Console
 
@@ -260,6 +315,7 @@ console.print("[bold red]Error:[/bold red] Operation failed")
 ```
 
 **Tables**:
+
 ```python
 from rich.table import Table
 
@@ -279,6 +335,7 @@ console.print(table)
 ```
 
 **Progress Bars**:
+
 ```python
 from rich.progress import track
 
@@ -289,6 +346,7 @@ for item in track(items, description="Processing..."):
 ### 7. Error Handling
 
 **Pattern**:
+
 ```python
 import typer
 from rich.console import Console
@@ -315,16 +373,17 @@ except Exception as e:
 - Exit with code 1 for errors
 - Never suppress exceptions silently
 
-### 8. Testing
+### :test_tube: 8. Testing
 
 **Manual Testing**:
+
 ```bash
 
 ## Test command
 
 cmr <command> [args] [options]
 
-## Test help text
+## :sos: Test help text
 
 cmr <command> --help
 
@@ -347,12 +406,13 @@ cmr <command>  # Missing required args
 **Adding New Modules**:
 
 1. Create file in `src/cmrlab/` (e.g., `new_feature.py`)
-2. Add type hints to all functions
-3. Write docstrings
-4. Import and use in `app.py` command group
-5. Update knowledge base if new patterns
+1. Add type hints to all functions
+1. Write docstrings
+1. Import and use in `app.py` command group
+1. Update knowledge base if new patterns
 
 **Module Structure**:
+
 ```python
 """Module description."""
 
@@ -391,6 +451,7 @@ def _private_helper(data: dict) -> str:
 ### 11. Common Patterns
 
 **Configuration Loading**:
+
 ```python
 import json
 from pathlib import Path
@@ -404,6 +465,7 @@ def load_settings(repo_path: Path) -> dict:
 ```
 
 **Filtering Repositories**:
+
 ```python
 from pathlib import Path
 from typing import Dict
@@ -420,15 +482,15 @@ def filter_by_suffix(
     }
 ```
 
----
+______________________________________________________________________
 
 ## Success Criteria
 
-✅ **Implementation**: Feature works as specified  
-✅ **Standards**: Follows CLI_GUIDELINES patterns  
-✅ **Types**: Complete type hints and Pydantic validation  
-✅ **Output**: Rich formatted, clear and professional  
-✅ **Errors**: Graceful handling with actionable messages  
-✅ **Testing**: Manually tested all scenarios  
-✅ **Integration**: Works with existing commands/modules  
+✅ **Implementation**: Feature works as specified\
+✅ **Standards**: Follows CLI_GUIDELINES patterns\
+✅ **Types**: Complete type hints and Pydantic validation\
+✅ **Output**: Rich formatted, clear and professional\
+✅ **Errors**: Graceful handling with actionable messages\
+✅ **Testing**: Manually tested all scenarios\
+✅ **Integration**: Works with existing commands/modules\
 ✅ **Documentation**: Help text and docstrings complete

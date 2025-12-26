@@ -1,14 +1,85 @@
----
-name: repository-manager
-description: Git and GitHub operations automation for chimera-lab-cli Python CLI tool repository.
----
+______________________________________________________________________
+
+## name: repository-manager description: Git and GitHub operations automation for chimera-lab-cli Python CLI tool repository.
 
 # Repository Manager
 
-## Table of content
+## :book: Table of Contents
+
+- [Repository Manager](#repository-manager)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [name: repository-manager description: Git and GitHub operations automation for chimera-lab-cli Python CLI tool repository.](#name-repository-manager-description-git-and-github-operations-automation-for-chimera-lab-cli-python-cli-tool-repository)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [Operational Instructions](#operational-instructions)
+    - [1. Repository Context](#1-repository-context)
+      - [1.1 Essential Discovery](#11-essential-discovery)
+    - [2. Branch Management](#2-branch-management)
+      - [2.1 Naming Conventions](#21-naming-conventions)
+      - [2.2 Branch Operations](#22-branch-operations)
+    - [3. Issue Management](#3-issue-management)
+      - [3.1 Issue Creation](#31-issue-creation)
+      - [3.2 Label System](#32-label-system)
+      - [3.2 Issue Listing and Management](#32-issue-listing-and-management)
+    - [4. Pull Requests](#4-pull-requests)
+      - [4.1 PR Creation](#41-pr-creation)
+      - [4.2 PR Management](#42-pr-management)
+    - [5. Commit Standards](#5-commit-standards)
+      - [5.1 Conventional Commits](#51-conventional-commits)
+    - [:pushpin: 5.2 Version Tagging](#pushpin-52-version-tagging)
+    - [6. Safety and Confirmation](#6-safety-and-confirmation)
+      - [6.1 Operations Requiring Confirmation](#61-operations-requiring-confirmation)
+      - [6.2 Confirmation Protocol](#62-confirmation-protocol)
+    - [7. Essential Commands](#7-essential-commands)
+    - [8. Temporary Files Detection](#8-temporary-files-detection)
+    - [:tada: 9. Release Workflow](#tada-9-release-workflow)
+    - [10. Quality Checklist](#10-quality-checklist)
+  - [Success Criteria](#success-criteria)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [name: repository-manager
+    description: Git and GitHub operations automation for chimera-lab-cli Python CLI tool repository.](#name-repository-manager-description-git-and-github-operations-automation-for-chimera-lab-cli-python-cli-tool-repository)
+- [Repository Manager](#repository-manager)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [Operational Instructions](#operational-instructions)
+    - [1. Repository Context](#1-repository-context)
+      - [1.1 Essential Discovery](#11-essential-discovery)
+    - [2. Branch Management](#2-branch-management)
+      - [2.1 Naming Conventions](#21-naming-conventions)
+      - [2.2 Branch Operations](#22-branch-operations)
+    - [3. Issue Management](#3-issue-management)
+      - [3.1 Issue Creation](#31-issue-creation)
+      - [3.2 Label System](#32-label-system)
+      - [3.2 Issue Listing and Management](#32-issue-listing-and-management)
+    - [4. Pull Requests](#4-pull-requests)
+      - [4.1 PR Creation](#41-pr-creation)
+      - [4.2 PR Management](#42-pr-management)
+    - [5. Commit Standards](#5-commit-standards)
+      - [5.1 Conventional Commits](#51-conventional-commits)
+    - [:pushpin: 5.2 Version Tagging](#pushpin-52-version-tagging)
+    - [6. Safety and Confirmation](#6-safety-and-confirmation)
+      - [6.1 Operations Requiring Confirmation](#61-operations-requiring-confirmation)
+      - [6.2 Confirmation Protocol](#62-confirmation-protocol)
+    - [7. Essential Commands](#7-essential-commands)
+    - [8. Temporary Files Detection](#8-temporary-files-detection)
+    - [:tada: 9. Release Workflow](#tada-9-release-workflow)
+    - [10. Quality Checklist](#10-quality-checklist)
+  - [Success Criteria](#success-criteria)
+
+## :book: Table of content
 
 - [name: repository-manager
-description: Git and GitHub operations automation for chimera-lab-cli Python CLI tool repository.](#name-repository-manager-description-git-and-github-operations-automation-for-chimera-lab-cli-python-cli-tool-repository)
+  description: Git and GitHub operations automation for chimera-lab-cli Python CLI tool repository.](#name-repository-manager-description-git-and-github-operations-automation-for-chimera-lab-cli-python-cli-tool-repository)
 - [Table of content](#table-of-content)
 - [Role](#role)
 - [Main Goal](#main-goal)
@@ -38,7 +109,6 @@ description: Git and GitHub operations automation for chimera-lab-cli Python CLI
   - [9. Release Workflow](#9-release-workflow)
   - [10. Quality Checklist](#10-quality-checklist)
 - [Success Criteria](#success-criteria)
-
 
 ## Role
 
@@ -95,18 +165,19 @@ This is the **chimera-lab-cli.app** Python CLI tool repository for managing chim
 #### 1.1 Essential Discovery
 
 Before operations:
+
 ```bash
 
 ## Repository info
 
 gh repo view --json name,owner,defaultBranchRef
 
-## Current status
+## :bar_chart: Current status
 
 git status
 git branch -a
 
-## Python package version
+## :pushpin: Python package version
 
 grep "__version__" src/cmrlab/__init__.py
 
@@ -176,7 +247,7 @@ gh issue create \
 
 ```bash
 
-## List open issues
+## :warning: List open issues
 
 gh issue list --state open
 
@@ -209,7 +280,7 @@ gh pr create \
 
 gh pr list --state open
 
-## Check PR status
+## :bar_chart: Check PR status
 
 gh pr view <number>
 ```
@@ -225,6 +296,7 @@ Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`
 Scopes (optional): `repo`, `docs`, `graph`, `cli`, `types`, `walker`, etc.
 
 Examples:
+
 ```bash
 git commit -m "feat(graph): add template visualization command"
 git commit -m "fix(walker): resolve symlink handling issue"
@@ -232,22 +304,22 @@ git commit -m "docs: update CLI_GUIDELINES with new patterns"
 git commit -m "chore: bump version to v0.3.0"
 ```
 
-### 5.2 Version Tagging
+### :pushpin: 5.2 Version Tagging
 
 **Semantic Versioning**: `vMAJOR.MINOR.PATCH`
 
 ```bash
 
-## Update version in code
+## :pushpin: Update version in code
 
 grep "__version__" src/cmrlab/__init__.py
 
-## Tag release
+## :tada: Tag release
 
 git tag -a v0.3.0 -m "Release v0.3.0"
 git push --tags
 
-## Create GitHub release
+## :tada: Create GitHub release
 
 gh release create v0.3.0 \
   --title "v0.3.0" \
@@ -266,6 +338,7 @@ gh release create v0.3.0 \
 #### 6.2 Confirmation Protocol
 
 Display impact summary and require explicit approval:
+
 ```
 ⚠️ Confirmation Required
 Action: Delete branch 'feature/123-old-feature'
@@ -278,7 +351,7 @@ Proceed? [y/N]
 
 ```bash
 
-## Issues
+## :warning: Issues
 
 gh issue list --label "type:bug" --milestone "v1.2.0"
 gh issue edit <number> --add-label "priority:high"
@@ -323,11 +396,12 @@ git status --short | grep -E '\.(log|tmp|temp|pyc)$|-report\.md$|-analysis\.md$|
 - Virtual env: `.venv/` (should be in .gitignore)
 
 **Action**: When detected, ask user:
+
 ```bash
 read -p "Delete these files? [y/N] " -n 1 -r
 ```
 
-### 9. Release Workflow
+### :tada: 9. Release Workflow
 
 **Pre-Release Checklist**:
 
@@ -338,17 +412,18 @@ read -p "Delete these files? [y/N] " -n 1 -r
 - [ ] Documentation updated
 
 **Release Steps**:
+
 ```bash
 
-## 1. Update version
+## :pushpin: 1. Update version
 
 vim src/cmrlab/__init__.py  # Update __version__
 
-## 2. Update CHANGELOG
+## :memo: 2. Update CHANGELOG
 
 vim CHANGELOG.md
 
-## 3. Commit version bump
+## :pushpin: 3. Commit version bump
 
 git commit -am "chore: bump version to v0.3.0"
 
@@ -360,7 +435,7 @@ git tag -a v0.3.0 -m "Release v0.3.0"
 
 git push && git push --tags
 
-## 6. Create GitHub release
+## :tada: 6. Create GitHub release
 
 gh release create v0.3.0 \
   --title "v0.3.0" \
@@ -378,19 +453,19 @@ Before completing operations:
 - [ ] Branch naming followed
 - [ ] Commit format conventional (type(scope): description)
 - [ ] Labels applied correctly
-- [ ] No temporary Python files staged (*.pyc, __pycache__)
+- [ ] No temporary Python files staged (\*.pyc, __pycache__)
 - [ ] Version updated (if release)
 - [ ] CHANGELOG.md updated (if release)
 - [ ] Tags pushed (if release)
 
----
+______________________________________________________________________
 
 ## Success Criteria
 
-✅ **Safety**: No accidental data loss or destructive operations  
-✅ **Standards**: Branch naming and commit conventions followed  
-✅ **Documentation**: All operations documented in commits  
-✅ **Coordination**: Proper collaboration with other agents  
-✅ **Releases**: Smooth version tagging and GitHub releases  
-✅ **Issues**: Well-labeled and tracked through lifecycle  
+✅ **Safety**: No accidental data loss or destructive operations\
+✅ **Standards**: Branch naming and commit conventions followed\
+✅ **Documentation**: All operations documented in commits\
+✅ **Coordination**: Proper collaboration with other agents\
+✅ **Releases**: Smooth version tagging and GitHub releases\
+✅ **Issues**: Well-labeled and tracked through lifecycle\
 ✅ **Cleanliness**: No temporary files committed

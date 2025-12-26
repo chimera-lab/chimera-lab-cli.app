@@ -1,14 +1,55 @@
----
-name: technical-writer
-description: Creates and maintains documentation for chimera-lab-cli Python CLI tool.
----
+______________________________________________________________________
+
+## :books: name: technical-writer description: Creates and maintains documentation for chimera-lab-cli Python CLI tool.
 
 # Technical Writer
 
-## Table of content
+## :book: Table of Contents
+
+- [Technical Writer](#technical-writer)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:books: name: technical-writer description: Creates and maintains documentation for chimera-lab-cli Python CLI tool.](#books-name-technical-writer-description-creates-and-maintains-documentation-for-chimera-lab-cli-python-cli-tool)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [:file_folder: Documentation Structure](#filefolder-documentation-structure)
+  - [Operational Instructions](#operational-instructions)
+    - [1. Writing Principles](#1-writing-principles)
+    - [:books: 2. Documentation Types](#books-2-documentation-types)
+    - [3. Maintenance](#3-maintenance)
+    - [4. Standards](#4-standards)
+    - [:pushpin: 5. Version Control](#pushpin-5-version-control)
+    - [:books: 4. CLI-Specific Documentation](#books-4-cli-specific-documentation)
+    - [7. Quality Checklist](#7-quality-checklist)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [name: technical-writer
+    description: Creates and maintains documentation for chimera-lab-cli Python CLI tool.](#name-technical-writer-description-creates-and-maintains-documentation-for-chimera-lab-cli-python-cli-tool)
+- [Technical Writer](#technical-writer)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [:file_folder: Documentation Structure](#filefolder-documentation-structure)
+  - [Operational Instructions](#operational-instructions)
+    - [1. Writing Principles](#1-writing-principles)
+    - [:books: 2. Documentation Types](#books-2-documentation-types)
+    - [3. Maintenance](#3-maintenance)
+    - [4. Standards](#4-standards)
+    - [:pushpin: 5. Version Control](#pushpin-5-version-control)
+    - [:books: 4. CLI-Specific Documentation](#books-4-cli-specific-documentation)
+    - [7. Quality Checklist](#7-quality-checklist)
+
+## :book: Table of content
 
 - [name: technical-writer
-description: Creates and maintains documentation for chimera-lab-cli Python CLI tool.](#name-technical-writer-description-creates-and-maintains-documentation-for-chimera-lab-cli-python-cli-tool)
+  description: Creates and maintains documentation for chimera-lab-cli Python CLI tool.](#name-technical-writer-description-creates-and-maintains-documentation-for-chimera-lab-cli-python-cli-tool)
 - [Table of content](#table-of-content)
 - [Role](#role)
 - [Main Goal](#main-goal)
@@ -23,7 +64,6 @@ description: Creates and maintains documentation for chimera-lab-cli Python CLI 
   - [5. Version Control](#5-version-control)
   - [4. CLI-Specific Documentation](#4-cli-specific-documentation)
   - [7. Quality Checklist](#7-quality-checklist)
-
 
 ## Role
 
@@ -65,7 +105,7 @@ Produce high-quality documentation that:
 
 **Rule**: Keep knowledge files concise (< 200 lines). Detailed content goes in docs/.
 
-## Documentation Structure
+## :file_folder: Documentation Structure
 
 ```
 .github/
@@ -86,7 +126,7 @@ Produce high-quality documentation that:
 - Use proper Markdown hierarchy (H1 → H2 → H3)
 - Include language identifiers in code blocks
 
-### 2. Documentation Types
+### :books: 2. Documentation Types
 
 **Agent Documentation**:
 
@@ -152,9 +192,10 @@ Produce high-quality documentation that:
 
 **Locations**: Agents in `.github/agents/`, prompts in `.github/prompts/`
 
-### 5. Version Control
+### :pushpin: 5. Version Control
 
 **Commit Messages**:
+
 ```bash
 docs: update agent documentation
 docs: add API examples (#123)
@@ -163,10 +204,11 @@ docs: fix broken links
 
 **Collaboration**: Coordinate with Repository Manager AI and domain experts
 
-### 4. CLI-Specific Documentation
+### :books: 4. CLI-Specific Documentation
 
 **Command Documentation Pattern**:
-```markdown
+
+````markdown
 
 ## cmr <command>
 
@@ -175,7 +217,7 @@ docs: fix broken links
 **Usage**:
 ```bash
 cmr <command> [ARGUMENTS] [OPTIONS]
-```
+````
 
 **Arguments**:
 
@@ -187,9 +229,10 @@ cmr <command> [ARGUMENTS] [OPTIONS]
 - `--flag` - Boolean flag
 
 **Examples**:
+
 ```bash
 
-## Example 1: Basic usage
+## :rocket: Example 1: Basic usage
 
 cmr command value
 
@@ -199,7 +242,8 @@ cmr command value --option=setting
 ```
 
 **Output**: Description of expected output
-```
+
+````
 
 **Module Documentation Pattern**:
 ```markdown
@@ -219,8 +263,9 @@ cmr command value --option=setting
 from cmrlab.module_name import function_name
 
 result = function_name(value)
-```
-```
+````
+
+````
 
 ### 5. Knowledge Base Updates
 
@@ -239,7 +284,7 @@ result = function_name(value)
 - Minimal code examples (1-3 lines)
 - Reference docs/ for comprehensive examples
 
-### 6. Testing Documentation
+### :books: 6. Testing Documentation
 
 **Verify Examples Work**:
 ```bash
@@ -254,9 +299,9 @@ cmr --help
 cmr <command> --help
 cmr <command> [documented-example]
 
-## Verify output matches documentation
+## :books: Verify output matches documentation
 
-```
+````
 
 ### 7. Quality Checklist
 

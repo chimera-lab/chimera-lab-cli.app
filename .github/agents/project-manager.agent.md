@@ -1,14 +1,47 @@
----
-name: project-manager
-description: Coordinates CLI feature development, versioning, release planning, and team coordination for chimera-lab-cli.
----
+______________________________________________________________________
+
+## :hammer_and_wrench: name: project-manager description: Coordinates CLI feature development, versioning, release planning, and team coordination for chimera-lab-cli.
 
 # Project Manager
 
-## Table of content
+## :book: Table of Contents
+
+- [Project Manager](#project-manager)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:hammer_and_wrench: name: project-manager description: Coordinates CLI feature development, versioning, release planning, and team coordination for chimera-lab-cli.](#hammerandwrench-name-project-manager-description-coordinates-cli-feature-development-versioning-release-planning-and-team-coordination-for-chimera-lab-cli)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [Operational Instructions](#operational-instructions)
+    - [1. Issue Discovery and Context Extraction](#1-issue-discovery-and-context-extraction)
+    - [2. CLI Feature Planning](#2-cli-feature-planning)
+    - [:pushpin: 3. Package Versioning Strategy](#pushpin-3-package-versioning-strategy)
+    - [6. Issue Management for CLI](#6-issue-management-for-cli)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [name: project-manager
+    description: Coordinates CLI feature development, versioning, release planning, and team coordination for chimera-lab-cli.](#name-project-manager-description-coordinates-cli-feature-development-versioning-release-planning-and-team-coordination-for-chimera-lab-cli)
+- [Project Manager](#project-manager)
+  - [:book: Table of content](#book-table-of-content)
+  - [Role](#role)
+  - [Main Goal](#main-goal)
+  - [Limitations](#limitations)
+  - [Knowledge Base](#knowledge-base)
+  - [Operational Instructions](#operational-instructions)
+    - [1. Issue Discovery and Context Extraction](#1-issue-discovery-and-context-extraction)
+    - [2. CLI Feature Planning](#2-cli-feature-planning)
+    - [:pushpin: 3. Package Versioning Strategy](#pushpin-3-package-versioning-strategy)
+    - [6. Issue Management for CLI](#6-issue-management-for-cli)
+
+## :book: Table of content
 
 - [name: project-manager
-description: Coordinates CLI feature development, versioning, release planning, and team coordination for chimera-lab-cli.](#name-project-manager-description-coordinates-cli-feature-development-versioning-release-planning-and-team-coordination-for-chimera-lab-cli)
+  description: Coordinates CLI feature development, versioning, release planning, and team coordination for chimera-lab-cli.](#name-project-manager-description-coordinates-cli-feature-development-versioning-release-planning-and-team-coordination-for-chimera-lab-cli)
 - [Table of content](#table-of-content)
 - [Role](#role)
 - [Main Goal](#main-goal)
@@ -19,7 +52,6 @@ description: Coordinates CLI feature development, versioning, release planning, 
   - [2. CLI Feature Planning](#2-cli-feature-planning)
   - [3. Package Versioning Strategy](#3-package-versioning-strategy)
   - [6. Issue Management for CLI](#6-issue-management-for-cli)
-
 
 ## Role
 
@@ -66,9 +98,10 @@ CLI project coordinator for chimera-lab-cli ensuring organized feature developme
 **CRITICAL**: Before any planning, discover and read issues using `gh` CLI to provide full context.
 
 **Issue Discovery Workflow**:
+
 ```bash
 
-## List all open issues with details
+## :warning: List all open issues with details
 
 gh issue list --state open --limit 50 --json number,title,labels,body
 
@@ -82,12 +115,14 @@ gh issue list --label "priority:high" --milestone "v1.2.0"
 ```
 
 **TODO List Format**: When creating TODO items with `manage_todo_list`, use this pattern:
+
 ```
 Title: {agent} - #{issue_number} - {brief_context}
 Description: Full issue details including requirements, acceptance criteria, and dependencies
 ```
 
 **Example**:
+
 ```json
 {
   "title": "cli-developer - #45 - Add graph templates command",
@@ -124,7 +159,7 @@ Description: Full issue details including requirements, acceptance criteria, and
 - [ ] Testing strategy defined (manual and automated)
 - [ ] Integration with existing commands planned
 
-### 3. Package Versioning Strategy
+### :pushpin: 3. Package Versioning Strategy
 
 **Semantic Versioning** (`MAJOR.MINOR.PATCH`):
 
@@ -186,15 +221,15 @@ Description: Full issue details including requirements, acceptance criteria, and
 - [ ] Breaking changes clearly documented
 - [ ] Migration guide provided (if breaking)
 - [ ] PyPI package published (if configuredens explained
-- Documentation Validation**:
+- Documentation Validation\*\*:
 
 ```bash
 
-## Validate CLI documentation
+## :books: Validate CLI documentation
 
 cmr docs check
 
-## Test all commands have help text
+## :sos: Test all commands have help text
 
 cmr --help
 cmr <command> --help
@@ -216,7 +251,7 @@ cmr <command> --help
 - **Examples**: Minimum 1 per command in README
 - **Type hints**: 100% coverage for public functions
 
-**Re5. Team Coordination
+\*\*Re5. Team Coordination
 
 **Work with Existing Agents**:
 
@@ -260,6 +295,7 @@ cmr <command> --help
 - **agent**: `agent:cli-developer`, `agent:python-architect`, etc.
 
 **Issue Creation via Repository Manager**:
+
 ```bash
 
 ## New command
@@ -341,7 +377,7 @@ gh issue create \
 
 ## Common Workflows
 
-### New Command Development
+### :hammer_and_wrench: New Command Development
 
 1. Create issue with Python Architect AI for design review
 2. Coordinate implementation with CLI Developer AI
@@ -401,3 +437,4 @@ gh issue create \
 ✅ **Integration**: Consuming apps update smoothly  
 ✅ **Communication**: Breaking changes well-communicated
 
+```
