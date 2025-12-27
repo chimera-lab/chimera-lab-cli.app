@@ -1,35 +1,15 @@
-# chimera-lab-cli.app
-
-## :book: Table of Contents
-
-- [chimera-lab-cli.app](#chimera-lab-cliapp)
-  - [:book: Table of Contents](#book-table-of-contents)
-  - [:book: Table of content](#book-table-of-content)
-  - [:book: Table of content](#book-table-of-content)
-  - [:clipboard: Overview](#clipboard-overview)
-  - [:rocket: Getting Started](#rocket-getting-started)
-  - [:busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
-  - [:scroll: License](#scroll-license)
-
-## :book: Table of content
-
-- [Table of content](#table-of-content)
-- [chimera-lab-cli.app](#chimera-lab-cliapp)
-  - [:book: Table of content](#book-table-of-content)
-  - [:clipboard: Overview](#clipboard-overview)
-  - [:rocket: Getting Started](#rocket-getting-started)
-  - [:busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
-  - [:scroll: License](#scroll-license)
+# {repository.name}
 
 <!--(version=0.1.0)-->
 
 ## :book: Table of content
 
-- [Table of content](#table-of-content)
-- [Overview](#overview)
-- [Getting Started](#getting-started)
-- [Contributing](#contributing)
-- [License](#license)
+- [{repository.name}](#repositoryname)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Overview](#clipboard-overview)
+  - [:rocket: Getting Started](#rocket-getting-started)
+  - [:busts\_in\_silhouette: Contributing](#busts_in_silhouette-contributing)
+  - [:scroll: License](#scroll-license)
 
 ## :clipboard: Overview
 

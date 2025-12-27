@@ -1,11 +1,11 @@
 from typer import Typer
-from rich.console import Console
 from rich.tree import Tree
 from rich.table import Table
 from enum import Enum
 from json import dumps, loads
 from pathlib import Path
 from cmrlab.core.walker import Walker
+from cmrlab.utils.console import console
 
 # Configuration path
 config = ".chimera-lab/config/repo.json"
@@ -79,8 +79,7 @@ class Graph(Typer):
                 print(xml_string)
 
             if output == "tree":
-                console = Console()
-                tree = Tree("🗂️  Repositories")
+                tree = Tree(":file_folder: Repositories")
                 
                 # Group by parent
                 by_parent = {}
@@ -128,8 +127,7 @@ class Graph(Typer):
 
 
             if output == "tree":
-                console = Console()
-                tree = Tree("📊 Template Usage (repo → template → role)")
+                tree = Tree(":bar_chart: Template Usage (repo → template → role)")
 
                 # Sort repositories by name for stable output
                 for repo in sorted(self.repos, key=lambda r: r.name):
@@ -179,8 +177,7 @@ class Graph(Typer):
         @self.command()
         def tree():
             """Display repository structure as a hierarchical tree"""
-            console = Console()
-            tree = Tree("🌳 Repository Hierarchy")
+            tree = Tree(":deciduous_tree: Repository Hierarchy")
             
             # Group repositories by parent
             repos_by_parent = {}

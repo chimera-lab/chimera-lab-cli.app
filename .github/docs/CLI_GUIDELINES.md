@@ -31,6 +31,13 @@
   - [Data Validation with Pydantic](#data-validation-with-pydantic)
     - [Define Models](#define-models)
     - [Use Models](#use-models)
+  - [Frontmatter Handling](#frontmatter-handling)
+    - [Shared Parser Utility](#shared-parser-utility)
+    - [BaseDocument Loaders](#basedocument-loaders)
+  - [Variable Substitution Helpers](#variable-substitution-helpers)
+    - [Text Replacement](#text-replacement)
+    - [Preview and Validation](#preview-and-validation)
+    - [CLI Integration Tips](#cli-integration-tips)
   - [Progress Indication](#progress-indication)
     - [For Long Operations](#for-long-operations)
     - [Spinner](#spinner)
@@ -101,6 +108,13 @@
   - [Data Validation with Pydantic](#data-validation-with-pydantic)
     - [Define Models](#define-models)
     - [Use Models](#use-models)
+  - [Frontmatter Handling](#frontmatter-handling)
+    - [Shared Parser Utility](#shared-parser-utility)
+    - [BaseDocument Loaders](#basedocument-loaders)
+  - [Variable Substitution Helpers](#variable-substitution-helpers)
+    - [Text Replacement](#text-replacement)
+    - [Preview and Validation](#preview-and-validation)
+    - [CLI Integration Tips](#cli-integration-tips)
   - [Progress Indication](#progress-indication)
     - [For Long Operations](#for-long-operations)
     - [Spinner](#spinner)
@@ -169,6 +183,13 @@
 - [Data Validation with Pydantic](#data-validation-with-pydantic)
   - [Define Models](#define-models)
   - [Use Models](#use-models)
+- [Frontmatter Handling](#frontmatter-handling)
+  - [Shared Parser Utility](#shared-parser-utility)
+  - [BaseDocument Loaders](#basedocument-loaders)
+- [Variable Substitution Helpers](#variable-substitution-helpers)
+  - [Text Replacement](#text-replacement)
+  - [Preview and Validation](#preview-and-validation)
+  - [CLI Integration Tips](#cli-integration-tips)
 - [Progress Indication](#progress-indication)
   - [For Long Operations](#for-long-operations)
   - [Spinner](#spinner)
@@ -475,6 +496,90 @@ collection = MyCollection(items=data)
 for item in collection.items:
     print(item.required_field)
 ```
+
+## Frontmatter Handling
+
+### Shared Parser Utility
+
+- Parse markdown metadata with `cmrlab.utils.frontmatter.FrontmatterParser` instead of ad-hoc YAML loaders.
+- Use `required_fields` to guarantee the presence of keys such as `name`, `description`, or `version`.
+- Catch `FrontmatterError` (or child classes like `FrontmatterMissingError`) near the CLI boundary and convert them to Rich error output.
+
+```python
+from pathlib import Path
+from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
+
+try:
+  parse_result = FrontmatterParser.extract(
+    Path(path).read_text(),
+    strict=True,
+    required_fields=("name", "version"),
+  )
+except FrontmatterError as exc:
+  console.print(f"[bold red]Frontmatter error:[/bold red] {exc}")
+  raise typer.Exit(1)
+```
+
+### BaseDocument Loaders
+
+- Prefer `BaseDocument.from_file()` (or a subclass such as `AgentDocument`) to hydrate objects that already include `frontmatter`, `content`, and `DocumentStatus`.
+- Pass the desired status and strictness so downstream sync logic understands whether a document is org-provided or local.
+
+```python
+from cmrlab.types.agents import AgentDocument, DocumentStatus
+
+agent = AgentDocument.from_file(
+  file_path=agent_path,
+  status=DocumentStatus.INSTALLED,
+  required_fields=("name", "description", "version"),
+)
+
+if agent.frontmatter.is_newer_than("1.4.0"):
+  console.print("[green]Update available[/green]")
+```
+
+## Variable Substitution Helpers
+
+### Text Replacement
+
+- Build a `VariableContext` via `VariableContext.from_configs()` using org, repo, and env data.
+- Call `cmrlab.utils.substitution.substitute_text()` to obtain a `SubstitutionResult` with resolved/unresolved counts and the modified text.
+
+```python
+import os
+
+from cmrlab.types.variables import VariableContext
+from cmrlab.utils.substitution import substitute_text
+
+context = VariableContext.from_configs(org_config, repo_config, dict(os.environ))
+result = substitute_text(content, context)
+
+if result.has_unresolved() and not force:
+  for variable in result.unresolved_variables:
+    console.print(f"  - {variable.raw}")
+  raise typer.Exit(1)
+```
+
+### Preview and Validation
+
+- Use `substitute_text_with_changes()` or `preview_substitution()` when implementing `--preview`/`--dry-run` flows so you can show per-variable diffs.
+- For lint-only commands, call `validate_text()` to transform substitution stats into a `ValidationResult` without modifying the file.
+
+```python
+from cmrlab.utils.substitution import validate_text
+
+validation = validate_text(content, context, file_path=path)
+if not validation.valid:
+  console.print(f"[yellow]Undefined variables in {path.name}[/yellow]")
+  for variable in validation.undefined_variables:
+    console.print(f"  - {variable.raw}")
+```
+
+### CLI Integration Tips
+
+- Substitute once per file, then reuse the same `SubstitutionResult` for logging, backup decisions, and writes.
+- Skip file writes when `result.substituted_text == result.original_text` to keep diffs clean.
+- When exposing `--force`, only bypass unresolved-variable checks—never suppress parser errors.
 
 ## Progress Indication
 

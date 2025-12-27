@@ -10,6 +10,7 @@ from cmrlab.validators.headers import HeaderValidator
 from cmrlab.validators.toc import TOCValidator
 from cmrlab.validators.markdown import MarkdownValidator
 from cmrlab.validators.template_files import TemplateFileValidator
+from cmrlab.validators.submodules import SubmodulesValidator
 
 try:
     from cmrlab.validators.metadata import MetadataValidator
@@ -24,4 +25,5 @@ __all__ = [
     "MarkdownValidator",
     "TemplateFileValidator",
     "MetadataValidator",
+    "SubmodulesValidator",
 ]

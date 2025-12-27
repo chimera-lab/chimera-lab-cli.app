@@ -7,7 +7,9 @@ for easy addition of new validators.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List
+from typing import Dict, List, Optional
+
+from cmrlab.core.file_filter import get_markdown_files
 
 from cmrlab.core.template_config import TemplateConfig
 from cmrlab.types.validation import ValidationIssue
@@ -48,6 +50,8 @@ class BaseValidator(ABC):
         """
         self.repo_path = repo_path.resolve()
         self.config = config
+        self._markdown_files: Optional[List[Path]] = None
+        self._file_cache: Dict[Path, str] = {}
     
     @abstractmethod
     def validate(self) -> List[ValidationIssue]:
@@ -101,33 +105,39 @@ class BaseValidator(ABC):
         Returns:
             List of Path objects for markdown files
         """
-        markdown_files = []
-        for md_file in self.repo_path.rglob("*.md"):
-            # Skip excluded directories
-            if any(
-                part in {".git", ".template", "node_modules", "venv", ".venv", 
-                        "__pycache__", "dist", "build"}
-                or "egg-info" in part
-                for part in md_file.parts
-            ):
-                continue
-            markdown_files.append(md_file)
-        return markdown_files
+        if self._markdown_files is None:
+            self._markdown_files = get_markdown_files(self.repo_path, use_gitignore=True)
+        return list(self._markdown_files)
+
+    def _relpath(self, file_path: Path) -> str:
+        """Return path relative to repo when possible."""
+        try:
+            return str(file_path.resolve().relative_to(self.repo_path))
+        except ValueError:
+            return str(file_path.resolve())
     
-    def read_file(self, file_path: Path) -> str:
+    def read_file(self, file_path: Path, raise_on_error: bool = False) -> str:
         """Safely read file contents.
         
         Helper method that reads file with proper error handling.
         
         Args:
             file_path: Path to file to read
+            raise_on_error: If True, propagate exceptions for caller handling
         
         Returns:
             File contents as string, or empty string if file cannot be read
         """
+        if file_path in self._file_cache:
+            return self._file_cache[file_path]
+
         try:
-            return file_path.read_text(encoding="utf-8")
+            content = file_path.read_text(encoding="utf-8")
+            self._file_cache[file_path] = content
+            return content
         except Exception:
+            if raise_on_error:
+                raise
             return ""
     
     def __repr__(self) -> str:

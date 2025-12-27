@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any, Union
 
 from pydantic import ValidationError
-from rich.console import Console
 from rich.table import Table
 
 from cmrlab.types.validation import (
@@ -25,9 +24,7 @@ from cmrlab.types.validation import (
     ValidationIssue,
     ValidationResult,
 )
-
-
-console = Console()
+from cmrlab.utils.console import console
 
 
 class MetadataValidator:
@@ -280,7 +277,7 @@ class MetadataValidator:
             verbose: If True, show all issues; if False, show errors only
         """
         if not result.issues:
-            console.print("[green]✓[/green] All metadata files are valid")
+            console.print("[green]:check_mark:[/green] All metadata files are valid")
             return
         
         # Filter issues based on verbosity

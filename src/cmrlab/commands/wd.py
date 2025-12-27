@@ -4,13 +4,10 @@ from typing import List, Any, Optional
 from pathlib import Path
 
 import typer
-from rich.console import Console
 
 from cmrlab.core.walker import Walker
 from cmrlab.types.repository import RepoModel
-from cmrlab.utils.console import require_org_path, select_with_preview, filter_repos_by_pattern
-
-console = Console()
+from cmrlab.utils.console import require_org_path, select_with_preview, filter_repos_by_pattern, console
 
 
 def fuzzy_search(query: str, repos: List[RepoModel]) -> List[RepoModel]:

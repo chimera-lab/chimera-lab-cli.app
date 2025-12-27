@@ -13,7 +13,7 @@ from cmrlab.utils.fixers.base import BaseFixer
 class TOCFixer(BaseFixer):
     """Generates or updates Table of Contents in markdown files.
     
-    Generates a TOC from all H2+ headers found in the document,
+    Generates a TOC from all headers found in the document,
     respecting template-specific rules for position and format.
     """
     
@@ -57,7 +57,7 @@ class TOCFixer(BaseFixer):
             List of (level, text, anchor) tuples
         """
         headers = []
-        header_pattern = re.compile(r"^#{2,6}\s+(.+)$")
+        header_pattern = re.compile(r"^#{1,6}\s+(.+)$")
         
         for line in lines:
             match = header_pattern.match(line.strip())
@@ -79,13 +79,11 @@ class TOCFixer(BaseFixer):
         Returns:
             Anchor string (lowercase, hyphenated)
         """
-        # Remove emoji
-        anchor = re.sub(r":[a-z_]+:", "", text)
-        # Remove special chars
+        # Convert emoji shortcodes to text tokens (e.g., :book: -> book)
+        anchor = re.sub(r":([a-z0-9_+-]+):", r"\1", text)
+        # Remove special chars but keep underscores and hyphens
         anchor = re.sub(r"[^\w\s-]", "", anchor)
-        # Lowercase and trim
         anchor = anchor.lower().strip()
-        # Replace spaces with hyphens
         anchor = re.sub(r"[\s]+", "-", anchor)
         return anchor
     
@@ -106,14 +104,11 @@ class TOCFixer(BaseFixer):
             "",
         ]
         
-        # Track previous level for indentation
-        prev_level = headers[0][0]
-        
         for level, text, anchor in headers:
+            display_text = text.replace("_", "\\_")
             # Calculate indent (2 spaces per level)
             indent = "  " * (level - headers[0][0])
-            toc_lines.append(f"{indent}- [{text}](#{anchor})")
-            prev_level = level
+            toc_lines.append(f"{indent}- [{display_text}](#{anchor})")
         
         toc_lines.append("")
         return toc_lines
@@ -134,7 +129,7 @@ class TOCFixer(BaseFixer):
         toc_start = -1
         toc_end = -1
         toc_pattern = re.compile(
-            r"^##\s+:?book:?\s+Table\s+of\s+Content",
+            r"^##\s+:(?:book|bookmark_tabs):\s+Table\s+of\s+Contents?",
             re.IGNORECASE
         )
         
