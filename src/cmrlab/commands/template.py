@@ -10,7 +10,6 @@ from pathlib import Path
 from shutil import copyfileobj
 
 import typer
-from rich.console import Console
 
 from cmrlab.types import (
 	TemplateManifest,
@@ -20,8 +19,8 @@ from cmrlab.types import (
 	ValidationResult,
 )
 from cmrlab.core.walker import Walker
+from cmrlab.utils.console import console
 
-console = Console()
 template = typer.Typer(name="template", help="Manage and apply repository templates")
 
 
@@ -308,7 +307,6 @@ def update(
 	Example:
 	cmr templates update ./manifest.json ./my-project --var name=Alice --dry-run
 	"""
-	console = Console()
 	try:
 		system = TemplateSystem()
 		# Auto-discover if manifest not provided

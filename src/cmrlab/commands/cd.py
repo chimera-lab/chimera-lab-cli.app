@@ -4,13 +4,11 @@ from typing import List
 from pathlib import Path
 
 import typer
-from rich.console import Console
 
 from cmrlab.core.walker import Walker
 from cmrlab.types.repository import RepoModel
-from cmrlab.utils.console import require_org_path, select_with_preview
+from cmrlab.utils.console import require_org_path, select_with_preview, console
 
-console = Console()
 cd = typer.Typer(
     name="cd",
     help="Navigate to repositories",

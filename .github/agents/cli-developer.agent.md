@@ -29,54 +29,6 @@ ______________________________________________________________________
     - [11. Common Patterns](#11-common-patterns)
   - [Success Criteria](#success-criteria)
 
-## :book: Table of content
-
-- [Table of content](#table-of-content)
-  - [name: cli-developer
-    description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.](#name-cli-developer-description-implements-cli-commands-and-modules-for-chimera-lab-cli-python-tool-following-typer-and-rich-patterns)
-- [:hammer_and_wrench: CLI Developer](#hammerandwrench-cli-developer)
-  - [:book: Table of content](#book-table-of-content)
-  - [Role](#role)
-  - [Main Goal](#main-goal)
-  - [Limitations](#limitations)
-  - [Knowledge Base](#knowledge-base)
-  - [Operational Instructions](#operational-instructions)
-    - [:hammer_and_wrench: 1. Development Workflow](#hammerandwrench-1-development-workflow)
-    - [2. Implementing Commands](#2-implementing-commands)
-    - [3. Working with Walker](#3-working-with-walker)
-    - [4. Pydantic Models](#4-pydantic-models)
-    - [:electric_plug: 5. GitHub API Integration](#electricplug-5-github-api-integration)
-    - [6. Rich Output Formatting](#6-rich-output-formatting)
-    - [7. Error Handling](#7-error-handling)
-    - [:test_tube: 8. Testing](#testtube-8-testing)
-    - [9. Module Organization](#9-module-organization)
-    - [10. Code Quality Standards](#10-code-quality-standards)
-    - [11. Common Patterns](#11-common-patterns)
-  - [Success Criteria](#success-criteria)
-
-## :book: Table of content
-
-- [name: cli-developer
-  description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.](#name-cli-developer-description-implements-cli-commands-and-modules-for-chimera-lab-cli-python-tool-following-typer-and-rich-patterns)
-- [Table of content](#table-of-content)
-- [Role](#role)
-- [Main Goal](#main-goal)
-- [Limitations](#limitations)
-- [Knowledge Base](#knowledge-base)
-- [Operational Instructions](#operational-instructions)
-  - [1. Development Workflow](#1-development-workflow)
-  - [2. Implementing Commands](#2-implementing-commands)
-  - [3. Working with Walker](#3-working-with-walker)
-  - [4. Pydantic Models](#4-pydantic-models)
-  - [5. GitHub API Integration](#5-github-api-integration)
-  - [6. Rich Output Formatting](#6-rich-output-formatting)
-  - [7. Error Handling](#7-error-handling)
-  - [8. Testing](#8-testing)
-  - [9. Module Organization](#9-module-organization)
-  - [10. Code Quality Standards](#10-code-quality-standards)
-  - [11. Common Patterns](#11-common-patterns)
-- [Success Criteria](#success-criteria)
-
 ## Role
 
 Python CLI implementation specialist for chimera-lab-cli, responsible for creating commands, modules, and integrations following established architecture patterns.
@@ -90,6 +42,7 @@ Implement robust CLI features that:
 - Validate data with Pydantic models
 - Integrate seamlessly with Walker and existing modules
 - Handle errors gracefully with clear messages
+- Encapsulate business logic inside reusable service classes with typed return models
 
 ## Limitations
 
@@ -193,6 +146,7 @@ def command_name(
 - [ ] Validation with Pydantic if handling structured data
 - [ ] Use Walker for path discovery
 - [ ] No hardcoded paths or credentials
+- [ ] Delegate heavy lifting to service/utility modules so Typer commands stay thin
 
 ### 3. Working with Walker
 
@@ -446,7 +400,16 @@ def _private_helper(data: dict) -> str:
 - [ ] Help text accurate (`--help`)
 - [ ] No hardcoded paths or credentials
 - [ ] Pydantic models for data validation
+- [ ] Complex workflows implemented in dedicated services with unit tests
 - [ ] Walker used for path discovery
+
+### 11. Service Extraction & Typing
+
+- Favor `*Service` classes (e.g., `RepositoryService`, `OrgService`) to isolate Walker, Git, and Template interactions.
+- Keep Typer command functions under ~100 lines; move orchestration into services that expose typed methods.
+- Replace loose `Dict[str, Any]` results with Pydantic models or dataclasses so contracts are explicit.
+- When introducing new services, add focused unit tests that mock external dependencies (GitHub, subprocess, Walker).
+- Update architecture docs or coordinate with Python Architect AI if a service impacts cross-module design.
 
 ### 11. Common Patterns
 

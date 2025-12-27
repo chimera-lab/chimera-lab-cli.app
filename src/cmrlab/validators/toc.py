@@ -42,13 +42,13 @@ class TOCValidator(BaseValidator):
         issues = []
 
         try:
-            content = md_file.read_text(encoding="utf-8")
+            content = self.read_file(md_file, raise_on_error=True)
         except Exception as e:
             issues.append(
                 ValidationIssue(
                     severity="ERROR",
                     check_type="toc.read_error",
-                    file_path=str(md_file.relative_to(self.repo_path)),
+                    file_path=self._relpath(md_file),
                     line_number=0,
                     message=f"Failed to read file: {e}",
                     fixable=False,
@@ -68,7 +68,7 @@ class TOCValidator(BaseValidator):
                     ValidationIssue(
                     severity="WARNING",
                     check_type="toc.missing",
-                    file_path=str(md_file.relative_to(self.repo_path)),
+                    file_path=self._relpath(md_file),
                     line_number=0,
                     message="Table of Contents not found",
                     fixable=False,
@@ -180,8 +180,8 @@ class TOCValidator(BaseValidator):
         Returns:
             Anchor string (lowercase, hyphenated)
         """
-        # Remove emoji and special chars
-        anchor = re.sub(r":[a-z_]+:", "", text)
+        # Convert emoji shortcodes to text tokens (e.g., :book: -> book)
+        anchor = re.sub(r":([a-z0-9_+-]+):", r"\1", text)
         anchor = re.sub(r"[^\w\s-]", "", anchor)
         anchor = anchor.lower().strip()
         anchor = re.sub(r"[\s]+", "-", anchor)
@@ -252,7 +252,7 @@ class TOCValidator(BaseValidator):
                     ValidationIssue(
                     severity="WARNING",
                     check_type="toc.incomplete",
-                    file_path=str(md_file.relative_to(self.repo_path)),
+                    file_path=self._relpath(md_file),
                     line_number=line_num,
                     message=(
                             f"Header not in TOC: {text} "

@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import List, Dict, Optional
 from collections import defaultdict
 
+import time
+
 from cmrlab.core.template_config import TemplateConfig
 from cmrlab.validators import (
     LinkValidator,
@@ -15,6 +17,7 @@ from cmrlab.validators import (
     TOCValidator,
     MarkdownValidator,
     TemplateFileValidator,
+    SubmodulesValidator,
 )
 from cmrlab.types.validation import ValidationIssue
 
@@ -56,6 +59,8 @@ class DocsValidator:
             raise ValueError(f"Repository path does not exist: {repo_path}")
         
         self.config = TemplateConfig(self.repo_path)
+        self.timings = {}
+        self._cached_issues: list[ValidationIssue] | None = None
         
         # Initialize all validators
         self.validators = self._initialize_validators()
@@ -72,6 +77,10 @@ class DocsValidator:
         validators.append(
             TemplateFileValidator(self.repo_path, self.config)
         )
+        if self.config.validation_rules.submodules.enabled:
+            validators.append(
+                SubmodulesValidator(self.repo_path, self.config)
+            )
         validators.append(
             LinkValidator(self.repo_path, self.config, check_external=False)
         )
@@ -93,29 +102,41 @@ class DocsValidator:
         Returns:
             List of ValidationIssue objects from all validators
         """
-        issues = []
-        
+        if self._cached_issues is not None:
+            return self._cached_issues
+
+        issues: List[ValidationIssue] = []
+        self.timings = {}
         for validator in self.validators:
-            if validator.is_enabled():
-                try:
-                    validator_issues = validator.validate()
-                    issues.extend(validator_issues)
-                except Exception as e:
-                    # Add error issue if validator fails
-                    issues.append(
-                        ValidationIssue(
-                            severity="ERROR",
-                            check_type="validator.execution_error",
-                            file_path="<internal>",
-                            line_number=None,
-                            message=(
-                                f"Validator {validator.__class__.__name__} "
-                                f"failed: {e}"
-                            ),
-                            fixable=False,
-                        )
+            if not validator.is_enabled():
+                continue
+            start = time.perf_counter()
+            try:
+                validator_issues = validator.validate()
+                issues.extend(validator_issues)
+            except Exception as e:
+                issues.append(
+                    ValidationIssue(
+                        severity="ERROR",
+                        check_type="validator.execution_error",
+                        file_path="<internal>",
+                        line_number=None,
+                        message=(
+                            f"Validator {validator.__class__.__name__} "
+                            f"failed: {e}"
+                        ),
+                        fixable=False,
                     )
-        
+                )
+            finally:
+                elapsed = time.perf_counter() - start
+                self.timings[validator.__class__.__name__] = (
+                    self.timings.get(validator.__class__.__name__, 0.0)
+                    + elapsed
+                )
+
+        self.timings["total"] = sum(self.timings.values())
+        self._cached_issues = issues
         return issues
     
     def validate_by_type(self) -> Dict[str, List[ValidationIssue]]:

@@ -7,12 +7,15 @@ tracking fixes applied and providing summary reports.
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass
+import time
 
 from cmrlab.core.template_config import TemplateConfig
+from cmrlab.core.file_filter import get_markdown_files
 from cmrlab.utils.fixers.base import BaseFixer
 from cmrlab.utils.fixers.headers import HeaderFixer
 from cmrlab.utils.fixers.links import LinkFixer
 from cmrlab.utils.fixers.markdown import MarkdownFixer
+from cmrlab.utils.fixers.submodules import SubmodulesFixer
 from cmrlab.utils.fixers.toc import TOCFixer
 
 
@@ -53,6 +56,7 @@ class DocsFixerOrchestrator:
         """
         self.repo_path = repo_path
         self.config = TemplateConfig(repo_path)
+        self.timings: Dict[str, float] = {}
         
         # Initialize fixers
         self.fixers: List[BaseFixer] = [
@@ -61,6 +65,9 @@ class DocsFixerOrchestrator:
             MarkdownFixer(repo_path, self.config),
             TOCFixer(repo_path, self.config),
         ]
+
+        if self.config.validation_rules.submodules.auto_generate_section:
+            self.fixers.append(SubmodulesFixer(repo_path, self.config))
     
     def fix_content(self, content: str) -> Tuple[str, List[FixerResult]]:
         """Apply all fixers to markdown content.
@@ -76,8 +83,12 @@ class DocsFixerOrchestrator:
         
         for fixer in self.fixers:
             try:
+                start = time.perf_counter()
                 fixed_content, fix_count = fixer.fix(current_content)
                 current_content = fixed_content
+                elapsed = time.perf_counter() - start
+                name = fixer.__class__.__name__
+                self.timings[name] = self.timings.get(name, 0.0) + elapsed
                 
                 results.append(FixerResult(
                     fixer_name=fixer.__class__.__name__,
@@ -146,32 +157,34 @@ class DocsFixerOrchestrator:
     ) -> List[FixerSummary]:
         """Apply all fixers to markdown files in directory.
         
-        Args:
-            directory: Path to directory
-            pattern: Glob pattern for markdown files
-            dry_run: If True, don't write changes
-            recursive: If True, search recursively
-            
-        Returns:
-            List of FixerSummary for each file
+        Respects .gitignore and skips submodules.
         """
         if not directory.exists():
             return []
-        
+
         summaries: List[FixerSummary] = []
-        
-        # Find markdown files
-        if recursive:
-            markdown_files = directory.glob(pattern)
-        else:
-            # Non-recursive: only direct children
-            markdown_files = directory.glob(pattern.replace("**", ""))
-        
-        for file_path in sorted(markdown_files):
-            if file_path.is_file():
-                summary = self.fix_file(file_path, dry_run=dry_run)
-                summaries.append(summary)
-        
+
+        md_files = get_markdown_files(directory, use_gitignore=True)
+
+        # Apply optional recursion and pattern matching against relative paths
+        filtered_files: List[Path] = []
+        for file_path in md_files:
+            if not recursive:
+                try:
+                    file_path.relative_to(directory)
+                except ValueError:
+                    continue
+                if len(file_path.relative_to(directory).parts) > 1:
+                    continue
+
+            rel_str = str(file_path.relative_to(directory))
+            if file_path.match(pattern) or rel_str == pattern or rel_str.endswith(pattern.replace("**/", "")):
+                filtered_files.append(file_path)
+
+        for file_path in sorted(filtered_files):
+            summary = self.fix_file(file_path, dry_run=dry_run)
+            summaries.append(summary)
+
         return summaries
     
     def get_summary(self, summaries: List[FixerSummary]) -> Dict:

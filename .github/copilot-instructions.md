@@ -164,10 +164,9 @@ src/cmrlab/
 
 ```python
 import typer
-from rich.console import Console
+from cmrlab.utils.console import console
 
 app = typer.Typer()
-console = Console()
 
 @app.command()
 def command_name(
@@ -177,6 +176,7 @@ def command_name(
 ):
     """
     Command description shown in --help.
+    """
     
     Detailed explanation if needed.
     """
@@ -245,24 +245,22 @@ repos = walker.discover_repositories()  # Returns Dict[str, Path]
 ### Rich Output Formatting
 
 ```python
-from rich.console import Console
+from cmrlab.utils.console import console  # Uses ConsoleWithEmojiSupport
 from rich.table import Table
 from rich.syntax import Syntax
 
-console = Console()
+## Colored messages with emoji shortcodes
 
-## Colored messages
+console.print("[bold green]:check_mark: Success[/bold green]")
+console.print("[yellow]:warning: Warning[/yellow]")
+console.print("[bold red]:cross_mark: Error[/bold red]")
 
-console.print("[bold green]Success[/bold green]")
-console.print("[yellow]Warning[/yellow]")
-console.print("[bold red]Error[/bold red]")
-
-## Tables
+## Tables with emojis
 
 table = Table(title="Issues")
 table.add_column("Number", style="cyan")
-table.add_column("Title", style="magenta")
-table.add_row("42", "Add new feature")
+table.add_column("Status", style="magenta")
+table.add_row("42", ":check_mark: Completed")
 console.print(table)
 
 ## Code highlighting
@@ -271,13 +269,13 @@ code = Syntax(python_code, "python", theme="monokai")
 console.print(code)
 ```
 
+**Important**: Always use emoji **shortcodes** (e.g., `:check_mark:`) instead of native emoji characters (e.g., `✓`). The `ConsoleWithEmojiSupport` class automatically converts shortcodes to native emojis for display. See [EMOJI_POLICY.md](./EMOJI_POLICY.md) for details.
+
 ### Error Handling
 
 ```python
 import typer
-from rich.console import Console
-
-console = Console()
+from cmrlab.utils.console import console
 
 try:
     result = risky_operation()
@@ -497,10 +495,9 @@ issues = [IssueModel.model_validate(item) for item in response.json()]
 ### Rich Table Output
 
 ```python
-from rich.console import Console
+from cmrlab.utils.console import console
 from rich.table import Table
 
-console = Console()
 table = Table(title="Results")
 table.add_column("Name", style="cyan")
 table.add_column("Value", style="magenta")

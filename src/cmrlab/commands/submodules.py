@@ -11,14 +11,11 @@ from pathlib import Path
 from typing import Any, List, Optional
 
 import typer
-from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from typer import Option, Typer
 import subprocess
 
-from cmrlab.utils.console import print_warning, print_error, require_repo_path
-
-console = Console()
+from cmrlab.utils.console import console, print_warning, print_error, require_repo_path
 
 
 class Submodules(Typer):
@@ -99,7 +96,7 @@ class Submodules(Typer):
             if errors:
                 print_warning(f"Completed with {len(errors)} error(s)")
             else:
-                console.print("[bold green]✓ Submodules updated[/bold green]")
+                console.print("[bold green]:check_mark: Submodules updated[/bold green]")
 
         @self.command()
         def commit(
@@ -144,7 +141,7 @@ class Submodules(Typer):
             if errors:
                 print_warning(f"Completed with {len(errors)} error(s)")
             else:
-                console.print("[bold green]✓ Submodule commits processed[/bold green]")
+                console.print("[bold green]:check_mark: Submodule commits processed[/bold green]")
 
         @self.command()
         def status() -> None:
@@ -249,7 +246,7 @@ class Submodules(Typer):
             if errors:
                 print_warning(f"Completed with {len(errors)} error(s)")
             else:
-                console.print("[bold green]✓ Submodules sync completed[/bold green]")
+                console.print("[bold green]:check_mark: Submodules sync completed[/bold green]")
 
 
 submodules = Submodules(
