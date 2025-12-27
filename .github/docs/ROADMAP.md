@@ -1,12 +1,138 @@
-# CLI Command Implementation Roadmap
+# :world_map: CLI Command Implementation Roadmap
 
-Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-lab-cli.
+## :book: Table of Contents
 
-**Current Status**: 24 original commands → 5 completed/consolidated → 19 remaining  
-**Last Updated**: December 24, 2025  
-**Plan Duration**: ~8-12 weeks (with full-time team)
+- [:world_map: CLI Command Implementation Roadmap](#worldmap-cli-command-implementation-roadmap)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Executive Summary](#executive-summary)
+    - [Inventory](#inventory)
+    - [Priority Distribution](#priority-distribution)
+    - [Effort Distribution](#effort-distribution)
+  - [Implementation Phases](#implementation-phases)
+    - [Phase 1: Foundation & Infrastructure (Weeks 1-2) :building_construction:](#phase-1-foundation-infrastructure-weeks-1-2)
+    - [Phase 2: Documentation & Templates (Weeks 3-4) :books:](#phase-2-documentation-templates-weeks-3-4)
+    - [Phase 2.5: File Management & Installation (Week 5) :package:](#phase-25-file-management-installation-week-5)
+    - [Phase 3: GitHub Repository Integration (Weeks 6-7) :link:](#phase-3-github-repository-integration-weeks-6-7)
+    - [Phase 4: Graph Visualizations & Organization (Weeks 7-9) :bar_chart:](#phase-4-graph-visualizations-organization-weeks-7-9)
+      - [Graph Visualizations (Related - can parallelize)](#graph-visualizations-related---can-parallelize)
+      - [Organization Management](#organization-management)
+    - [:tada: Phase 5: Polish & Release (Week 10) :sparkles:](#tada-phase-5-polish-release-week-10)
+  - [Critical Path Analysis](#critical-path-analysis)
+  - [Team Allocation](#team-allocation)
+    - [Recommended Team Composition](#recommended-team-composition)
+    - [Parallel Track Example (Full Team)](#parallel-track-example-full-team)
+  - [Dependency Map](#dependency-map)
+    - [Foundation Layer (Must complete first)](#foundation-layer-must-complete-first)
+    - [:books: Documentation Layer (Depends on Foundation)](#books-documentation-layer-depends-on-foundation)
+    - [Template Layer (Independent Foundation)](#template-layer-independent-foundation)
+    - [Repository Layer (Depends on Caching)](#repository-layer-depends-on-caching)
+    - [Graph Layer (Independent)](#graph-layer-independent)
+    - [Organization Layer (Independent)](#organization-layer-independent)
+    - [Polish Layer (Final)](#polish-layer-final)
+  - [Effort & Timeline Estimates](#effort-timeline-estimates)
+    - [By Phase](#by-phase)
+    - [Calendar Estimate (Assuming Dec 24 start)](#calendar-estimate-assuming-dec-24-start)
+  - [Success Metrics](#success-metrics)
+    - [Quality Gates](#quality-gates)
+    - [User Experience](#user-experience)
+    - [:books: Documentation](#books-documentation)
+  - [Risk Mitigation](#risk-mitigation)
+    - [High-Risk Areas](#high-risk-areas)
+    - [Fallback Plans](#fallback-plans)
+  - [Next Steps](#next-steps)
+    - [Immediate (This Week)](#immediate-this-week)
+    - [Phase 1 Kickoff (Next Week)](#phase-1-kickoff-next-week)
+  - [:books: References](#books-references)
 
----
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [:world_map: CLI Command Implementation Roadmap](#worldmap-cli-command-implementation-roadmap)
+  - [:book: Table of content](#book-table-of-content)
+  - [Executive Summary](#executive-summary)
+    - [Inventory](#inventory)
+    - [Priority Distribution](#priority-distribution)
+    - [Effort Distribution](#effort-distribution)
+  - [Implementation Phases](#implementation-phases)
+    - [Phase 1: Foundation & Infrastructure (Weeks 1-2) :building_construction:](#phase-1-foundation-infrastructure-weeks-1-2)
+    - [Phase 2: Documentation & Templates (Weeks 3-4) :books:](#phase-2-documentation-templates-weeks-3-4)
+    - [Phase 2.5: File Management & Installation (Week 5) :package:](#phase-25-file-management-installation-week-5)
+    - [Phase 3: GitHub Repository Integration (Weeks 6-7) :link:](#phase-3-github-repository-integration-weeks-6-7)
+    - [Phase 4: Graph Visualizations & Organization (Weeks 7-9) :bar_chart:](#phase-4-graph-visualizations-organization-weeks-7-9)
+      - [Graph Visualizations (Related - can parallelize)](#graph-visualizations-related---can-parallelize)
+      - [Organization Management](#organization-management)
+    - [:tada: Phase 5: Polish & Release (Week 10) :sparkles:](#tada-phase-5-polish-release-week-10)
+  - [Critical Path Analysis](#critical-path-analysis)
+  - [Team Allocation](#team-allocation)
+    - [Recommended Team Composition](#recommended-team-composition)
+    - [Parallel Track Example (Full Team)](#parallel-track-example-full-team)
+  - [Dependency Map](#dependency-map)
+    - [Foundation Layer (Must complete first)](#foundation-layer-must-complete-first)
+    - [:books: Documentation Layer (Depends on Foundation)](#books-documentation-layer-depends-on-foundation)
+    - [Template Layer (Independent Foundation)](#template-layer-independent-foundation)
+    - [Repository Layer (Depends on Caching)](#repository-layer-depends-on-caching)
+    - [Graph Layer (Independent)](#graph-layer-independent)
+    - [Organization Layer (Independent)](#organization-layer-independent)
+    - [Polish Layer (Final)](#polish-layer-final)
+  - [Effort & Timeline Estimates](#effort-timeline-estimates)
+    - [By Phase](#by-phase)
+    - [Calendar Estimate (Assuming Dec 24 start)](#calendar-estimate-assuming-dec-24-start)
+  - [Success Metrics](#success-metrics)
+    - [Quality Gates](#quality-gates)
+    - [User Experience](#user-experience)
+    - [:books: Documentation](#books-documentation)
+  - [Risk Mitigation](#risk-mitigation)
+    - [High-Risk Areas](#high-risk-areas)
+    - [Fallback Plans](#fallback-plans)
+  - [Next Steps](#next-steps)
+    - [Immediate (This Week)](#immediate-this-week)
+    - [Phase 1 Kickoff (Next Week)](#phase-1-kickoff-next-week)
+  - [:books: References](#books-references)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Executive Summary](#executive-summary)
+  - [Inventory](#inventory)
+  - [Priority Distribution](#priority-distribution)
+  - [Effort Distribution](#effort-distribution)
+- [Implementation Phases](#implementation-phases)
+  - [Phase 1: Foundation & Infrastructure (Weeks 1-2) 🏗️](#phase-1-foundation-infrastructure-weeks-1-2)
+  - [Phase 2: Documentation & Templates (Weeks 3-4) 📚](#phase-2-documentation-templates-weeks-3-4)
+  - [Phase 2.5: File Management & Installation (Week 5) 📦](#phase-25-file-management-installation-week-5)
+  - [Phase 3: GitHub Repository Integration (Weeks 6-7) 🔗](#phase-3-github-repository-integration-weeks-6-7)
+  - [Phase 4: Graph Visualizations & Organization (Weeks 7-9) 📊](#phase-4-graph-visualizations-organization-weeks-7-9)
+    - [Graph Visualizations (Related - can parallelize)](#graph-visualizations-related---can-parallelize)
+    - [Organization Management](#organization-management)
+  - [Phase 5: Polish & Release (Week 10) ✨](#phase-5-polish-release-week-10)
+- [Critical Path Analysis](#critical-path-analysis)
+- [Team Allocation](#team-allocation)
+  - [Recommended Team Composition](#recommended-team-composition)
+  - [Parallel Track Example (Full Team)](#parallel-track-example-full-team)
+- [Dependency Map](#dependency-map)
+  - [Foundation Layer (Must complete first)](#foundation-layer-must-complete-first)
+  - [Documentation Layer (Depends on Foundation)](#documentation-layer-depends-on-foundation)
+  - [Template Layer (Independent Foundation)](#template-layer-independent-foundation)
+  - [Repository Layer (Depends on Caching)](#repository-layer-depends-on-caching)
+  - [Graph Layer (Independent)](#graph-layer-independent)
+  - [Organization Layer (Independent)](#organization-layer-independent)
+  - [Polish Layer (Final)](#polish-layer-final)
+- [Effort & Timeline Estimates](#effort-timeline-estimates)
+  - [By Phase](#by-phase)
+  - [Calendar Estimate (Assuming Dec 24 start)](#calendar-estimate-assuming-dec-24-start)
+- [Success Metrics](#success-metrics)
+  - [Quality Gates](#quality-gates)
+  - [User Experience](#user-experience)
+  - [Documentation](#documentation)
+- [Risk Mitigation](#risk-mitigation)
+  - [High-Risk Areas](#high-risk-areas)
+  - [Fallback Plans](#fallback-plans)
+- [Next Steps](#next-steps)
+  - [Immediate (This Week)](#immediate-this-week)
+  - [Phase 1 Kickoff (Next Week)](#phase-1-kickoff-next-week)
+- [References](#references)
 
 ## Executive Summary
 
@@ -14,33 +140,33 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 
 | Category | Count | Commands |
 |----------|-------|----------|
-| Documentation | 3 | docs check, docs fix, link checker |
+| Documentation | 4 | docs check, docs fix, docs sync, link checker |
 | Templates | 3 | template system design, templates update, issue templates |
-| Repository Operations | 4 | caching, repo issues sync, repo milestones sync, repo labels sync |
+| Repository Operations | 8 | repo init, repo sync, caching, repo issues sync, repo milestones sync, repo labels sync, org sync |
 | Graph Visualizations | 5 | graph terms, graph tree, graph commits, graph network, graph all |
 | Organization Management | 2 | org terms, org guides |
 | Data Validation | 1 | metadata validation |
 | Visual Identity | 1 | CLI branding (logo, colors, banners) |
-| **TOTAL** | **19** | |
+| **TOTAL** | **24** | |
 
 ### Priority Distribution
 
 | Priority | Count | Impact |
 |----------|-------|--------|
-| 🔴 High | 8 | Core functionality, blocking others |
-| 🟡 Medium | 9 | Feature enhancement |
+| 🔴 High | 12 | Core functionality, blocking others |
+| 🟡 Medium | 11 | Feature enhancement |
 | 🟢 Low | 2 | Polish, cosmetic |
 
 ### Effort Distribution
 
 | Effort | Count | Avg Hours |
 |--------|-------|-----------|
-| Small (S) | 5 | 8-16 |
-| Medium (M) | 10 | 16-32 |
+| Small (S) | 6 | 8-16 |
+| Medium (M) | 14 | 16-32 |
 | Large (L) | 4 | 32-48 |
-| **Total** | **19** | ~380 hours |
+| **Total** | **24** | ~480 hours |
 
----
+______________________________________________________________________
 
 ## Implementation Phases
 
@@ -49,7 +175,9 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 **Goal**: Establish core validation, caching, and utility infrastructure
 
 **Commands**:
+
 1. **#70: Metadata Validation** ⭐
+
    - Issue: Validate .chimera-lab metadata files
    - Priority: 🔴 HIGH (foundation for all commands)
    - Effort: M (16-24 hours)
@@ -64,7 +192,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Clear error messages for validation failures
      - Reusable validation utilities
 
-2. **#69: Link Checker Utility** 
+1. **#69: Link Checker Utility**
+
    - Issue: Scan markdown for broken links
    - Priority: 🟡 MEDIUM (supports docs check)
    - Effort: M (16-24 hours)
@@ -79,7 +208,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Optional external link validation
      - Accurate line/column reporting
 
-3. **#66: Repository Caching** ⭐
+1. **#66: Repository Caching** ⭐
+
    - Issue: Cache GitHub API responses
    - Priority: 🔴 HIGH (foundation for repo sync)
    - Effort: M (16-24 hours)
@@ -94,12 +224,13 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Cache invalidation works correctly
      - Clear cache command functional
 
-**Phase 1 Output**: 
+**Phase 1 Output**:
+
 - 3 utility modules ready for consumption by Phase 2-3
 - ~50-70 hours
 - Enables GitHub API integration and advanced docs checking
 
----
+______________________________________________________________________
 
 ### Phase 2: Documentation & Templates (Weeks 3-4) 📚
 
@@ -108,6 +239,7 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 **Commands**:
 
 1. **#67: Docs Check** ⭐
+
    - Issue: Validate documentation quality
    - Priority: 🔴 HIGH (critical for quality gate)
    - Effort: M (20-28 hours)
@@ -124,7 +256,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Supports strict mode
      - Provides actionable error messages
 
-2. **#68: Docs Fix** 
+1. **#68: Docs Fix**
+
    - Issue: Auto-fix documentation issues
    - Priority: 🔴 HIGH (enables automation)
    - Effort: M (20-28 hours)
@@ -140,7 +273,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Fixes common link issues
      - Dry-run preview accurate
 
-3. **#72: Template System Design** ⭐
+1. **#72: Template System Design** ⭐
+
    - Issue: Design customizable template system
    - Priority: 🔴 HIGH (foundation for templates/issue-templates)
    - Effort: L (32-40 hours)
@@ -156,7 +290,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Inheritance works correctly
      - Variables substitute properly
 
-4. **#71: Templates Update Command**
+1. **#71: Templates Update Command**
+
    - Issue: Apply templates with Jinja2
    - Priority: 🟡 MEDIUM
    - Effort: M (20-28 hours)
@@ -172,7 +307,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Conflicts handled gracefully
      - Dry-run mode works
 
-5. **#65: Issue Templates**
+1. **#65: Issue Templates**
+
    - Issue: Manage .github/ISSUE_TEMPLATE
    - Priority: 🟡 MEDIUM
    - Effort: S (12-16 hours)
@@ -188,20 +324,196 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Validates template format
 
 **Phase 2 Output**:
+
 - Complete documentation validation pipeline
 - Fully functional template system
 - ~100-140 hours cumulative
 - Ready for organization-wide use
 
----
+______________________________________________________________________
 
-### Phase 3: GitHub Repository Integration (Weeks 5-6) 🔗
+### Phase 2.5: File Management & Installation (Week 5) 📦
+
+**Goal**: Enable easy installation and synchronization of standard files across repositories
+
+**New Commands**:
+
+1. **#73: Repo Init** ⭐
+
+   - Issue: Initialize new repositories from templates
+
+   - Priority: 🔴 HIGH (critical for workflow)
+
+   - Effort: M (20-28 hours)
+
+   - Agent: @cli-developer
+
+   - Dependencies: Task #72 (template system)
+
+   - Deliverables:
+
+     - Repository creation with template
+     - Standard file generation (.chimera-lab/, .github/, docs/)
+     - Git initialization support
+     - Variable substitution (repo name, description, etc)
+
+   - Acceptance:
+
+     - Creates complete repo structure
+     - Applies correct template based on suffix
+     - Generates all metadata files
+
+   - **Command**:
+
+     ```bash
+     cmr repo init <name> --template <template-type>
+
+     # Examples
+     cmr repo init new-feature.overview --template overview.template
+     cmr repo init my-tool.app --template app.template
+     ```
+
+1. **#74: Repo Sync** ⭐
+
+   - Issue: Synchronize files from template to existing repository
+
+   - Priority: 🔴 HIGH (maintenance workflow)
+
+   - Effort: M (24-32 hours)
+
+   - Agent: @cli-developer
+
+   - Dependencies: Task #72 (template system)
+
+   - Deliverables:
+
+     - Template file detection and comparison
+     - Conflict resolution strategies:
+       - `--skip-existing` (default): Only add missing files
+       - `--overwrite`: Update all files from template
+       - `--interactive`: Ask for each conflict
+     - Dry-run mode (--dry-run, default: preview)
+     - Respects .chimera-lab/settings.json (skip_files list)
+     - Rich diff preview
+
+   - Acceptance:
+
+     - Detects template changes
+     - Handles conflicts gracefully
+     - Preserves custom modifications when appropriate
+
+   - **Command**:
+
+     ```bash
+     cmr repo sync [PATH] [OPTIONS]
+
+     # Examples
+     cmr repo sync                          # Preview changes (dry-run by default)
+     cmr repo sync --execute                # Apply changes
+     cmr repo sync --overwrite --execute    # Force overwrite all template files
+     cmr repo sync --interactive            # Ask for each conflict
+     ```
+
+1. **#75: Docs Sync**
+
+   - Issue: Sync standard documentation files only
+
+   - Priority: 🟡 MEDIUM (specialized workflow)
+
+   - Effort: S (12-16 hours)
+
+   - Agent: @cli-developer
+
+   - Dependencies: Task #72 (template system)
+
+   - Deliverables:
+
+     - Focused on docs/ directory
+     - Creates: CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, README.md
+     - Preserves existing content (append mode for READMEs)
+     - Template-aware (uses correct template for repo type)
+
+   - Acceptance:
+
+     - Creates missing standard docs
+     - Doesn't overwrite customized docs
+     - Follows template structure
+
+   - **Command**:
+
+     ```bash
+     cmr docs sync [PATH]
+
+     # Examples
+     cmr docs sync                    # Sync docs in current repo
+     cmr docs sync ../other-repo      # Sync docs in specific repo
+     ```
+
+1. **#76: Org Sync**
+
+   - Issue: Bulk synchronization across organization
+
+   - Priority: 🟡 MEDIUM (bulk operations)
+
+   - Effort: M (20-28 hours)
+
+   - Agent: @cli-developer
+
+   - Dependencies: Task #74 (repo sync)
+
+   - Deliverables:
+
+     - Applies sync to all/filtered repositories
+     - Filter by: suffix (.topic, .project, .app, etc), template, pattern
+     - Parallel processing support
+     - Progress bar with Rich
+     - Summary report (updated/skipped/failed)
+
+   - Acceptance:
+
+     - Syncs multiple repos efficiently
+     - Filtering works correctly
+     - Error handling per-repo (continue on failure)
+
+   - **Command**:
+
+     ```bash
+     cmr org sync [OPTIONS]
+
+     # Examples
+     cmr org sync --dry-run                       # Preview all changes
+     cmr org sync --execute                       # Apply to all repos
+     cmr org sync --filter .project --execute     # Only sync projects
+     cmr org sync --filter "cli*" --execute       # Sync repos matching pattern
+     ```
+
+**Sync Behavior Design**:
+
+| Scenario | Default (--skip-existing) | --overwrite | --interactive |
+|----------|---------------------------|-------------|---------------|
+| File missing | ✅ Add from template | ✅ Add | ✅ Ask to add |
+| File exists, unchanged | ⏭️ Skip | ✅ Overwrite | ✅ Ask to overwrite |
+| File exists, modified | ⏭️ Skip (preserve) | ✅ Overwrite (lose changes) | ✅ Show diff, ask |
+| File in skip_files | ⏭️ Always skip | ⏭️ Always skip | ⏭️ Always skip |
+
+**Phase 2.5 Output**:
+
+- Complete file management workflow
+- Repository initialization system
+- Bulk synchronization capabilities
+- ~75-105 hours
+- Enables organization-wide template maintenance
+
+______________________________________________________________________
+
+### Phase 3: GitHub Repository Integration (Weeks 6-7) 🔗
 
 **Goal**: Enable GitHub API synchronization for issues, milestones, and labels
 
 **Commands**:
 
 1. **#62: Repo Issues Sync** ⭐
+
    - Issue: Sync issues with GitHub
    - Priority: 🔴 HIGH (core feature)
    - Effort: M (24-32 hours)
@@ -219,7 +531,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Respects rate limits
      - Dry-run previews changes
 
-2. **#63: Repo Milestones Sync**
+1. **#63: Repo Milestones Sync**
+
    - Issue: Sync milestones with GitHub
    - Priority: 🔴 HIGH (core feature)
    - Effort: M (20-28 hours)
@@ -235,7 +548,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Syncs dates and status
      - Clear reporting
 
-3. **#64: Repo Labels Sync**
+1. **#64: Repo Labels Sync**
+
    - Issue: Sync labels with GitHub
    - Priority: 🔴 HIGH (core feature)
    - Effort: M (20-28 hours)
@@ -252,11 +566,12 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Category organization works
 
 **Phase 3 Output**:
+
 - Complete GitHub synchronization for repo management
 - ~65-90 hours
 - Production-ready GitHub integration
 
----
+______________________________________________________________________
 
 ### Phase 4: Graph Visualizations & Organization (Weeks 7-9) 📊
 
@@ -266,7 +581,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 
 #### Graph Visualizations (Related - can parallelize)
 
-1. **#80: Graph Terms** 
+1. **#80: Graph Terms**
+
    - Issue: Visualize terminology relationships
    - Priority: 🟡 MEDIUM
    - Effort: M (20-28 hours)
@@ -282,7 +598,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Shows relationships clearly
      - Clustering helpful
 
-2. **#79: Graph Tree**
+1. **#79: Graph Tree**
+
    - Issue: Org tree visualization
    - Priority: 🟡 MEDIUM
    - Effort: M (20-28 hours)
@@ -298,7 +615,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Supports custom depth
      - Output formats work
 
-3. **#78: Graph Commits**
+1. **#78: Graph Commits**
+
    - Issue: Commit activity visualization
    - Priority: 🟡 MEDIUM
    - Effort: L (32-40 hours)
@@ -315,7 +633,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Shows activity patterns
      - Handles large repos
 
-4. **#77: Graph Network**
+1. **#77: Graph Network**
+
    - Issue: Dependency network graph
    - Priority: 🟡 MEDIUM
    - Effort: M (24-32 hours)
@@ -331,7 +650,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Shows network clearly
      - Graceful error handling
 
-5. **#76: Graph All** 
+1. **#76: Graph All**
+
    - Issue: Full organization graph
    - Priority: 🟢 LOW (consolidation)
    - Effort: L (28-36 hours)
@@ -350,6 +670,7 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 #### Organization Management
 
 6. **#61: Org Terms** (Graph-related)
+
    - Issue: Terminology graph from topics
    - Priority: 🟡 MEDIUM
    - Effort: M (20-28 hours)
@@ -365,7 +686,8 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Extracts terms correctly
      - Exports valid formats
 
-7. **#60: Org Guides**
+1. **#60: Org Guides**
+
    - Issue: List documentation repositories
    - Priority: 🟡 MEDIUM
    - Effort: S (12-16 hours)
@@ -382,14 +704,15 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Search works
 
 **Phase 4 Output**:
+
 - Complete graph visualization suite
 - Organization exploration commands
 - ~160-220 hours
 - Rich data visualization capabilities
 
----
+______________________________________________________________________
 
-### Phase 5: Polish & Release (Week 10) ✨
+### :tada: Phase 5: Polish & Release (Week 10) ✨
 
 **Goal**: Final touches, branding, and release preparation
 
@@ -412,11 +735,12 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
      - Brand consistent
 
 **Phase 5 Output**:
+
 - Polished CLI with visual branding
 - ~12-16 hours
 - Release-ready product
 
----
+______________________________________________________________________
 
 ## Critical Path Analysis
 
@@ -441,17 +765,19 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 ```
 
 **Non-Critical** (can move/adjust):
+
 - #60 Org Guides (independent)
 - #61 Org Terms (independent)
 - #65 Issue Templates (after #72)
 
 **Parallelization Opportunities**:
+
 - Phase 1 all 3 tasks (independent)
 - Phase 2: Tasks 4-5 after #72 is designed
 - Phase 3: All 3 repo sync tasks (minimal dependencies)
 - Phase 4: All graph commands (mostly independent)
 
----
+______________________________________________________________________
 
 ## Team Allocation
 
@@ -467,46 +793,54 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 ### Parallel Track Example (Full Team)
 
 **Week 1-2** (Python Architect):
+
 - Task #70 (metadata) + Task #69 (link checker) + Task #66 (cache)
 
 **Weeks 3-4** (All):
+
 - Python Architect: Task #72 (template system)
 - CLI Dev 1: Task #67 (docs check) + Task #68 (docs fix)
 - CLI Dev 2: Task #4 (link checker refinements)
 
 **Weeks 5-6** (All):
+
 - Python Architect: Code review + Bug fixes
 - CLI Dev 1: Task #62 (issues) + Task #63 (milestones)
 - CLI Dev 2: Task #64 (labels) + Task #71 (templates update)
 
 **Weeks 7-9** (All):
+
 - Python Architect: Code review
 - CLI Dev 1: Graph suite (Tasks #13-17)
 - CLI Dev 2: Org commands (Tasks #18-20)
 
 **Week 10** (All):
+
 - Python Architect: Final testing + release prep
 - CLI Dev 1-2: Task #52 (visual identity) + testing
 - Prompt Engineer: Polish + documentation
 
----
+______________________________________________________________________
 
 ## Dependency Map
 
 ### Foundation Layer (Must complete first)
+
 ```
 #70 Metadata Validation
 #69 Link Checker
 #66 Repository Caching
 ```
 
-### Documentation Layer (Depends on Foundation)
+### :books: Documentation Layer (Depends on Foundation)
+
 ```
 #67 Docs Check (depends on #70, #69)
 #68 Docs Fix (depends on #67)
 ```
 
 ### Template Layer (Independent Foundation)
+
 ```
 #72 Template System Design (independent)
 #71 Templates Update (depends on #72)
@@ -514,6 +848,7 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 ```
 
 ### Repository Layer (Depends on Caching)
+
 ```
 #62 Issues Sync (depends on #66)
 #63 Milestones Sync (depends on #66)
@@ -521,6 +856,7 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 ```
 
 ### Graph Layer (Independent)
+
 ```
 #80 Graph Terms (independent)
 #79 Graph Tree (independent)
@@ -530,17 +866,19 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 ```
 
 ### Organization Layer (Independent)
+
 ```
 #61 Org Terms (independent)
 #60 Org Guides (independent)
 ```
 
 ### Polish Layer (Final)
+
 ```
 #52 Visual Identity (independent, final week)
 ```
 
----
+______________________________________________________________________
 
 ## Effort & Timeline Estimates
 
@@ -550,10 +888,11 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 |-------|------|----------|--------|------|
 | 1 | Foundation | 2 weeks | 50-70h | 1 Architect |
 | 2 | Docs & Templates | 2 weeks | 100-140h | 2 Devs + Architect |
+| 2.5 | File Management | 1 week | 75-105h | 2 Devs |
 | 3 | GitHub Sync | 2 weeks | 65-90h | 2 Devs |
 | 4 | Graphs & Org | 3 weeks | 160-220h | 2 Devs |
 | 5 | Polish | 1 week | 12-16h | All |
-| **Total** | | **10 weeks** | **~380h** | **3.5 FTE** |
+| **Total** | | **11-13 weeks** | **~480h** | **3.5 FTE** |
 
 ### Calendar Estimate (Assuming Dec 24 start)
 
@@ -565,11 +904,12 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 | Feb 6 - Feb 26 | Phase 4 | Graphs & Visualization |
 | Feb 27 - Mar 5 | Phase 5 | Polish & Release |
 
----
+______________________________________________________________________
 
 ## Success Metrics
 
 ### Quality Gates
+
 - ✅ All commands have `--help` text
 - ✅ 100% type hints on public APIs
 - ✅ ≥70% code coverage (by module)
@@ -577,18 +917,20 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 - ✅ All manual testing checklists passed
 
 ### User Experience
+
 - ✅ Commands complete within 2 seconds (cold start)
 - ✅ Error messages actionable and color-coded
 - ✅ Table output fits terminal (max 80 chars)
 - ✅ Dry-run mode accurate for all commands
 
-### Documentation
+### :books: Documentation
+
 - ✅ All commands documented in knowledge base
 - ✅ Examples provided for each command
 - ✅ ROADMAP updated with progress
 - ✅ Release notes prepared
 
----
+______________________________________________________________________
 
 ## Risk Mitigation
 
@@ -607,33 +949,35 @@ Comprehensive roadmap for implementing the remaining 19 CLI commands in chimera-
 - If GitHub API issues: **Local-only mode** without sync (Tasks 10-12 become view-only)
 - If template system complex: **Simple string substitution** instead of Jinja2
 
----
+______________________________________________________________________
 
 ## Next Steps
 
 ### Immediate (This Week)
+
 1. ✅ Review and approve roadmap
-2. Team capacity planning
-3. Create implementation tickets (GitHub Issues)
-4. Set up CI/CD for automated testing
+1. Team capacity planning
+1. Create implementation tickets (GitHub Issues)
+1. Set up CI/CD for automated testing
 
 ### Phase 1 Kickoff (Next Week)
+
 1. Assign Python Architect to Tasks #70, #69, #66
-2. Set up testing environment
-3. Begin metadata validation schema design
-4. Daily standups start
+1. Set up testing environment
+1. Begin metadata validation schema design
+1. Daily standups start
 
----
+______________________________________________________________________
 
-## References
+## :books: References
 
 - [CODE_STANDARDS.md](CODE_STANDARDS.md) - Development standards
 - [CLI_GUIDELINES.md](CLI_GUIDELINES.md) - CLI patterns
 - [DEVELOPMENT.md](DEVELOPMENT.md) - Development workflow
 - [Issue #56](https://github.com/chimera-lab/chimera-lab-cli.app/issues/56) - Original roadmap issue
 
----
+______________________________________________________________________
 
-**Status**: 📝 In Planning  
-**Last Updated**: Dec 24, 2025  
+**Status**: 📝 In Planning\
+**Last Updated**: Dec 24, 2025\
 **Next Review**: After Phase 1 completion

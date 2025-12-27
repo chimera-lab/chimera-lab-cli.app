@@ -1,12 +1,137 @@
-# Organization Structure
+# :file_folder: Organization Structure
 
-> 💡 **Quick Reference**: For concise organization reference, see [organization.knowledge.md](../knowledge/organization.knowledge.md).
+## :book: Table of Contents
 
-Conventions and standards for organizing repositories within chimera-lab organizations.
+- [:file_folder: Organization Structure](#filefolder-organization-structure)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Overview](#clipboard-overview)
+  - [Repository Suffixes](#repository-suffixes)
+    - [`.topic` - Knowledge Topics](#topic---knowledge-topics)
+    - [`.project` - Dedicated Projects](#project---dedicated-projects)
+    - [`.app` - Applications](#app---applications)
+    - [:package: `.package` - Packages/Libraries](#package-package---packageslibraries)
+    - [`.scaffold` - Scaffolds/Boilerplates](#scaffold---scaffoldsboilerplates)
+    - [`.template` - Repository Templates](#template---repository-templates)
+  - [Hierarchy Levels](#hierarchy-levels)
+    - [:book: Level Guidelines](#book-level-guidelines)
+  - [:file_folder: Directory Structure Example](#filefolder-directory-structure-example)
+  - [Naming Conventions](#naming-conventions)
+    - [Repository Names](#repository-names)
+    - [Topic Names](#topic-names)
+  - [:clipboard: Metadata Requirements](#clipboard-metadata-requirements)
+    - [Fields](#fields)
+  - [:file_folder: Git Structure](#filefolder-git-structure)
+    - [Super-Repository](#super-repository)
+    - [Submodules](#submodules)
+  - [Decision Tree](#decision-tree)
+    - [Which Suffix to Use?](#which-suffix-to-use)
+  - [Common Patterns](#common-patterns)
+    - [Multi-Component Project](#multi-component-project)
+    - [Package with Example](#package-with-example)
+    - [Topic with Related Projects](#topic-with-related-projects)
+  - [Migration from Other Systems](#migration-from-other-systems)
+    - [:file_folder: From Flat Structure](#filefolder-from-flat-structure)
+    - [Adding Suffixes to Existing Repos](#adding-suffixes-to-existing-repos)
+  - [Best Practices](#best-practices)
+    - [Do's](#dos)
+    - [Don'ts](#donts)
+  - [Validation](#validation)
+  - [:bulb: Examples from Real Organizations](#bulb-examples-from-real-organizations)
+  - [Migrating Between Types](#migrating-between-types)
+    - [Project → Package](#project-package)
+    - [App → Package](#app-package)
+  - [Tools and Automation](#tools-and-automation)
 
-## Overview
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [:file_folder: Organization Structure](#filefolder-organization-structure)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Overview](#clipboard-overview)
+  - [Repository Suffixes](#repository-suffixes)
+    - [`.topic` - Knowledge Topics](#topic---knowledge-topics)
+    - [`.project` - Dedicated Projects](#project---dedicated-projects)
+    - [`.app` - Applications](#app---applications)
+    - [:package: `.package` - Packages/Libraries](#package-package---packageslibraries)
+    - [`.scaffold` - Scaffolds/Boilerplates](#scaffold---scaffoldsboilerplates)
+    - [`.template` - Repository Templates](#template---repository-templates)
+  - [Hierarchy Levels](#hierarchy-levels)
+    - [:book: Level Guidelines](#book-level-guidelines)
+  - [:file_folder: Directory Structure Example](#filefolder-directory-structure-example)
+  - [Naming Conventions](#naming-conventions)
+    - [Repository Names](#repository-names)
+    - [Topic Names](#topic-names)
+  - [:clipboard: Metadata Requirements](#clipboard-metadata-requirements)
+    - [Fields](#fields)
+  - [:file_folder: Git Structure](#filefolder-git-structure)
+    - [Super-Repository](#super-repository)
+    - [Submodules](#submodules)
+  - [Decision Tree](#decision-tree)
+    - [Which Suffix to Use?](#which-suffix-to-use)
+  - [Common Patterns](#common-patterns)
+    - [Multi-Component Project](#multi-component-project)
+    - [Package with Example](#package-with-example)
+    - [Topic with Related Projects](#topic-with-related-projects)
+  - [Migration from Other Systems](#migration-from-other-systems)
+    - [:file_folder: From Flat Structure](#filefolder-from-flat-structure)
+    - [Adding Suffixes to Existing Repos](#adding-suffixes-to-existing-repos)
+  - [Best Practices](#best-practices)
+    - [Do's](#dos)
+    - [Don'ts](#donts)
+  - [Validation](#validation)
+  - [:bulb: Examples from Real Organizations](#bulb-examples-from-real-organizations)
+  - [Migrating Between Types](#migrating-between-types)
+    - [Project → Package](#project-package)
+    - [App → Package](#app-package)
+  - [Tools and Automation](#tools-and-automation)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Overview](#overview)
+- [Repository Suffixes](#repository-suffixes)
+  - [`.topic` - Knowledge Topics](#topic---knowledge-topics)
+  - [`.project` - Dedicated Projects](#project---dedicated-projects)
+  - [`.app` - Applications](#app---applications)
+  - [`.package` - Packages/Libraries](#package---packageslibraries)
+  - [`.scaffold` - Scaffolds/Boilerplates](#scaffold---scaffoldsboilerplates)
+  - [`.template` - Repository Templates](#template---repository-templates)
+- [Hierarchy Levels](#hierarchy-levels)
+  - [Level Guidelines](#level-guidelines)
+- [Directory Structure Example](#directory-structure-example)
+- [Naming Conventions](#naming-conventions)
+  - [Repository Names](#repository-names)
+  - [Topic Names](#topic-names)
+- [Metadata Requirements](#metadata-requirements)
+  - [Fields](#fields)
+- [Git Structure](#git-structure)
+  - [Super-Repository](#super-repository)
+  - [Submodules](#submodules)
+- [Decision Tree](#decision-tree)
+  - [Which Suffix to Use?](#which-suffix-to-use)
+- [Common Patterns](#common-patterns)
+  - [Multi-Component Project](#multi-component-project)
+  - [Package with Example](#package-with-example)
+  - [Topic with Related Projects](#topic-with-related-projects)
+- [Migration from Other Systems](#migration-from-other-systems)
+  - [From Flat Structure](#from-flat-structure)
+  - [Adding Suffixes to Existing Repos](#adding-suffixes-to-existing-repos)
+- [Best Practices](#best-practices)
+  - [Do's](#dos)
+  - [Don'ts](#donts)
+- [Validation](#validation)
+- [Examples from Real Organizations](#examples-from-real-organizations)
+- [Migrating Between Types](#migrating-between-types)
+  - [Project → Package](#project-package)
+  - [App → Package](#app-package)
+- [Tools and Automation](#tools-and-automation)
+
+## :clipboard: Overview
 
 Chimera Lab uses a **suffix-based naming convention** to categorize repositories by their purpose and type. This enables:
+
 - Clear identification of repository purpose
 - Automated tooling and graph generation
 - Template inheritance and management
@@ -19,12 +144,14 @@ Chimera Lab uses a **suffix-based naming convention** to categorize repositories
 **Purpose**: Organizational unit for related knowledge, study materials, or grouped repositories.
 
 **Characteristics**:
+
 - Can contain other repositories as submodules
 - Groups related concepts
 - May have nested sub-topics
 - No executable code (usually)
 
 **Examples**:
+
 ```
 artificial-intelligence.topic/
     ├── machine-learning.topic/
@@ -41,18 +168,20 @@ security.topic/
 ```
 
 **When to Use**:
+
 - Organizing knowledge areas
 - Grouping related projects
 - Creating documentation hierarchies
 - Study/learning repositories
 
----
+______________________________________________________________________
 
 ### `.project` - Dedicated Projects
 
 **Purpose**: Complete project with dedicated repository and independent lifecycle.
 
 **Characteristics**:
+
 - Full application or service
 - Has own development lifecycle
 - May use templates
@@ -60,6 +189,7 @@ security.topic/
 - Has dedicated documentation and planning
 
 **Examples**:
+
 ```
 chimera-lab-blog.project/
 chimera-lab-store.project/
@@ -69,24 +199,27 @@ organizer.project/
 ```
 
 **When to Use**:
+
 - Complete applications
 - Services or microservices
 - Standalone projects with multiple components
 - Projects with dedicated teams
 
----
+______________________________________________________________________
 
 ### `.app` - Applications
 
 **Purpose**: Standalone executable application or tool.
 
 **Characteristics**:
+
 - End-user facing
 - Executable/deployable
 - Has entry point (CLI, GUI, web server)
 - May be distributed as package
 
 **Examples**:
+
 ```
 chimera-lab-cli.app/        # CLI tool
 organizer.app/              # Desktop application
@@ -94,19 +227,21 @@ php-to-plantuml_vscode.app/ # VSCode extension
 ```
 
 **When to Use**:
+
 - Command-line tools
 - Desktop applications
 - Mobile apps
 - VSCode extensions
 - Browser extensions
 
----
+______________________________________________________________________
 
-### `.package` - Packages/Libraries
+### :package: `.package` - Packages/Libraries
 
 **Purpose**: Reusable code library or package.
 
 **Characteristics**:
+
 - Importable by other projects
 - Provides APIs/interfaces
 - Not directly executable
@@ -114,6 +249,7 @@ php-to-plantuml_vscode.app/ # VSCode extension
 - May be published to package registries
 
 **Examples**:
+
 ```
 chimera-lab-laravel.package/   # Laravel package
 auth-utils.package/             # Authentication utilities
@@ -121,25 +257,28 @@ data-processing.package/        # Data processing library
 ```
 
 **When to Use**:
+
 - Shared code libraries
 - Framework plugins
 - Utility collections
 - API clients
 - Reusable components
 
----
+______________________________________________________________________
 
 ### `.scaffold` - Scaffolds/Boilerplates
 
 **Purpose**: Code generators and project scaffolding tools.
 
 **Characteristics**:
+
 - Generates code or project structure
 - Provides boilerplate code
 - May include CLI for generation
 - Used to bootstrap new projects
 
 **Examples**:
+
 ```
 wordpress-plugin-abstraction.scaffold/
 laravel-api-scaffold/
@@ -147,18 +286,20 @@ react-component-scaffold/
 ```
 
 **When to Use**:
+
 - Project generators
 - Boilerplate code creators
 - Template expansion tools
 - Code generation utilities
 
----
+______________________________________________________________________
 
 ### `.template` - Repository Templates
 
 **Purpose**: GitHub repository template for creating new repositories.
 
 **Characteristics**:
+
 - GitHub template repository
 - Defines structure and files
 - Used via GitHub's template mechanism
@@ -166,6 +307,7 @@ react-component-scaffold/
 - Applied with `cmr repo create`
 
 **Examples**:
+
 ```
 laravel_app.template/
 repository.template/
@@ -174,12 +316,13 @@ react_app.template/
 ```
 
 **When to Use**:
+
 - Standard repository structures
 - Reusable project patterns
 - Organization-wide standards
 - Starting points for new projects
 
----
+______________________________________________________________________
 
 ## Hierarchy Levels
 
@@ -209,14 +352,14 @@ Level 3+: Deeper nesting
             └── shell-scripting.topic/
 ```
 
-### Level Guidelines
+### :book: Level Guidelines
 
 - **Keep it shallow**: Prefer 2-3 levels maximum
 - **Level 1**: Major categories (topics, projects, templates)
 - **Level 2**: Specific projects or sub-topics
 - **Level 3+**: Only when absolutely necessary
 
-## Directory Structure Example
+## :file_folder: Directory Structure Example
 
 ```
 chimera-lab.org/                           # Organization root
@@ -273,12 +416,14 @@ chimera-lab.org/                           # Organization root
 **Format**: `<name>.<suffix>`
 
 **Rules**:
+
 - Use lowercase
 - Use hyphens for multi-word names: `chimera-lab-cli.app`
 - Keep names descriptive but concise
 - Avoid redundancy: `blog.project` not `blog-project.project`
 
 **Examples**:
+
 ```
 ✓ chimera-lab-cli.app
 ✓ user-authentication.package
@@ -296,6 +441,7 @@ chimera-lab.org/                           # Organization root
 **Format**: `<category>.topic`
 
 **Examples**:
+
 ```
 artificial-intelligence.topic
 network-security.topic
@@ -303,7 +449,7 @@ database-management.topic
 frontend-development.topic
 ```
 
-## Metadata Requirements
+## :clipboard: Metadata Requirements
 
 Every repository must have `.chimera-lab/meta.json`:
 
@@ -329,11 +475,12 @@ Every repository must have `.chimera-lab/meta.json`:
 | `is_template` | bool | Is this a template? | Yes |
 | `is_planned` | bool | Planned but not created? | No |
 
-## Git Structure
+## :file_folder: Git Structure
 
 ### Super-Repository
 
 The organization root is a Git super-repository:
+
 ```bash
 cd chimera-lab.org
 git submodule add <repo-url> projects.topic/new-project.project
@@ -342,8 +489,11 @@ git submodule add <repo-url> projects.topic/new-project.project
 ### Submodules
 
 Each repository is a Git submodule:
+
 ```
-# .gitmodules
+
+## .gitmodules
+
 [submodule "projects.topic/chimera-lab-blog.project"]
     path = projects.topic/chimera-lab-blog.project
     url = https://github.com/chimera-lab/chimera-lab-blog
@@ -411,7 +561,7 @@ web-development.topic/
 
 ## Migration from Other Systems
 
-### From Flat Structure
+### :file_folder: From Flat Structure
 
 ```
 Before:
@@ -430,9 +580,9 @@ After:
 ### Adding Suffixes to Existing Repos
 
 1. Rename repository: `blog` → `blog.project`
-2. Add `.chimera-lab/meta.json`
-3. Update `.gitmodules` if submodule
-4. Run `cmr templates update` if using template
+1. Add `.chimera-lab/meta.json`
+1. Update `.gitmodules` if submodule
+1. Run `cmr templates update` if using template
 
 ## Best Practices
 
@@ -459,17 +609,21 @@ After:
 Use CLI to validate structure:
 
 ```bash
-# Check organization rules
+
+## Check organization rules
+
 cmr rules check
 
-# Verify metadata
+## Verify metadata
+
 cmr docs check
 
-# Generate graph to visualize
+## Generate graph to visualize
+
 cmr graph all --output graphml
 ```
 
-## Examples from Real Organizations
+## :bulb: Examples from Real Organizations
 
 ```
 chimera-lab.org/
@@ -488,16 +642,17 @@ chimera-lab.org/
 If a project becomes a reusable package:
 
 1. Rename: `my-tool.project` → `my-tool.package`
-2. Update meta.json template to package template
-3. Restructure code for library use
-4. Add setup.py/pyproject.toml for distribution
-5. Publish to package registry
+1. Update meta.json template to package template
+1. Restructure code for library use
+1. Add setup.py/pyproject.toml for distribution
+1. Publish to package registry
 
 ### App → Package
 
 If an app's core becomes reusable:
 
 Option 1: Split into two repos
+
 - `my-tool.app` - CLI/GUI wrapper
 - `my-tool-core.package` - Core functionality
 
@@ -506,18 +661,24 @@ Option 2: Keep as monorepo with both
 ## Tools and Automation
 
 ```bash
-# Create from template
+
+## Create from template
+
 cmr repo create my-new-project.project --template python_project
 
-# List all projects
+## List all projects
+
 cmr org projects
 
-# List all topics
+## List all topics
+
 cmr org topics
 
-# Graph organization structure
+## :file_folder: Graph organization structure
+
 cmr graph all --output graphml
 
-# Validate naming conventions
+## Validate naming conventions
+
 cmr rules check
 ```

@@ -1,10 +1,162 @@
-# Documentation Validation Report
+# :books: Documentation Validation Report
 
-**Date**: 2025-01-30  
-**Validated by**: technical-writer mode  
-**Prompt**: fix-docs.prompt.md
+## :book: Table of Contents
 
----
+- [:books: Documentation Validation Report](#books-documentation-validation-report)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Executive Summary](#executive-summary)
+    - [Quick Stats](#quick-stats)
+  - [File Inventory](#file-inventory)
+    - [:books: Core Documentation (4 files)](#books-core-documentation-4-files)
+  - [Detailed File Validation](#detailed-file-validation)
+    - [:building_construction: File: ARCHITECTURE.md](#buildingconstruction-file-architecturemd)
+      - [Content Analysis](#content-analysis)
+      - [:file_folder: Structure Check](#filefolder-structure-check)
+      - [Knowledge Integration](#knowledge-integration)
+    - [:book: File: CLI_GUIDELINES.md](#book-file-cliguidelinesmd)
+      - [Content Analysis](#content-analysis)
+      - [:file_folder: Structure Check](#filefolder-structure-check)
+      - [Knowledge Integration](#knowledge-integration)
+    - [:hammer_and_wrench: File: DEVELOPMENT.md](#hammerandwrench-file-developmentmd)
+      - [Content Analysis](#content-analysis)
+      - [:file_folder: Structure Check](#filefolder-structure-check)
+      - [Knowledge Integration](#knowledge-integration)
+    - [:file_folder: File: ORGANIZATION_STRUCTURE.md](#filefolder-file-organizationstructuremd)
+      - [Content Analysis](#content-analysis)
+      - [:file_folder: Structure Check](#filefolder-structure-check)
+      - [Knowledge Integration](#knowledge-integration)
+  - [Validation Checklist](#validation-checklist)
+    - [:check_mark_button: Content Type Validation](#content-type-validation)
+    - [:warning: Content Quality Validation](#content-quality-validation)
+    - [:warning: Knowledge Integration](#knowledge-integration)
+  - [:warning: Issues Found](#warning-issues-found)
+    - [:yellow_circle: Priority 1: Missing Cross-References (4 files)](#priority-1-missing-cross-references-4-files)
+      - [Specific Fixes Needed](#specific-fixes-needed)
+  - [What's Good :check_mark_button:](#whats-good)
+    - [Content Quality](#content-quality)
+    - [:books: Documentation Coverage](#books-documentation-coverage)
+    - [No Cleanup Needed](#no-cleanup-needed)
+  - [Recommendations](#recommendations)
+    - [Immediate Actions (Required)](#immediate-actions-required)
+      - [:books: 1. Add Cross-References to All 4 Docs](#books-1-add-cross-references-to-all-4-docs)
+    - [Optional Improvements (Nice-to-Have)](#optional-improvements-nice-to-have)
+  - [Knowledge File Mapping](#knowledge-file-mapping)
+    - [:books: Docs :left-right_arrow: Knowledge Relationships](#books-docs-knowledge-relationships)
+    - [Available Knowledge Files](#available-knowledge-files)
+  - [Summary Report](#summary-report)
+    - [Files Validated: 4](#files-validated-4)
+    - [Actions Required](#actions-required)
+    - [:warning: Common Issues](#warning-common-issues)
+  - [Priority Actions](#priority-actions)
+    - [:yellow_circle: Priority 1: Add Cross-References (Required)](#priority-1-add-cross-references-required)
+    - [Success Criteria After Fixes](#success-criteria-after-fixes)
+  - [Conclusion](#conclusion)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [:books: Documentation Validation Report](#books-documentation-validation-report)
+  - [:book: Table of content](#book-table-of-content)
+  - [Executive Summary](#executive-summary)
+    - [Quick Stats](#quick-stats)
+  - [File Inventory](#file-inventory)
+    - [:books: Core Documentation (4 files)](#books-core-documentation-4-files)
+  - [Detailed File Validation](#detailed-file-validation)
+    - [:building_construction: File: ARCHITECTURE.md](#buildingconstruction-file-architecturemd)
+      - [Content Analysis](#content-analysis)
+      - [:file_folder: Structure Check](#filefolder-structure-check)
+      - [Knowledge Integration](#knowledge-integration)
+    - [:book: File: CLI_GUIDELINES.md](#book-file-cliguidelinesmd)
+      - [Content Analysis](#content-analysis)
+      - [:file_folder: Structure Check](#filefolder-structure-check)
+      - [Knowledge Integration](#knowledge-integration)
+    - [:hammer_and_wrench: File: DEVELOPMENT.md](#hammerandwrench-file-developmentmd)
+      - [Content Analysis](#content-analysis)
+      - [:file_folder: Structure Check](#filefolder-structure-check)
+      - [Knowledge Integration](#knowledge-integration)
+    - [:file_folder: File: ORGANIZATION_STRUCTURE.md](#filefolder-file-organizationstructuremd)
+      - [Content Analysis](#content-analysis)
+      - [:file_folder: Structure Check](#filefolder-structure-check)
+      - [Knowledge Integration](#knowledge-integration)
+  - [Validation Checklist](#validation-checklist)
+    - [:check_mark_button: Content Type Validation](#content-type-validation)
+    - [:warning: Content Quality Validation](#content-quality-validation)
+    - [:warning: Knowledge Integration](#knowledge-integration)
+  - [:warning: Issues Found](#warning-issues-found)
+    - [:yellow_circle: Priority 1: Missing Cross-References (4 files)](#priority-1-missing-cross-references-4-files)
+      - [Specific Fixes Needed](#specific-fixes-needed)
+  - [What's Good :check_mark_button:](#whats-good)
+    - [Content Quality](#content-quality)
+    - [:books: Documentation Coverage](#books-documentation-coverage)
+    - [No Cleanup Needed](#no-cleanup-needed)
+  - [Recommendations](#recommendations)
+    - [Immediate Actions (Required)](#immediate-actions-required)
+      - [:books: 1. Add Cross-References to All 4 Docs](#books-1-add-cross-references-to-all-4-docs)
+    - [Optional Improvements (Nice-to-Have)](#optional-improvements-nice-to-have)
+  - [Knowledge File Mapping](#knowledge-file-mapping)
+    - [:books: Docs :left-right_arrow: Knowledge Relationships](#books-docs-knowledge-relationships)
+    - [Available Knowledge Files](#available-knowledge-files)
+  - [Summary Report](#summary-report)
+    - [Files Validated: 4](#files-validated-4)
+    - [Actions Required](#actions-required)
+    - [:warning: Common Issues](#warning-common-issues)
+  - [Priority Actions](#priority-actions)
+    - [:yellow_circle: Priority 1: Add Cross-References (Required)](#priority-1-add-cross-references-required)
+    - [Success Criteria After Fixes](#success-criteria-after-fixes)
+  - [Conclusion](#conclusion)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Executive Summary](#executive-summary)
+  - [Quick Stats](#quick-stats)
+- [File Inventory](#file-inventory)
+  - [Core Documentation (4 files)](#core-documentation-4-files)
+- [Detailed File Validation](#detailed-file-validation)
+  - [File: ARCHITECTURE.md](#file-architecturemd)
+    - [Content Analysis](#content-analysis)
+    - [Structure Check](#structure-check)
+    - [Knowledge Integration](#knowledge-integration)
+  - [File: CLI_GUIDELINES.md](#file-cliguidelinesmd)
+    - [Content Analysis](#content-analysis)
+    - [Structure Check](#structure-check)
+    - [Knowledge Integration](#knowledge-integration)
+  - [File: DEVELOPMENT.md](#file-developmentmd)
+    - [Content Analysis](#content-analysis)
+    - [Structure Check](#structure-check)
+    - [Knowledge Integration](#knowledge-integration)
+  - [File: ORGANIZATION_STRUCTURE.md](#file-organizationstructuremd)
+    - [Content Analysis](#content-analysis)
+    - [Structure Check](#structure-check)
+    - [Knowledge Integration](#knowledge-integration)
+- [Validation Checklist](#validation-checklist)
+  - [✅ Content Type Validation](#content-type-validation)
+  - [⚠️ Content Quality Validation](#content-quality-validation)
+  - [⚠️ Knowledge Integration](#knowledge-integration)
+- [Issues Found](#issues-found)
+  - [🟡 Priority 1: Missing Cross-References (4 files)](#priority-1-missing-cross-references-4-files)
+    - [Specific Fixes Needed](#specific-fixes-needed)
+- [What's Good ✅](#whats-good)
+  - [Content Quality](#content-quality)
+  - [Documentation Coverage](#documentation-coverage)
+  - [No Cleanup Needed](#no-cleanup-needed)
+- [Recommendations](#recommendations)
+  - [Immediate Actions (Required)](#immediate-actions-required)
+    - [1. Add Cross-References to All 4 Docs](#1-add-cross-references-to-all-4-docs)
+  - [Optional Improvements (Nice-to-Have)](#optional-improvements-nice-to-have)
+- [Knowledge File Mapping](#knowledge-file-mapping)
+  - [Docs ↔ Knowledge Relationships](#docs-knowledge-relationships)
+  - [Available Knowledge Files](#available-knowledge-files)
+- [Summary Report](#summary-report)
+  - [Files Validated: 4](#files-validated-4)
+  - [Actions Required](#actions-required)
+  - [Common Issues](#common-issues)
+- [Priority Actions](#priority-actions)
+  - [🟡 Priority 1: Add Cross-References (Required)](#priority-1-add-cross-references-required)
+  - [Success Criteria After Fixes](#success-criteria-after-fixes)
+- [Conclusion](#conclusion)
 
 ## Executive Summary
 
@@ -21,11 +173,11 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 | **Exhaustive Catalogs** | 0 files | ✅ None |
 | **Duplicate Knowledge Content** | 0 files | ✅ None |
 
----
+______________________________________________________________________
 
 ## File Inventory
 
-### Core Documentation (4 files)
+### :books: Core Documentation (4 files)
 
 | File | Lines | Classification | Status |
 |------|-------|----------------|--------|
@@ -36,19 +188,20 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 
 **Total**: 1,848 lines of quality documentation
 
----
+______________________________________________________________________
 
 ## Detailed File Validation
 
-### File: ARCHITECTURE.md
+### :building_construction: File: ARCHITECTURE.md
 
-**Classification**: Core Documentation  
-**Status**: ⚠️ **NEEDS IMPROVEMENT** - Missing cross-reference  
+**Classification**: Core Documentation\
+**Status**: ⚠️ **NEEDS IMPROVEMENT** - Missing cross-reference\
 **Length**: 340 lines ✅ (appropriate)
 
 #### Content Analysis
 
 **✅ Strengths**:
+
 - Clear technical architecture explanation
 - Excellent ASCII diagrams showing layers
 - Practical code examples (Entry Point, App Core, Command Groups)
@@ -57,10 +210,12 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 - Appropriate depth without being exhaustive
 
 **⚠️ Issues**:
+
 - Missing cross-reference to `system.knowledge.md` at top
 - Could reference `commands.knowledge.md` for command details
 
-#### Structure Check
+#### :file_folder: Structure Check
+
 ```
 ✅ Clear H1 title
 ✅ Logical sections (Overview → Stack → Layers → Components → Data Flow)
@@ -69,21 +224,23 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 ```
 
 #### Knowledge Integration
+
 - **Complements**: Provides deep architectural explanation; knowledge has concise module list
 - **Doesn't Duplicate**: Doesn't repeat command catalogs from knowledge
 - **Missing**: Cross-reference link at top
 
----
+______________________________________________________________________
 
-### File: CLI_GUIDELINES.md
+### :book: File: CLI_GUIDELINES.md
 
-**Classification**: Core Documentation  
-**Status**: ⚠️ **NEEDS IMPROVEMENT** - Missing cross-reference  
+**Classification**: Core Documentation\
+**Status**: ⚠️ **NEEDS IMPROVEMENT** - Missing cross-reference\
 **Length**: 554 lines ✅ (appropriate for comprehensive guidelines)
 
 #### Content Analysis
 
 **✅ Strengths**:
+
 - Comprehensive CLI implementation standards
 - Extensive code examples (Typer patterns, Rich formatting, Pydantic usage)
 - Practical patterns (Command structure, Arguments, Options, Error handling)
@@ -92,10 +249,12 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 - Appropriate detail for developers
 
 **⚠️ Issues**:
+
 - Missing cross-reference to `commands.knowledge.md` and `system.knowledge.md` at top
 - One existing reference to `commands.knowledge.md` (line 372) but not at top
 
-#### Structure Check
+#### :file_folder: Structure Check
+
 ```
 ✅ Clear sections with command patterns
 ✅ Practical examples throughout
@@ -104,21 +263,23 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 ```
 
 #### Knowledge Integration
+
 - **Complements**: Provides implementation details; knowledge has command syntax reference
 - **Doesn't Duplicate**: Doesn't list all commands exhaustively
 - **Missing**: Cross-reference link at top (has one reference mid-doc)
 
----
+______________________________________________________________________
 
-### File: DEVELOPMENT.md
+### :hammer_and_wrench: File: DEVELOPMENT.md
 
-**Classification**: Core Documentation  
-**Status**: ⚠️ **NEEDS IMPROVEMENT** - Missing cross-reference  
+**Classification**: Core Documentation\
+**Status**: ⚠️ **NEEDS IMPROVEMENT** - Missing cross-reference\
 **Length**: 433 lines ✅ (appropriate)
 
 #### Content Analysis
 
 **✅ Strengths**:
+
 - Clear setup instructions (Prerequisites, Clone, venv, Install)
 - Project structure overview
 - Development workflow (Branch → Implement → Test → Commit)
@@ -128,10 +289,12 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 - Debugging and troubleshooting guides
 
 **⚠️ Issues**:
+
 - Missing cross-reference to `system.knowledge.md` (architecture) at top
 - Could reference `commands.knowledge.md` for command reference
 
-#### Structure Check
+#### :file_folder: Structure Check
+
 ```
 ✅ Step-by-step setup guide
 ✅ Clear workflow sections
@@ -140,21 +303,23 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 ```
 
 #### Knowledge Integration
+
 - **Complements**: Provides workflow and setup; knowledge has architecture reference
 - **Doesn't Duplicate**: References structure without exhaustive lists
 - **Missing**: Cross-reference link at top
 
----
+______________________________________________________________________
 
-### File: ORGANIZATION_STRUCTURE.md
+### :file_folder: File: ORGANIZATION_STRUCTURE.md
 
-**Classification**: Core Documentation  
-**Status**: ⚠️ **NEEDS IMPROVEMENT** - Missing cross-reference  
+**Classification**: Core Documentation\
+**Status**: ⚠️ **NEEDS IMPROVEMENT** - Missing cross-reference\
 **Length**: 521 lines ✅ (appropriate for comprehensive guide)
 
 #### Content Analysis
 
 **✅ Strengths**:
+
 - Detailed suffix explanations (.topic, .project, .app, .package, .scaffold, .template)
 - When to use each suffix with examples
 - Hierarchy levels explained
@@ -166,9 +331,11 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 - Best practices
 
 **⚠️ Issues**:
+
 - Missing cross-reference to `organization.knowledge.md` at top
 
-#### Structure Check
+#### :file_folder: Structure Check
+
 ```
 ✅ Comprehensive coverage of organization conventions
 ✅ Practical examples throughout
@@ -177,11 +344,12 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 ```
 
 #### Knowledge Integration
+
 - **Complements**: Provides detailed rationale and examples; knowledge has concise suffix reference
 - **Doesn't Duplicate**: Expands on knowledge content appropriately
 - **Missing**: Cross-reference link at top
 
----
+______________________________________________________________________
 
 ## Validation Checklist
 
@@ -208,88 +376,102 @@ The `.github/docs/` directory contains **4 core documentation files** totaling *
 - [x] Complements knowledge (4/4 files)
 - [x] Doesn't duplicate knowledge (4/4 files)
 
----
+______________________________________________________________________
 
-## Issues Found
+## :warning: Issues Found
 
 ### 🟡 Priority 1: Missing Cross-References (4 files)
 
 All 4 documentation files lack the required cross-reference to relevant knowledge files at the top.
 
 **Expected Pattern**:
+
 ```markdown
-# Title
+
+## Title
 
 > 💡 **Quick Reference**: For AI-optimized reference, see [relevant.knowledge.md](../knowledge/relevant.knowledge.md)
 
 ## First Section
+
 ```
 
 #### Specific Fixes Needed
 
 1. **ARCHITECTURE.md** - Add cross-reference to:
+
    - `system.knowledge.md` (CLI architecture)
    - Optional: `commands.knowledge.md` (command reference)
 
-2. **CLI_GUIDELINES.md** - Add cross-reference to:
+1. **CLI_GUIDELINES.md** - Add cross-reference to:
+
    - `system.knowledge.md` (CLI architecture)
    - `commands.knowledge.md` (command syntax reference)
 
-3. **DEVELOPMENT.md** - Add cross-reference to:
+1. **DEVELOPMENT.md** - Add cross-reference to:
+
    - `system.knowledge.md` (package structure)
    - Optional: `commands.knowledge.md` (command details)
 
-4. **ORGANIZATION_STRUCTURE.md** - Add cross-reference to:
+1. **ORGANIZATION_STRUCTURE.md** - Add cross-reference to:
+
    - `organization.knowledge.md` (quick organization reference)
 
----
+______________________________________________________________________
 
 ## What's Good ✅
 
 ### Content Quality
+
 - **No exhaustive catalogs**: Docs appropriately summarize rather than list everything
 - **No duplicate content**: Docs provide depth; knowledge provides quick reference
 - **Appropriate length**: All files justified by content depth (340-554 lines)
 - **Practical examples**: All docs show realistic, focused examples
 - **Clear structure**: Logical hierarchy and section flow
 
-### Documentation Coverage
+### :books: Documentation Coverage
+
 - **Architecture explained**: ARCHITECTURE.md covers technical design thoroughly
 - **Implementation standards**: CLI_GUIDELINES.md provides comprehensive coding patterns
 - **Developer workflow**: DEVELOPMENT.md guides setup and contribution
 - **Organization conventions**: ORGANIZATION_STRUCTURE.md documents suffix system
 
 ### No Cleanup Needed
+
 - **No temporary files**: No status reports, inventories, or analysis docs
 - **No outdated content**: All content appears current
 - **No working drafts**: All files finalized
 
----
+______________________________________________________________________
 
 ## Recommendations
 
 ### Immediate Actions (Required)
 
-#### 1. Add Cross-References to All 4 Docs
+#### :books: 1. Add Cross-References to All 4 Docs
 
 Add at the top of each file (after title, before first section):
 
 **ARCHITECTURE.md**:
+
 ```markdown
 > 💡 **Quick Reference**: For AI-optimized CLI architecture reference, see [system.knowledge.md](../knowledge/system.knowledge.md). For command details, see [commands.knowledge.md](../knowledge/commands.knowledge.md).
 ```
 
 **CLI_GUIDELINES.md**:
+
 ```markdown
 > 💡 **Quick Reference**: For command syntax reference, see [commands.knowledge.md](../knowledge/commands.knowledge.md). For CLI architecture, see [system.knowledge.md](../knowledge/system.knowledge.md).
 ```
 
 **DEVELOPMENT.md**:
+
 ```markdown
 > 💡 **Quick Reference**: For package structure and architecture, see [system.knowledge.md](../knowledge/system.knowledge.md).
 ```
 
 **ORGANIZATION_STRUCTURE.md**:
+
 ```markdown
 > 💡 **Quick Reference**: For concise organization reference, see [organization.knowledge.md](../knowledge/organization.knowledge.md).
 ```
@@ -297,14 +479,14 @@ Add at the top of each file (after title, before first section):
 ### Optional Improvements (Nice-to-Have)
 
 1. **Add Table of Contents**: For files > 300 lines (CLI_GUIDELINES, ORGANIZATION_STRUCTURE, DEVELOPMENT)
-2. **Update README.md**: Ensure `.github/README.md` lists both docs and knowledge files
-3. **Cross-link docs**: Add "See also" sections linking related docs
+1. **Update README.md**: Ensure `.github/README.md` lists both docs and knowledge files
+1. **Cross-link docs**: Add "See also" sections linking related docs
 
----
+______________________________________________________________________
 
 ## Knowledge File Mapping
 
-### Docs ↔ Knowledge Relationships
+### :books: Docs ↔ Knowledge Relationships
 
 | Doc File | Primary Knowledge | Secondary Knowledge | Relationship |
 |----------|-------------------|---------------------|--------------|
@@ -316,18 +498,19 @@ Add at the top of each file (after title, before first section):
 ### Available Knowledge Files
 
 1. **system.knowledge.md** (246 lines) - CLI architecture, modules, config
-2. **commands.knowledge.md** (224 lines) - Command syntax reference
-3. **organization.knowledge.md** (203 lines) - Organization conventions
-4. **repository.knowledge.md** (247 lines) - Repository management
-5. **automation.knowledge.md** (314 lines) - Rules, templates, automation
+1. **commands.knowledge.md** (224 lines) - Command syntax reference
+1. **organization.knowledge.md** (203 lines) - Organization conventions
+1. **repository.knowledge.md** (247 lines) - Repository management
+1. **automation.knowledge.md** (314 lines) - Rules, templates, automation
 
----
+______________________________________________________________________
 
 ## Summary Report
 
 ### Files Validated: 4
 
 **Classification**:
+
 - ✅ Core Documentation: 4 files (KEEP ALL)
 - ✅ Supporting Documentation: 0 files
 - ✅ Temporary/Status: 0 files (None to delete)
@@ -335,15 +518,17 @@ Add at the top of each file (after title, before first section):
 ### Actions Required
 
 **🟡 NEEDS IMPROVEMENT: 4 files**
+
 - Add cross-references: All 4 docs
 
 **✅ GOOD: Content Quality**
+
 - Structure: All 4 docs ✅
 - Examples: All 4 docs ✅
 - Depth: All 4 docs ✅
 - No duplication: All 4 docs ✅
 
-### Common Issues
+### :warning: Common Issues
 
 | Issue | Count | Files |
 |-------|-------|-------|
@@ -353,27 +538,28 @@ Add at the top of each file (after title, before first section):
 | Broken references | 0 | None |
 | Temporary files | 0 | None |
 
----
+______________________________________________________________________
 
 ## Priority Actions
 
 ### 🟡 Priority 1: Add Cross-References (Required)
 
 1. **ARCHITECTURE.md** - Add reference to system.knowledge.md
-2. **CLI_GUIDELINES.md** - Add reference to commands.knowledge.md + system.knowledge.md
-3. **DEVELOPMENT.md** - Add reference to system.knowledge.md
-4. **ORGANIZATION_STRUCTURE.md** - Add reference to organization.knowledge.md
+1. **CLI_GUIDELINES.md** - Add reference to commands.knowledge.md + system.knowledge.md
+1. **DEVELOPMENT.md** - Add reference to system.knowledge.md
+1. **ORGANIZATION_STRUCTURE.md** - Add reference to organization.knowledge.md
 
 **Estimated Time**: 5 minutes total
 
 ### Success Criteria After Fixes
 
 ✅ **All 4 docs will have**:
+
 - Cross-reference to relevant knowledge at top
 - Clear navigation between detailed docs and quick reference
 - AI agents can easily find quick reference vs detailed guide
 
----
+______________________________________________________________________
 
 ## Conclusion
 
@@ -382,6 +568,7 @@ Add at the top of each file (after title, before first section):
 The chimera-lab-cli documentation is **well-written, appropriately detailed, and complements knowledge files effectively**. The **only issue** is missing cross-references at the top of files to guide readers to quick reference knowledge.
 
 **Strengths**:
+
 - High-quality technical writing
 - Practical examples throughout
 - Appropriate depth (not exhaustive)
@@ -390,6 +577,7 @@ The chimera-lab-cli documentation is **well-written, appropriately detailed, and
 - No duplicate content
 
 **Immediate Action**:
+
 - Add 4 cross-references (one per doc)
 - Takes < 5 minutes
 - Completes docs validation 100%

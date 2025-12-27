@@ -1,6 +1,108 @@
-# Code Standards & Testing Guidelines
+# :test_tube: Code Standards & Testing Guidelines
 
-Comprehensive standards for code quality, testing, and CI/CD in chimera-lab-cli.
+## :book: Table of Contents
+
+- [:test_tube: Code Standards & Testing Guidelines](#testtube-code-standards-testing-guidelines)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Python Code Standards](#python-code-standards)
+    - [PEP 8 Compliance](#pep-8-compliance)
+    - [Type Hints (100% Required)](#type-hints-100-required)
+    - [:books: Docstrings (Google Style)](#books-docstrings-google-style)
+    - [Naming Conventions](#naming-conventions)
+  - [Error Handling Standards](#error-handling-standards)
+    - [Custom Exceptions](#custom-exceptions)
+    - [Error Handling Pattern](#error-handling-pattern)
+    - [Exit Codes](#exit-codes)
+  - [Pydantic v2 Models](#pydantic-v2-models)
+    - [Model Definition](#model-definition)
+    - [:rocket: Validation & Usage](#rocket-validation-usage)
+  - [:test_tube: Testing Framework & Guidelines](#testtube-testing-framework-guidelines)
+    - [:gear: Setup](#gear-setup)
+    - [:file_folder: Project Structure](#filefolder-project-structure)
+    - [Test Fixtures](#test-fixtures)
+    - [:test_tube: Unit Tests](#testtube-unit-tests)
+    - [:test_tube: CLI Command Tests](#testtube-cli-command-tests)
+    - [:electric_plug: GitHub API Mocking](#electricplug-github-api-mocking)
+    - [Coverage Targets](#coverage-targets)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+  - [:wrench: CI/CD Configuration](#wrench-cicd-configuration)
+    - [GitHub Actions](#github-actions)
+    - [Pre-commit Hooks](#pre-commit-hooks)
+  - [Code Review Checklist](#code-review-checklist)
+  - [Best Practices Summary](#best-practices-summary)
+    - [:check_mark_button: DO](#do)
+    - [:cross_mark: DON'T](#dont)
+  - [:books: References](#books-references)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [:test_tube: Code Standards & Testing Guidelines](#testtube-code-standards-testing-guidelines)
+  - [:book: Table of content](#book-table-of-content)
+  - [Python Code Standards](#python-code-standards)
+    - [PEP 8 Compliance](#pep-8-compliance)
+    - [Type Hints (100% Required)](#type-hints-100-required)
+    - [:books: Docstrings (Google Style)](#books-docstrings-google-style)
+    - [Naming Conventions](#naming-conventions)
+  - [Error Handling Standards](#error-handling-standards)
+    - [Custom Exceptions](#custom-exceptions)
+    - [Error Handling Pattern](#error-handling-pattern)
+    - [Exit Codes](#exit-codes)
+  - [Pydantic v2 Models](#pydantic-v2-models)
+    - [Model Definition](#model-definition)
+    - [:rocket: Validation & Usage](#rocket-validation-usage)
+  - [:test_tube: Testing Framework & Guidelines](#testtube-testing-framework-guidelines)
+    - [:gear: Setup](#gear-setup)
+    - [:file_folder: Project Structure](#filefolder-project-structure)
+    - [Test Fixtures](#test-fixtures)
+    - [:test_tube: Unit Tests](#testtube-unit-tests)
+    - [:test_tube: CLI Command Tests](#testtube-cli-command-tests)
+    - [:electric_plug: GitHub API Mocking](#electricplug-github-api-mocking)
+    - [Coverage Targets](#coverage-targets)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+  - [:wrench: CI/CD Configuration](#wrench-cicd-configuration)
+    - [GitHub Actions](#github-actions)
+    - [Pre-commit Hooks](#pre-commit-hooks)
+  - [Code Review Checklist](#code-review-checklist)
+  - [Best Practices Summary](#best-practices-summary)
+    - [:check_mark_button: DO](#do)
+    - [:cross_mark: DON'T](#dont)
+  - [:books: References](#books-references)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Python Code Standards](#python-code-standards)
+  - [PEP 8 Compliance](#pep-8-compliance)
+  - [Type Hints (100% Required)](#type-hints-100-required)
+  - [Docstrings (Google Style)](#docstrings-google-style)
+  - [Naming Conventions](#naming-conventions)
+- [Error Handling Standards](#error-handling-standards)
+  - [Custom Exceptions](#custom-exceptions)
+  - [Error Handling Pattern](#error-handling-pattern)
+  - [Exit Codes](#exit-codes)
+- [Pydantic v2 Models](#pydantic-v2-models)
+  - [Model Definition](#model-definition)
+  - [Validation & Usage](#validation-usage)
+- [Testing Framework & Guidelines](#testing-framework-guidelines)
+  - [Setup](#setup)
+  - [Project Structure](#project-structure)
+  - [Test Fixtures](#test-fixtures)
+  - [Unit Tests](#unit-tests)
+  - [CLI Command Tests](#cli-command-tests)
+  - [GitHub API Mocking](#github-api-mocking)
+  - [Coverage Targets](#coverage-targets)
+  - [Manual Testing Checklist](#manual-testing-checklist)
+- [CI/CD Configuration](#cicd-configuration)
+  - [GitHub Actions](#github-actions)
+  - [Pre-commit Hooks](#pre-commit-hooks)
+- [Code Review Checklist](#code-review-checklist)
+- [Best Practices Summary](#best-practices-summary)
+  - [✅ DO](#do)
+  - [❌ DON'T](#dont)
+- [References](#references)
 
 ## Python Code Standards
 
@@ -14,16 +116,21 @@ Follow [PEP 8](https://www.python.org/dev/peps/pep-0008/) with these specifics:
 - **Blank lines**: 2 between top-level definitions, 1 between methods
 
 **Linting & Formatting**:
+
 ```bash
-# Code formatting (auto-fix)
+
+## Code formatting (auto-fix)
+
 pip install black
 black src/cmrlab tests/
 
-# Linting
+## Linting
+
 pip install flake8
 flake8 src/cmrlab tests/
 
-# Import sorting
+## Import sorting
+
 pip install isort
 isort src/cmrlab tests/
 ```
@@ -33,12 +140,14 @@ isort src/cmrlab tests/
 All public functions and classes must have complete type hints.
 
 **Policy**:
+
 - Use `from __future__ import annotations` for forward references
 - Prefer `list[str]`, `dict[str, Any]` (PEP 585+) over `List`, `Dict`
 - Annotate all parameters and return types
 - Use `Annotated` for Typer parameters
 
 **Example**:
+
 ```python
 from typing import Optional, Any
 from typing_extensions import Annotated
@@ -62,21 +171,26 @@ def validate_repo(
 ```
 
 **Type Checking**:
+
 ```bash
-# Install and run Pylance/Pyright
+
+## :inbox_tray: Install and run Pylance/Pyright
+
 pip install pyright
 pyright src/cmrlab
 
-# Or mypy
+## Or mypy
+
 pip install mypy
 mypy src/cmrlab --strict
 ```
 
-### Docstrings (Google Style)
+### :books: Docstrings (Google Style)
 
 All public modules, classes, and functions require docstrings.
 
 **Format**:
+
 ```python
 def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
     """Fetch issues from GitHub API.
@@ -103,6 +217,7 @@ def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
 ```
 
 **Module-level docstring**:
+
 ```python
 """Module for GitHub API operations.
 
@@ -127,6 +242,7 @@ Environment Variables:
 | Protected | Prefix `_` | `_helper_function()` |
 
 **Command names**:
+
 - Lowercase with hyphens: `docs-check`, `repo-issues`
 - Action-first: `check`, `create`, `update`, `list`, `fix`
 
@@ -137,7 +253,9 @@ Environment Variables:
 Define domain-specific exceptions in a central module:
 
 ```python
-# src/cmrlab/errors.py
+
+## src/cmrlab/errors.py
+
 class ChimeraLabError(Exception):
     """Base exception for chimera-lab-cli."""
     pass
@@ -214,39 +332,47 @@ class IssueModel(BaseModel):
     description: Optional[str] = None
 ```
 
-### Validation & Usage
+### :rocket: Validation & Usage
 
 ```python
-# Validate external data
+
+## Validate external data
+
 try:
     issue = IssueModel.model_validate(api_response)
 except ValidationError as e:
     console.print(f"[red]Invalid issue data: {e}[/red]")
     raise typer.Exit(1)
 
-# Serialize for output
+## Serialize for output
+
 print(issue.model_dump_json(indent=2))
 
-# Update model
+## Update model
+
 updated = issue.model_copy(update={"state": "closed"})
 ```
 
-## Testing Framework & Guidelines
+## :test_tube: Testing Framework & Guidelines
 
-### Setup
+### :gear: Setup
 
 ```bash
-# Install testing dependencies
+
+## :inbox_tray: Install testing dependencies
+
 pip install pytest pytest-cov pytest-mock requests-mock
 
-# Run tests
+## :test_tube: Run tests
+
 pytest -v
 
-# With coverage
+## With coverage
+
 pytest --cov=src/cmrlab --cov-report=html
 ```
 
-### Project Structure
+### :file_folder: Project Structure
 
 ```
 tests/
@@ -296,7 +422,7 @@ def mock_github_api(requests_mock):
     return requests_mock
 ```
 
-### Unit Tests
+### :test_tube: Unit Tests
 
 **Example: `tests/test_walker.py`**:
 
@@ -326,7 +452,7 @@ class TestWalker:
         assert path == temp_repo
 ```
 
-### CLI Command Tests
+### :test_tube: CLI Command Tests
 
 **Using Typer's CliRunner**:
 
@@ -361,7 +487,7 @@ class TestDocsCommand:
         assert "not found" in result.stdout.lower()
 ```
 
-### GitHub API Mocking
+### :electric_plug: GitHub API Mocking
 
 ```python
 def test_fetch_issues(requests_mock, github_token):
@@ -392,11 +518,12 @@ def test_fetch_issues(requests_mock, github_token):
 | Utilities | ≥75% | Helper functions |
 
 **Coverage report**:
+
 ```bash
 pytest --cov=src/cmrlab --cov-report=term-missing
 ```
 
-### Manual Testing Checklist
+### :test_tube: Manual Testing Checklist
 
 For each command before committing:
 
@@ -410,18 +537,23 @@ For each command before committing:
 - [ ] Exit codes are correct (0 for success, 1 for errors)
 
 **Test scenario**:
+
 ```bash
-# Help text
+
+## :sos: Help text
+
 cmr docs --help
 
-# Success case
+## Success case
+
 cmr docs check
 
-# Error case
+## Error case
+
 cmr docs check /nonexistent
 ```
 
-## CI/CD Configuration
+## :wrench: CI/CD Configuration
 
 ### GitHub Actions
 
@@ -440,32 +572,40 @@ jobs:
         python-version: ["3.8", "3.9", "3.10", "3.11"]
     
     steps:
+
       - uses: actions/checkout@v3
       
       - name: Set up Python
+
         uses: actions/setup-python@v4
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
       
       - name: Install dependencies
+
         run: |
           pip install -e .
           pip install pytest pytest-cov black flake8 mypy
       
       - name: Lint with Black
+
         run: black --check src/cmrlab tests/
       
       - name: Lint with Flake8
+
         run: flake8 src/cmrlab tests/
       
       - name: Type check with Mypy
+
         run: mypy src/cmrlab --strict
       
       - name: Run tests
+
         run: pytest --cov=src/cmrlab --cov-report=xml
       
       - name: Upload coverage
+
         uses: codecov/codecov-action@v3
 ```
 
@@ -475,32 +615,46 @@ jobs:
 
 ```yaml
 repos:
+
   - repo: https://github.com/psf/black
+
     rev: 23.1.0
     hooks:
+
       - id: black
+
         language_version: python3.11
   
   - repo: https://github.com/PyCQA/flake8
+
     rev: 6.0.0
     hooks:
+
       - id: flake8
+
         args: [--max-line-length=88]
   
   - repo: https://github.com/PyCQA/isort
+
     rev: 5.12.0
     hooks:
+
       - id: isort
+
         args: [--profile=black]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
+
     rev: v1.0.0
     hooks:
+
       - id: mypy
+
         additional_dependencies: [types-requests]
 ```
 
 **Setup**:
+
 ```bash
 pip install pre-commit
 pre-commit install
@@ -552,7 +706,7 @@ Before submitting pull request:
 - Force push to main branch
 - Deploy without CI/CD passing
 
-## References
+## :books: References
 
 - [Python PEP 8](https://www.python.org/dev/peps/pep-0008/)
 - [Google Style Guide - Python](https://google.github.io/styleguide/pyguide.html)

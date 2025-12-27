@@ -1,13 +1,215 @@
-# CLI Guidelines
+# :book: CLI Guidelines
 
-> 💡 **Quick Reference**: 
-> - **Code Standards**: [CODE_STANDARDS.md](CODE_STANDARDS.md) - Type hints, docstrings, testing, CI/CD
-> - **Commands Reference**: [commands.knowledge.md](../knowledge/commands.knowledge.md)
-> - **Architecture**: [system.knowledge.md](../knowledge/system.knowledge.md)
+## :book: Table of Contents
 
-Standards and conventions for implementing commands in chimera-lab-cli.
+- [:book: CLI Guidelines](#book-cli-guidelines)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Command Structure Patterns](#filefolder-command-structure-patterns)
+    - [Basic Command Group](#basic-command-group)
+    - [Required Parameters](#required-parameters)
+  - [Naming Conventions](#naming-conventions)
+    - [Command Names](#command-names)
+    - [Subcommand Names](#subcommand-names)
+    - [:bulb: Examples](#bulb-examples)
+  - [Argument and Option Patterns](#argument-and-option-patterns)
+    - [Arguments (Positional)](#arguments-positional)
+    - [Options (Flags)](#options-flags)
+    - [Enum Options](#enum-options)
+  - [Output Formatting](#output-formatting)
+    - [Rich Console](#rich-console)
+    - [JSON Output](#json-output)
+    - [Error Output](#error-output)
+  - [Error Handling](#error-handling)
+    - [Validation Errors](#validation-errors)
+    - [File Not Found](#file-not-found)
+    - [Git Errors](#git-errors)
+  - [:wrench: Configuration and Paths](#wrench-configuration-and-paths)
+    - [Using Walker](#using-walker)
+    - [:wrench: Reading Configuration](#wrench-reading-configuration)
+  - [Data Validation with Pydantic](#data-validation-with-pydantic)
+    - [Define Models](#define-models)
+    - [Use Models](#use-models)
+  - [Progress Indication](#progress-indication)
+    - [For Long Operations](#for-long-operations)
+    - [Spinner](#spinner)
+  - [Type Hints](#type-hints)
+    - [Always Use Type Hints](#always-use-type-hints)
+    - [Type Ignore Comments](#type-ignore-comments)
+  - [:test_tube: Testing Guidelines](#testtube-testing-guidelines)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+    - [Test Command Flow](#test-command-flow)
+  - [:books: Documentation Requirements](#books-documentation-requirements)
+    - [:books: Command Docstrings](#books-command-docstrings)
+    - [Update Knowledge Base](#update-knowledge-base)
+  - [:zap: Performance Best Practices](#zap-performance-best-practices)
+    - [Lazy Loading](#lazy-loading)
+    - [Caching](#caching)
+    - [Avoid Unnecessary Git Operations](#avoid-unnecessary-git-operations)
+  - [:lock: Security Considerations](#lock-security-considerations)
+    - [No Hardcoded Credentials](#no-hardcoded-credentials)
+    - [Validate Paths](#validate-paths)
+    - [Sanitize Output](#sanitize-output)
+  - [Common Patterns](#common-patterns)
+    - [File Read with Validation](#file-read-with-validation)
+    - [Conditional Output Format](#conditional-output-format)
+  - [Anti-Patterns to Avoid](#anti-patterns-to-avoid)
+    - [✗ Don't Use Generic Exceptions](#dont-use-generic-exceptions)
+    - [✗ Don't Print Without Rich](#dont-print-without-rich)
+    - [✗ Don't Ignore Type Hints](#dont-ignore-type-hints)
+    - [✗ Don't Hardcode Paths](#dont-hardcode-paths)
+  - [Review Checklist](#review-checklist)
+  - [:rocket: Command Usage Examples](#rocket-command-usage-examples)
+    - [:books: Documentation Validation](#books-documentation-validation)
+  - [:books: Docstring Style](#books-docstring-style)
+  - [Type Hints Policy](#type-hints-policy)
+  - [Error Handling Standards](#error-handling-standards)
+  - [CLI Command Patterns](#cli-command-patterns)
+  - [:rocket: Pydantic v2 Usage](#rocket-pydantic-v2-usage)
+  - [Output Formatting (Rich)](#output-formatting-rich)
+  - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+  - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
 
-## Command Structure Patterns
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [:book: CLI Guidelines](#book-cli-guidelines)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Command Structure Patterns](#filefolder-command-structure-patterns)
+    - [Basic Command Group](#basic-command-group)
+    - [Required Parameters](#required-parameters)
+  - [Naming Conventions](#naming-conventions)
+    - [Command Names](#command-names)
+    - [Subcommand Names](#subcommand-names)
+    - [:bulb: Examples](#bulb-examples)
+  - [Argument and Option Patterns](#argument-and-option-patterns)
+    - [Arguments (Positional)](#arguments-positional)
+    - [Options (Flags)](#options-flags)
+    - [Enum Options](#enum-options)
+  - [Output Formatting](#output-formatting)
+    - [Rich Console](#rich-console)
+    - [JSON Output](#json-output)
+    - [Error Output](#error-output)
+  - [Error Handling](#error-handling)
+    - [Validation Errors](#validation-errors)
+    - [File Not Found](#file-not-found)
+    - [Git Errors](#git-errors)
+  - [:wrench: Configuration and Paths](#wrench-configuration-and-paths)
+    - [Using Walker](#using-walker)
+    - [:wrench: Reading Configuration](#wrench-reading-configuration)
+  - [Data Validation with Pydantic](#data-validation-with-pydantic)
+    - [Define Models](#define-models)
+    - [Use Models](#use-models)
+  - [Progress Indication](#progress-indication)
+    - [For Long Operations](#for-long-operations)
+    - [Spinner](#spinner)
+  - [Type Hints](#type-hints)
+    - [Always Use Type Hints](#always-use-type-hints)
+    - [Type Ignore Comments](#type-ignore-comments)
+  - [:test_tube: Testing Guidelines](#testtube-testing-guidelines)
+    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+    - [Test Command Flow](#test-command-flow)
+  - [:books: Documentation Requirements](#books-documentation-requirements)
+    - [:books: Command Docstrings](#books-command-docstrings)
+    - [Update Knowledge Base](#update-knowledge-base)
+  - [:zap: Performance Best Practices](#zap-performance-best-practices)
+    - [Lazy Loading](#lazy-loading)
+    - [Caching](#caching)
+    - [Avoid Unnecessary Git Operations](#avoid-unnecessary-git-operations)
+  - [:lock: Security Considerations](#lock-security-considerations)
+    - [No Hardcoded Credentials](#no-hardcoded-credentials)
+    - [Validate Paths](#validate-paths)
+    - [Sanitize Output](#sanitize-output)
+  - [Common Patterns](#common-patterns)
+    - [File Read with Validation](#file-read-with-validation)
+    - [Conditional Output Format](#conditional-output-format)
+  - [Anti-Patterns to Avoid](#anti-patterns-to-avoid)
+    - [✗ Don't Use Generic Exceptions](#dont-use-generic-exceptions)
+    - [✗ Don't Print Without Rich](#dont-print-without-rich)
+    - [✗ Don't Ignore Type Hints](#dont-ignore-type-hints)
+    - [✗ Don't Hardcode Paths](#dont-hardcode-paths)
+  - [Review Checklist](#review-checklist)
+  - [:rocket: Command Usage Examples](#rocket-command-usage-examples)
+    - [:books: Documentation Validation](#books-documentation-validation)
+  - [:books: Docstring Style](#books-docstring-style)
+  - [Type Hints Policy](#type-hints-policy)
+  - [Error Handling Standards](#error-handling-standards)
+  - [CLI Command Patterns](#cli-command-patterns)
+  - [:rocket: Pydantic v2 Usage](#rocket-pydantic-v2-usage)
+  - [Output Formatting (Rich)](#output-formatting-rich)
+  - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+  - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Command Structure Patterns](#command-structure-patterns)
+  - [Basic Command Group](#basic-command-group)
+  - [Required Parameters](#required-parameters)
+- [Naming Conventions](#naming-conventions)
+  - [Command Names](#command-names)
+  - [Subcommand Names](#subcommand-names)
+  - [Examples](#examples)
+- [Argument and Option Patterns](#argument-and-option-patterns)
+  - [Arguments (Positional)](#arguments-positional)
+  - [Options (Flags)](#options-flags)
+  - [Enum Options](#enum-options)
+- [Output Formatting](#output-formatting)
+  - [Rich Console](#rich-console)
+  - [JSON Output](#json-output)
+  - [Error Output](#error-output)
+- [Error Handling](#error-handling)
+  - [Validation Errors](#validation-errors)
+  - [File Not Found](#file-not-found)
+  - [Git Errors](#git-errors)
+- [Configuration and Paths](#configuration-and-paths)
+  - [Using Walker](#using-walker)
+  - [Reading Configuration](#reading-configuration)
+- [Data Validation with Pydantic](#data-validation-with-pydantic)
+  - [Define Models](#define-models)
+  - [Use Models](#use-models)
+- [Progress Indication](#progress-indication)
+  - [For Long Operations](#for-long-operations)
+  - [Spinner](#spinner)
+- [Type Hints](#type-hints)
+  - [Always Use Type Hints](#always-use-type-hints)
+  - [Type Ignore Comments](#type-ignore-comments)
+- [Testing Guidelines](#testing-guidelines)
+  - [Manual Testing Checklist](#manual-testing-checklist)
+  - [Test Command Flow](#test-command-flow)
+- [Documentation Requirements](#documentation-requirements)
+  - [Command Docstrings](#command-docstrings)
+  - [Update Knowledge Base](#update-knowledge-base)
+- [Performance Best Practices](#performance-best-practices)
+  - [Lazy Loading](#lazy-loading)
+  - [Caching](#caching)
+  - [Avoid Unnecessary Git Operations](#avoid-unnecessary-git-operations)
+- [Security Considerations](#security-considerations)
+  - [No Hardcoded Credentials](#no-hardcoded-credentials)
+  - [Validate Paths](#validate-paths)
+  - [Sanitize Output](#sanitize-output)
+- [Common Patterns](#common-patterns)
+  - [File Read with Validation](#file-read-with-validation)
+  - [Conditional Output Format](#conditional-output-format)
+- [Anti-Patterns to Avoid](#anti-patterns-to-avoid)
+  - [✗ Don't Use Generic Exceptions](#dont-use-generic-exceptions)
+  - [✗ Don't Print Without Rich](#dont-print-without-rich)
+  - [✗ Don't Ignore Type Hints](#dont-ignore-type-hints)
+  - [✗ Don't Hardcode Paths](#dont-hardcode-paths)
+- [Review Checklist](#review-checklist)
+- [Command Usage Examples](#command-usage-examples)
+  - [Documentation Validation](#documentation-validation)
+- [Docstring Style](#docstring-style)
+- [Type Hints Policy](#type-hints-policy)
+- [Error Handling Standards](#error-handling-standards)
+- [CLI Command Patterns](#cli-command-patterns)
+- [Pydantic v2 Usage](#pydantic-v2-usage)
+- [Output Formatting (Rich)](#output-formatting-rich)
+- [GitHub API Integration](#github-api-integration)
+- [Manual Testing Checklist](#manual-testing-checklist)
+
+## :file_folder: Command Structure Patterns
 
 ### Basic Command Group
 
@@ -54,7 +256,7 @@ mycommand = MyCommand(
 - **Verb-noun** pattern: `list-repos`, `create-issue`, `update-template`
 - **Or just verb** if context clear: `check`, `fix`, `update`
 
-### Examples
+### :bulb: Examples
 
 ```
 ✓ cmr repo issues
@@ -129,12 +331,14 @@ from rich import print
 from rich.console import Console
 from rich.table import Table
 
-# Colored output
+## Colored output
+
 print("[green]Success![/green]")
 print("[red]Error: File not found[/red]")
 print("[yellow]Warning: Deprecated command[/yellow]")
 
-# Tables
+## Tables
+
 table = Table(title="Repositories")
 table.add_column("Name", style="cyan")
 table.add_column("Path", style="white")
@@ -208,24 +412,26 @@ except InvalidGitRepositoryError:
     exit(1)
 ```
 
-## Configuration and Paths
+## :wrench: Configuration and Paths
 
 ### Using Walker
 
 ```python
 from cmrlab.walker import Walker
 
-# Get organization path
+## Get organization path
+
 org_path = Walker.get_org_path()
 if not org_path:
     console.print("[red]Organization not found[/red]")
     exit(1)
 
-# Get repository path
+## Get repository path
+
 repo_path = Walker.get_repo_path()
 ```
 
-### Reading Configuration
+### :wrench: Reading Configuration
 
 ```python
 from pathlib import Path
@@ -264,7 +470,8 @@ from json import loads
 data = loads(file_path.read_text())
 collection = MyCollection(items=data)
 
-# Iterate validated data
+## Iterate validated data
+
 for item in collection.items:
     print(item.required_field)
 ```
@@ -323,9 +530,9 @@ def mycommand() -> None:  # type: ignore[reportUnusedFunction]
     pass
 ```
 
-## Testing Guidelines
+## :test_tube: Testing Guidelines
 
-### Manual Testing Checklist
+### :test_tube: Manual Testing Checklist
 
 - [ ] Command appears in `--help`
 - [ ] Required arguments validated
@@ -338,22 +545,27 @@ def mycommand() -> None:  # type: ignore[reportUnusedFunction]
 ### Test Command Flow
 
 ```bash
-# Test help
+
+## :sos: Test help
+
 cmr mycommand --help
 
-# Test with minimal args
+## Test with minimal args
+
 cmr mycommand required_arg
 
-# Test with all options
+## Test with all options
+
 cmr mycommand required_arg --option value
 
-# Test error cases
+## Test error cases
+
 cmr mycommand invalid_arg  # Should show clear error
 ```
 
-## Documentation Requirements
+## :books: Documentation Requirements
 
-### Command Docstrings
+### :books: Command Docstrings
 
 ```python
 @self.command()
@@ -374,18 +586,22 @@ def create(name: str, template: str = "default") -> None:
 ### Update Knowledge Base
 
 When adding new commands, update:
+
 - `.github/knowledge/commands.knowledge.md`
 - `.github/README.md` (if major feature)
 
-## Performance Best Practices
+## :zap: Performance Best Practices
 
 ### Lazy Loading
 
 ```python
-# Don't load all repos upfront
+
+## Don't load all repos upfront
+
 repos = Walker.get_repos()  # Only when needed
 
-# Use generators for large datasets
+## Use generators for large datasets
+
 def iter_repos():
     for repo in repos:
         yield process_repo(repo)
@@ -405,7 +621,9 @@ def get_org_config():
 ### Avoid Unnecessary Git Operations
 
 ```python
-# Don't open Git repo if not needed
+
+## Don't open Git repo if not needed
+
 if only_checking_path:
     # Just use filesystem
     if path.exists():
@@ -415,15 +633,18 @@ else:
     repo = Repo(path)
 ```
 
-## Security Considerations
+## :lock: Security Considerations
 
 ### No Hardcoded Credentials
 
 ```python
-# ✗ Bad
+
+## ✗ Bad
+
 GITHUB_TOKEN = "ghp_xxxxx"
 
-# ✓ Good
+## ✓ Good
+
 from os import getenv
 GITHUB_TOKEN = getenv("CHIMERA_LAB_CLI_GITHUB_API")
 ```
@@ -447,7 +668,9 @@ def safe_path(user_input: str) -> Path:
 ### Sanitize Output
 
 ```python
-# Escape shell characters if using subprocess
+
+## Escape shell characters if using subprocess
+
 from shlex import quote
 
 safe_arg = quote(user_input)
@@ -504,7 +727,9 @@ def output_repos(repos: List[RepoModel], format: OutputFormat):
 ### ✗ Don't Use Generic Exceptions
 
 ```python
-# Bad
+
+## Bad
+
 try:
     do_something()
 except:  # Too broad
@@ -514,21 +739,27 @@ except:  # Too broad
 ### ✗ Don't Print Without Rich
 
 ```python
-# Bad
+
+## Bad
+
 print("Error: Something went wrong")  # Plain print
 
-# Good
+## Good
+
 print("[red]Error: Something went wrong[/red]")  # Rich formatting
 ```
 
 ### ✗ Don't Ignore Type Hints
 
 ```python
-# Bad
+
+## Bad
+
 def process(data):  # Missing types
     pass
 
-# Good
+## Good
+
 def process(data: Dict[str, Any]) -> List[str]:
     pass
 ```
@@ -536,10 +767,13 @@ def process(data: Dict[str, Any]) -> List[str]:
 ### ✗ Don't Hardcode Paths
 
 ```python
-# Bad
+
+## Bad
+
 config = "/home/user/.chimera-lab/config.json"
 
-# Good
+## Good
+
 config = Path(Walker.get_org_path()) / ".chimera-lab" / "config.json"
 ```
 
@@ -557,53 +791,72 @@ Before submitting changes:
 - [ ] Commands work with `--help`
 - [ ] Updated knowledge base
 - [ ] Manual testing completed
-## Command Usage Examples
 
-### Documentation Validation
+## :rocket: Command Usage Examples
+
+### :books: Documentation Validation
 
 **Basic check**:
+
 ```bash
-# Check current repository
+
+## Check current repository
+
 cmr docs check
 
-# Check specific path
+## Check specific path
+
 cmr docs check /path/to/repository
 ```
 
 **Strict mode (fail on warnings)**:
+
 ```bash
-# Exit with error if any warnings found
+
+## Exit with error if any warnings found
+
 cmr docs check --strict
 ```
 
 **External link validation**:
+
 ```bash
-# Validate HTTP/HTTPS links are reachable
+
+## Validate HTTP/HTTPS links are reachable
+
 cmr docs check --check-external
 ```
 
 **Common validation scenarios**:
+
 ```bash
-# Pre-commit validation
+
+## Pre-commit validation
+
 cmr docs check --strict
 
-# Full validation before release
+## :tada: Full validation before release
+
 cmr docs check --check-external --strict
 
-# CI/CD pipeline check
+## CI/CD pipeline check
+
 cmr docs check || echo "Documentation validation failed"
 ```
 
 **Understanding output**:
+
 - **ERROR** - Must be fixed (missing files, broken links, missing headers)
 - **WARNING** - Should be addressed (style issues, missing emojis, template matches)
 - **Relative paths** - Shown from execution directory for easy navigation
 - **Line numbers** - When available, pinpoints exact location
-## Docstring Style
+
+## :books: Docstring Style
 
 Use Google-style docstrings for all public modules, classes, and functions.
 
 Example:
+
 ```python
 def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
     """Fetch issues from GitHub.
@@ -632,6 +885,7 @@ def fetch_issues(owner: str, repo: str) -> list[IssueModel]:
 - For Typer parameters, use `typing_extensions.Annotated` with `Argument`/`Option`.
 
 Example:
+
 ```python
 from typing_extensions import Annotated
 from typer import Argument, Option
@@ -671,7 +925,7 @@ class ConfigurationError(ChimeraLabError):
 - Config precedence: env vars → `.chimera-lab/settings.json` → defaults.
 - Provide concise `--help` descriptions and examples.
 
-## Pydantic v2 Usage
+## :rocket: Pydantic v2 Usage
 
 - Use `ConfigDict(extra="ignore")` to accept superset inputs.
 - Validate external data via `Model.model_validate(raw)`.
@@ -683,13 +937,13 @@ class ConfigurationError(ChimeraLabError):
 - Tables: consistent columns and styles; keep data concise.
 - JSON output: serialize validated models with `indent=2`.
 
-## GitHub API Integration
+## :electric_plug: GitHub API Integration
 
 - Encapsulate API calls in a client; read token from `CHIMERA_LAB_CLI_GITHUB_API`.
 - Handle rate limits and network errors with actionable messages.
 - Cache responses in `.chimera-lab/*.json` when appropriate.
 
-## Manual Testing Checklist
+## :test_tube: Manual Testing Checklist
 
 - `--help` renders correctly for groups and commands.
 - Required args validate; options have sensible defaults.

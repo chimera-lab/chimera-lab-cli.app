@@ -9,7 +9,8 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from cmrlab.walker import Walker
+from cmrlab.core.walker import Walker
+from cmrlab.utils.console import filter_repos_by_pattern
 from cmrlab.types.repository import RepoModel
 
 
@@ -40,11 +41,18 @@ class Org(typer.Typer):
                 "-o",
                 help="Output format (table or json)"
             ),
+            filter: Optional[str] = typer.Option(
+                None,
+                "--filter",
+                "-f",
+                help="Filter by suffix (e.g., .topic) or glob (e.g., cli*)",
+            ),
         ) -> None:  # pyright: ignore[reportUnusedFunction]
             """List all repositories in the organization.
 
             Displays all repositories discovered via Walker, including their names,
             paths, template types, and hierarchy levels. Supports table and JSON output.
+            Optionally filter by suffix (e.g., .topic) or glob (e.g., cli*).
             """
             try:
                 org_path = Walker.get_org_path()
@@ -56,6 +64,8 @@ class Org(typer.Typer):
                     raise typer.Exit(1)
 
                 repos = Walker.get_repos()
+                if filter:
+                    repos = filter_repos_by_pattern(repos, filter)
                 if not repos:
                     console.print("[yellow]No repositories found[/yellow]")
                     return
@@ -103,45 +113,6 @@ class Org(typer.Typer):
                     self._output_topic_json(topic_repos, org_path)
                 else:
                     self._output_topic_table(topic_repos, org_path)
-
-            except Exception as e:
-                console.print(f"[bold red]Error:[/bold red] {e}")
-                raise typer.Exit(1)
-
-        @self.command()
-        def projects(
-            output: OutputFormat = typer.Option(
-                OutputFormat.table,
-                "--output",
-                "-o",
-                help="Output format (table or json)"
-            ),
-        ) -> None:  # pyright: ignore[reportUnusedFunction]
-            """List project repositories with hierarchy and metadata.
-
-            Displays all repositories ending with .project, organized hierarchically.
-            Includes parent relationships and metadata from .chimera-lab/meta.json when available.
-            """
-            try:
-                org_path = Walker.get_org_path()
-                if not org_path:
-                    console.print(
-                        "[bold red]Error:[/bold red] Unable to locate organization path. "
-                        "Set CHIMERA_LAB_CLI_ORG_PATH or run from within a chimera-lab organization."
-                    )
-                    raise typer.Exit(1)
-
-                repos = Walker.get_repos()
-                project_repos = [r for r in repos if r.name.endswith(".project")]
-
-                if not project_repos:
-                    console.print("[yellow]No project repositories found[/yellow]")
-                    return
-
-                if output == OutputFormat.json:
-                    self._output_project_json(project_repos, org_path)
-                else:
-                    self._output_project_table(project_repos, org_path)
 
             except Exception as e:
                 console.print(f"[bold red]Error:[/bold red] {e}")
@@ -253,72 +224,6 @@ class Org(typer.Typer):
 
         Args:
             repos: List of topic RepoModel instances.
-            org_path: Path to the organization root.
-        """
-        output_data: List[Dict[str, Any]] = []
-
-        for repo in sorted(repos, key=lambda r: (r.level, r.name)):
-            repo_path = Path(repo.path)
-            metadata = Org._load_metadata(repo_path)
-
-            repo_dict: Dict[str, Any] = {
-                "name": repo.name,
-                "level": repo.level,
-                "path": repo.path,
-                "parent": repo.parent or None,
-                "is_template": repo.is_template,
-            }
-
-            if metadata:
-                repo_dict["metadata"] = metadata
-
-            output_data.append(repo_dict)
-
-        console.print(json.dumps(output_data, indent=2))
-
-    @staticmethod
-    def _output_project_table(repos: List[RepoModel], org_path: str) -> None:
-        """Display project repositories as a hierarchical Rich table.
-
-        Args:
-            repos: List of project RepoModel instances.
-            org_path: Path to the organization root.
-        """
-        table = Table(title="Project Repositories")
-        table.add_column("Name", style="cyan", no_wrap=True)
-        table.add_column("Level", style="green", justify="right")
-        table.add_column("Parent", style="yellow")
-        table.add_column("Description", style="dim")
-
-        for repo in sorted(repos, key=lambda r: (r.level, r.name)):
-            # Load metadata to get description
-            repo_path = Path(repo.path)
-            metadata = Org._load_metadata(repo_path)
-            description = metadata.get("description", "") if metadata else ""
-
-            # Truncate long descriptions
-            if len(description) > 40:
-                description = description[:37] + "…"
-
-            # Add hierarchy indentation
-            indent = "  " * repo.level if repo.level > 0 else ""
-            display_name = f"{indent}{repo.name}"
-
-            table.add_row(
-                display_name,
-                str(repo.level),
-                repo.parent or "—",
-                description
-            )
-
-        console.print(table)
-
-    @staticmethod
-    def _output_project_json(repos: List[RepoModel], org_path: str) -> None:
-        """Display project repositories as JSON with metadata.
-
-        Args:
-            repos: List of project RepoModel instances.
             org_path: Path to the organization root.
         """
         output_data: List[Dict[str, Any]] = []

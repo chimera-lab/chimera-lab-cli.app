@@ -1,12 +1,121 @@
 # Copilot Instructions - chimera-lab-cli
 
-**Start here**: See [`.github/docs/CODE_STANDARDS.md`](.github/docs/CODE_STANDARDS.md) for complete code standards, type hints, testing, and CI/CD guidelines.
+## :book: Table of Contents
 
-## Project Overview
+- [Copilot Instructions - chimera-lab-cli](#copilot-instructions---chimera-lab-cli)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Project Overview](#clipboard-project-overview)
+  - [Tech Stack](#tech-stack)
+  - [:file_folder: Project Structure](#filefolder-project-structure)
+  - [Code Conventions](#code-conventions)
+    - [:file_folder: Command Structure](#filefolder-command-structure)
+    - [Type Hints (Required)](#type-hints-required)
+    - [Pydantic Models](#pydantic-models)
+    - [Walker Pattern (Path Discovery)](#walker-pattern-path-discovery)
+    - [Rich Output Formatting](#rich-output-formatting)
+    - [Error Handling](#error-handling)
+    - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+  - [:file_folder: Organization Structure](#filefolder-organization-structure)
+  - [Command Groups](#command-groups)
+    - [Tier 1: Organization & Repository](#tier-1-organization-repository)
+    - [:books: Tier 2: Documentation & Automation](#books-tier-2-documentation-automation)
+    - [Tier 3: Visualization & Utilities](#tier-3-visualization-utilities)
+  - [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+    - [:gear: Setup](#gear-setup)
+    - [Adding New Commands](#adding-new-commands)
+    - [:test_tube: Testing](#testtube-testing)
+  - [:books: AI Agent References](#books-ai-agent-references)
+  - [Best Practices](#best-practices)
+    - [:check_mark_button: DO](#do)
+    - [:cross_mark: DON'T](#dont)
+  - [Common Patterns](#common-patterns)
+    - [Repository Discovery](#repository-discovery)
+    - [:electric_plug: GitHub API Call](#electricplug-github-api-call)
+    - [Rich Table Output](#rich-table-output)
+    - [:wrench: Configuration Loading](#wrench-configuration-loading)
+  - [:zap: Performance Tips](#zap-performance-tips)
+  - [Commit Message Convention](#commit-message-convention)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Copilot Instructions - chimera-lab-cli](#copilot-instructions---chimera-lab-cli)
+  - [:book: Table of content](#book-table-of-content)
+  - [:clipboard: Project Overview](#clipboard-project-overview)
+  - [Tech Stack](#tech-stack)
+  - [:file_folder: Project Structure](#filefolder-project-structure)
+  - [Code Conventions](#code-conventions)
+    - [:file_folder: Command Structure](#filefolder-command-structure)
+    - [Type Hints (Required)](#type-hints-required)
+    - [Pydantic Models](#pydantic-models)
+    - [Walker Pattern (Path Discovery)](#walker-pattern-path-discovery)
+    - [Rich Output Formatting](#rich-output-formatting)
+    - [Error Handling](#error-handling)
+    - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
+  - [:file_folder: Organization Structure](#filefolder-organization-structure)
+  - [Command Groups](#command-groups)
+    - [Tier 1: Organization & Repository](#tier-1-organization-repository)
+    - [:books: Tier 2: Documentation & Automation](#books-tier-2-documentation-automation)
+    - [Tier 3: Visualization & Utilities](#tier-3-visualization-utilities)
+  - [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+    - [:gear: Setup](#gear-setup)
+    - [Adding New Commands](#adding-new-commands)
+    - [:test_tube: Testing](#testtube-testing)
+  - [:books: AI Agent References](#books-ai-agent-references)
+  - [Best Practices](#best-practices)
+    - [:check_mark_button: DO](#do)
+    - [:cross_mark: DON'T](#dont)
+  - [Common Patterns](#common-patterns)
+    - [Repository Discovery](#repository-discovery)
+    - [:electric_plug: GitHub API Call](#electricplug-github-api-call)
+    - [Rich Table Output](#rich-table-output)
+    - [:wrench: Configuration Loading](#wrench-configuration-loading)
+  - [:zap: Performance Tips](#zap-performance-tips)
+  - [Commit Message Convention](#commit-message-convention)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Project Overview](#project-overview)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Code Conventions](#code-conventions)
+  - [Command Structure](#command-structure)
+  - [Type Hints (Required)](#type-hints-required)
+  - [Pydantic Models](#pydantic-models)
+  - [Walker Pattern (Path Discovery)](#walker-pattern-path-discovery)
+  - [Rich Output Formatting](#rich-output-formatting)
+  - [Error Handling](#error-handling)
+  - [GitHub API Integration](#github-api-integration)
+- [Organization Structure](#organization-structure)
+- [Command Groups](#command-groups)
+  - [Tier 1: Organization & Repository](#tier-1-organization-repository)
+  - [Tier 2: Documentation & Automation](#tier-2-documentation-automation)
+  - [Tier 3: Visualization & Utilities](#tier-3-visualization-utilities)
+- [Development Workflow](#development-workflow)
+  - [Setup](#setup)
+  - [Adding New Commands](#adding-new-commands)
+  - [Testing](#testing)
+- [AI Agent References](#ai-agent-references)
+- [Best Practices](#best-practices)
+  - [✅ DO](#do)
+  - [❌ DON'T](#dont)
+- [Common Patterns](#common-patterns)
+  - [Repository Discovery](#repository-discovery)
+  - [GitHub API Call](#github-api-call)
+  - [Rich Table Output](#rich-table-output)
+  - [Configuration Loading](#configuration-loading)
+- [Performance Tips](#performance-tips)
+- [Commit Message Convention](#commit-message-convention)
+
+## :clipboard: Project Overview
 
 **chimera-lab-cli** is a Python CLI tool for managing chimera-lab organizations, repositories, documentation, templates, and automation rules. It provides a unified interface to work with multi-repository projects organized by semantic suffixes.
 
 **Primary Purpose**:
+
 - Discover and manage repositories across chimera-lab organizations
 - Create and manage GitHub issues, milestones, and labels
 - Generate documentation and GraphML visualizations
@@ -24,7 +133,7 @@
 - **XML/HTML**: lxml (documentation parsing, graph generation)
 - **Build**: setuptools (editable install via `pip install -e .`)
 
-## Project Structure
+## :file_folder: Project Structure
 
 ```
 src/cmrlab/
@@ -49,9 +158,10 @@ src/cmrlab/
 
 ## Code Conventions
 
-### Command Structure
+### :file_folder: Command Structure
 
 **Pattern** (all commands follow this):
+
 ```python
 import typer
 from rich.console import Console
@@ -109,6 +219,7 @@ class IssueModel(BaseModel):
 ```
 
 **Usage**:
+
 ```python
 issue = IssueModel.model_validate(github_api_response)
 ```
@@ -119,13 +230,16 @@ issue = IssueModel.model_validate(github_api_response)
 from cmrlab.walker import Walker
 from pathlib import Path
 
-# Initialize Walker with organization root
+## Initialize Walker with organization root
+
 walker = Walker(Path("/path/to/chimera-lab.org"))
 
-# Discover all repositories
+## Discover all repositories
+
 repos = walker.discover_repositories()  # Returns Dict[str, Path]
 
-# Never hardcode paths - always use Walker
+## Never hardcode paths - always use Walker
+
 ```
 
 ### Rich Output Formatting
@@ -137,19 +251,22 @@ from rich.syntax import Syntax
 
 console = Console()
 
-# Colored messages
+## Colored messages
+
 console.print("[bold green]Success[/bold green]")
 console.print("[yellow]Warning[/yellow]")
 console.print("[bold red]Error[/bold red]")
 
-# Tables
+## Tables
+
 table = Table(title="Issues")
 table.add_column("Number", style="cyan")
 table.add_column("Title", style="magenta")
 table.add_row("42", "Add new feature")
 console.print(table)
 
-# Code highlighting
+## Code highlighting
+
 code = Syntax(python_code, "python", theme="monokai")
 console.print(code)
 ```
@@ -172,7 +289,7 @@ except Exception as e:
     raise typer.Exit(1)
 ```
 
-### GitHub API Integration
+### :electric_plug: GitHub API Integration
 
 ```python
 import os
@@ -197,7 +314,7 @@ def fetch_issues(owner: str, repo: str) -> list:
     return response.json()
 ```
 
-## Organization Structure
+## :file_folder: Organization Structure
 
 **Suffix-Based Naming Convention**:
 
@@ -210,18 +327,21 @@ def fetch_issues(owner: str, repo: str) -> list:
 - `.overview` - High-level summaries and guides
 
 **Repository Metadata** (`.chimera-lab/` directory):
+
 - `settings.json` - Repository configuration
 - `meta.json` - Metadata (description, tags, authors)
 - `issues.json` - Cached issues data
 - `milestones.json` - Cached milestones data
 
 **Environment Variables**:
+
 - `CHIMERA_LAB_CLI_ORG_PATH` - Organization root path
 - `CHIMERA_LAB_CLI_GITHUB_API` - GitHub API token
 
 ## Command Groups
 
 ### Tier 1: Organization & Repository
+
 - `cmr org list` - List all repositories
 - `cmr org topic` - Show topic repositories
 - `cmr org terms` - Generate terminology graph
@@ -230,7 +350,8 @@ def fetch_issues(owner: str, repo: str) -> list:
 - `cmr repo labels` - Manage labels
 - `cmr submodules *` - Submodule operations
 
-### Tier 2: Documentation & Automation
+### :books: Tier 2: Documentation & Automation
+
 - `cmr docs check` - Validate documentation
 - `cmr docs fix` - Fix documentation issues
 - `cmr templates update` - Apply templates
@@ -238,53 +359,64 @@ def fetch_issues(owner: str, repo: str) -> list:
 - `cmr rules fix` - Fix rule violations
 
 ### Tier 3: Visualization & Utilities
+
 - `cmr graph *` - Generate GraphML visualizations
 - `cmr tree` - Generate directory trees
 - `cmr cwd *` - Current directory operations
 - `cmr workspace *` - Workspace management
 - `cmr project *` - Project operations
 
-## Development Workflow
+## :hammer_and_wrench: Development Workflow
 
-### Setup
+### :gear: Setup
+
 ```bash
-# Create virtual environment
+
+## Create virtual environment
+
 python -m venv .venv
 source .venv/bin/activate  # Linux/Mac
 .venv\Scripts\activate     # Windows
 
-# Install editable
+## :inbox_tray: Install editable
+
 pip install -e .
 
-# Test
+## Test
+
 cmr --help
 ```
 
 ### Adding New Commands
 
 1. **Add to app.py** command group
-2. **Create module** in `src/cmrlab/` if needed
-3. **Add Pydantic models** in `src/cmrlab/types/` for data validation
-4. **Use Walker** for path discovery
-5. **Format with Rich** for output
-6. **Add type hints** to all functions
-7. **Write docstrings** for --help text
-8. **Test manually**: `cmr <command> --help` and actual execution
-9. **Update knowledge base** if introducing new patterns
+1. **Create module** in `src/cmrlab/` if needed
+1. **Add Pydantic models** in `src/cmrlab/types/` for data validation
+1. **Use Walker** for path discovery
+1. **Format with Rich** for output
+1. **Add type hints** to all functions
+1. **Write docstrings** for --help text
+1. **Test manually**: `cmr <command> --help` and actual execution
+1. **Update knowledge base** if introducing new patterns
 
-### Testing
+### :test_tube: Testing
+
 ```bash
-# Manual testing with editable install
+
+## :inbox_tray: Manual testing with editable install
+
 cmr <command> <args> <options>
 
-# Verify help text
+## :sos: Verify help text
+
 cmr <command> --help
 
-# Test error cases
+## Test error cases
+
 cmr <command> --invalid-flag
 ```
 
-## AI Agent References
+## :books: AI Agent References
 
 This repository uses AI agents for development coordination:
 
@@ -296,6 +428,7 @@ This repository uses AI agents for development coordination:
 - **repository-manager** - Manages git operations and GitHub
 
 **Knowledge Base** (`.github/knowledge/`):
+
 - `system.knowledge.md` - CLI architecture and configuration
 - `commands.knowledge.md` - Command reference
 - `organization.knowledge.md` - Organization structure
@@ -303,6 +436,7 @@ This repository uses AI agents for development coordination:
 - `automation.knowledge.md` - Rules and templates
 
 **Detailed Docs** (`.github/docs/`):
+
 - `ARCHITECTURE.md` - Technical architecture
 - `DEVELOPMENT.md` - Development workflow
 - `CLI_GUIDELINES.md` - CLI coding standards
@@ -311,6 +445,7 @@ This repository uses AI agents for development coordination:
 ## Best Practices
 
 ### ✅ DO
+
 - Use Walker for all path discovery
 - Add type hints to all public functions
 - Use Pydantic models for data validation
@@ -323,6 +458,7 @@ This repository uses AI agents for development coordination:
 - Cache GitHub API responses when appropriate
 
 ### ❌ DON'T
+
 - Hardcode organization or repository paths
 - Use plain print() statements (use Rich console)
 - Skip type hints or docstrings
@@ -336,6 +472,7 @@ This repository uses AI agents for development coordination:
 ## Common Patterns
 
 ### Repository Discovery
+
 ```python
 from cmrlab.walker import Walker
 from pathlib import Path
@@ -346,7 +483,8 @@ for name, path in repos.items():
     print(f"{name}: {path}")
 ```
 
-### GitHub API Call
+### :electric_plug: GitHub API Call
+
 ```python
 import requests
 from cmrlab.types.issues import IssueModel
@@ -357,6 +495,7 @@ issues = [IssueModel.model_validate(item) for item in response.json()]
 ```
 
 ### Rich Table Output
+
 ```python
 from rich.console import Console
 from rich.table import Table
@@ -370,7 +509,8 @@ for item in items:
 console.print(table)
 ```
 
-### Configuration Loading
+### :wrench: Configuration Loading
+
 ```python
 from pathlib import Path
 import json
@@ -383,7 +523,7 @@ def load_settings(repo_path: Path) -> dict:
     return {}
 ```
 
-## Performance Tips
+## :zap: Performance Tips
 
 - Cache GitHub API responses to avoid rate limits
 - Use `.chimera-lab/issues.json` and `.chimera-lab/milestones.json` for caching
@@ -403,6 +543,6 @@ chore: bump version to v0.2.0
 refactor: simplify repo discovery logic
 ```
 
----
+______________________________________________________________________
 
 **When suggesting code**: Follow these patterns, use type hints, prefer Pydantic models, format with Rich, and handle errors gracefully. Always check existing implementations in `src/cmrlab/` before creating new patterns.

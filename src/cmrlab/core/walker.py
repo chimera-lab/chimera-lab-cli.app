@@ -1,8 +1,10 @@
 from os import getcwd, path, getenv
 from pathlib import Path
-from git import InvalidGitRepositoryError, Repo
 from typing import List, Optional
-from .types.repository import RepoModel
+
+from git import InvalidGitRepositoryError, Repo
+
+from cmrlab.types.repository import RepoModel
 
 class Walker:
     """Go through the directory path looking for .chimera-lab super repository"""
@@ -23,7 +25,7 @@ class Walker:
         Returns:
             List[RepoModel]: List of discovered repositories
         """
-        org_path = Walker.get_org_path()
+        org_path = Walker.get_repo_path()
         if not org_path:
             return []
         

@@ -1,11 +1,63 @@
----
-agent: project-manager
-description: Read GitHub issues, validate decomposition quality, and create executable task lists with agent assignments
----
+______________________________________________________________________
+
+## :warning: agent: project-manager description: Read GitHub issues, validate decomposition quality, and create executable task lists with agent assignments
 
 # Plan Execution
 
-Transform GitHub issues into well-structured, executable task lists with detailed descriptions and appropriate agent assignments for chimera-lab-cli development.
+## :book: Table of Contents
+
+- [Plan Execution](#plan-execution)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:warning: agent: project-manager description: Read GitHub issues, validate decomposition quality, and create executable task lists with agent assignments](#warning-agent-project-manager-description-read-github-issues-validate-decomposition-quality-and-create-executable-task-lists-with-agent-assignments)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Required Information](#required-information)
+  - [Execution Steps](#execution-steps)
+    - [:warning: 1. Read and Analyze Issues](#warning-1-read-and-analyze-issues)
+    - [2. Validate Decomposition Quality](#2-validate-decomposition-quality)
+    - [3. Create Task List](#3-create-task-list)
+    - [:package: 4. Task Ordering and Dependencies](#package-4-task-ordering-and-dependencies)
+    - [5. Execute Task Creation](#5-execute-task-creation)
+  - [Output Format](#output-format)
+  - [Validation Checklist](#validation-checklist)
+  - [Best Practices](#best-practices)
+  - [Common Patterns](#common-patterns)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [agent: project-manager
+    description: Read GitHub issues, validate decomposition quality, and create executable task lists with agent assignments](#agent-project-manager-description-read-github-issues-validate-decomposition-quality-and-create-executable-task-lists-with-agent-assignments)
+- [Plan Execution](#plan-execution)
+  - [:book: Table of content](#book-table-of-content)
+  - [Required Information](#required-information)
+  - [Execution Steps](#execution-steps)
+    - [:warning: 1. Read and Analyze Issues](#warning-1-read-and-analyze-issues)
+    - [2. Validate Decomposition Quality](#2-validate-decomposition-quality)
+    - [3. Create Task List](#3-create-task-list)
+    - [:package: 4. Task Ordering and Dependencies](#package-4-task-ordering-and-dependencies)
+    - [5. Execute Task Creation](#5-execute-task-creation)
+  - [Output Format](#output-format)
+  - [Validation Checklist](#validation-checklist)
+  - [Best Practices](#best-practices)
+  - [Common Patterns](#common-patterns)
+
+## :book: Table of content
+
+- [agent: project-manager
+  description: Read GitHub issues, validate decomposition quality, and create executable task lists with agent assignments](#agent-project-manager-description-read-github-issues-validate-decomposition-quality-and-create-executable-task-lists-with-agent-assignments)
+- [Table of content](#table-of-content)
+- [Required Information](#required-information)
+- [Execution Steps](#execution-steps)
+  - [1. Read and Analyze Issues](#1-read-and-analyze-issues)
+  - [2. Validate Decomposition Quality](#2-validate-decomposition-quality)
+  - [3. Create Task List](#3-create-task-list)
+  - [4. Task Ordering and Dependencies](#4-task-ordering-and-dependencies)
+  - [5. Execute Task Creation](#5-execute-task-creation)
+- [Output Format](#output-format)
+- [Validation Checklist](#validation-checklist)
+- [Best Practices](#best-practices)
+- [Common Patterns](#common-patterns)
 
 ## Required Information
 
@@ -15,18 +67,23 @@ Transform GitHub issues into well-structured, executable task lists with detaile
 
 ## Execution Steps
 
-### 1. Read and Analyze Issues
+### :warning: 1. Read and Analyze Issues
 
 Fetch issue details using GitHub CLI:
+
 ```bash
-# Single issue
+
+## Single issue
+
 gh issue view <number> --json number,title,body,labels,milestone,assignees
 
-# All issues in milestone
+## :warning: All issues in milestone
+
 gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ```
 
 **Analyze Each Issue**:
+
 - ✅ Clear acceptance criteria defined
 - ✅ Technical requirements specified
 - ✅ Module/component identified
@@ -38,6 +95,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 **Check if issue is properly decomposed**:
 
 **Well-Decomposed Issue** (ready for execution):
+
 - Single, focused objective
 - Actionable steps clear
 - Estimated effort < 1 day
@@ -46,6 +104,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 - Testing approach defined
 
 **Needs Further Decomposition** (create sub-tasks):
+
 - Multiple objectives in one issue
 - Complexity > 1 day (Large or XL)
 - Cross-cutting concerns (affects multiple modules)
@@ -53,6 +112,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 - Missing technical details
 
 **Action**:
+
 - If decomposition needed: Comment on issue with breakdown suggestions and stop
 - If well-decomposed: Proceed to task creation
 
@@ -63,18 +123,21 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 **Task Title Format**: `#<issue-number>: <action> - @<agent>`
 
 **Examples**:
+
 - `#42: Implement graph templates command - @cli-developer`
 - `#43: Add RepositoryGraph type model - @python-architect`
 - `#44: Update graph documentation - @technical-writer`
 - `#45: Create graph integration tests - @cli-developer`
 
 **Task Description Format**:
+
 ```markdown
 **Issue**: #<number> - <issue-title>
 **Module**: <affected-module>
 **Goal**: <what-needs-to-be-done>
 
 **Implementation Details**:
+
 - Step 1: Specific action with file/function references
 - Step 2: Another specific action
 - Step 3: Testing/validation step
@@ -84,22 +147,25 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ```
 
 **Agent Assignment Guide**:
+
 - `@cli-developer`: Commands, Typer integration, Rich formatting, CLI logic
 - `@python-architect`: Type models, architecture, patterns, module design
 - `@technical-writer`: Documentation, knowledge base, README updates
 - `@repository-manager`: Git operations, GitHub workflows, releases, CI/CD
 - `@project-manager`: Coordination, planning, milestone tracking
 
-### 4. Task Ordering and Dependencies
+### :package: 4. Task Ordering and Dependencies
 
 **Sequence tasks by**:
+
 1. **Foundation first**: Type models, core utilities, base patterns
-2. **Implementation**: Commands, modules, integrations
-3. **Validation**: Tests, error handling, edge cases
-4. **Documentation**: Knowledge base, docs, README updates
-5. **Integration**: GitHub workflows, releases, deployment
+1. **Implementation**: Commands, modules, integrations
+1. **Validation**: Tests, error handling, edge cases
+1. **Documentation**: Knowledge base, docs, README updates
+1. **Integration**: GitHub workflows, releases, deployment
 
 **Mark dependencies**:
+
 ```json
 {
   "id": 3,
@@ -112,6 +178,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ### 5. Execute Task Creation
 
 **Use `manage_todo_list` with operation="write"**:
+
 ```json
 {
   "operation": "write",
@@ -141,15 +208,18 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ## Output Format
 
 **Confirmation Message**:
+
 ```markdown
 ✅ Task list created: <N> tasks from <M> issues
 
 **Execution Order**:
+
 1. Task #1: #43 - Add RepositoryGraph type model (@python-architect)
 2. Task #2: #42 - Implement graph templates command (@cli-developer)  
 3. Task #3: #44 - Update graph documentation (@technical-writer)
 
 **Agent Distribution**:
+
 - @python-architect: 1 task
 - @cli-developer: 1 task
 - @technical-writer: 1 task
@@ -160,6 +230,7 @@ gh issue list --milestone "v0.x.0" --json number,title,body,labels,state
 ## Validation Checklist
 
 Before creating task list:
+
 - [ ] All issues read and analyzed
 - [ ] Decomposition quality validated
 - [ ] Tasks have clear titles with issue ID and agent
@@ -172,24 +243,28 @@ Before creating task list:
 ## Best Practices
 
 **Task Granularity**:
+
 - ✅ 1 task = 1-4 hours of focused work
 - ✅ Clear start and end state
 - ❌ Avoid multi-day monolithic tasks
 - ❌ Don't split atomic operations
 
 **Agent Selection**:
+
 - Match task type to agent expertise
 - Consider workload distribution
 - Respect module ownership patterns
 - Enable parallel execution when possible
 
 **Description Quality**:
+
 - Specific file and function references
 - Clear acceptance criteria
 - Testing requirements included
 - Context links to knowledge base
 
 **Dependency Management**:
+
 - Explicit dependency IDs in descriptions
 - Logical execution sequence
 - Avoid circular dependencies
@@ -198,25 +273,28 @@ Before creating task list:
 ## Common Patterns
 
 **Feature Implementation Sequence**:
+
 1. Type models (@python-architect)
-2. Core logic/utilities (@cli-developer)
-3. CLI command integration (@cli-developer)
-4. Tests and validation (@cli-developer)
-5. Documentation updates (@technical-writer)
+1. Core logic/utilities (@cli-developer)
+1. CLI command integration (@cli-developer)
+1. Tests and validation (@cli-developer)
+1. Documentation updates (@technical-writer)
 
 **Bug Fix Sequence**:
+
 1. Root cause analysis (@relevant-agent)
-2. Fix implementation (@relevant-agent)
-3. Regression test (@cli-developer)
-4. Documentation update if needed (@technical-writer)
+1. Fix implementation (@relevant-agent)
+1. Regression test (@cli-developer)
+1. Documentation update if needed (@technical-writer)
 
 **Refactor Sequence**:
-1. Design new structure (@python-architect)
-2. Implement changes (@cli-developer)
-3. Migration of existing code (@cli-developer)
-4. Update documentation (@technical-writer)
-5. Cleanup and verification (@repository-manager)
 
----
+1. Design new structure (@python-architect)
+1. Implement changes (@cli-developer)
+1. Migration of existing code (@cli-developer)
+1. Update documentation (@technical-writer)
+1. Cleanup and verification (@repository-manager)
+
+______________________________________________________________________
 
 **After task list creation**: Use individual agent prompts (`work.prompt.md`) to execute tasks sequentially or assign to team members.

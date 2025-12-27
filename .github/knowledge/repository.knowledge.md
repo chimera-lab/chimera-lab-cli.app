@@ -1,8 +1,122 @@
 # Repository Knowledge
 
-Management of individual repositories, issues, milestones, and labels within chimera-lab organizations.
+## :book: Table of Contents
 
-## Repository Structure
+- [Repository Knowledge](#repository-knowledge)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Repository Structure](#filefolder-repository-structure)
+  - [Repository Metadata (`meta.json`)](#repository-metadata-metajson)
+    - [Fields](#fields)
+  - [:warning: Issues Management](#warning-issues-management)
+    - [:warning: Issue Definition (`issues.json`)](#warning-issue-definition-issuesjson)
+    - [Issue Model Fields](#issue-model-fields)
+    - [Commands](#commands)
+  - [Milestones Management](#milestones-management)
+    - [Milestone Stages System](#milestone-stages-system)
+    - [Milestone Definition (`milestones.json`)](#milestone-definition-milestonesjson)
+    - [Commands](#commands)
+  - [Labels Management](#labels-management)
+    - [Label Categories System](#label-categories-system)
+    - [Label Definition (`labels.json`)](#label-definition-labelsjson)
+    - [Commands](#commands)
+  - [Repository Discovery](#repository-discovery)
+    - [Walker Pattern](#walker-pattern)
+    - [Discovery Algorithm](#discovery-algorithm)
+  - [Repository Models (Pydantic)](#repository-models-pydantic)
+    - [`RepoModel`](#repomodel)
+    - [`IssueModel`](#issuemodel)
+    - [Collections](#collections)
+  - [GitHub Integration](#github-integration)
+    - [:clipboard: Requirements](#clipboard-requirements)
+    - [Operations](#operations)
+  - [Template Application](#template-application)
+    - [Creating from Template](#creating-from-template)
+    - [Updating Template](#updating-template)
+  - [Repository Validation](#repository-validation)
+    - [:books: Documentation Check](#books-documentation-check)
+    - [Rules Check](#rules-check)
+  - [Submodule Relationships](#submodule-relationships)
+  - [Best Practices](#best-practices)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Repository Knowledge](#repository-knowledge)
+  - [:book: Table of content](#book-table-of-content)
+  - [:file_folder: Repository Structure](#filefolder-repository-structure)
+  - [Repository Metadata (`meta.json`)](#repository-metadata-metajson)
+    - [Fields](#fields)
+  - [:warning: Issues Management](#warning-issues-management)
+    - [:warning: Issue Definition (`issues.json`)](#warning-issue-definition-issuesjson)
+    - [Issue Model Fields](#issue-model-fields)
+    - [Commands](#commands)
+  - [Milestones Management](#milestones-management)
+    - [Milestone Stages System](#milestone-stages-system)
+    - [Milestone Definition (`milestones.json`)](#milestone-definition-milestonesjson)
+    - [Commands](#commands)
+  - [Labels Management](#labels-management)
+    - [Label Categories System](#label-categories-system)
+    - [Label Definition (`labels.json`)](#label-definition-labelsjson)
+    - [Commands](#commands)
+  - [Repository Discovery](#repository-discovery)
+    - [Walker Pattern](#walker-pattern)
+    - [Discovery Algorithm](#discovery-algorithm)
+  - [Repository Models (Pydantic)](#repository-models-pydantic)
+    - [`RepoModel`](#repomodel)
+    - [`IssueModel`](#issuemodel)
+    - [Collections](#collections)
+  - [GitHub Integration](#github-integration)
+    - [:clipboard: Requirements](#clipboard-requirements)
+    - [Operations](#operations)
+  - [Template Application](#template-application)
+    - [Creating from Template](#creating-from-template)
+    - [Updating Template](#updating-template)
+  - [Repository Validation](#repository-validation)
+    - [:books: Documentation Check](#books-documentation-check)
+    - [Rules Check](#rules-check)
+  - [Submodule Relationships](#submodule-relationships)
+  - [Best Practices](#best-practices)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Repository Structure](#repository-structure)
+- [Repository Metadata (`meta.json`)](#repository-metadata-metajson)
+  - [Fields](#fields)
+- [Issues Management](#issues-management)
+  - [Issue Definition (`issues.json`)](#issue-definition-issuesjson)
+  - [Issue Model Fields](#issue-model-fields)
+  - [Commands](#commands)
+- [Milestones Management](#milestones-management)
+  - [Milestone Stages System](#milestone-stages-system)
+  - [Milestone Definition (`milestones.json`)](#milestone-definition-milestonesjson)
+  - [Commands](#commands)
+- [Labels Management](#labels-management)
+  - [Label Categories System](#label-categories-system)
+  - [Label Definition (`labels.json`)](#label-definition-labelsjson)
+  - [Commands](#commands)
+- [Repository Discovery](#repository-discovery)
+  - [Walker Pattern](#walker-pattern)
+  - [Discovery Algorithm](#discovery-algorithm)
+- [Repository Models (Pydantic)](#repository-models-pydantic)
+  - [`RepoModel`](#repomodel)
+  - [`IssueModel`](#issuemodel)
+  - [Collections](#collections)
+- [GitHub Integration](#github-integration)
+  - [Requirements](#requirements)
+  - [Operations](#operations)
+- [Template Application](#template-application)
+  - [Creating from Template](#creating-from-template)
+  - [Updating Template](#updating-template)
+- [Repository Validation](#repository-validation)
+  - [Documentation Check](#documentation-check)
+  - [Rules Check](#rules-check)
+- [Submodule Relationships](#submodule-relationships)
+- [Best Practices](#best-practices)
+
+## :file_folder: Repository Structure
 
 Each repository within a chimera-lab organization should have:
 
@@ -44,9 +158,9 @@ repository-name.suffix/
 | `is_template` | bool | Is this repository a template? |
 | `is_planned` | bool | Planned but not yet created |
 
-## Issues Management
+## :warning: Issues Management
 
-### Issue Definition (`issues.json`)
+### :warning: Issue Definition (`issues.json`)
 
 ```json
 {
@@ -67,17 +181,21 @@ repository-name.suffix/
 | Field | Type | Description |
 |-------|------|-------------|
 | `title` | string | Issue title |
-| `id` | int \| null | GitHub issue number (null if not created) |
-| `milestone` | string \| null | Associated milestone |
-| `estimate_hours` | int \| null | Time estimate |
+| `id` | int | null | GitHub issue number (null if not created) |
+| `milestone` | string | null | Associated milestone |
+| `estimate_hours` | int | null | Time estimate |
 | `is_created` | bool | Has been created on GitHub |
 
 ### Commands
+
 ```bash
-# Create issues from JSON
+
+## :warning: Create issues from JSON
+
 cmr repo issues
 
-# Requires: ./.chimera-lab/issues.json
+## :warning: Requires: ./.chimera-lab/issues.json
+
 ```
 
 ## Milestones Management
@@ -120,13 +238,19 @@ Chimera-lab uses a standardized 7-stage milestone system:
 Default stages available in [milestones-default.json](/.github/docs/reference/milestones-default.json)
 
 ### Commands
+
 ```bash
-# Create milestones from JSON
+
+## Create milestones from JSON
+
 cmr repo milestones
 
-# Sources (in order):
-# 1. ${REPO_PATH}/.chimera-lab/milestones.json
-# 2. ${ORG_PATH}/.chimera-lab/milestones.json (fallback)
+## Sources (in order):
+
+## 1. ${REPO_PATH}/.chimera-lab/milestones.json
+
+## 2. ${ORG_PATH}/.chimera-lab/milestones.json (fallback)
+
 ```
 
 ## Labels Management
@@ -136,6 +260,7 @@ cmr repo milestones
 Labels organized by categories for different repository types:
 
 **Categories**:
+
 - `common` - Standard GitHub labels (bug, documentation, enhancement, etc.)
 - `general` - Application logic (logic, performance, testing, security, logging, etc.)
 - `infrastructure` - DevOps labels (containerization, orchestration, cicd, monitoring, etc.)
@@ -166,44 +291,56 @@ Labels organized by categories for different repository types:
 Full label reference by category in [labels-org.json](/.github/docs/reference/labels-org.json)
 
 **Usage by Repository Type**:
+
 - `.app` repositories → common + general + interface (cli/desktop/mobile)
 - `.project` repositories → common + general + infrastructure
 - `.topic` repositories → common + study
 - `.scaffold` repositories → common + infrastructure
 
 ### Commands
+
 ```bash
-# Create labels from JSON
+
+## Create labels from JSON
+
 cmr repo labels priority status type
 
-# Arguments: label types to create
+## Arguments: label types to create
+
 ```
 
 ## Repository Discovery
 
 ### Walker Pattern
+
 The `Walker` class navigates repository hierarchies:
 
 ```python
-# Find repository root
+
+## Find repository root
+
 repo_path = Walker.get_repo_path()
 
-# Find organization root
+## Find organization root
+
 org_path = Walker.get_org_path()
 
-# List all repositories with metadata
+## List all repositories with metadata
+
 repos = Walker.get_repos(level=1)
 ```
 
 ### Discovery Algorithm
+
 1. Start from current directory
-2. Walk up directory tree
-3. Look for `.chimera-lab/` marker
-4. Fall back to `CHIMERA_LAB_CLI_ORG_PATH` environment variable
+1. Walk up directory tree
+1. Look for `.chimera-lab/` marker
+1. Fall back to `CHIMERA_LAB_CLI_ORG_PATH` environment variable
 
 ## Repository Models (Pydantic)
 
 ### `RepoModel`
+
 ```python
 class RepoModel:
     name: str              # Repository name
@@ -216,6 +353,7 @@ class RepoModel:
 ```
 
 ### `IssueModel`
+
 ```python
 class IssueModel:
     title: str
@@ -226,18 +364,21 @@ class IssueModel:
 ```
 
 ### Collections
+
 - `IssueCollection` → List of `IssueModel`
 - `LabelCollection` → List of `LabelModel`
 - `MilestoneCollection` → List of `MilestoneModel`
 
 ## GitHub Integration
 
-### Requirements
+### :clipboard: Requirements
+
 - GitHub CLI (`gh`) installed and authenticated
 - Repository must be on GitHub
 - `CHIMERA_LAB_CLI_GITHUB_API` environment variable (optional)
 
 ### Operations
+
 - Create issues via GitHub API
 - Create milestones via GitHub API
 - Create/sync labels via GitHub API
@@ -245,29 +386,39 @@ class IssueModel:
 ## Template Application
 
 ### Creating from Template
+
 ```bash
-# Create new repository from template
+
+## Create new repository from template
+
 cmr repo create website.laravel_app
 
-# Uses: laravel_app.template
-# Applies: Default labels and milestones
+## Uses: laravel_app.template
+
+## Applies: Default labels and milestones
+
 ```
 
 ### Updating Template
+
 ```bash
-# Update repository to latest template version
+
+## :pushpin: Update repository to latest template version
+
 cmr templates update
 ```
 
 ## Repository Validation
 
-### Documentation Check
+### :books: Documentation Check
+
 ```bash
 cmr docs check  # Validate documentation consistency
 cmr docs fix    # Auto-fix documentation issues
 ```
 
 ### Rules Check
+
 ```bash
 cmr rules check  # Validate against organization rules
 cmr rules fix    # Auto-fix rule violations
@@ -283,9 +434,9 @@ cmr rules fix    # Auto-fix rule violations
 ## Best Practices
 
 1. **Always include `.chimera-lab/meta.json`** in repositories
-2. **Use JSON files for bulk issue/milestone/label creation**
-3. **Keep repository suffixes consistent** (`.app`, `.project`, etc.)
-4. **Update templates regularly** via `cmr templates update`
-5. **Validate before commit** with `cmr docs check` and `cmr rules check`
-6. **Use milestones** for version planning
-7. **Tag issues with labels** for better organization
+1. **Use JSON files for bulk issue/milestone/label creation**
+1. **Keep repository suffixes consistent** (`.app`, `.project`, etc.)
+1. **Update templates regularly** via `cmr templates update`
+1. **Validate before commit** with `cmr docs check` and `cmr rules check`
+1. **Use milestones** for version planning
+1. **Tag issues with labels** for better organization

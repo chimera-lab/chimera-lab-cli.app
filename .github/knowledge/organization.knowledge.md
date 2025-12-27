@@ -1,16 +1,107 @@
 # Organization Knowledge
 
-Structure, conventions, and management of chimera-lab organizations.
+## :book: Table of Contents
+
+- [Organization Knowledge](#organization-knowledge)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+  - [Organization Concept](#organization-concept)
+  - [:file_folder: Directory Structure](#filefolder-directory-structure)
+  - [Repository Types](#repository-types)
+    - [`.topic` - Knowledge Topics](#topic---knowledge-topics)
+    - [`.project` - Dedicated Projects](#project---dedicated-projects)
+    - [`.app` - Applications](#app---applications)
+    - [:package: `.package` - Packages/Libraries](#package-package---packageslibraries)
+    - [`.scaffold` - Scaffolds](#scaffold---scaffolds)
+    - [`.template` - Templates](#template---templates)
+  - [Metadata Files](#metadata-files)
+    - [:gear: `settings.json` (Organization Level)](#gear-settingsjson-organization-level)
+    - [`meta.json` (Organization)](#metajson-organization)
+    - [`meta.json` (Repository)](#metajson-repository)
+  - [Hierarchical Levels](#hierarchical-levels)
+  - [Commands for Organizations](#commands-for-organizations)
+    - [List Organizations](#list-organizations)
+    - [Navigate to Organization](#navigate-to-organization)
+    - [List Topics](#list-topics)
+    - [List Projects](#list-projects)
+  - [Submodule Management](#submodule-management)
+  - [Template Inheritance](#template-inheritance)
+  - [Graph Generation](#graph-generation)
+  - [Rules and Validation](#rules-and-validation)
+  - [Terms and Glossary](#terms-and-glossary)
+  - [Best Practices](#best-practices)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Organization Knowledge](#organization-knowledge)
+  - [:book: Table of content](#book-table-of-content)
+  - [Organization Concept](#organization-concept)
+  - [:file_folder: Directory Structure](#filefolder-directory-structure)
+  - [Repository Types](#repository-types)
+    - [`.topic` - Knowledge Topics](#topic---knowledge-topics)
+    - [`.project` - Dedicated Projects](#project---dedicated-projects)
+    - [`.app` - Applications](#app---applications)
+    - [:package: `.package` - Packages/Libraries](#package-package---packageslibraries)
+    - [`.scaffold` - Scaffolds](#scaffold---scaffolds)
+    - [`.template` - Templates](#template---templates)
+  - [Metadata Files](#metadata-files)
+    - [:gear: `settings.json` (Organization Level)](#gear-settingsjson-organization-level)
+    - [`meta.json` (Organization)](#metajson-organization)
+    - [`meta.json` (Repository)](#metajson-repository)
+  - [Hierarchical Levels](#hierarchical-levels)
+  - [Commands for Organizations](#commands-for-organizations)
+    - [List Organizations](#list-organizations)
+    - [Navigate to Organization](#navigate-to-organization)
+    - [List Topics](#list-topics)
+    - [List Projects](#list-projects)
+  - [Submodule Management](#submodule-management)
+  - [Template Inheritance](#template-inheritance)
+  - [Graph Generation](#graph-generation)
+  - [Rules and Validation](#rules-and-validation)
+  - [Terms and Glossary](#terms-and-glossary)
+  - [Best Practices](#best-practices)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+- [Organization Concept](#organization-concept)
+- [Directory Structure](#directory-structure)
+- [Repository Types](#repository-types)
+  - [`.topic` - Knowledge Topics](#topic---knowledge-topics)
+  - [`.project` - Dedicated Projects](#project---dedicated-projects)
+  - [`.app` - Applications](#app---applications)
+  - [`.package` - Packages/Libraries](#package---packageslibraries)
+  - [`.scaffold` - Scaffolds](#scaffold---scaffolds)
+  - [`.template` - Templates](#template---templates)
+- [Metadata Files](#metadata-files)
+  - [`settings.json` (Organization Level)](#settingsjson-organization-level)
+  - [`meta.json` (Organization)](#metajson-organization)
+  - [`meta.json` (Repository)](#metajson-repository)
+- [Hierarchical Levels](#hierarchical-levels)
+- [Commands for Organizations](#commands-for-organizations)
+  - [List Organizations](#list-organizations)
+  - [Navigate to Organization](#navigate-to-organization)
+  - [List Topics](#list-topics)
+  - [List Projects](#list-projects)
+- [Submodule Management](#submodule-management)
+- [Template Inheritance](#template-inheritance)
+- [Graph Generation](#graph-generation)
+- [Rules and Validation](#rules-and-validation)
+- [Terms and Glossary](#terms-and-glossary)
+- [Best Practices](#best-practices)
 
 ## Organization Concept
 
 A **Chimera Lab Organization** is a super-repository containing:
+
 - Multiple projects as Git submodules
 - Shared templates and configurations
 - Centralized documentation and rules
 - Topic-based knowledge organization
 
-## Directory Structure
+## :file_folder: Directory Structure
 
 ```
 chimera-lab.org/                    # Organization root
@@ -38,43 +129,56 @@ chimera-lab.org/                    # Organization root
 ## Repository Types
 
 ### `.topic` - Knowledge Topics
+
 Organizational unit for related knowledge/repositories.
+
 - Can contain sub-topics
 - Groups related concepts
 - **Example**: `devops.topic`, `security.topic`
 
 ### `.project` - Dedicated Projects
+
 Complete project with dedicated repository.
+
 - Full application or service
 - Independent lifecycle
 - **Example**: `chimera-lab-blog.project`, `chimera-lab-chat.project`
 
 ### `.app` - Applications
+
 Standalone application or tool.
+
 - End-user facing
 - Executable/deployable
 - **Example**: `chimera-lab-cli.app`, `organizer.app`
 
-### `.package` - Packages/Libraries
+### :package: `.package` - Packages/Libraries
+
 Reusable code packages.
+
 - Importable libraries
 - Shared across projects
 - **Example**: `chimera-lab-laravel.package`
 
 ### `.scaffold` - Scaffolds
+
 Boilerplate code generators.
+
 - Project starters
 - Code generation templates
 - **Example**: `wordpress-plugin-abstraction.scaffold`
 
 ### `.template` - Templates
+
 GitHub repository templates.
+
 - Reusable repository structures
 - Applied via GitHub template mechanism
 - Stored as submodule in `.github/.template` of child repos
 - **Example**: `laravel_app.template`, `repository.template`
 
 **Template Hierarchy**:
+
 ```
 repository.template (base)
 ├── topic.template
@@ -92,7 +196,8 @@ Full list in [ORGANIZATION_RULES.md](/.github/docs/ORGANIZATION_RULES.md#list-of
 
 ## Metadata Files
 
-### `settings.json` (Organization Level)
+### :gear: `settings.json` (Organization Level)
+
 ```json
 {
   "planned": [...],
@@ -103,6 +208,7 @@ Full list in [ORGANIZATION_RULES.md](/.github/docs/ORGANIZATION_RULES.md#list-of
 ```
 
 ### `meta.json` (Organization)
+
 ```json
 {
   "organization": "chimera-lab",
@@ -114,6 +220,7 @@ Full list in [ORGANIZATION_RULES.md](/.github/docs/ORGANIZATION_RULES.md#list-of
 ```
 
 ### `meta.json` (Repository)
+
 ```json
 {
   "name": "repository-name",
@@ -136,21 +243,25 @@ Organization → Topic → Sub-Topic → Repository
 ## Commands for Organizations
 
 ### List Organizations
+
 ```bash
 cmr org list
 ```
 
 ### Navigate to Organization
+
 ```bash
 cmr cwd org
 ```
 
 ### List Topics
+
 ```bash
 cmr org topic
 ```
 
 ### List Projects
+
 ```bash
 cmr org projects
 ```
@@ -164,13 +275,15 @@ cmr org projects
 ## Template Inheritance
 
 Repositories inherit from templates:
+
 1. Repository created from GitHub template
-2. Template metadata stored in `.chimera-lab/meta.json`
-3. `cmr templates update` applies template updates
+1. Template metadata stored in `.chimera-lab/meta.json`
+1. `cmr templates update` applies template updates
 
 ## Graph Generation
 
 Analyze organization structure:
+
 ```bash
 cmr graph all --output graphml  # Complete organization graph
 cmr graph network               # Project relationships
@@ -192,8 +305,8 @@ cmr graph templates             # Template usage
 ## Best Practices
 
 1. **Consistent Naming**: Use suffix conventions (`.topic`, `.project`, etc.)
-2. **Shallow Nesting**: Limit to 3-4 levels for maintainability
-3. **Metadata**: Keep `.chimera-lab/meta.json` updated
-4. **Documentation**: Maintain README.md in each repository
-5. **Templates**: Use templates for consistency across similar projects
-6. **Submodules**: Regular `cmr submodules update` to stay in sync
+1. **Shallow Nesting**: Limit to 3-4 levels for maintainability
+1. **Metadata**: Keep `.chimera-lab/meta.json` updated
+1. **Documentation**: Maintain README.md in each repository
+1. **Templates**: Use templates for consistency across similar projects
+1. **Submodules**: Regular `cmr submodules update` to stay in sync

@@ -1,7 +1,25 @@
----
-description: General confirmation to continue execution with recommended action
----
+______________________________________________________________________
+
+## description: General confirmation to continue execution with recommended action
 
 # Go
 
-General confirmation message. Continue. Execute A, 1 or recommended, in this order of priority.
+## :book: Table of Contents
+
+- [Go](#go)
+  - [:book: Table of Contents](#book-table-of-contents)
+  - [description: General confirmation to continue execution with recommended action](#description-general-confirmation-to-continue-execution-with-recommended-action)
+  - [:book: Table of content](#book-table-of-content)
+  - [:book: Table of content](#book-table-of-content)
+
+## :book: Table of content
+
+- [Table of content](#table-of-content)
+  - [description: General confirmation to continue execution with recommended action](#description-general-confirmation-to-continue-execution-with-recommended-action)
+- [Go](#go)
+  - [:book: Table of content](#book-table-of-content)
+
+## :book: Table of content
+
+- [description: General confirmation to continue execution with recommended action](#description-general-confirmation-to-continue-execution-with-recommended-action)
+- [Table of content](#table-of-content)
