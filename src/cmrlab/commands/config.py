@@ -347,9 +347,9 @@ def org_show(
             table.add_row("Slogan", config.slogan)
         if config.contact_email:
             table.add_row("Email", config.contact_email)
-        if config.website:
-            table.add_row("Website", config.website)
-        table.add_row("Version", config.version)
+        if config.contact_url:
+            table.add_row("Contact URL", config.contact_url)
+        table.add_row("Version", str(config.version))
         table.add_row("Updated", str(config.updated_at))
         
         console.print(table)
@@ -592,10 +592,11 @@ def repo_show(
         table.add_column("Value", style="magenta")
         
         table.add_row("Name", config_to_show.repo_name)
-        table.add_row("GitHub", config_to_show.github_repo)
         if hasattr(config_to_show, "description") and config_to_show.description:
             table.add_row("Description", config_to_show.description)
-        table.add_row("Version", config_to_show.version)
+        if hasattr(config_to_show, "template") and config_to_show.template:
+            table.add_row("Template", config_to_show.template)
+        table.add_row("Version", str(config_to_show.version))
         table.add_row("Updated", str(config_to_show.updated_at))
         
         console.print(table)
