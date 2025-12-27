@@ -1,9 +1,14 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_extra_types.color import Color
 from typing import Optional, List
 
 class LabelModel(BaseModel):
     """Label data model"""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_encoders={Color: lambda c: c.as_hex()},  # type: ignore[arg-type]
+    )
 
     """Label name"""
     name: str = ""
@@ -14,11 +19,7 @@ class LabelModel(BaseModel):
     """Label color"""
     color: Optional[Color] = None
 
-    class Config:
-        extra = "forbid"
-        json_encoders = { Color: lambda c: c.as_hex() } #type: ignore
-
 class LabelCollection(BaseModel):
     """List of LabelModel objects"""
 
-    items: List[LabelModel] = []
+    items: List[LabelModel] = Field(default_factory=list)

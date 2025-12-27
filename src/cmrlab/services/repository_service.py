@@ -383,35 +383,28 @@ class RepositoryService:
         Returns:
             List of template names
         """
+        templates: Set[str] = set()
         try:
             repos = Walker.get_repos()
-            templates = [
-                repo.name 
-                for repo in repos 
-                if repo.name.endswith(".template") or repo.is_template
-            ]
-            
-            # Fallback to template.topic directory scan if no templates found
+            for repo in repos:
+                if repo.name.endswith(".template") or repo.is_template:
+                    templates.add(repo.name)
+
             if not templates:
                 org_path = Walker.get_org_path()
                 if org_path:
                     template_dir = Path(org_path) / "template.topic"
                     if template_dir.exists():
-                        templates = [
-                            item.name 
-                            for item in template_dir.iterdir() 
-                            if item.is_dir() and item.name.endswith(".template")
-                        ]
-            
-            return sorted(templates) if templates else []
+                        for item in template_dir.iterdir():
+                            if item.is_dir() and item.name.endswith(".template"):
+                                templates.add(item.name)
+
+            if templates:
+                return sorted(templates)
+
         except Exception:
-            # Fallback to hardcoded list if Walker fails
-            return [
-                "app.template",
-                "diy.template",
-                "overview.template",
-                "package.template",
-                "project.template",
-                "scaffold.template",
-                "topic.template",
-            ]
+            # Ignore discovery errors; fall back to minimal default below
+            pass
+
+        # Always provide at least the sentinel template reference
+        return [".template"]

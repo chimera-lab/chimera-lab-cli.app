@@ -6,7 +6,7 @@ formatting, and other aspects of documentation.
 """
 
 from typing import Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class HeaderRules(BaseModel):
@@ -30,8 +30,7 @@ class HeaderRules(BaseModel):
     max_depth: int = 6
     require_single_h1: bool = True
     
-    class Config:
-        extra = "ignore"
+    model_config = ConfigDict(extra="ignore")
 
 
 class LinkRules(BaseModel):
@@ -57,8 +56,7 @@ class LinkRules(BaseModel):
         "term": ":mag:",
     })
     
-    class Config:
-        extra = "ignore"
+    model_config = ConfigDict(extra="ignore")
 
 
 class TOCRules(BaseModel):
@@ -84,8 +82,7 @@ class TOCRules(BaseModel):
     position: str = "after_h1"  # "after_h1", "before_first_h2", "custom"
     auto_generate: bool = True
     
-    class Config:
-        extra = "ignore"
+    model_config = ConfigDict(extra="ignore")
 
 
 class MarkdownRules(BaseModel):
@@ -104,8 +101,7 @@ class MarkdownRules(BaseModel):
     check_list_markers: bool = True
     max_line_length: int = 0  # 0 means no limit
     
-    class Config:
-        extra = "ignore"
+    model_config = ConfigDict(extra="ignore")
 
 
 class TemplateFileRules(BaseModel):
@@ -125,8 +121,7 @@ class TemplateFileRules(BaseModel):
         ".chimera-lab/meta.json",
     ])
     
-    class Config:
-        extra = "ignore"
+    model_config = ConfigDict(extra="ignore")
 
 
 class SubmoduleRules(BaseModel):
@@ -149,8 +144,7 @@ class SubmoduleRules(BaseModel):
     intro_source: str = "first_paragraph"
     heading_level: int = 2
     
-    class Config:
-        extra = "ignore"
+    model_config = ConfigDict(extra="ignore")
 
 
 class ValidationRules(BaseModel):
@@ -310,5 +304,4 @@ class ValidationRules(BaseModel):
             },
         }
     
-    class Config:
-        extra = "ignore"
+    model_config = ConfigDict(extra="ignore")

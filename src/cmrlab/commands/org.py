@@ -4,9 +4,9 @@ from typing import Any, Optional
 from enum import Enum
 
 import typer
-from rich.console import Console
 
 from cmrlab.services.org_service import OrgService
+from cmrlab.utils.console import console
 from cmrlab.utils.rendering import (
     render_repos_table,
     render_repos_json,

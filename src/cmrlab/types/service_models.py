@@ -220,3 +220,99 @@ class OrgStatsResult(BaseModel):
         default=0,
         description="Number of planned repositories"
     )
+
+
+# ============================================================================
+# Submodule Operation Models
+# ============================================================================
+
+class SubmoduleInfo(BaseModel):
+    """Information about a git submodule."""
+    
+    model_config = ConfigDict(extra='ignore')
+    
+    path: Path = Field(
+        description="Relative path of the submodule from repository root"
+    )
+    branch: str = Field(
+        default="?",
+        description="Current branch of the submodule"
+    )
+    commit: str = Field(
+        default="?",
+        description="Current commit hash (short)"
+    )
+    dirty: bool = Field(
+        default=False,
+        description="Whether the submodule has uncommitted changes"
+    )
+    ahead: int = Field(
+        default=0,
+        description="Number of commits ahead of origin"
+    )
+    behind: int = Field(
+        default=0,
+        description="Number of commits behind origin"
+    )
+    error: str = Field(
+        default="",
+        description="Error message if status check failed"
+    )
+
+
+class SubmoduleUpdateResult(BaseModel):
+    """Result of updating a single submodule."""
+    
+    model_config = ConfigDict(extra='ignore')
+    
+    path: Path = Field(
+        description="Relative path of the submodule"
+    )
+    status: str = Field(
+        description="Status message: 'Updated', 'Error: ...', etc."
+    )
+    success: bool = Field(
+        default=True,
+        description="Whether the update succeeded"
+    )
+
+
+class SubmoduleCommitResult(BaseModel):
+    """Result of committing changes in a single submodule."""
+    
+    model_config = ConfigDict(extra='ignore')
+    
+    path: Path = Field(
+        description="Relative path of the submodule"
+    )
+    status: str = Field(
+        description="Status message: 'Committed', 'Clean', 'Error: ...', etc."
+    )
+    success: bool = Field(
+        default=True,
+        description="Whether the commit succeeded"
+    )
+    pushed: bool = Field(
+        default=False,
+        description="Whether changes were pushed to remote"
+    )
+
+
+class SubmoduleSyncResult(BaseModel):
+    """Result of syncing a single submodule (update + commit + push)."""
+    
+    model_config = ConfigDict(extra='ignore')
+    
+    path: Path = Field(
+        description="Relative path of the submodule"
+    )
+    update_status: str = Field(
+        description="Status of the update operation"
+    )
+    commit_status: str = Field(
+        description="Status of the commit operation"
+    )
+    success: bool = Field(
+        default=True,
+        description="Whether the entire sync succeeded"
+    )

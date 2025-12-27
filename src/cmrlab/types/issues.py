@@ -1,8 +1,10 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List
 
 class IssueModel(BaseModel):
     """Issue data model"""
+
+    model_config = ConfigDict(extra="forbid")
 
     """Issue title"""
     title: str = ""
@@ -25,10 +27,7 @@ class IssueModel(BaseModel):
     """Issue assignees"""
     assignees: List[str] = Field(default_factory=list)
 
-    class Config:
-        extra = "forbid"
-
 class IssueCollection(BaseModel):
     """List of IssueModel objects"""
-    
-    items: List[IssueModel] = []
+
+    items: List[IssueModel] = Field(default_factory=list)

@@ -264,15 +264,17 @@ class KnowledgeDefaults(BaseModel):
 class RepoInitDefaults(BaseModel):
     """Default configuration for repository initialization."""
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     template: Optional[str] = Field(
         default=None,
         description="Default template for new repositories"
     )
-    validate: bool = Field(
+    validate_repo: bool = Field(
         default=True,
-        description="Validate repository structure during init"
+        description="Validate repository structure during init",
+        alias="validate",
+        serialization_alias="validate",
     )
     copy_missing: bool = Field(
         default=True,

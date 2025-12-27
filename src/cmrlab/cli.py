@@ -8,11 +8,11 @@ from cmrlab.commands.docs import docs
 from cmrlab.commands.org import org
 from cmrlab.commands.template import template
 from cmrlab.commands.submodules import submodules
-from cmrlab.commands.graph import Graph
+from cmrlab.commands.graph import graph
 from cmrlab.commands.config import app as config_app
 from cmrlab.commands.agents import app as agents_app
 from cmrlab.commands.prompts import app as prompts_app
-from cmrlab.commands.knowledge import app as knowledge_app
+from cmrlab.commands.knowledge import knowledge as knowledge_app
 
 """Env variable name with the fallback path"""
 config = "./.chimera-lab/config/repos.json"
@@ -40,6 +40,5 @@ class ChimeraLab(Typer):
         self.add_typer(docs, name="docs")
         self.add_typer(org, name="org")
         self.add_typer(template, name="template")
-        graph = Graph(name="graph", help="Generate analytics graphs")
-        self.add_typer(graph)
+        self.add_typer(graph, name="graph")
         self.add_typer(submodules, name="submodules")

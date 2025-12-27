@@ -5,7 +5,7 @@ variable substitution, and template application (copy/render modes).
 """
 
 import json
-from typing import Dict, Optional, Tuple, List
+from typing import Any, Dict, Optional, Tuple, List
 from pathlib import Path
 from shutil import copyfileobj
 
@@ -20,8 +20,6 @@ from cmrlab.types import (
 )
 from cmrlab.core.walker import Walker
 from cmrlab.utils.console import console
-
-template = typer.Typer(name="template", help="Manage and apply repository templates")
 
 
 class TemplateSystem:
@@ -290,81 +288,101 @@ class TemplateSystem:
 		return rendered
 
 
-@template.command()
-def update(
-	manifest: Optional[Path] = typer.Argument(None, help="Path to template manifest (JSON/YAML); if omitted, auto-discover"),
-	dest: Path = typer.Argument(..., help="Destination root to apply the template"),
-	template_root: Optional[Path] = typer.Option(
-		None, "--template-root", help="Root directory containing template source files"
-	),
-	var: Optional[List[str]] = typer.Option(
-		None, "--var", help="Variable overrides as key=value (repeatable)",
-	),
-	dry_run: bool = typer.Option(True, "--dry-run", help="Do not write files; report actions"),
-):
-	"""Apply a template manifest to a destination.
+class Template(typer.Typer):
+	"""Template management and application commands."""
+	
+	def __init__(self, *args: Any, **kwargs: Any) -> None:
+		super().__init__(*args, **kwargs)
+		self.template_system = TemplateSystem()
+		
+		@self.callback()
+		def default() -> None:
+			"""Manage and apply repository templates."""
+			pass
 
-	Example:
-	cmr templates update ./manifest.json ./my-project --var name=Alice --dry-run
-	"""
-	try:
-		system = TemplateSystem()
-		# Auto-discover if manifest not provided
-		if manifest is None:
-			disc_root, disc_manifest = system.discover(Path.cwd())
-			if not disc_manifest:
-				console.print("[bold red]Error:[/bold red] No manifest discovered locally or globally.")
-				console.print("Looked for 'manifest.json' or 'template.json' in .github/.template and template repos.")
+		@self.command()
+		def update(
+			manifest: Optional[Path] = typer.Argument(None, help="Path to template manifest (JSON/YAML); if omitted, auto-discover"),
+			dest: Path = typer.Argument(..., help="Destination root to apply the template"),
+			template_root: Optional[Path] = typer.Option(
+				None, "--template-root", help="Root directory containing template source files"
+			),
+			var: Optional[List[str]] = typer.Option(
+				None, "--var", help="Variable overrides as key=value (repeatable)",
+			),
+			dry_run: bool = typer.Option(True, "--dry-run", help="Do not write files; report actions"),
+		) -> None:
+			"""Apply a template manifest to a destination.
+
+			Example:
+			cmr templates update ./manifest.json ./my-project --var name=Alice --dry-run
+			"""
+			try:
+				# Auto-discover if manifest not provided
+				if manifest is None:
+					disc_root, disc_manifest = self.template_system.discover(Path.cwd())
+					if not disc_manifest:
+						console.print("[bold red]Error:[/bold red] No manifest discovered locally or globally.")
+						console.print("Looked for 'manifest.json' or 'template.json' in .github/.template and template repos.")
+						raise typer.Exit(1)
+					manifest = disc_manifest
+					console.print(f"[cyan]Discovered manifest:[/cyan] {manifest}")
+
+				merged = self.template_system.resolve_manifest(manifest)
+				root = template_root or (self.template_system.discover(Path.cwd())[0] or manifest.parent)
+
+				overrides: Dict[str, str] = {}
+				if var:
+					for item in var:
+						if "=" not in item:
+							console.print(f"[yellow]Warning:[/yellow] Ignoring invalid var '{item}', expected key=value")
+							continue
+						k, v = item.split("=", 1)
+						overrides[k] = v
+
+				result = self.template_system.apply(
+					manifest=merged,
+					template_root=root,
+					dest_root=dest,
+					overrides=overrides,
+					dry_run=dry_run,
+				)
+
+				# Summarize
+				errors = result.total_errors
+				warnings = result.total_warnings
+				infos = result.total_infos
+				if errors:
+					console.print(f"[bold red]Errors:[/bold red] {errors}")
+				if warnings:
+					console.print(f"[yellow]Warnings:[/yellow] {warnings}")
+				console.print(f"[cyan]Info:[/cyan] {infos}")
+
+				# Print actions/issues
+				for issue in result.issues:
+					sev = issue.severity
+					fp = issue.file_path
+					msg = issue.message
+					if sev == "ERROR":
+						console.print(f"[bold red]ERROR[/bold red] {fp}: {msg}")
+					elif sev == "WARNING":
+						console.print(f"[yellow]WARNING[/yellow] {fp}: {msg}")
+					else:
+						console.print(f"[cyan]INFO[/cyan] {fp}: {msg}")
+
+				if result.has_errors:
+					raise typer.Exit(1)
+				console.print("[bold green]Success:[/bold green] Template applied" + (" (dry-run)" if dry_run else ""))
+			except Exception as e:
+				console.print(f"[bold red]Error:[/bold red] {e}")
 				raise typer.Exit(1)
-			manifest = disc_manifest
-			console.print(f"[cyan]Discovered manifest:[/cyan] {manifest}")
 
-		merged = system.resolve_manifest(manifest)
-		root = template_root or (system.discover(Path.cwd())[0] or manifest.parent)
 
-		overrides: Dict[str, str] = {}
-		if var:
-			for item in var:
-				if "=" not in item:
-					console.print(f"[yellow]Warning:[/yellow] Ignoring invalid var '{item}', expected key=value")
-					continue
-				k, v = item.split("=", 1)
-				overrides[k] = v
-
-		result = system.apply(
-			manifest=merged,
-			template_root=root,
-			dest_root=dest,
-			overrides=overrides,
-			dry_run=dry_run,
-		)
-
-		# Summarize
-		errors = result.total_errors
-		warnings = result.total_warnings
-		infos = result.total_infos
-		if errors:
-			console.print(f"[bold red]Errors:[/bold red] {errors}")
-		if warnings:
-			console.print(f"[yellow]Warnings:[/yellow] {warnings}")
-		console.print(f"[cyan]Info:[/cyan] {infos}")
-
-		# Print actions/issues
-		for issue in result.issues:
-			sev = issue.severity
-			fp = issue.file_path
-			msg = issue.message
-			if sev == "ERROR":
-				console.print(f"[bold red]ERROR[/bold red] {fp}: {msg}")
-			elif sev == "WARNING":
-				console.print(f"[yellow]WARNING[/yellow] {fp}: {msg}")
-			else:
-				console.print(f"[cyan]INFO[/cyan] {fp}: {msg}")
-
-		if result.has_errors:
-			raise typer.Exit(1)
-		console.print("[bold green]Success:[/bold green] Template applied" + (" (dry-run)" if dry_run else ""))
-	except Exception as e:
-		console.print(f"[bold red]Error:[/bold red] {e}")
-		raise typer.Exit(1)
+# Export template command
+template = Template(
+	name="template",
+	help="Manage and apply repository templates",
+	invoke_without_command=True,
+	no_args_is_help=True,
+)
 
