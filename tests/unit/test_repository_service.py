@@ -15,33 +15,6 @@ from cmrlab.types.service_models import (
 )
 
 
-def test_detect_template_from_suffix_topic():
-    """Test template detection from .topic suffix."""
-    service = RepositoryService()
-    
-    template = service.detect_template_from_suffix("my-project.topic")
-    
-    assert template == "topic.template"
-
-
-def test_detect_template_from_suffix_app():
-    """Test template detection from .app suffix."""
-    service = RepositoryService()
-    
-    template = service.detect_template_from_suffix("my-cli.app")
-    
-    assert template == "app.template"
-
-
-def test_detect_template_from_suffix_no_match():
-    """Test template detection with no matching suffix."""
-    service = RepositoryService()
-    
-    template = service.detect_template_from_suffix("random-repo")
-    
-    assert template is None
-
-
 def test_detect_template_from_git_github_api():
     """Test template detection from GitHub API."""
     mock_git_client = Mock(spec=GitClient)
@@ -121,14 +94,35 @@ def test_extract_headers_nonexistent_file():
     assert headers == []
 
 
-def test_get_available_templates_fallback():
-    """Test getting available templates with fallback list."""
+def test_get_available_templates_returns_dot_template_when_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    """When discovery fails, the minimal .template sentinel should be returned."""
+
+    monkeypatch.setattr("cmrlab.services.repository_service.Walker.get_repos", lambda: [])
+    monkeypatch.setattr("cmrlab.services.repository_service.Walker.get_org_path", lambda: "")
+
     service = RepositoryService()
-    
-    # This will use the fallback list since Walker likely won't work in test
     templates = service.get_available_templates()
-    
-    assert isinstance(templates, list)
-    assert len(templates) > 0
-    assert "topic.template" in templates
-    assert "app.template" in templates
+
+    assert templates == [".template"]
+
+
+def test_get_available_templates_deduplicates(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Discovered template names should be unique and sorted."""
+
+    repo_topic = Mock(name="topic.repo")
+    repo_topic.name = "topic.template"
+    repo_topic.is_template = True
+
+    repo_app = Mock(name="app.repo")
+    repo_app.name = "app.template"
+    repo_app.is_template = True
+
+    monkeypatch.setattr(
+        "cmrlab.services.repository_service.Walker.get_repos",
+        lambda: [repo_topic, repo_app, repo_topic],
+    )
+
+    service = RepositoryService()
+    templates = service.get_available_templates()
+
+    assert templates == ["app.template", "topic.template"]
