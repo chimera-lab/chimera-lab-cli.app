@@ -90,6 +90,7 @@ Implement robust CLI features that:
 - Validate data with Pydantic models
 - Integrate seamlessly with Walker and existing modules
 - Handle errors gracefully with clear messages
+- Encapsulate business logic inside reusable service classes with typed return models
 
 ## Limitations
 
@@ -193,6 +194,7 @@ def command_name(
 - [ ] Validation with Pydantic if handling structured data
 - [ ] Use Walker for path discovery
 - [ ] No hardcoded paths or credentials
+- [ ] Delegate heavy lifting to service/utility modules so Typer commands stay thin
 
 ### 3. Working with Walker
 
@@ -446,7 +448,16 @@ def _private_helper(data: dict) -> str:
 - [ ] Help text accurate (`--help`)
 - [ ] No hardcoded paths or credentials
 - [ ] Pydantic models for data validation
+- [ ] Complex workflows implemented in dedicated services with unit tests
 - [ ] Walker used for path discovery
+
+### 11. Service Extraction & Typing
+
+- Favor `*Service` classes (e.g., `RepositoryService`, `OrgService`) to isolate Walker, Git, and Template interactions.
+- Keep Typer command functions under ~100 lines; move orchestration into services that expose typed methods.
+- Replace loose `Dict[str, Any]` results with Pydantic models or dataclasses so contracts are explicit.
+- When introducing new services, add focused unit tests that mock external dependencies (GitHub, subprocess, Walker).
+- Update architecture docs or coordinate with Python Architect AI if a service impacts cross-module design.
 
 ### 11. Common Patterns
 
