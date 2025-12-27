@@ -1,17 +1,19 @@
 """Organization management commands."""
 
-import json
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 from enum import Enum
 
 import typer
 from rich.console import Console
-from rich.table import Table
 
-from cmrlab.core.walker import Walker
-from cmrlab.utils.console import filter_repos_by_pattern
-from cmrlab.types.repository import RepoModel
+from cmrlab.services.org_service import OrgService
+from cmrlab.utils.rendering import (
+    render_repos_table,
+    render_repos_json,
+    render_topic_repos_table,
+    render_topic_repos_json,
+    print_error,
+)
 
 
 console = Console()
@@ -28,6 +30,7 @@ class Org(typer.Typer):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        self.org_service = OrgService()
 
         @self.callback()
         def default() -> None:  # type: ignore[reportUnusedFunction]
@@ -55,28 +58,26 @@ class Org(typer.Typer):
             Optionally filter by suffix (e.g., .topic) or glob (e.g., cli*).
             """
             try:
-                org_path = Walker.get_org_path()
+                org_path = self.org_service.get_org_path()
                 if not org_path:
-                    console.print(
-                        "[bold red]Error:[/bold red] Unable to locate organization path. "
+                    print_error(
+                        "Unable to locate organization path. "
                         "Set CHIMERA_LAB_CLI_ORG_PATH or run from within a chimera-lab organization."
                     )
                     raise typer.Exit(1)
 
-                repos = Walker.get_repos()
-                if filter:
-                    repos = filter_repos_by_pattern(repos, filter)
+                repos = self.org_service.get_repos_by_filter(filter)
                 if not repos:
                     console.print("[yellow]No repositories found[/yellow]")
                     return
 
                 if output == OutputFormat.json:
-                    self._output_json(repos)
+                    render_repos_json(repos)
                 else:
-                    self._output_table(repos)
+                    render_repos_table(repos)
 
             except Exception as e:
-                console.print(f"[bold red]Error:[/bold red] {e}")
+                print_error(f"{e}")
                 raise typer.Exit(1)
 
         @self.command()
@@ -94,158 +95,34 @@ class Org(typer.Typer):
             Includes parent relationships and metadata from .chimera-lab/meta.json when available.
             """
             try:
-                org_path = Walker.get_org_path()
+                org_path = self.org_service.get_org_path()
                 if not org_path:
-                    console.print(
-                        "[bold red]Error:[/bold red] Unable to locate organization path. "
+                    print_error(
+                        "Unable to locate organization path. "
                         "Set CHIMERA_LAB_CLI_ORG_PATH or run from within a chimera-lab organization."
                     )
                     raise typer.Exit(1)
 
-                repos = Walker.get_repos()
-                topic_repos = [r for r in repos if r.name.endswith(".topic")]
+                topic_repos = self.org_service.get_topic_repos()
 
                 if not topic_repos:
                     console.print("[yellow]No topic repositories found[/yellow]")
                     return
 
                 if output == OutputFormat.json:
-                    self._output_topic_json(topic_repos, org_path)
+                    render_topic_repos_json(
+                        topic_repos,
+                        metadata_loader=self.org_service.load_repo_metadata
+                    )
                 else:
-                    self._output_topic_table(topic_repos, org_path)
+                    render_topic_repos_table(
+                        topic_repos,
+                        metadata_loader=self.org_service.load_repo_metadata
+                    )
 
             except Exception as e:
-                console.print(f"[bold red]Error:[/bold red] {e}")
+                print_error(f"{e}")
                 raise typer.Exit(1)
-
-    @staticmethod
-    def _output_table(repos: List[RepoModel]) -> None:
-        """Display repositories as a Rich table.
-
-        Args:
-            repos: List of RepoModel instances to display.
-        """
-        table = Table(title="Repositories")
-        table.add_column("Name", style="cyan", no_wrap=True)
-        table.add_column("Template", style="magenta")
-        table.add_column("Level", style="green", justify="right")
-        table.add_column("Path", style="dim")
-
-        for repo in repos:
-            table.add_row(
-                repo.name,
-                repo.template or "—",
-                str(repo.level),
-                repo.path
-            )
-
-        console.print(table)
-
-    @staticmethod
-    def _output_json(repos: List[RepoModel]) -> None:
-        """Display repositories as JSON.
-
-        Args:
-            repos: List of RepoModel instances to display.
-        """
-        output_data: List[Dict[str, Any]] = [
-            {
-                "name": repo.name,
-                "template": repo.template,
-                "level": repo.level,
-                "path": repo.path,
-                "parent": repo.parent,
-                "is_template": repo.is_template,
-                "is_planned": repo.is_planned,
-            }
-            for repo in repos
-        ]
-
-        console.print(json.dumps(output_data, indent=2))
-
-    @staticmethod
-    def _load_metadata(repo_path: Path) -> Optional[Dict[str, Any]]:
-        """Load metadata from .chimera-lab/meta.json if it exists.
-
-        Args:
-            repo_path: Path to the repository.
-
-        Returns:
-            Dictionary with metadata or None if not found.
-        """
-        meta_file = repo_path / ".chimera-lab" / "meta.json"
-        if not meta_file.exists():
-            return None
-        try:
-            return json.loads(meta_file.read_text(encoding="utf-8"))
-        except Exception:
-            return None
-
-    @staticmethod
-    def _output_topic_table(repos: List[RepoModel], org_path: str) -> None:
-        """Display topic repositories as a hierarchical Rich table.
-
-        Args:
-            repos: List of topic RepoModel instances.
-            org_path: Path to the organization root.
-        """
-        table = Table(title="Topic Repositories")
-        table.add_column("Name", style="cyan", no_wrap=True)
-        table.add_column("Level", style="green", justify="right")
-        table.add_column("Parent", style="yellow")
-        table.add_column("Description", style="dim")
-
-        for repo in sorted(repos, key=lambda r: (r.level, r.name)):
-            # Load metadata to get description
-            repo_path = Path(repo.path)
-            metadata = Org._load_metadata(repo_path)
-            description = metadata.get("description", "") if metadata else ""
-
-            # Truncate long descriptions
-            if len(description) > 40:
-                description = description[:37] + "…"
-
-            # Add hierarchy indentation
-            indent = "  " * repo.level if repo.level > 0 else ""
-            display_name = f"{indent}{repo.name}"
-
-            table.add_row(
-                display_name,
-                str(repo.level),
-                repo.parent or "—",
-                description
-            )
-
-        console.print(table)
-
-    @staticmethod
-    def _output_topic_json(repos: List[RepoModel], org_path: str) -> None:
-        """Display topic repositories as JSON with metadata.
-
-        Args:
-            repos: List of topic RepoModel instances.
-            org_path: Path to the organization root.
-        """
-        output_data: List[Dict[str, Any]] = []
-
-        for repo in sorted(repos, key=lambda r: (r.level, r.name)):
-            repo_path = Path(repo.path)
-            metadata = Org._load_metadata(repo_path)
-
-            repo_dict: Dict[str, Any] = {
-                "name": repo.name,
-                "level": repo.level,
-                "path": repo.path,
-                "parent": repo.parent or None,
-                "is_template": repo.is_template,
-            }
-
-            if metadata:
-                repo_dict["metadata"] = metadata
-
-            output_data.append(repo_dict)
-
-        console.print(json.dumps(output_data, indent=2))
 
 
 org = Org(
