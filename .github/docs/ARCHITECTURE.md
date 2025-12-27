@@ -249,6 +249,81 @@ src/cmrlab/
     ├── toc.py                     # TOCFixer
     ├── links.py                   # LinkFixer (placeholder)
     └── orchestrator.py            # DocsFixerOrchestrator
+
+## 📑 Document Metadata Pipeline
+
+The agent/prompt/knowledge command groups share a consistent frontmatter workflow so metadata stays validated regardless of where a document lives.
+
+### Shared Frontmatter Parser
+
+- `cmrlab/utils/frontmatter.py` exposes `FrontmatterParser.extract()` plus a typed error hierarchy (`FrontmatterError`, `FrontmatterMissingError`, etc.).
+- Commands pass `strict` and `required_fields` flags to guarantee required metadata keys (such as `name`, `description`, `version`).
+- Parser results return a structured body + metadata dict so downstream code does not need to re-split markdown.
+
+```python
+from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
+
+try:
+    parse_result = FrontmatterParser.extract(
+        file_path.read_text(),
+        strict=True,
+        required_fields=("name", "version"),
+    )
+except FrontmatterError as exc:
+    console.print(f"[bold red]Frontmatter error:[/bold red] {exc}")
+    raise typer.Exit(1)
+```
+
+### BaseDocument Loaders
+
+- `cmrlab/types/agents.py` defines `BaseDocument.from_file()` (inherited by `AgentDocument`, `PromptDocument`, `KnowledgeDocument`).
+- Loader responsibilities:
+  - Invoke the parser with shared defaults.
+  - Create strongly-typed `Frontmatter` instances via Pydantic validation.
+  - Track `DocumentStatus` (available/installed/customized/local/outdated) for CLI reporting.
+- Resulting document objects expose helpers such as `validate_header_pattern()` and `get_sections()` so command logic focuses on orchestration.
+
+### Collections & Sync
+
+- Repository/org collections wrap these documents, compare checksums, and determine whether overrides exist.
+- Sync utilities can now rely on `frontmatter.version` comparisons (`is_newer_than`, `is_compatible_with`) rather than reimplementing semver logic.
+
+## 🔁 Variable Substitution Engine
+
+Variable substitution moved from ad-hoc regex replacements inside `docs` commands to a reusable engine that other modules (templates, generators, etc.) can call.
+
+### Context Builder
+
+- `VariableContext.from_configs(org_config, repo_config, env_data)` flattens nested settings into dot-notation dictionaries.
+- Supports scopes (`org`, `repo`, `this-repo`, `env`) and formatting specifiers (upper/lower/title/capitalize).
+
+### Text Processing Helpers
+
+- `cmrlab/utils/substitution.py` wraps the models with focused helpers:
+  - `substitute_text()` → returns a `SubstitutionResult` (counts, substituted text, resolved/unresolved variables).
+  - `substitute_text_with_changes()` → captures per-variable before/after records for previews.
+  - `preview_substitution()` → builds `SubstitutionPreview` objects with file metadata for CLI display.
+  - `validate_text()` → converts substitution stats into a `ValidationResult` for lint-only flows.
+
+```python
+import os
+
+from cmrlab.types.variables import VariableContext
+from cmrlab.utils.substitution import substitute_text
+
+context = VariableContext.from_configs(org_config, repo_config, dict(os.environ))
+result = substitute_text(content, context)
+
+if result.has_unresolved():
+    for variable in result.unresolved_variables:
+        console.print(f"  - {variable.raw}")
+    raise typer.Exit(1)
+```
+
+### CLI Integration
+
+- `cmr docs format apply/preview/validate` call the helper once per file, then reuse the `SubstitutionResult` for logging, backups, and writes.
+- Future commands (templates, scaffolds, doc generators) can import the same helpers to ensure identical parsing, stats, and error messages without duplicating logic.
 ```
 
 ## 🔄 Configuration & Persistence

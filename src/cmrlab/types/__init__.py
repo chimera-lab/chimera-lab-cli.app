@@ -3,7 +3,9 @@
 Exports:
 - Metadata models: MetaModel, SettingsModel, IssueDataModel, MilestoneModel, LabelModel
 - Collections: IssuesCollection, MilestonesCollection, LabelsCollection
-- Validation models: ValidationIssue, ValidationResult
+- Validation models: ValidationSeverity, ValidationMessage, BaseEntityValidation, IssueValidation,
+  MilestoneValidation, LabelValidation, ConfigValidation, DocumentValidation, ValidationIssue,
+  ValidationResult
 - Repository models: RepoModel
 - Validators: MetadataValidator
 """
@@ -17,6 +19,15 @@ from cmrlab.types.validation import (
     IssuesCollection,
     MilestonesCollection,
     LabelsCollection,
+    ValidationSeverity,
+    ValidationMessage,
+    BaseEntityValidation,
+    IssueValidation,
+    MilestoneValidation,
+    LabelValidation,
+    ConfigValidation,
+    DocumentValidation,
+    ConfigScope,
     ValidationIssue,
     ValidationResult,
     TemplateVariable,
@@ -57,6 +68,15 @@ __all__ = [
     "MilestonesCollection",
     "LabelsCollection",
     # Validation
+    "ValidationSeverity",
+    "ValidationMessage",
+    "BaseEntityValidation",
+    "IssueValidation",
+    "MilestoneValidation",
+    "LabelValidation",
+    "ConfigValidation",
+    "DocumentValidation",
+    "ConfigScope",
     "ValidationIssue",
     "ValidationResult",
     # Template Models

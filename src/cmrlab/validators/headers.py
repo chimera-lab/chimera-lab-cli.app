@@ -43,13 +43,13 @@ class HeaderValidator(BaseValidator):
         issues = []
 
         try:
-            content = md_file.read_text(encoding="utf-8")
+            content = self.read_file(md_file, raise_on_error=True)
         except Exception as e:
             issues.append(
                 ValidationIssue(
                     severity="ERROR",
                     check_type="header.read_error",
-                    file_path=str(md_file.relative_to(self.repo_path)),
+                    file_path=self._relpath(md_file),
                     line_number=0,
                     message=f"Failed to read file: {e}",
                     fixable=False,
@@ -130,7 +130,7 @@ class HeaderValidator(BaseValidator):
                     ValidationIssue(
                     severity="WARNING",
                     check_type="header.hierarchy",
-                    file_path=str(md_file.relative_to(self.repo_path)),
+                    file_path=self._relpath(md_file),
                     line_number=line_num,
                     message=(
                             f"Header level {level} skips hierarchy "
@@ -172,7 +172,7 @@ class HeaderValidator(BaseValidator):
                     ValidationIssue(
                     severity="WARNING",
                     check_type="header.emoji_prefix",
-                    file_path=str(md_file.relative_to(self.repo_path)),
+                    file_path=self._relpath(md_file),
                     line_number=line_num,
                     message=(
                             f"Header missing emoji prefix: {text}"
@@ -217,7 +217,7 @@ class HeaderValidator(BaseValidator):
                     ValidationIssue(
                         severity="WARNING",
                         check_type="header.duplicate",
-                        file_path=str(md_file.relative_to(self.repo_path)),
+                        file_path=self._relpath(md_file),
                         line_number=lines[0],
                         message=(
                             f"Duplicate header text '{text}' "

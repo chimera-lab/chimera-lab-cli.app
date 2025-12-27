@@ -7,6 +7,8 @@ from cmrlab.commands.org import org
 from cmrlab.commands.template import template
 from cmrlab.commands.submodules import submodules
 from cmrlab.commands.graph import Graph
+from cmrlab.commands.config import app as config_app
+from cmrlab.commands.agents import app as agents_app
 
 """Env variable name with the fallback path"""
 config = "./.chimera-lab/config/repos.json"
@@ -25,6 +27,8 @@ class ChimeraLab(Typer):
         kwargs.setdefault("invoke_without_command", True)
 
         super().__init__(*args, **kwargs)
+        self.add_typer(config_app, name="config")
+        self.add_typer(agents_app, name="agents")
         self.add_typer(wd)
         self.add_typer(repo)
         self.add_typer(docs)

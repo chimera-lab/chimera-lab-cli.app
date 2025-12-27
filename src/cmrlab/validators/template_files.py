@@ -34,7 +34,10 @@ class TemplateFileValidator(BaseValidator):
             issues.extend(self._check_required_files())
 
         # Check submodules section if template uses submodules
-        if self.config.validation_rules.submodules.require_submodules_section:
+        if (
+            self.config.validation_rules.submodules.require_submodules_section
+            and not self.config.validation_rules.submodules.auto_generate_section
+        ):
             issues.extend(self._check_submodules_section())
 
         return issues

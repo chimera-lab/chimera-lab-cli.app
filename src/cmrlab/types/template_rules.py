@@ -136,10 +136,18 @@ class SubmoduleRules(BaseModel):
         enabled: Whether submodule validation is enabled
         require_submodules_section: Whether to require submodules section
         validate_intro: Whether to validate submodule intro text
+        auto_generate_section: Whether fixers should auto-generate the section
+        skip_template_submodules: Skip submodules whose name ends with .template
+        intro_source: How to extract intro text (e.g., "first_paragraph")
+        heading_level: Heading level to use for the submodules section
     """
     enabled: bool = False
     require_submodules_section: bool = False
     validate_intro: bool = False
+    auto_generate_section: bool = False
+    skip_template_submodules: bool = True
+    intro_source: str = "first_paragraph"
+    heading_level: int = 2
     
     class Config:
         extra = "ignore"
@@ -180,66 +188,67 @@ class ValidationRules(BaseModel):
     
     @classmethod
     def default(cls) -> "ValidationRules":
-        """Default validation rules (repository.template base).
-        
-        These are the strictest rules that apply to all repositories
-        unless overridden by a specific template.
-        
-        Returns:
-            ValidationRules with default strict settings
-        """
+        """Default validation rules (repository.template base)."""
         return cls(
             headers=HeaderRules(
-                require_emoji=True,
-                approved_emojis=[],  # Empty = allow any emoji
-                require_single_h1=True
+                require_emoji_prefix=True,
+                check_hierarchy=True,
+                check_duplicates=True,
+                approved_emojis=[],
+                max_depth=6,
+                require_single_h1=True,
             ),
             links=LinkRules(
                 require_emoji_prefix=True,
-                check_external=False
+                check_external=False,
             ),
             toc=TOCRules(
-                required=True,
-                position="after_h1"
+                enabled=True,
+                require_toc=True,
+                check_completeness=True,
+                check_links=True,
+                max_depth=6,
+                position="after_h1",
+                auto_generate=True,
             ),
             markdown=MarkdownRules(
-                enforce_spacing=True,
-                blank_lines_around_headers=True,
-                blank_lines_around_lists=True
+                enabled=True,
+                check_list_spacing=True,
+                check_trailing_whitespace=True,
+                check_list_markers=True,
+                max_line_length=0,
             ),
             template_files=TemplateFileRules(
-                validate_structure=True
+                enabled=True,
+                check_required_files=True,
+                require_settings=False,
+                required_files=["README.md", ".chimera-lab/meta.json"],
             ),
             submodules=SubmoduleRules(
-                require_submodule_sections=False
-            )
+                enabled=False,
+                require_submodules_section=False,
+                validate_intro=False,
+                auto_generate_section=False,
+                skip_template_submodules=True,
+                intro_source="first_paragraph",
+                heading_level=2,
+            ),
         )
     
     @classmethod
     def for_topic_template(cls) -> "ValidationRules":
-        """Validation rules for topic.template.
-        
-        Topics have stricter requirements for submodules and TOC.
-        
-        Returns:
-            ValidationRules optimized for topic repositories
-        """
+        """Validation rules for topic.template."""
         rules = cls.default()
         rules.submodules.enabled = True
         rules.submodules.require_submodules_section = True
         rules.submodules.validate_intro = True
+        rules.submodules.auto_generate_section = True
         rules.toc.require_toc = True
         return rules
     
     @classmethod
     def for_app_template(cls) -> "ValidationRules":
-        """Validation rules for app.template.
-        
-        Apps have more relaxed documentation requirements.
-        
-        Returns:
-            ValidationRules optimized for application repositories
-        """
+        """Validation rules for app.template."""
         rules = cls.default()
         rules.headers.require_emoji_prefix = False
         rules.links.require_emoji_prefix = False
@@ -258,15 +267,23 @@ class ValidationRules(BaseModel):
                 "require_emoji_prefix": self.headers.require_emoji_prefix,
                 "check_hierarchy": self.headers.check_hierarchy,
                 "check_duplicates": self.headers.check_duplicates,
+                "approved_emojis": self.headers.approved_emojis,
+                "max_depth": self.headers.max_depth,
+                "require_single_h1": self.headers.require_single_h1,
             },
             "links": {
                 "enabled": self.links.enabled,
                 "require_emoji_prefix": self.links.require_emoji_prefix,
                 "check_external": self.links.check_external,
+                "emoji_prefixes": self.links.emoji_prefixes,
             },
             "toc": {
                 "enabled": self.toc.enabled,
                 "require_toc": self.toc.require_toc,
+                "check_completeness": self.toc.check_completeness,
+                "check_links": self.toc.check_links,
+                "max_depth": self.toc.max_depth,
+                "position": self.toc.position,
                 "auto_generate": self.toc.auto_generate,
             },
             "markdown": {
@@ -274,14 +291,22 @@ class ValidationRules(BaseModel):
                 "check_list_spacing": self.markdown.check_list_spacing,
                 "check_trailing_whitespace": self.markdown.check_trailing_whitespace,
                 "check_list_markers": self.markdown.check_list_markers,
+                "max_line_length": self.markdown.max_line_length,
             },
             "template_files": {
                 "enabled": self.template_files.enabled,
+                "check_required_files": self.template_files.check_required_files,
                 "require_settings": self.template_files.require_settings,
+                "required_files": self.template_files.required_files,
             },
             "submodules": {
                 "enabled": self.submodules.enabled,
                 "require_submodules_section": self.submodules.require_submodules_section,
+                "validate_intro": self.submodules.validate_intro,
+                "auto_generate_section": self.submodules.auto_generate_section,
+                "skip_template_submodules": self.submodules.skip_template_submodules,
+                "intro_source": self.submodules.intro_source,
+                "heading_level": self.submodules.heading_level,
             },
         }
     

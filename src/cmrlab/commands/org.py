@@ -16,9 +16,6 @@ from cmrlab.utils.rendering import (
 )
 
 
-console = Console()
-
-
 class OutputFormat(str, Enum):
     """Output format options."""
     table = "table"

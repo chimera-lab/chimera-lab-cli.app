@@ -119,7 +119,7 @@ class LinkValidator(BaseValidator):
                 link_issues.append(ValidationIssue(
                     severity="WARNING",
                     check_type="LINK",
-                    file_path=str(md_file),
+                    file_path=self._relpath(md_file),
                     line_number=line,
                     message=f"External link unreachable: {href}",
                     fixable=False
@@ -132,7 +132,7 @@ class LinkValidator(BaseValidator):
                     link_issues.append(ValidationIssue(
                         severity="WARNING",
                         check_type="LINK",
-                        file_path=str(md_file),
+                        file_path=self._relpath(md_file),
                         line_number=line,
                         message=f"Link missing {expected_emoji} prefix: {label or href}",
                         fixable=True
@@ -147,7 +147,7 @@ class LinkValidator(BaseValidator):
                 link_issues.append(ValidationIssue(
                     severity="ERROR",
                     check_type="LINK",
-                    file_path=str(md_file),
+                    file_path=self._relpath(md_file),
                     line_number=line,
                     message=f"Broken anchor link: {href}",
                     fixable=False
@@ -160,7 +160,7 @@ class LinkValidator(BaseValidator):
                     link_issues.append(ValidationIssue(
                         severity="WARNING",
                         check_type="LINK",
-                        file_path=str(md_file),
+                        file_path=self._relpath(md_file),
                         line_number=line,
                         message=f"Anchor link should start with {header_emoji}: {label or href}",
                         fixable=True
@@ -182,7 +182,7 @@ class LinkValidator(BaseValidator):
                         link_issues.append(ValidationIssue(
                             severity="ERROR",
                             check_type="LINK",
-                            file_path=str(md_file),
+                            file_path=self._relpath(md_file),
                             line_number=line,
                             message=f"Broken link: {href}",
                             fixable=False
@@ -191,7 +191,7 @@ class LinkValidator(BaseValidator):
                     link_issues.append(ValidationIssue(
                         severity="ERROR",
                         check_type="LINK",
-                        file_path=str(md_file),
+                        file_path=self._relpath(md_file),
                         line_number=line,
                         message=f"Broken link: {href}",
                         fixable=False
@@ -209,7 +209,7 @@ class LinkValidator(BaseValidator):
                         link_issues.append(ValidationIssue(
                             severity="ERROR",
                             check_type="LINK",
-                            file_path=str(md_file),
+                            file_path=self._relpath(md_file),
                             line_number=line,
                             message=f"Broken anchor in {path_part}: {anchor_part}",
                             fixable=False
@@ -292,8 +292,10 @@ class LinkValidator(BaseValidator):
     @staticmethod
     def _slugify(text: str) -> str:
         """Convert text to URL slug for anchor matching."""
-        slug = re.sub(r"[^a-zA-Z0-9\s-]", "", text).strip().lower()
-        return slug.replace(" ", "-")
+        # Convert emoji shortcodes to text tokens (e.g., :book: -> book)
+        slug = re.sub(r":([a-z0-9_+-]+):", r"\1", text)
+        slug = re.sub(r"[^a-zA-Z0-9_\s-]", "", slug).strip().lower()
+        return re.sub(r"[\s]+", "-", slug)
     
     @staticmethod
     def _check_external_link(url: str) -> bool:

@@ -5,9 +5,37 @@ from json import loads, dumps
 from typing import Optional, Dict, Any, List
 import typer
 import questionary
-from rich.console import Console
+from rich.console import Console as RichConsole
+from cmrlab.utils.emoji import normalize_shortcodes_to_emoji
 
-console = Console()
+
+class ConsoleWithEmojiSupport(RichConsole):
+    """Extended Rich Console that converts emoji shortcodes to native emojis.
+    
+    This wrapper automatically converts emoji shortcodes (e.g., :check_mark:)
+    to native emoji characters when printing, ensuring consistent emoji rendering
+    across the CLI regardless of terminal support.
+    """
+    
+    def print(self, *args, **kwargs) -> None:
+        """Print with automatic emoji shortcode conversion.
+        
+        All arguments are scanned for emoji shortcodes and converted
+        to native emoji characters before printing.
+        """
+        # Convert all string arguments
+        converted_args = []
+        for arg in args:
+            if isinstance(arg, str):
+                converted_args.append(normalize_shortcodes_to_emoji(arg))
+            else:
+                converted_args.append(arg)
+        
+        # Call parent print with converted args
+        super().print(*converted_args, **kwargs)
+
+
+console = ConsoleWithEmojiSupport()
 
 # Questionary style configuration for consistent UI
 QUESTIONARY_STYLE = questionary.Style([
