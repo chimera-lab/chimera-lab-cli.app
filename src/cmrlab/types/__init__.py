@@ -36,6 +36,14 @@ from cmrlab.types.template_rules import (
     TemplateFileRules,
     SubmoduleRules,
 )
+from cmrlab.types.service_models import (
+    TemplateDetectionResult,
+    MarkdownStructureReport,
+    FileHeaderReport,
+    GitCommandResult,
+    RepoInitResult,
+    OrgStatsResult,
+)
 
 __all__ = [
     # Metadata models
@@ -67,4 +75,11 @@ __all__ = [
     "RepoModel",
     "IssueModel",
     "IssueCollection",
+    # Service Models
+    "TemplateDetectionResult",
+    "MarkdownStructureReport",
+    "FileHeaderReport",
+    "GitCommandResult",
+    "RepoInitResult",
+    "OrgStatsResult",
 ]
