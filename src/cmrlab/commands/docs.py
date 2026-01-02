@@ -49,9 +49,9 @@ def check(
         help="Exit with error if any warnings found"
     ),
     format: str = typer.Option(
-        "summary",
+        "table",
         "--format",
-        help="Output format: summary, table, or detailed"
+        help="Output format: table (default), summary, or detailed"
     ),
 ) -> None:
     """Check documentation quality and compliance.
@@ -466,27 +466,27 @@ def _collect_template_docs(template_dir: Path, include_github: bool = False) -> 
     return sorted(collected, key=lambda p: str(p))
 
 def _normalize_issue_path(issue_file_path: str, repo_path: Path) -> str:
-    """Normalize an issue file path to relative path from repo root.
+    """Normalize an issue file path to relative path from current working directory.
     
     Args:
         issue_file_path: File path from validation issue (may be absolute or relative)
-        repo_path: Repository root path
+        repo_path: Repository root path (used to resolve relative paths)
         
     Returns:
-        Normalized relative path as string
+        Normalized relative path from CWD as string
     """
     issue_path = Path(issue_file_path)
     
-    # If it's already relative, return as-is
+    # If it's relative, resolve it relative to repo_path first
     if not issue_path.is_absolute():
-        return str(issue_path)
+        issue_path = (repo_path / issue_path).resolve()
     
-    # If it's absolute, make it relative to repo_path
+    # Make it relative to CWD
     try:
-        return str(issue_path.relative_to(repo_path))
+        return str(issue_path.relative_to(Path.cwd()))
     except ValueError:
-        # If it can't be made relative, return the name only
-        return issue_path.name
+        # If it can't be made relative to CWD, return absolute path
+        return str(issue_path)
 
 
 def _dedupe_issues(issues: list) -> list:
@@ -576,56 +576,56 @@ def _print_summary_format(validator: DocsValidator, summary: dict, target_file: 
 
 
 def _print_table_format(validator: DocsValidator, target_file: Optional[Path] = None, repo_path: Optional[Path] = None) -> None:
-    """Print validation results in table format.
+    """Print validation results in table format (one table per file).
     
     Args:
         validator: DocsValidator instance with validation results
         target_file: Optional specific file to filter results for
         repo_path: Repository root path (needed for path normalization)
     """
-    issues = _dedupe_issues(validator.validate_all())
+    by_file = validator.validate_by_file()
+    # Dedupe within each file bucket
+    for file_key, items in list(by_file.items()):
+        by_file[file_key] = _dedupe_issues(items)
     
     # Filter by target file if specified
     if target_file and repo_path:
-        issues = [
-            issue for issue in issues 
-            if _matches_target_file(issue.file_path, target_file, repo_path)
-        ]
+        filtered_by_file = {}
+        for file_path, issues in by_file.items():
+            if _matches_target_file(file_path, target_file, repo_path):
+                filtered_by_file[file_path] = issues
+        by_file = filtered_by_file
     
-    if not issues:
+    if not by_file:
         console.print("[green]✅ No issues found![/green]")
+        _print_timings(validator)
         return
     
-    table = Table(title="Validation Issues")
-    table.add_column("Severity", style="cyan", width=10)
-    table.add_column("File", style="magenta", width=25)
-    table.add_column("Line", justify="right", width=6)
-    table.add_column("Issue", width=50)
-    
-    for issue in issues[:20]:  # Limit to first 20
-        severity_color = {
-            "ERROR": "bold red",
-            "WARNING": "bold yellow",
-            "INFO": "blue"
-        }.get(issue.severity, "white")
+    # Print one table per file
+    for file_path in sorted(by_file.keys()):
+        issues = by_file[file_path]
+        rel_path = _normalize_issue_path(file_path, repo_path or Path.cwd())
         
-        console.print(
-            table if not hasattr(table, "_rendered") else "",
-            end=""
-        )
+        table = Table(title=f"[magenta]{rel_path}[/magenta]")
+        table.add_column("Severity", style="cyan", width=12)
+        table.add_column("Line", justify="right", width=6)
+        table.add_column("Issue")
         
-        rel_path = _normalize_issue_path(issue.file_path, repo_path)
-        table.add_row(
-            f"[{severity_color}]{issue.severity}[/{severity_color}]",
-            rel_path[:24],
-            str(issue.line_number or "-"),
-            issue.message[:45] + ("..." if len(issue.message) > 45 else ""),
-        )
-    
-    console.print(table)
-    
-    if len(issues) > 20:
-        console.print(f"\n... and {len(issues) - 20} more issues")
+        for issue in issues:
+            severity_color = {
+                "ERROR": "bold red",
+                "WARNING": "bold yellow",
+                "INFO": "blue"
+            }.get(issue.severity, "white")
+            
+            table.add_row(
+                f"[{severity_color}]{issue.severity}[/{severity_color}]",
+                str(issue.line_number or "-"),
+                issue.message,
+            )
+        
+        console.print(table)
+        console.print()  # Blank line between tables
 
     _print_timings(validator)
 
