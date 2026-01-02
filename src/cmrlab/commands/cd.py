@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from cmrlab.core.walker import Walker
+from cmrlab.core.path_resolver import PathResolver, Walker
 from cmrlab.types.repository import RepoModel
 from cmrlab.utils.console import require_org_path, select_with_preview, console
 

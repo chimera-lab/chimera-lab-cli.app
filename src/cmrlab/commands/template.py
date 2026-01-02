@@ -11,6 +11,8 @@ from shutil import copyfileobj
 
 import typer
 
+from cmrlab.core.path_resolver import Walker
+
 from cmrlab.types import (
 	TemplateManifest,
 	TemplateVariable,
@@ -18,7 +20,7 @@ from cmrlab.types import (
 	ValidationIssue,
 	ValidationResult,
 )
-from cmrlab.core.walker import Walker
+from cmrlab.core.path_resolver import PathResolver
 from cmrlab.utils.console import console
 
 

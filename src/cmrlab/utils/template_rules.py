@@ -99,9 +99,9 @@ def apply_validation_to_all_repos(
     Returns:
         Dictionary mapping repo names to whether changes were made
     """
-    from cmrlab.core.walker import Walker
+    from cmrlab.core.path_resolver import PathResolver
     
-    walker = Walker(org_path)
+    walker = PathResolver(org_path)
     repos = walker.discover_repositories()
     
     results = {}

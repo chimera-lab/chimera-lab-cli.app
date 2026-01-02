@@ -142,11 +142,55 @@ class TOCValidator(BaseValidator):
 
         return (start, end)
 
+    def _find_code_block_ranges(self, lines: List[str]) -> List[Tuple[int, int]]:
+        """Find code block ranges (between ``` or ~~~ delimiters).
+        
+        Args:
+            lines: Markdown file lines
+            
+        Returns:
+            List of (start_line, end_line) tuples for code blocks (1-indexed)
+        """
+        code_ranges = []
+        in_code = False
+        code_start = -1
+        
+        for line_num, line in enumerate(lines, start=1):
+            stripped = line.strip()
+            # Check for code block delimiter (``` or ~~~)
+            if stripped.startswith("```") or stripped.startswith("~~~"):
+                if not in_code:
+                    # Start of code block
+                    in_code = True
+                    code_start = line_num
+                else:
+                    # End of code block
+                    code_ranges.append((code_start, line_num))
+                    in_code = False
+                    code_start = -1
+        
+        return code_ranges
+    
+    def _is_in_code_block(self, line_num: int, code_ranges: List[Tuple[int, int]]) -> bool:
+        """Check if line number is within any code block range.
+        
+        Args:
+            line_num: Line number to check (1-indexed)
+            code_ranges: List of (start, end) tuples for code blocks
+            
+        Returns:
+            True if line is within a code block
+        """
+        for start, end in code_ranges:
+            if start < line_num < end:  # Exclude delimiter lines
+                return True
+        return False
+
     def _extract_headers(
         self, lines: List[str]
     ) -> List[Tuple[int, int, str, str]]:
         """
-        Extract headers from markdown.
+        Extract headers from markdown, excluding those in code blocks.
 
         Args:
             lines: Markdown file lines
@@ -156,8 +200,13 @@ class TOCValidator(BaseValidator):
         """
         headers = []
         header_pattern = re.compile(r"^(#{1,6})\s+(.+)$")
+        code_ranges = self._find_code_block_ranges(lines)
 
         for line_num, line in enumerate(lines, start=1):
+            # Skip headers inside code blocks
+            if self._is_in_code_block(line_num, code_ranges):
+                continue
+                
             match = header_pattern.match(line.strip())
             if match:
                 level = len(match.group(1))

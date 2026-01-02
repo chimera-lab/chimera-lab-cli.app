@@ -47,8 +47,95 @@ class TOCFixer(BaseFixer):
         
         return fixed_content, (1 if was_changed else 0)
     
+    def _find_yaml_frontmatter_ranges(self, lines: List[str]) -> List[Tuple[int, int]]:
+        """Find YAML frontmatter blocks (between --- delimiters).
+        
+        Args:
+            lines: Markdown file lines
+            
+        Returns:
+            List of (start_index, end_index) tuples for YAML blocks
+        """
+        yaml_ranges = []
+        in_yaml = False
+        yaml_start = -1
+        
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if stripped == "---":
+                if not in_yaml:
+                    # Start of YAML block
+                    in_yaml = True
+                    yaml_start = i
+                else:
+                    # End of YAML block
+                    yaml_ranges.append((yaml_start, i + 1))
+                    in_yaml = False
+                    yaml_start = -1
+        
+        return yaml_ranges
+    
+    def _is_in_yaml_range(self, index: int, yaml_ranges: List[Tuple[int, int]]) -> bool:
+        """Check if line index is within any YAML frontmatter range.
+        
+        Args:
+            index: Line index to check
+            yaml_ranges: List of (start, end) tuples for YAML blocks
+            
+        Returns:
+            True if index is within a YAML block
+        """
+        for start, end in yaml_ranges:
+            if start <= index < end:
+                return True
+        return False
+    
+    def _find_code_block_ranges(self, lines: List[str]) -> List[Tuple[int, int]]:
+        """Find code block ranges (between ``` or ~~~ delimiters).
+        
+        Args:
+            lines: Markdown file lines
+            
+        Returns:
+            List of (start_index, end_index) tuples for code blocks (0-indexed)
+        """
+        code_ranges = []
+        in_code = False
+        code_start = -1
+        
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            # Check for code block delimiter (``` or ~~~)
+            if stripped.startswith("```") or stripped.startswith("~~~"):
+                if not in_code:
+                    # Start of code block
+                    in_code = True
+                    code_start = i
+                else:
+                    # End of code block
+                    code_ranges.append((code_start, i + 1))
+                    in_code = False
+                    code_start = -1
+        
+        return code_ranges
+    
+    def _is_in_code_block(self, index: int, code_ranges: List[Tuple[int, int]]) -> bool:
+        """Check if line index is within any code block range.
+        
+        Args:
+            index: Line index to check (0-indexed)
+            code_ranges: List of (start, end) tuples for code blocks
+            
+        Returns:
+            True if index is within a code block
+        """
+        for start, end in code_ranges:
+            if start < index < end:  # Exclude delimiter lines
+                return True
+        return False
+
     def _extract_headers(self, lines: List[str]) -> List[Tuple[int, str, str]]:
-        """Extract headers from markdown.
+        """Extract headers from markdown, excluding those in YAML frontmatter and code blocks.
         
         Args:
             lines: Markdown file lines
@@ -58,8 +145,18 @@ class TOCFixer(BaseFixer):
         """
         headers = []
         header_pattern = re.compile(r"^#{1,6}\s+(.+)$")
+        yaml_ranges = self._find_yaml_frontmatter_ranges(lines)
+        code_ranges = self._find_code_block_ranges(lines)
         
-        for line in lines:
+        for i, line in enumerate(lines):
+            # Skip headers inside YAML frontmatter
+            if self._is_in_yaml_range(i, yaml_ranges):
+                continue
+            
+            # Skip headers inside code blocks
+            if self._is_in_code_block(i, code_ranges):
+                continue
+                
             match = header_pattern.match(line.strip())
             if match:
                 # Count # symbols for level
@@ -116,7 +213,7 @@ class TOCFixer(BaseFixer):
     def _update_toc(
         self, lines: List[str], toc_lines: List[str]
     ) -> Tuple[List[str], bool]:
-        """Replace existing TOC or insert new one.
+        """Replace existing TOC or insert new one, preserving YAML frontmatter.
         
         Args:
             lines: Original markdown lines
@@ -136,8 +233,13 @@ class TOCFixer(BaseFixer):
         for i, line in enumerate(lines):
             if toc_pattern.match(line.strip()):
                 toc_start = i
-                # Find end of TOC (next header or blank line followed by header)
+                # Find end of TOC (next header, but stop before YAML frontmatter)
                 for j in range(i + 1, len(lines)):
+                    # Check if we hit YAML frontmatter (---)
+                    if lines[j].strip() == "---":
+                        toc_end = j
+                        break
+                    # Check if we hit next header (## level)
                     if lines[j].strip().startswith("##"):
                         toc_end = j
                         break

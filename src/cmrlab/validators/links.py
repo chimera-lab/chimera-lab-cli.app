@@ -53,6 +53,18 @@ class LinkValidator(BaseValidator):
         """
         return True
     
+    def _has_template_variable(self, text: str) -> bool:
+        """Check if text contains template variables (e.g., {{variable}}).
+        
+        Args:
+            text: Text to check (URL, link label, etc.)
+            
+        Returns:
+            True if text contains template variable syntax
+        """
+        template_pattern = re.compile(r'\{\{[^}]+\}\}')
+        return bool(template_pattern.search(text))
+    
     def validate(self) -> List[ValidationIssue]:
         """Run link validation on all markdown files.
         
@@ -111,6 +123,10 @@ class LinkValidator(BaseValidator):
         href = token.attrGet("href") or ""
         line = (parent_token.map[0] + 1 if parent_token.map else None)
         label = self._link_label(all_tokens, token_idx)
+        
+        # Skip validation for links with template variables
+        if self._has_template_variable(href) or self._has_template_variable(label or ""):
+            return link_issues
         
         # Check external links
         if href.startswith("http://") or href.startswith("https://"):

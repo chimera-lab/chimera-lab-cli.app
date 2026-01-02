@@ -10,7 +10,7 @@ from typing import Optional, List, Set, Dict, Any
 from rich.console import Console
 
 from cmrlab.services.git_client import GitClient
-from cmrlab.core.walker import Walker
+from cmrlab.core.path_resolver import PathResolver, Walker
 from cmrlab.core.file_filter import get_markdown_files as get_repo_markdown_files
 from cmrlab.types.service_models import (
     TemplateDetectionResult,

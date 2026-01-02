@@ -17,6 +17,7 @@ class HeaderRules(BaseModel):
         require_emoji_prefix: Whether headers must have emoji prefixes
         check_hierarchy: Check that headers don't skip levels
         check_duplicates: Check for duplicate header text
+        require_h1: Whether document must have at least one H1 header
         approved_emojis: List of approved emoji codes (e.g., [":book:", ":wrench:"])
                         Empty list means any emoji is allowed
         max_depth: Maximum header level allowed (1-6)
@@ -26,6 +27,7 @@ class HeaderRules(BaseModel):
     require_emoji_prefix: bool = True
     check_hierarchy: bool = True
     check_duplicates: bool = True
+    require_h1: bool = True
     approved_emojis: List[str] = Field(default_factory=list)
     max_depth: int = 6
     require_single_h1: bool = True

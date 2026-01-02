@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from cmrlab.core.walker import Walker
+from cmrlab.core.path_resolver import PathResolver, Walker
 from cmrlab.utils.console import console, print_error
 
 # Import new config models

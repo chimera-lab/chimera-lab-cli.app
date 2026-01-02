@@ -1,140 +1,89 @@
 """Markdown formatting fixer.
 
-Automatically fixes markdown formatting issues like MD032 (blank lines
-around lists) and trailing whitespace.
+Applies mdformat linter to automatically fix markdown formatting issues.
+Uses mdformat for standardized markdown formatting.
 """
 
 import re
-from typing import Tuple, List
+from typing import Tuple, List, Optional
+from pathlib import Path
 
 from cmrlab.utils.fixers.base import BaseFixer
 
 
 class MarkdownFixer(BaseFixer):
-    """Fixes markdown formatting issues.
+    """Fixes markdown formatting issues using mdformat linter.
     
-    Fixes:
-    - MD032: Missing blank lines around lists
-    - Trailing whitespace at end of lines
-    - Inconsistent list markers (converts all to -)
+    Applies mdformat to:
+    - Standardize list formatting
+    - Fix line breaks and spacing
+    - Normalize markdown syntax
+    - Remove trailing whitespace
+    - Fix heading spacing
+    
+    Note: Skips files with YAML frontmatter (between ---) to preserve metadata.
     """
     
+    def _has_yaml_frontmatter(self, content: str) -> bool:
+        """Check if content has YAML frontmatter (starts with ---).
+        
+        Args:
+            content: File content to check
+            
+        Returns:
+            True if file has YAML frontmatter
+        """
+        lines = content.lstrip().split("\n")
+        if not lines:
+            return False
+        
+        # Check if first line is --- (YAML frontmatter delimiter)
+        first_line = lines[0].strip()
+        return first_line == "---"
+    
     def fix(self, content: str) -> Tuple[str, int]:
-        """Fix markdown formatting issues.
+        """Fix markdown formatting issues using mdformat.
+        
+        Skips files with YAML frontmatter to preserve metadata structure.
         
         Args:
             content: Original markdown content
             
         Returns:
-            Tuple of (fixed_content, number_of_fixes_applied)
+            Tuple of (fixed_content, 1 if changes were made else 0)
         """
         if not self.is_enabled():
             return content, 0
         
-        lines = content.split("\n")
-        fixed_lines = []
-        fixes_applied = 0
+        # Skip files with YAML frontmatter (e.g., agent files)
+        if self._has_yaml_frontmatter(content):
+            return content, 0
         
-        # Fix trailing whitespace
-        if self.config.validation_rules.markdown.check_trailing_whitespace:
-            for line in lines:
-                fixed_line = line.rstrip()
-                if fixed_line != line:
-                    fixes_applied += 1
-                fixed_lines.append(fixed_line)
-        else:
-            fixed_lines = lines
-        
-        # Fix list spacing (MD032)
-        if self.config.validation_rules.markdown.check_list_spacing:
-            fixed_lines, spacing_fixes = self._fix_list_spacing(fixed_lines)
-            fixes_applied += spacing_fixes
-        
-        # Normalize list markers
-        if self.config.validation_rules.markdown.check_list_markers:
-            fixed_lines, marker_fixes = self._normalize_list_markers(
-                fixed_lines
+        try:
+            import mdformat
+            
+            # Apply mdformat with conservative options
+            fixed_content = mdformat.text(
+                content,
+                options={
+                    "wrap": "no",  # Don't wrap text
+                    "number": False,  # Don't renumber ordered lists
+                }
             )
-            fixes_applied += marker_fixes
-        
-        fixed_content = "\n".join(fixed_lines)
-        return fixed_content, fixes_applied
-    
-    def _fix_list_spacing(self, lines: List[str]) -> Tuple[List[str], int]:
-        """Add blank lines around lists (MD032).
-        
-        Args:
-            lines: List of content lines
             
-        Returns:
-            Tuple of (fixed_lines, number_of_fixes)
-        """
-        fixed_lines = []
-        fixes = 0
-        list_pattern = re.compile(r"^\s*[-*+]\s+.+$|^\s*\d+\.\s+.+$")
-        
-        in_list = False
-        list_start = 0
-        
-        for i, line in enumerate(lines):
-            is_list_item = list_pattern.match(line) is not None
+            # Check if any changes were made
+            was_changed = 1 if fixed_content != content else 0
             
-            if is_list_item and not in_list:
-                # List starting
-                in_list = True
-                list_start = i
-                
-                # Add blank line before if needed
-                if i > 0 and fixed_lines and fixed_lines[-1].strip() != "":
-                    fixed_lines.append("")
-                    fixes += 1
+            return fixed_content, was_changed
             
-            elif not is_list_item and in_list and line.strip() != "":
-                # List ending - add blank line after if needed
-                in_list = False
-                fixed_lines.append("")
-                fixes += 1
-            
-            fixed_lines.append(line)
-        
-        return fixed_lines, fixes
-    
-    def _normalize_list_markers(
-        self, lines: List[str]
-    ) -> Tuple[List[str], int]:
-        """Normalize list markers to dash (-).
-        
-        Args:
-            lines: List of content lines
-            
-        Returns:
-            Tuple of (fixed_lines, number_of_fixes)
-        """
-        fixed_lines = []
-        fixes = 0
-        list_pattern = re.compile(r"^(\s*)([-*+])\s+(.+)$")
-        
-        for line in lines:
-            match = list_pattern.match(line)
-            if match and match.group(2) != "-":
-                # Convert * or + to -
-                indent = match.group(1)
-                text = match.group(3)
-                fixed_line = f"{indent}- {text}"
-                fixed_lines.append(fixed_line)
-                fixes += 1
-            else:
-                fixed_lines.append(line)
-        
-        return fixed_lines, fixes
+        except ImportError:
+            # mdformat not installed, return original content
+            return content, 0
+        except Exception:
+            # mdformat failed, return original content
+            return content, 0
     
     def is_enabled(self) -> bool:
         """Check if markdown fixing is enabled."""
-        return (
-            self.config.validation_rules.markdown.enabled
-            and (
-                self.config.validation_rules.markdown.check_trailing_whitespace
-                or self.config.validation_rules.markdown.check_list_spacing
-                or self.config.validation_rules.markdown.check_list_markers
-            )
-        )
+        return self.config.validation_rules.markdown.enabled
+

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import List, Dict, Optional, Any
 from collections import Counter
 
-from cmrlab.core.walker import Walker
+from cmrlab.core.path_resolver import PathResolver, Walker
 from cmrlab.types.repository import RepoModel
 from cmrlab.types.service_models import OrgStatsResult
 from cmrlab.utils.console import filter_repos_by_pattern
