@@ -23,6 +23,7 @@ import typer
 from rich.syntax import Syntax
 from rich.table import Table
 
+from cmrlab.core.helpers import find_repo_root
 from cmrlab.types.agents import (
     AgentCollection,
     AgentDocument,
@@ -60,22 +61,6 @@ def find_org_root() -> Optional[Path]:
             config_dir = chimera_lab_dir / "config"
             if config_dir.exists():
                 return parent
-    
-    return None
-
-
-def find_repo_root() -> Optional[Path]:
-    """Find repository root by looking for .git/ directory.
-    
-    Returns:
-        Repository root path or None if not found
-    """
-    current = Path.cwd()
-    
-    for parent in [current] + list(current.parents):
-        git_dir = parent / ".git"
-        if git_dir.exists():
-            return parent
     
     return None
 

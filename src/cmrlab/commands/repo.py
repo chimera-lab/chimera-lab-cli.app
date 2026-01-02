@@ -9,7 +9,8 @@ import subprocess
 import re
 import os
 import requests
-from cmrlab.core.walker import Walker
+from cmrlab.core.path_resolver import PathResolver
+from cmrlab.core.helpers import get_github_headers, find_repo_root
 from cmrlab.commands.template import TemplateSystem
 from cmrlab.core.file_filter import get_markdown_files as get_repo_markdown_files
 from cmrlab.services.git_client import GitClient
@@ -52,35 +53,7 @@ _repo_service = RepositoryService(_git_client)
 
 
 # ============================================================================
-# Legacy Helper Functions (delegating to services for compatibility)
-# ============================================================================
 
-def detect_template_from_suffix(name: str) -> Optional[str]:
-    """Detect template from repository name suffix.
-    
-    DEPRECATED: Use RepositoryService.detect_template_from_suffix instead.
-    Kept for backward compatibility.
-    """
-    return _repo_service.detect_template_from_suffix(name)
-
-
-def detect_template_from_git(repo_path: Path) -> Optional[str]:
-    """Detect template from GitHub repository metadata.
-    
-    DEPRECATED: Use RepositoryService.detect_template_from_git instead.
-    Kept for backward compatibility.
-    """
-    result = _repo_service.detect_template_from_git(repo_path)
-    return result.template_name
-
-
-def is_git_repository(repo_path: Path) -> bool:
-    """Check if directory is a git repository.
-    
-    DEPRECATED: Use GitClient.is_git_repository instead.
-    Kept for backward compatibility.
-    """
-    return _git_client.is_git_repository(repo_path)
 
 
 def add_template_as_submodule(repo_path: Path, template_name: str, template_path: Path) -> bool:
@@ -94,7 +67,7 @@ def add_template_as_submodule(repo_path: Path, template_name: str, template_path
     Returns:
         True if submodule added successfully, False otherwise
     """
-    if not is_git_repository(repo_path):
+    if not _git_client.is_git_repository(repo_path):
         console.print("[yellow]Not a git repository, skipping submodule[/yellow]")
         return False
     
@@ -177,7 +150,7 @@ def save_template_reference(repo_path: Path, template_name: str, template_path: 
     chimera_lab_dir = ensure_chimera_lab_dir(repo_path)
     
     # Try to add as submodule if template exists
-    if template_path and template_path.exists() and is_git_repository(repo_path):
+    if template_path and template_path.exists() and _git_client.is_git_repository(repo_path):
         if add_template_as_submodule(repo_path, template_name, template_path):
             return
     
@@ -193,31 +166,7 @@ def save_template_reference(repo_path: Path, template_name: str, template_path: 
     console.print(f"[dim]Saved template reference:[/dim] .chimera-lab/.template")
 
 
-def load_template_reference(repo_path: Path) -> Optional[str]:
-    """Load template reference from .chimera-lab/.template.
-    
-    DEPRECATED: Use RepositoryService.load_template_reference instead.
-    Kept for backward compatibility.
-    """
-    return _repo_service.load_template_reference(repo_path)
 
-
-def get_markdown_files(directory: Path) -> Set[Path]:
-    """Get all .md files in directory as relative paths.
-    
-    DEPRECATED: Use RepositoryService.get_markdown_files instead.
-    Kept for backward compatibility.
-    """
-    return _repo_service.get_markdown_files(directory)
-
-
-def extract_headers(file_path: Path) -> List[str]:
-    """Extract all markdown headers from a file.
-    
-    DEPRECATED: Use RepositoryService.extract_headers instead.
-    Kept for backward compatibility.
-    """
-    return _repo_service.extract_headers(file_path)
 
 
 def validate_markdown_structure(repo_path: Path, template_dir: Path) -> Dict[str, Any]:
@@ -310,41 +259,6 @@ def create_chimera_lab_structure(repo_path: Path, repo_name: str, template: str)
 # ============================================================================
 # Helper Functions for State Management
 # ============================================================================
-
-
-def get_github_headers() -> Dict[str, str]:
-    """Get GitHub API headers with authentication token.
-    
-    Returns:
-        Dict with Authorization and Accept headers
-        
-    Raises:
-        ValueError: If CHIMERA_LAB_CLI_GITHUB_API environment variable not set
-    """
-    token = os.getenv("CHIMERA_LAB_CLI_GITHUB_API")
-    if not token:
-        raise ValueError(
-            "CHIMERA_LAB_CLI_GITHUB_API environment variable not set. "
-            "Get a token from: https://github.com/settings/tokens"
-        )
-    return {
-        "Authorization": f"token {token}",
-        "Accept": "application/vnd.github.v3+json"
-    }
-
-
-def find_repo_root() -> Optional[Path]:
-    """Find repository root by looking for .git directory.
-    
-    Returns:
-        Path to repository root or None if not found
-    """
-    current = Path.cwd()
-    while current != current.parent:
-        if (current / ".git").exists():
-            return current
-        current = current.parent
-    return None
 
 
 def load_issue_collection(repo_path: Path) -> IssueStateCollection:
@@ -2209,7 +2123,7 @@ class Repo(Typer):
             """
             # Detect or select template
             if template is None:
-                detected = detect_template_from_suffix(name)
+                detected = _repo_service.detect_template_from_suffix(name)
                 if detected:
                     template = detected
                     console.print(f"[cyan]Detected template:[/cyan] {template}")
@@ -2428,14 +2342,15 @@ class Repo(Typer):
             # 1. Determine template (priority order)
             if not template:
                 # Check .chimera-lab/.template file
-                template = load_template_reference(repo_path)
+                template = _repo_service.load_template_reference(repo_path)
                 if template:
                     console.print(f"[cyan]Loaded template from .chimera-lab/.template:[/cyan] {template}")
             
             if not template:
                 # Try GitHub/git detection
                 console.print("[dim]Detecting template from git/GitHub metadata...[/dim]")
-                template = detect_template_from_git(repo_path)
+                result = _repo_service.detect_template_from_git(repo_path)
+                template = result.template_name
             
             if not template:
                 # Try metadata
@@ -2451,7 +2366,7 @@ class Repo(Typer):
             
             if not template:
                 # Try suffix detection
-                detected = detect_template_from_suffix(repo_name)
+                detected = _repo_service.detect_template_from_suffix(repo_name)
                 if detected:
                     template = detected
                     console.print(f"[cyan]Detected template from name:[/cyan] {template}")
