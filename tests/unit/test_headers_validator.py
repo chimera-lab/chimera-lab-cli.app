@@ -8,12 +8,10 @@ Comprehensive tests for HeaderValidator covering:
 - Configuration-based rule enabling/disabling
 """
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 import pytest
 
 from cmrlab.validators.headers import HeaderValidator
-from cmrlab.types.validation import ValidationIssue
 from cmrlab.core.template_config import TemplateConfig
 
 

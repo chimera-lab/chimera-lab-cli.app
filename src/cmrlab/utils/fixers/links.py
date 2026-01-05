@@ -6,7 +6,6 @@ Validates and fixes links to ensure they:
 - Use correct markdown link format
 """
 
-import re
 from typing import Tuple
 
 from cmrlab.utils.fixers.base import BaseFixer

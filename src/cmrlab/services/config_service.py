@@ -19,17 +19,14 @@ from cmrlab.types.config import (
 
 class ConfigLoadError(Exception):
     """Error loading configuration file."""
-    pass
 
 
 class ConfigSaveError(Exception):
     """Error saving configuration file."""
-    pass
 
 
 class ConfigValidationError(Exception):
     """Error validating configuration."""
-    pass
 
 
 class ConfigService:

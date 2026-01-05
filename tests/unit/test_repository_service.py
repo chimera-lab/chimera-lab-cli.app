@@ -4,15 +4,11 @@ Demonstrates testability with mocked GitClient.
 """
 
 from pathlib import Path
-from unittest.mock import Mock, MagicMock
+from unittest.mock import Mock
 import pytest
 
 from cmrlab.services.git_client import GitClient
 from cmrlab.services.repository_service import RepositoryService
-from cmrlab.types.service_models import (
-    TemplateDetectionResult,
-    GitCommandResult,
-)
 
 
 def test_detect_template_from_git_github_api():

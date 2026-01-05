@@ -5,7 +5,7 @@ files based on headers found in the document.
 """
 
 import re
-from typing import Tuple, List, Dict
+from typing import Tuple, List
 
 from cmrlab.utils.fixers.base import BaseFixer
 

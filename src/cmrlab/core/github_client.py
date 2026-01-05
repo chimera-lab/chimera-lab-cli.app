@@ -19,9 +19,8 @@ Per REFACTORING_ANALYSIS.md Area 1: GitHub API Client Centralization
 import os
 from typing import Optional, Dict, Any, List
 import requests
-from rich.console import Console
 
-from cmrlab.core.retry import retry_with_backoff, RateLimitExceeded, RetryExhausted
+from cmrlab.core.retry import retry_with_backoff, RateLimitExceeded
 from cmrlab.core.exceptions import ConfigError, GitHubAPIError
 from cmrlab.exceptions import ConfigError
 from cmrlab.utils.console import console

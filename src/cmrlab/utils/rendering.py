@@ -9,7 +9,6 @@ import json
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 
-from rich.console import Console
 from rich.table import Table
 
 from cmrlab.types.repository import RepoModel

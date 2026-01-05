@@ -360,7 +360,7 @@ def mock_config_service(tmp_path: Path):
         ConfigService instance
     """
     from cmrlab.services.config_service import ConfigService
-    from unittest.mock import MagicMock, patch
+    from unittest.mock import patch
     
     service = ConfigService()
     

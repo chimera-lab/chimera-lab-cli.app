@@ -66,7 +66,6 @@ class BaseFixer(ABC):
         Raises:
             Exception: If fixing fails
         """
-        pass
     
     def is_enabled(self) -> bool:
         """Check if this fixer should run for current template.

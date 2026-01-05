@@ -6,17 +6,15 @@ validation, and structure management. Delegates git operations to GitClient.
 
 import re
 from pathlib import Path
-from typing import Optional, List, Set, Dict, Any
-from rich.console import Console
+from typing import Optional, List, Set
 
 from cmrlab.services.git_client import GitClient
-from cmrlab.core.path_resolver import PathResolver, Walker
+from cmrlab.core.path_resolver import Walker
 from cmrlab.core.file_filter import get_markdown_files as get_repo_markdown_files
 from cmrlab.types.service_models import (
     TemplateDetectionResult,
     MarkdownStructureReport,
     FileHeaderReport,
-    RepoInitResult,
 )
 from cmrlab.utils.console import (
     load_repo_metadata,

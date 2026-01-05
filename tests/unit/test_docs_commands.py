@@ -11,15 +11,12 @@ Tests for documentation validation and fixing commands:
 """
 
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
-from typing import Optional
+from unittest.mock import patch, MagicMock
 
 import pytest
 
 from cmrlab.commands.docs import docs
 from cmrlab.types.config import OrgConfig, RepoConfig, EffectiveConfig
-from cmrlab.validators.docs_validator import DocsValidator
-from cmrlab.utils.fixers import DocsFixerOrchestrator
 
 
 # ============================================================================

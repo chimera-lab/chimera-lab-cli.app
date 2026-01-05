@@ -40,7 +40,6 @@ class Template(typer.Typer):
 		@self.callback()
 		def default() -> None:
 			"""Manage and apply repository templates."""
-			pass
 
 		@self.command()
 		def update(

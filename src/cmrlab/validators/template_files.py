@@ -4,8 +4,7 @@ Validates that repository structure complies with template requirements,
 including required sections, submodules configuration, and file structure.
 """
 
-from pathlib import Path
-from typing import List, Dict, Optional
+from typing import List
 import json
 
 from cmrlab.validators.base import BaseValidator, ValidationIssue

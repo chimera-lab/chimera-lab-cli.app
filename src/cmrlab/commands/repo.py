@@ -1,39 +1,32 @@
 from pathlib import Path
 from json import loads, dumps
 from typing import Any, List, Optional, Dict, Set
-from typing_extensions import Annotated
 from typer import Typer, Argument, Option
 import typer
 import questionary
 import subprocess
 import re
-import os
 import requests
 import shutil
 import fnmatch
-from cmrlab.core.path_resolver import PathResolver
-from cmrlab.core.helpers import get_github_headers, find_repo_root
-from cmrlab.core.file_filter import get_markdown_files as get_repo_markdown_files
+from cmrlab.core.helpers import get_github_headers
 from cmrlab.services.git_client import GitClient
 from cmrlab.services.repository_service import RepositoryService
 from cmrlab.services.template_service import TemplateService
 from cmrlab.core.metadata import load_repo_metadata, get_template_from_metadata, save_repo_metadata
-from cmrlab.core.template_config import TemplateConfig
 from cmrlab.utils.console import (
     require_org_path,
     require_repo_path,
     load_json_file,
     save_json_file,
     print_error,
-    print_success,
-    print_warning,
     select_from_list,
     get_chimera_lab_dir,
     ensure_chimera_lab_dir,
     get_chimera_lab_file,
 )
 from cmrlab.types.validation import LabelModel, MilestoneModel
-from cmrlab.types.issues import IssueCollection, IssueModel
+from cmrlab.types.issues import IssueModel
 from cmrlab.types.state import (
     IssueState,
     IssueStateCollection,
@@ -43,10 +36,7 @@ from cmrlab.types.state import (
     LabelStateCollection,
     StateStatus,
 )
-from cmrlab.types.config import get_org_config_path, get_repo_config_path
-from cmrlab.core.org_config import load_org_config
 from rich.table import Table
-from rich.syntax import Syntax
 from cmrlab.utils.console import console
 from cmrlab.utils.patterns import get_doc_patterns
 
@@ -208,7 +198,7 @@ def get_available_templates() -> List[str]:
 
 def create_chimera_lab_structure(repo_path: Path, repo_name: str, template: str) -> None:
     """Create .chimera-lab directory structure with metadata."""
-    chimera_lab_dir = ensure_chimera_lab_dir(repo_path)
+    ensure_chimera_lab_dir(repo_path)
     
     # Create meta.json with remote_template URL
     meta = {
@@ -2908,7 +2898,7 @@ class Repo(Typer):
             
             # Load repository metadata
             template_name = get_template_from_metadata(repo_path)
-            meta = load_repo_metadata(repo_path)
+            load_repo_metadata(repo_path)
             
             console.print(f"[bold]Repository:[/bold] {repo_path.name}")
             console.print(f"[bold]Template:[/bold] {template_name}")

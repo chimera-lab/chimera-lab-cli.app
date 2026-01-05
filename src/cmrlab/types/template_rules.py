@@ -5,7 +5,7 @@ Each template can define its own set of rules for headers, links, TOC, markdown
 formatting, and other aspects of documentation.
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List
 from pydantic import BaseModel, Field, ConfigDict
 
 

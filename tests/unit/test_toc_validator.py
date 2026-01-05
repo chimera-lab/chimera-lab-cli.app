@@ -10,12 +10,10 @@ Comprehensive tests for TOCValidator covering:
 - Configuration-based rule enabling/disabling
 """
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 import pytest
 
 from cmrlab.validators.toc import TOCValidator
-from cmrlab.types.validation import ValidationIssue
 from cmrlab.core.template_config import TemplateConfig
 
 

@@ -5,7 +5,6 @@ uses and loads its validation rules from the template's manifest.json file.
 """
 
 from pathlib import Path
-from typing import Optional
 import json
 
 from cmrlab.types.template_rules import ValidationRules

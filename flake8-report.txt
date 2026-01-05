@@ -1,0 +1,103 @@
+src/cmrlab/commands/agents.py:15:1: F401 'json' imported but unused
+src/cmrlab/commands/agents.py:16:1: F401 're' imported but unused
+src/cmrlab/commands/agents.py:27:1: F401 'cmrlab.types.agents.AgentCollection' imported but unused
+src/cmrlab/commands/agents.py:27:1: F401 'cmrlab.types.agents.DocumentType' imported but unused
+src/cmrlab/commands/agents.py:34:1: F401 'cmrlab.types.config.OrgConfig' imported but unused
+src/cmrlab/commands/agents.py:34:1: F401 'cmrlab.types.config.get_org_config_path' imported but unused
+src/cmrlab/commands/cd.py:4:1: F401 'pathlib.Path' imported but unused
+src/cmrlab/commands/cd.py:8:1: F401 'cmrlab.core.path_resolver.PathResolver' imported but unused
+src/cmrlab/commands/config.py:19:1: F401 'rich.console.Console' imported but unused
+src/cmrlab/commands/config.py:20:1: F401 'rich.syntax.Syntax' imported but unused
+src/cmrlab/commands/config.py:23:1: F401 'cmrlab.core.exceptions.ConfigError' imported but unused
+src/cmrlab/commands/docs.py:11:1: F401 'shutil' imported but unused
+src/cmrlab/commands/docs.py:13:1: F401 'fnmatch' imported but unused
+src/cmrlab/commands/docs.py:18:1: F401 'rich.table.Table' imported but unused
+src/cmrlab/commands/docs.py:19:1: F401 'rich.syntax.Syntax' imported but unused
+src/cmrlab/commands/docs.py:23:1: F401 'cmrlab.utils.template_rules.apply_validation_to_all_repos' imported but unused
+src/cmrlab/commands/docs.py:24:1: F401 'cmrlab.core.template_config.TemplateConfig' imported but unused
+src/cmrlab/commands/docs.py:26:1: F401 'cmrlab.utils.console.require_org_path' imported but unused
+src/cmrlab/commands/docs.py:29:1: F401 'cmrlab.types.config.EffectiveConfig' imported but unused
+src/cmrlab/commands/docs.py:37:1: F401 'time' imported but unused
+src/cmrlab/commands/graph.py:88:13: F841 local variable 'tree' is assigned to but never used
+src/cmrlab/commands/graph.py:116:25: F841 local variable 'repo_node' is assigned to but never used
+src/cmrlab/commands/knowledge.py:19:1: F401 'typing.Dict' imported but unused
+src/cmrlab/commands/org.py:6:1: F401 'json.dumps' imported but unused
+src/cmrlab/commands/prompts.py:19:1: F401 'typing.List' imported but unused
+src/cmrlab/commands/prompts.py:26:1: F401 'cmrlab.types.agents.DocumentType' imported but unused
+src/cmrlab/commands/repo.py:4:1: F401 'typing_extensions.Annotated' imported but unused
+src/cmrlab/commands/repo.py:10:1: F401 'os' imported but unused
+src/cmrlab/commands/repo.py:14:1: F401 'cmrlab.core.path_resolver.PathResolver' imported but unused
+src/cmrlab/commands/repo.py:15:1: F401 'cmrlab.core.helpers.find_repo_root' imported but unused
+src/cmrlab/commands/repo.py:16:1: F401 'cmrlab.core.file_filter.get_markdown_files as get_repo_markdown_files' imported but unused
+src/cmrlab/commands/repo.py:21:1: F401 'cmrlab.core.template_config.TemplateConfig' imported but unused
+src/cmrlab/commands/repo.py:22:1: F401 'cmrlab.utils.console.print_success' imported but unused
+src/cmrlab/commands/repo.py:22:1: F401 'cmrlab.utils.console.print_warning' imported but unused
+src/cmrlab/commands/repo.py:36:1: F401 'cmrlab.types.issues.IssueCollection' imported but unused
+src/cmrlab/commands/repo.py:46:1: F401 'cmrlab.types.config.get_org_config_path' imported but unused
+src/cmrlab/commands/repo.py:46:1: F401 'cmrlab.types.config.get_repo_config_path' imported but unused
+src/cmrlab/commands/repo.py:47:1: F401 'cmrlab.core.org_config.load_org_config' imported but unused
+src/cmrlab/commands/repo.py:49:1: F401 'rich.syntax.Syntax' imported but unused
+src/cmrlab/commands/repo.py:211:5: F841 local variable 'chimera_lab_dir' is assigned to but never used
+src/cmrlab/commands/repo.py:2911:13: F841 local variable 'meta' is assigned to but never used
+src/cmrlab/commands/submodules.py:12:1: F401 'typer' imported but unused
+src/cmrlab/commands/wd.py:4:1: F401 'pathlib.Path' imported but unused
+src/cmrlab/commands/wd.py:8:1: F401 'cmrlab.core.path_resolver.PathResolver' imported but unused
+src/cmrlab/commands/wd.py:9:1: F401 'cmrlab.core.command_utils.format_error_message' imported but unused
+src/cmrlab/commands/wd.py:9:1: F401 'cmrlab.core.command_utils.handle_command_error' imported but unused
+src/cmrlab/core/document_manager.py:21:1: F401 'cmrlab.utils.frontmatter.FrontmatterError' imported but unused
+src/cmrlab/core/document_manager.py:21:1: F401 'cmrlab.utils.frontmatter.FrontmatterParser' imported but unused
+src/cmrlab/core/github_client.py:22:1: F401 'rich.console.Console' imported but unused
+src/cmrlab/core/github_client.py:24:1: F401 'cmrlab.core.retry.RetryExhausted' imported but unused
+src/cmrlab/core/org_config.py:12:1: F401 'datetime.datetime' imported but unused
+src/cmrlab/core/org_config.py:12:1: F401 'datetime.timezone' imported but unused
+src/cmrlab/core/org_config.py:16:1: F401 'cmrlab.core.path_resolver.PathResolver' imported but unused
+src/cmrlab/core/retry.py:214:13: F841 local variable 'e' is assigned to but never used
+src/cmrlab/core/template_config.py:8:1: F401 'typing.Optional' imported but unused
+src/cmrlab/services/knowledge_service.py:10:1: F401 'datetime.datetime' imported but unused
+src/cmrlab/services/knowledge_service.py:12:1: F401 'typing.List' imported but unused
+src/cmrlab/services/knowledge_service.py:12:1: F401 'typing.Set' imported but unused
+src/cmrlab/services/knowledge_service.py:14:1: F401 'cmrlab.types.agents.DocumentType' imported but unused
+src/cmrlab/services/knowledge_service.py:21:1: F401 'cmrlab.utils.frontmatter.FrontmatterParser' imported but unused
+src/cmrlab/services/label_service.py:18:1: F401 're' imported but unused
+src/cmrlab/services/label_service.py:21:1: F401 'typing.List' imported but unused
+src/cmrlab/services/org_service.py:10:1: F401 'collections.Counter' imported but unused
+src/cmrlab/services/org_service.py:12:1: F401 'cmrlab.core.path_resolver.PathResolver' imported but unused
+src/cmrlab/services/repository_service.py:9:1: F401 'typing.Dict' imported but unused
+src/cmrlab/services/repository_service.py:9:1: F401 'typing.Any' imported but unused
+src/cmrlab/services/repository_service.py:10:1: F401 'rich.console.Console' imported but unused
+src/cmrlab/services/repository_service.py:13:1: F401 'cmrlab.core.path_resolver.PathResolver' imported but unused
+src/cmrlab/services/repository_service.py:15:1: F401 'cmrlab.types.service_models.RepoInitResult' imported but unused
+src/cmrlab/services/template_service.py:17:1: F401 'typing.List' imported but unused
+src/cmrlab/services/template_service.py:17:1: F401 'typing.Tuple' imported but unused
+src/cmrlab/services/template_service.py:19:1: F401 'cmrlab.core.path_resolver.Walker' imported but unused
+src/cmrlab/settings_loader.py:10:1: F401 'json' imported but unused
+src/cmrlab/types/__init__.py:39:1: F401 'cmrlab.types.milestones.MilestoneModel as GithubMilestoneModel' imported but unused
+src/cmrlab/types/__init__.py:40:1: F401 'cmrlab.types.labels.LabelModel as GithubLabelModel' imported but unused
+src/cmrlab/types/agents.py:32:1: F401 'typing.Any' imported but unused
+src/cmrlab/types/config.py:18:1: F401 'enum.Enum' imported but unused
+src/cmrlab/types/config.py:20:1: F401 'typing.Dict' imported but unused
+src/cmrlab/types/config.py:20:1: F401 'typing.Union' imported but unused
+src/cmrlab/types/config.py:22:1: F401 'pydantic.model_validator' imported but unused
+src/cmrlab/types/repository.py:2:1: F401 'typing.Optional' imported but unused
+src/cmrlab/types/service_models.py:7:1: F401 'typing.Set' imported but unused
+src/cmrlab/types/state.py:21:1: F401 'typing.Dict' imported but unused
+src/cmrlab/types/state.py:21:1: F401 'typing.Union' imported but unused
+src/cmrlab/types/template_rules.py:8:1: F401 'typing.Optional' imported but unused
+src/cmrlab/types/variables.py:26:1: F401 'typing.Union' imported but unused
+src/cmrlab/types/variables.py:28:1: F401 'pydantic.field_validator' imported but unused
+src/cmrlab/utils/fixers/links.py:9:1: F401 're' imported but unused
+src/cmrlab/utils/fixers/markdown.py:7:1: F401 're' imported but unused
+src/cmrlab/utils/fixers/markdown.py:8:1: F401 'typing.List' imported but unused
+src/cmrlab/utils/fixers/markdown.py:8:1: F401 'typing.Optional' imported but unused
+src/cmrlab/utils/fixers/markdown.py:9:1: F401 'pathlib.Path' imported but unused
+src/cmrlab/utils/fixers/submodules.py:5:1: F401 'pathlib.Path' imported but unused
+src/cmrlab/utils/fixers/toc.py:8:1: F401 'typing.Dict' imported but unused
+src/cmrlab/utils/patterns.py:8:1: F401 'typing.Optional' imported but unused
+src/cmrlab/utils/rendering.py:12:1: F401 'rich.console.Console' imported but unused
+src/cmrlab/validators/docs_validator.py:8:1: F401 'typing.Optional' imported but unused
+src/cmrlab/validators/markdown.py:114:17: F841 local variable 'list_start' is assigned to but never used
+src/cmrlab/validators/metadata.py:13:1: F401 'typing.Union' imported but unused
+src/cmrlab/validators/submodules.py:5:1: F401 'pathlib.Path' imported but unused
+src/cmrlab/validators/template_files.py:7:1: F401 'pathlib.Path' imported but unused
+src/cmrlab/validators/template_files.py:8:1: F401 'typing.Dict' imported but unused
+src/cmrlab/validators/template_files.py:8:1: F401 'typing.Optional' imported but unused

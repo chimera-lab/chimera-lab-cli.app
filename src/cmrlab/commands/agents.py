@@ -12,8 +12,6 @@ Agents are stored in:
 - Repository: {repo}/.github/agents/
 """
 
-import json
-import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -24,18 +22,19 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 from cmrlab.core.helpers import find_repo_root
+from cmrlab.services.knowledge_service import KnowledgeService
 from cmrlab.types.agents import (
-    AgentCollection,
     AgentDocument,
     DocumentStatus,
-    DocumentType,
     Frontmatter,
 )
-from cmrlab.types.config import OrgConfig, get_org_config_path
 from cmrlab.utils.console import console
 from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
 
 app = typer.Typer(help="Manage AI agent documents")
+
+# Initialize knowledge service for discovery
+_knowledge_service = KnowledgeService()
 
 
 # ============================================================================
@@ -242,7 +241,9 @@ def list_agents(
     with their status (available, installed, outdated, customized, local).
     """
     try:
-        # Get directories
+        # Get directories and root paths
+        org_root = find_org_root()
+        repo_root = find_repo_root()
         org_dir = get_org_agents_dir()
         repo_dir = get_repo_agents_dir(create=False)
         
@@ -254,8 +255,8 @@ def list_agents(
             raise typer.Exit(1)
         
         # Discover agents
-        org_agents = discover_agents(org_dir, repo_path=org_root) if org_dir else {}
-        repo_agents = discover_agents(repo_dir, repo_path=repo_root) if repo_dir else {}
+        org_agents = _knowledge_service.discover_agents(org_dir, repo_path=org_root) if org_dir else {}
+        repo_agents = _knowledge_service.discover_agents(repo_dir, repo_path=repo_root) if repo_dir else {}
         
         # Get all unique agent names
         all_names = set(org_agents.keys()) | set(repo_agents.keys())
@@ -538,7 +539,9 @@ def update(
     Updates agents that are outdated. Skips customized agents unless --force.
     """
     try:
-        # Get directories
+        # Get directories and root paths
+        org_root = find_org_root()
+        repo_root = find_repo_root()
         org_dir = get_org_agents_dir()
         if not org_dir:
             console.print("[bold red]Error:[/bold red] Organization agents directory not found")
@@ -550,8 +553,8 @@ def update(
             raise typer.Exit(1)
         
         # Discover agents
-        org_agents = discover_agents(org_dir, repo_path=org_root)
-        repo_agents = discover_agents(repo_dir, repo_path=repo_root)
+        org_agents = _knowledge_service.discover_agents(org_dir, repo_path=org_root)
+        repo_agents = _knowledge_service.discover_agents(repo_dir, repo_path=repo_root)
         
         if not repo_agents:
             console.print("[yellow]No agents installed in repository[/yellow]")
@@ -674,7 +677,9 @@ def validate(
     - Dependencies exist
     """
     try:
-        # Get directories
+        # Get directories and root paths
+        org_root = find_org_root()
+        repo_root = find_repo_root()
         org_dir = get_org_agents_dir() if location in ("org", "all") else None
         repo_dir = get_repo_agents_dir() if location in ("repo", "all") else None
         
@@ -694,17 +699,17 @@ def validate(
             
             # Try repo first
             if repo_dir:
-                repo_path = repo_dir / name_with_ext
-                if repo_path.exists():
-                    agent = load_agent_document(repo_path)
+                agent_file_path = repo_dir / name_with_ext
+                if agent_file_path.exists():
+                    agent = load_agent_document(agent_file_path)
                     if agent:
                         agents_to_validate.append((agent.frontmatter.name, agent, "repo"))
             
             # Try org if not found
             if not agents_to_validate and org_dir:
-                org_path = org_dir / name_with_ext
-                if org_path.exists():
-                    agent = load_agent_document(org_path)
+                agent_file_path = org_dir / name_with_ext
+                if agent_file_path.exists():
+                    agent = load_agent_document(agent_file_path)
                     if agent:
                         agents_to_validate.append((agent.frontmatter.name, agent, "org"))
             
@@ -714,12 +719,12 @@ def validate(
         else:
             # All agents
             if repo_dir:
-                repo_agents = discover_agents(repo_dir, repo_path=repo_root)
+                repo_agents = _knowledge_service.discover_agents(repo_dir, repo_path=repo_root)
                 for agent_name, agent in repo_agents.items():
                     agents_to_validate.append((agent_name, agent, "repo"))
             
             if org_dir:
-                org_agents = discover_agents(org_dir, repo_path=org_root)
+                org_agents = _knowledge_service.discover_agents(org_dir, repo_path=org_root)
                 for agent_name, agent in org_agents.items():
                     # Avoid duplicates
                     if not any(a[0] == agent_name and a[2] == "repo" for a in agents_to_validate):

@@ -9,7 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, List, Optional
 
-import typer
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from typer import Option, Typer
 

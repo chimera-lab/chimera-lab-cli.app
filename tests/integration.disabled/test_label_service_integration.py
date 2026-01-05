@@ -15,7 +15,6 @@ import pytest
 
 from cmrlab.services.git_client import GitClient
 from cmrlab.services.label_service import LabelService
-from cmrlab.types.labels import LabelModel
 
 
 class TestLabelServiceIntegration:
@@ -130,7 +129,7 @@ class TestLabelServiceIntegration:
             pytest.skip("No labels in test repository")
         
         first_label = state.labels[0]
-        original_color = first_label.color
+        first_label.color
         
         # Update the label
         updated = label_service.update_label(

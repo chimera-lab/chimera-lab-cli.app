@@ -1,6 +1,5 @@
 """Tests for LinkValidator in cmrlab.validators.links."""
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest

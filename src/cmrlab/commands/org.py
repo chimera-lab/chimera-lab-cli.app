@@ -3,7 +3,6 @@
 import xml.etree.ElementTree as ET
 from typing import Any, Optional, Dict, List
 from enum import Enum
-from json import dumps
 
 import typer
 from rich.tree import Tree

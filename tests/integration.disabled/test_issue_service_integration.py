@@ -9,13 +9,11 @@ Tests end-to-end workflows using real .chimera-lab/issues.json files:
 
 import json
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
 from cmrlab.services.git_client import GitClient
 from cmrlab.services.issue_service import IssueService
-from cmrlab.types.issues import IssueModel
 
 
 class TestIssueServiceIntegration:

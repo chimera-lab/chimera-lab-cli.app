@@ -13,7 +13,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from cmrlab.validators.markdown import MarkdownValidator
-from cmrlab.types.validation import ValidationIssue
 from cmrlab.core.template_config import TemplateConfig
 
 

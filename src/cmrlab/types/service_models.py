@@ -4,7 +4,7 @@ This module defines Pydantic v2 models for service responses,
 replacing untyped Dict[str, Any] returns with structured types.
 """
 
-from typing import List, Optional, Set
+from typing import List, Optional
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 

@@ -36,8 +36,6 @@ from cmrlab.types.validation import (
 )
 from cmrlab.types.repository import RepoModel
 from cmrlab.types.issues import IssueModel, IssueCollection
-from cmrlab.types.milestones import MilestoneModel as GithubMilestoneModel
-from cmrlab.types.labels import LabelModel as GithubLabelModel
 from cmrlab.types.template_rules import (
     ValidationRules,
     HeaderRules,

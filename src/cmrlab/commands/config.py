@@ -16,11 +16,8 @@ from pathlib import Path
 from typing import Optional
 
 import typer
-from rich.console import Console
-from rich.syntax import Syntax
 from rich.table import Table
 
-from cmrlab.core.exceptions import ConfigError
 
 from cmrlab.core.helpers import find_repo_root
 from cmrlab.types.config import (

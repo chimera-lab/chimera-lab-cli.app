@@ -12,7 +12,7 @@ Comprehensive tests for ConfigService covering:
 
 import json
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 import pytest
 
 pytest.skip("legacy functionality removed", allow_module_level=True)
@@ -21,18 +21,13 @@ import pytest
 from cmrlab.services.config_service import (
     ConfigService,
     ConfigLoadError,
-    ConfigSaveError,
     ConfigValidationError,
 )
 from cmrlab.types.config import (
-    OrgConfig,
-    RepoConfig,
-    EffectiveConfig,
     OrgWideLabels,
     OrgWideMilestones,
     OrgWideIssues,
     HierarchicalRepoConfig,
-    MergedRepoConfig,
 )
 
 

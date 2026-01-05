@@ -78,7 +78,6 @@ class BaseValidator(ABC):
                         ))
                 return issues
         """
-        pass
     
     def is_enabled(self) -> bool:
         """Check if this validator should run for current template.

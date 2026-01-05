@@ -13,7 +13,7 @@ This test suite validates all label management operations:
 
 import json
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import Mock, patch
 
 import pytest
 import requests
@@ -313,7 +313,7 @@ class TestPushToGitHub:
         (repo_path / ".chimera-lab").mkdir()
         
         service = LabelService(repo_path)
-        label = service.plan_label("bug", "d73a4a")
+        service.plan_label("bug", "d73a4a")
         
         # Modify label directly and save
         collection = service.load_labels()

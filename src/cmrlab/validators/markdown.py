@@ -100,7 +100,6 @@ class MarkdownValidator(BaseValidator):
         ordered_list_pattern = re.compile(r"^\s*\d+\.\s+.+$")
 
         in_list = False
-        list_start = 0
 
         for i, line in enumerate(lines, start=1):
             is_list_item = (
@@ -111,7 +110,6 @@ class MarkdownValidator(BaseValidator):
             if is_list_item and not in_list:
                 # List starting
                 in_list = True
-                list_start = i
 
                 # Check blank line before (skip if first line)
                 if i > 1 and lines[i - 2].strip() != "":

@@ -7,18 +7,16 @@ This service centralizes common logic that was duplicated across
 agents.py, prompts.py, and knowledge.py command modules.
 """
 
-from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Set
+from typing import Dict, Optional
 
 from cmrlab.types.agents import (
     AgentDocument,
     DocumentStatus,
-    DocumentType,
     KnowledgeDocument,
     PromptDocument,
 )
-from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
+from cmrlab.utils.frontmatter import FrontmatterError
 from cmrlab.utils.patterns import get_agent_patterns, get_prompt_patterns, get_knowledge_patterns
 
 

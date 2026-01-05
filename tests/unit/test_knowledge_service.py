@@ -9,9 +9,8 @@ Comprehensive tests for KnowledgeService covering:
 """
 
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch, call
+from unittest.mock import MagicMock, Mock, patch
 import pytest
-from datetime import datetime
 
 pytest.skip("legacy functionality removed", allow_module_level=True)
 

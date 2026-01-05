@@ -9,11 +9,10 @@ implementation while delegating to the new config architecture.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from cmrlab.core.path_resolver import PathResolver, Walker
+from cmrlab.core.path_resolver import Walker
 from cmrlab.utils.console import console, print_error
 
 # Import new config models

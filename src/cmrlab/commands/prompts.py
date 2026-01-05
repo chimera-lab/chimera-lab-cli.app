@@ -16,16 +16,16 @@ Prompts are stored in:
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 import typer
 from rich.syntax import Syntax
 from rich.table import Table
 
 from cmrlab.core.helpers import find_repo_root
+from cmrlab.services.knowledge_service import KnowledgeService
 from cmrlab.types.agents import (
     DocumentStatus,
-    DocumentType,
     Frontmatter,
     PromptDocument,
 )
@@ -33,6 +33,9 @@ from cmrlab.utils.console import console
 from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
 
 app = typer.Typer(help="Manage reusable prompt template documents")
+
+# Initialize knowledge service for discovery
+_knowledge_service = KnowledgeService()
 
 
 # ============================================================================
@@ -240,7 +243,9 @@ def list_prompts(
     with their status (available, installed, outdated, customized, local).
     """
     try:
-        # Get directories
+        # Get directories and root paths
+        org_root = find_org_root()
+        repo_root = find_repo_root()
         org_dir = get_org_prompts_dir()
         repo_dir = get_repo_prompts_dir(create=False)
         
@@ -252,8 +257,8 @@ def list_prompts(
             raise typer.Exit(1)
         
         # Discover prompts
-        org_prompts = discover_prompts(org_dir, repo_path=org_root) if org_dir else {}
-        repo_prompts = discover_prompts(repo_dir, repo_path=repo_root) if repo_dir else {}
+        org_prompts = _knowledge_service.discover_prompts(org_dir, repo_path=org_root) if org_dir else {}
+        repo_prompts = _knowledge_service.discover_prompts(repo_dir, repo_path=repo_root) if repo_dir else {}
         
         # Get all unique prompt names
         all_names = set(org_prompts.keys()) | set(repo_prompts.keys())
@@ -548,7 +553,9 @@ def update(
     Updates prompts that are outdated. Skips customized prompts unless --force.
     """
     try:
-        # Get directories
+        # Get directories and root paths
+        org_root = find_org_root()
+        repo_root = find_repo_root()
         org_dir = get_org_prompts_dir()
         if not org_dir:
             console.print("[bold red]Error:[/bold red] Organization prompts directory not found")
@@ -560,8 +567,8 @@ def update(
             raise typer.Exit(1)
         
         # Discover prompts
-        org_prompts = discover_prompts(org_dir, repo_path=org_root)
-        repo_prompts = discover_prompts(repo_dir, repo_path=repo_root)
+        org_prompts = _knowledge_service.discover_prompts(org_dir, repo_path=org_root)
+        repo_prompts = _knowledge_service.discover_prompts(repo_dir, repo_path=repo_root)
         
         if not repo_prompts:
             console.print("[yellow]No prompts installed in repository[/yellow]")

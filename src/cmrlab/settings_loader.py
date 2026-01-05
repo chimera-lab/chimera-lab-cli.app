@@ -7,7 +7,6 @@ Provides functions to load the unified settings.json format with support for:
 - repo_config: Repository references to org groups and repo-specific items
 """
 
-import json
 import os
 from pathlib import Path
 from typing import Optional

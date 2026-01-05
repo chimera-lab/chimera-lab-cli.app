@@ -159,7 +159,7 @@ def test_create_detects_template(mock_run, mock_detect):
     mock_detect.return_value = "app.template"
     mock_run.return_value = Mock(returncode=0, stderr="")
     
-    repo = Repo()
+    Repo()
     
     # The create command is decorated, so we test indirectly by checking helpers
     result = mock_detect("my-tool.app")
@@ -171,7 +171,7 @@ def test_create_checks_gh_cli(mock_run):
     """Test create command verifies gh CLI availability."""
     mock_run.return_value = Mock(returncode=0, stderr="")
     
-    repo = Repo()
+    Repo()
     
     # Test that subprocess.run is called (gh --version check)
     result = mock_run(["gh", "--version"], capture_output=True, text=True, timeout=5)
@@ -256,7 +256,7 @@ def test_create_handles_gh_cli_error(mock_run):
     # Simulate gh CLI not installed
     mock_run.side_effect = FileNotFoundError("gh not found")
     
-    repo = Repo()
+    Repo()
     
     # Should handle the exception
     with pytest.raises(FileNotFoundError):

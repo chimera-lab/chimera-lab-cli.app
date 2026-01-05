@@ -5,7 +5,7 @@ validators and produces a comprehensive validation report.
 """
 
 from pathlib import Path
-from typing import List, Dict, Optional
+from typing import List, Dict
 from collections import defaultdict
 
 import time

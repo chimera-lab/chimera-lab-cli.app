@@ -15,12 +15,6 @@ import pytest
 
 from cmrlab.services.submodule_service import SubmoduleService
 from cmrlab.services.git_client import GitClient
-from cmrlab.types.service_models import (
-    SubmoduleInfo,
-    SubmoduleUpdateResult,
-    SubmoduleCommitResult,
-    SubmoduleSyncResult,
-)
 
 
 @pytest.fixture
@@ -608,7 +602,7 @@ class TestSubmoduleServiceIntegration:
     def test_multiple_submodules(self, service, mock_git_client, tmp_path):
         """Test operations on multiple submodules."""
         repo_path = tmp_path / "repo"
-        submodules = [Path("sub1"), Path("sub2"), Path("sub3")]
+        [Path("sub1"), Path("sub2"), Path("sub3")]
         
         mock_success = MagicMock()
         mock_success.returncode = 0

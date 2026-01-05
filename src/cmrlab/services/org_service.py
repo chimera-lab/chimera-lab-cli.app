@@ -7,9 +7,8 @@ for repository discovery.
 
 from pathlib import Path
 from typing import List, Dict, Optional, Any
-from collections import Counter
 
-from cmrlab.core.path_resolver import PathResolver, Walker
+from cmrlab.core.path_resolver import Walker
 from cmrlab.types.repository import RepoModel
 from cmrlab.types.service_models import OrgStatsResult
 from cmrlab.utils.console import filter_repos_by_pattern
@@ -25,7 +24,6 @@ class OrgService:
     
     def __init__(self):
         """Initialize OrgService."""
-        pass
     
     # ========================================================================
     # Repository Discovery

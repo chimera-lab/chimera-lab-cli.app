@@ -16,7 +16,7 @@ Knowledge documents are stored in:
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional
 
 import typer
 from rich.syntax import Syntax

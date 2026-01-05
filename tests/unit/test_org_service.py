@@ -3,8 +3,7 @@
 Demonstrates testability with mocked Walker.
 """
 
-from unittest.mock import Mock, patch
-import pytest
+from unittest.mock import patch
 
 from cmrlab.services.org_service import OrgService
 from cmrlab.types.repository import RepoModel

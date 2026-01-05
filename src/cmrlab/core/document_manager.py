@@ -18,7 +18,6 @@ from typing import Dict, Generic, Optional, Protocol, TypeVar
 from cmrlab.core.helpers import find_org_root, find_repo_root
 from cmrlab.types.agents import DocumentStatus, Frontmatter
 from cmrlab.utils.console import console
-from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
 
 
 # ============================================================================

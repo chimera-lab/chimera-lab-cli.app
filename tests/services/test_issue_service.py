@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from unittest.mock import Mock, mock_open, patch, MagicMock
+from unittest.mock import Mock, patch, MagicMock
 
 import pytest
 import requests
 
 from cmrlab.services.issue_service import IssueService
-from cmrlab.services.git_client import GitClient, GitCommandResult
+from cmrlab.services.git_client import GitClient
 from cmrlab.types.state import IssueState, IssueStateCollection, StateStatus
 
 # Skip tests that require GitHubClient refactoring to GitClient + gh CLI

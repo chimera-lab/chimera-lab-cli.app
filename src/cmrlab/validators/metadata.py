@@ -10,7 +10,7 @@ Provides helpers for loading, validating, and reporting errors from:
 
 import json
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any, Union
+from typing import Dict, List, Optional, Tuple, Any
 
 from pydantic import ValidationError
 from rich.table import Table

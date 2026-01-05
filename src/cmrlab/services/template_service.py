@@ -14,9 +14,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from shutil import copyfileobj
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Dict, Optional, Any
 
-from cmrlab.core.path_resolver import Walker
 from cmrlab.services.git_client import GitClient
 
 # Keep these imports for backward compatibility with existing code

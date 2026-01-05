@@ -1,6 +1,5 @@
 """Shared fixtures for integration tests."""
 
-import json
 import shutil
 from pathlib import Path
 from typing import Generator

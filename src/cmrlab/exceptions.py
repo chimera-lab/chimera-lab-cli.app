@@ -68,7 +68,6 @@ class ConfigError(CLIError):
         - Schema validation failure
         - Configuration permission errors
     """
-    pass
 
 
 class ValidationError(CLIError):
@@ -79,7 +78,6 @@ class ValidationError(CLIError):
         - Missing required fields in metadata
         - Type mismatches in structured data
     """
-    pass
 
 
 class GitOperationError(CLIError):
@@ -91,7 +89,6 @@ class GitOperationError(CLIError):
         - Submodule operation failure
         - Remote operation failure
     """
-    pass
 
 
 class GitHubAPIError(CLIError):
@@ -103,7 +100,6 @@ class GitHubAPIError(CLIError):
         - Rate limiting issues
         - Network connectivity problems
     """
-    pass
 
 
 class RateLimitError(GitHubAPIError):
@@ -112,7 +108,6 @@ class RateLimitError(GitHubAPIError):
     This is a specialized GitHub API error for rate limiting scenarios
     that may require specific handling (waiting, retry logic, etc.).
     """
-    pass
 
 
 class AuthenticationError(GitHubAPIError):
@@ -123,7 +118,6 @@ class AuthenticationError(GitHubAPIError):
         - Insufficient permissions
         - Token not provided
     """
-    pass
 
 
 class TemplateError(CLIError):
@@ -134,7 +128,6 @@ class TemplateError(CLIError):
         - Template structure invalid
         - Template application failure
     """
-    pass
 
 
 class FileOperationError(CLIError):
@@ -145,4 +138,3 @@ class FileOperationError(CLIError):
         - Permission denied
         - Invalid file format
     """
-    pass

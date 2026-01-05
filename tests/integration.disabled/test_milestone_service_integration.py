@@ -9,14 +9,12 @@ Tests end-to-end workflows using real .chimera-lab/milestones.json files:
 """
 
 import json
-from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from cmrlab.services.git_client import GitClient
 from cmrlab.services.milestone_service import MilestoneService
-from cmrlab.types.milestones import MilestoneModel
 
 
 class TestMilestoneServiceIntegration:
@@ -133,7 +131,7 @@ class TestMilestoneServiceIntegration:
             pytest.skip("No milestones in test repository")
         
         first_milestone = state.milestones[0]
-        original_description = first_milestone.description
+        first_milestone.description
         
         # Update the milestone
         updated = milestone_service.update_milestone(

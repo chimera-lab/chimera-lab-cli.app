@@ -14,12 +14,10 @@ from cmrlab.utils.console import console
 
 class RetryExhausted(Exception):
     """Raised when all retry attempts have been exhausted."""
-    pass
 
 
 class RateLimitExceeded(Exception):
     """Raised when GitHub API rate limit is exceeded and cannot be retried."""
-    pass
 
 
 def retry_with_backoff(
@@ -211,7 +209,7 @@ def with_fallback_to_cache(
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return func(*args, **kwargs)
-            except Exception as e:
+            except Exception:
                 # Attempt to load cached data
                 cached = cache_manager.load(cache_key)
                 

@@ -5,10 +5,8 @@ Demonstrates testability with mock subprocess calls.
 
 from pathlib import Path
 from unittest.mock import Mock, patch
-import pytest
 
 from cmrlab.services.git_client import GitClient
-from cmrlab.types.service_models import GitCommandResult
 
 
 def test_git_client_run_git_command_success():

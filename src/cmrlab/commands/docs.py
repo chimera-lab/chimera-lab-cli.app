@@ -8,33 +8,26 @@ This module provides unified documentation management:
 - docs templates/ - Template-based documentation operations
 """
 
-import shutil
 from pathlib import Path
-import fnmatch
 from typing import List, Optional
 import os
 
 import typer
-from rich.table import Table
-from rich.syntax import Syntax
 
 from cmrlab.validators.docs_validator import DocsValidator
 from cmrlab.utils.fixers import DocsFixerOrchestrator
-from cmrlab.utils.template_rules import add_validation_to_meta, apply_validation_to_all_repos
-from cmrlab.core.template_config import TemplateConfig
+from cmrlab.utils.template_rules import add_validation_to_meta
 from cmrlab.core.file_filter import get_markdown_files
-from cmrlab.utils.console import console, require_org_path
+from cmrlab.utils.console import console
 from cmrlab.utils.patterns import get_docs_default_pattern
 from cmrlab.types.variables import VariableContext
 from cmrlab.types.config import (
     OrgConfig,
     RepoConfig,
-    EffectiveConfig,
     get_org_config_path,
     get_repo_config_path,
 )
 from cmrlab.utils.substitution import substitute_text
-import time
 
 def _relpath(path: Path) -> Path:
     """Return path relative to CWD when possible for user-friendly output."""

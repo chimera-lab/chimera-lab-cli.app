@@ -6,10 +6,9 @@ Target: <5% overhead compared to direct implementation.
 
 import time
 from pathlib import Path
-from typing import Callable, Dict, Any
+from typing import Callable, Dict
 import json
 import tempfile
-from unittest.mock import Mock, patch
 
 import pytest
 
@@ -19,8 +18,7 @@ from cmrlab.services.milestone_service import MilestoneService
 from cmrlab.services.template_service import TemplateService
 from cmrlab.services.git_client import GitClient
 from cmrlab.types.state import IssueState, IssueStateCollection
-from cmrlab.types.validation import LabelModel, MilestoneModel
-from cmrlab.types import TemplateManifest, TemplateVariable, TemplateFile
+from cmrlab.types.validation import LabelModel
 
 
 def benchmark(func: Callable, iterations: int = 100) -> Dict[str, float]:
