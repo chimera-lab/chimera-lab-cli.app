@@ -59,11 +59,13 @@ class Wd(typer.Typer):
             With target: Navigates to repository (prints path)
             
             Examples:
-                cmr wd                  # Show current org path
-                cmr wd org              # Show current org path (explicit)
-                cmr wd repo             # Show current repo path
-                cmr wd cli              # Navigate to matching repo (fuzzy)
-                cmr wd chimera-lab-cli.app  # Navigate to exact repo
+                cmr utils wd                  # Show current org path
+                cmr utils wd org              # Show current org path (explicit)
+                cmr utils wd repo             # Show current repo path
+                cmr utils wd cli              # Navigate to matching repo (fuzzy)
+                cmr utils wd chimera-lab-cli.app  # Navigate to exact repo
+            
+            Note: wd is now part of the utils/ command group.
             """
             if target is None:
                 # No argument - show org path

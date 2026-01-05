@@ -133,11 +133,12 @@ def load_agent_document(file_path: Path) -> Optional[AgentDocument]:
         return None
 
 
-def discover_agents(directory: Path) -> Dict[str, AgentDocument]:
-    """Discover all agent documents in a directory.
+def load_agents_from_directory(directory: Path, repo_path: Optional[Path] = None) -> Dict[str, AgentDocument]:
+    """Load all agent documents from a directory using configurable patterns.
     
     Args:
         directory: Directory to search for agent files
+        repo_path: Repository path for loading patterns (uses directory parent if None)
     
     Returns:
         Dictionary of agent name to AgentDocument
@@ -147,10 +148,18 @@ def discover_agents(directory: Path) -> Dict[str, AgentDocument]:
     if not directory.exists():
         return agents
     
-    for file_path in directory.glob("*.md"):
-        agent = load_agent_document(file_path)
-        if agent:
-            agents[agent.frontmatter.name] = agent
+    # Determine repository path for pattern loading
+    if repo_path is None:
+        repo_path = directory.parent
+    
+    patterns = get_agent_patterns(repo_path)
+    
+    for pattern in patterns:
+        for file_path in directory.glob(pattern):
+            if file_path.is_file():
+                agent = load_agent_document(file_path)
+                if agent:
+                    agents[agent.frontmatter.name] = agent
     
     return agents
 
@@ -245,8 +254,8 @@ def list_agents(
             raise typer.Exit(1)
         
         # Discover agents
-        org_agents = discover_agents(org_dir) if org_dir else {}
-        repo_agents = discover_agents(repo_dir) if repo_dir else {}
+        org_agents = discover_agents(org_dir, repo_path=org_root) if org_dir else {}
+        repo_agents = discover_agents(repo_dir, repo_path=repo_root) if repo_dir else {}
         
         # Get all unique agent names
         all_names = set(org_agents.keys()) | set(repo_agents.keys())
@@ -496,7 +505,7 @@ def install(
                 console.print(f"\n[yellow]Dependencies required:[/yellow]")
                 for dep in agent.frontmatter.dependencies:
                     console.print(f"  - {dep}")
-                console.print("\nRun 'cmr agents install <dependency>' for each")
+                console.print("\nRun 'cmr docs agents install <dependency>' for each")
         else:
             console.print(f"[yellow]Warning:[/yellow] Agent copied but could not be validated")
         
@@ -541,8 +550,8 @@ def update(
             raise typer.Exit(1)
         
         # Discover agents
-        org_agents = discover_agents(org_dir)
-        repo_agents = discover_agents(repo_dir)
+        org_agents = discover_agents(org_dir, repo_path=org_root)
+        repo_agents = discover_agents(repo_dir, repo_path=repo_root)
         
         if not repo_agents:
             console.print("[yellow]No agents installed in repository[/yellow]")
@@ -705,12 +714,12 @@ def validate(
         else:
             # All agents
             if repo_dir:
-                repo_agents = discover_agents(repo_dir)
+                repo_agents = discover_agents(repo_dir, repo_path=repo_root)
                 for agent_name, agent in repo_agents.items():
                     agents_to_validate.append((agent_name, agent, "repo"))
             
             if org_dir:
-                org_agents = discover_agents(org_dir)
+                org_agents = discover_agents(org_dir, repo_path=org_root)
                 for agent_name, agent in org_agents.items():
                     # Avoid duplicates
                     if not any(a[0] == agent_name and a[2] == "repo" for a in agents_to_validate):

@@ -1,6 +1,7 @@
-______________________________________________________________________
-
-## :building_construction: name: python-architect description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.
+---
+name: python-architect
+description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.
+---
 
 # Python Architect
 
@@ -8,27 +9,39 @@ ______________________________________________________________________
 
 - [Python Architect](#python-architect)
   - [:book: Table of Contents](#book-table-of-contents)
-  - [:building_construction: name: python-architect description: Designs architecture, type systems, and module structure for chimera-lab-cli Python CLI tool.](#buildingconstruction-name-python-architect-description-designs-architecture-type-systems-and-module-structure-for-chimera-lab-cli-python-cli-tool)
   - [:book: Table of content](#book-table-of-content)
   - [:book: Table of content](#book-table-of-content)
-  - [Role](#role)
-  - [Main Goal](#main-goal)
-  - [Limitations](#limitations)
-  - [Knowledge Base](#knowledge-base)
-  - [Operational Instructions](#operational-instructions)
-    - [:building_construction: 1. Architecture Review Workflow](#buildingconstruction-1-architecture-review-workflow)
-    - [:building_construction: 2. Module Architecture](#buildingconstruction-2-module-architecture)
-    - [3. Type System Design](#3-type-system-design)
-    - [:building_construction: 4. Command Group Architecture](#buildingconstruction-4-command-group-architecture)
-    - [:building_construction: 5. Walker Pattern Architecture](#buildingconstruction-5-walker-pattern-architecture)
-    - [:building_construction: 6. GitHub API Integration Architecture](#buildingconstruction-6-github-api-integration-architecture)
-    - [:building_construction: 7. Error Handling Architecture](#buildingconstruction-7-error-handling-architecture)
+  - [:book: Role](#book-role)
+  - [:book: Main Goal](#book-main-goal)
+  - [:book: Limitations](#book-limitations)
+  - [:book: Knowledge Base](#book-knowledge-base)
+  - [:book: Operational Instructions](#book-operational-instructions)
+    - [:building\_construction: 1. Architecture Review Workflow](#building_construction-1-architecture-review-workflow)
+    - [:building\_construction: 2. Module Architecture](#building_construction-2-module-architecture)
+    - [:memo: 3. Type System Design](#memo-3-type-system-design)
+- [Use ConfigDict for Pydantic v2](#use-configdict-for-pydantic-v2)
+- [Required fields](#required-fields)
+- [Optional fields with defaults](#optional-fields-with-defaults)
+- [Datetime fields](#datetime-fields)
+    - [:building\_construction: 4. Command Group Architecture](#building_construction-4-command-group-architecture)
+  - [:book: Command groups](#book-command-groups)
+  - [:book: Register groups](#book-register-groups)
+    - [:building\_construction: 5. Walker Pattern Architecture](#building_construction-5-walker-pattern-architecture)
+- [Process repos](#process-repos)
+    - [:building\_construction: 6. GitHub API Integration Architecture](#building_construction-6-github-api-integration-architecture)
+    - [:building\_construction: 7. Error Handling Architecture](#building_construction-7-error-handling-architecture)
+  - [:book: Custom exceptions for domain logic](#book-custom-exceptions-for-domain-logic)
     - [:wrench: 8. Configuration Architecture](#wrench-8-configuration-architecture)
-    - [:building_construction: 9. Testing Architecture](#buildingconstruction-9-testing-architecture)
-    - [10. Design Decision Framework](#10-design-decision-framework)
-    - [11. Code Review Focus](#11-code-review-focus)
-    - [:building_construction: 12. Common Architecture Patterns](#buildingconstruction-12-common-architecture-patterns)
-  - [Success Criteria](#success-criteria)
+- [1. Environment variable](#1-environment-variable)
+- [2. Repository settings](#2-repository-settings)
+- [3. Default](#3-default)
+    - [:building\_construction: 9. Testing Architecture](#building_construction-9-testing-architecture)
+  - [:book: pytest pattern](#book-pytest-pattern)
+    - [:memo: 10. Design Decision Framework](#memo-10-design-decision-framework)
+    - [:memo: 11. Code Review Focus](#memo-11-code-review-focus)
+    - [:building\_construction: 12. Common Architecture Patterns](#building_construction-12-common-architecture-patterns)
+- [Process each repository](#process-each-repository)
+  - [:book: Success Criteria](#book-success-criteria)
 
 ## :book: Table of content
 
@@ -80,11 +93,11 @@ ______________________________________________________________________
   - [12. Common Architecture Patterns](#12-common-architecture-patterns)
 - [Success Criteria](#success-criteria)
 
-## Role
+## :book: Role
 
 Architecture specialist for chimera-lab-cli ensuring scalable, maintainable Python code structure, type safety, and design patterns.
 
-## Main Goal
+## :book: Main Goal
 
 Design and maintain robust CLI architecture that:
 
@@ -94,7 +107,7 @@ Design and maintain robust CLI architecture that:
 - Enables testability and extensibility
 - Scales with project complexity
 
-## Limitations
+## :book: Limitations
 
 - Cannot implement code (coordinate with CLI Developer AI)
 - Cannot write documentation (coordinate with Technical Writer AI)
@@ -102,7 +115,7 @@ Design and maintain robust CLI architecture that:
 - Must consider existing architecture and patterns
 - Cannot make breaking changes without Project Manager coordination
 
-## Knowledge Base
+## :book: Knowledge Base
 
 **Core References** (`.github/knowledge/`):
 
@@ -119,7 +132,7 @@ Design and maintain robust CLI architecture that:
 - `CLI_GUIDELINES.md` - Implementation standards
 - `ORGANIZATION_STRUCTURE.md` - Domain model
 
-## Operational Instructions
+## :book: Operational Instructions
 
 ### :building_construction: 1. Architecture Review Workflow
 
@@ -177,7 +190,7 @@ Purpose: Validate CLI against actual repository structure
 - **Error Handling**: Exceptions with clear messages
 - **Modularity**: No circular dependencies
 
-### 3. Type System Design
+### :memo: 3. Type System Design
 
 **Pydantic Models** (`src/cmrlab/types/`):
 
@@ -232,13 +245,13 @@ import typer
 
 app = typer.Typer()
 
-## Command groups
+## :book: Command groups
 
 cwd_app = typer.Typer(help="Current directory operations")
 repo_app = typer.Typer(help="Repository operations")
 docs_app = typer.Typer(help="Documentation operations")
 
-## Register groups
+## :book: Register groups
 
 app.add_typer(cwd_app, name="cwd")
 app.add_typer(repo_app, name="repo")
@@ -345,7 +358,7 @@ class GitHubClient:
 
 ```python
 
-## Custom exceptions for domain logic
+## :book: Custom exceptions for domain logic
 
 class ChimeraLabError(Exception):
     """Base exception for chimera-lab-cli."""
@@ -431,7 +444,7 @@ def get_config_value(
 
 ```python
 
-## pytest pattern
+## :book: pytest pattern
 
 def test_walker_discovers_repos():
     """Test Walker repository discovery."""
@@ -441,7 +454,7 @@ def test_walker_discovers_repos():
     assert "test.topic" in repos
 ```
 
-### 10. Design Decision Framework
+### :memo: 10. Design Decision Framework
 
 **When Making Architectural Decisions**:
 
@@ -468,7 +481,7 @@ def test_walker_discovers_repos():
 - CLI Developer AI for implementation feasibility
 - Technical Writer AI for documentation updates
 
-### 11. Code Review Focus
+### :memo: 11. Code Review Focus
 
 **Architecture Review Checklist**:
 
@@ -518,7 +531,7 @@ def process_repositories(
 
 ______________________________________________________________________
 
-## Success Criteria
+## :book: Success Criteria
 
 ✅ **Type Safety**: Complete type coverage with hints\
 ✅ **Modularity**: Clear separation of concerns\

@@ -522,9 +522,10 @@ class TestHeaderValidatorIntegration:
         with patch.object(validator, 'get_markdown_files', return_value=[md_file]):
             issues = validator.validate()
         
-        # Should not crash, should have no issues
+        # Should not crash, correctly reports missing H1
         assert isinstance(issues, list)
-        assert len(issues) == 0
+        assert len(issues) >= 1  # Should report missing H1
+        assert any('H1' in issue.message or 'header' in issue.message.lower() for issue in issues)
     
     def test_complex_document_structure(self, validator, repo_path):
         """Test complex document with valid structure."""

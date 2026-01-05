@@ -1,0 +1,110 @@
+{
+  "default": [
+    {
+      "name": "bug",
+      "color": "d73a4a",
+      "description": "Something isn't working"
+    },
+    {
+      "name": "enhancement",
+      "color": "a2eeef",
+      "description": "New feature or request"
+    },
+    {
+      "name": "documentation",
+      "color": "0075ca",
+      "description": "Improvements or additions to documentation"
+    },
+    {
+      "name": "good first issue",
+      "color": "7057ff",
+      "description": "Good for newcomers"
+    },
+    {
+      "name": "help wanted",
+      "color": "008672",
+      "description": "Extra attention is needed"
+    },
+    {
+      "name": "question",
+      "color": "d876e3",
+      "description": "Further information is requested"
+    },
+    {
+      "name": "wontfix",
+      "color": "ffffff",
+      "description": "This will not be worked on"
+    }
+  ],
+  "app": [
+    {
+      "name": "ui",
+      "color": "1d76db",
+      "description": "User interface related"
+    },
+    {
+      "name": "backend",
+      "color": "5319e7",
+      "description": "Backend logic and API"
+    },
+    {
+      "name": "deploy",
+      "color": "fbca04",
+      "description": "Deployment and infrastructure"
+    },
+    {
+      "name": "testing",
+      "color": "0e8a16",
+      "description": "Testing related tasks"
+    },
+    {
+      "name": "performance",
+      "color": "ff6b6b",
+      "description": "Performance improvements"
+    }
+  ],
+  "ui": [
+    {
+      "name": "design",
+      "color": "f9d0c4",
+      "description": "Design system and visuals"
+    },
+    {
+      "name": "ux",
+      "color": "c5def5",
+      "description": "User experience improvements"
+    },
+    {
+      "name": "a11y",
+      "color": "006b75",
+      "description": "Accessibility improvements"
+    },
+    {
+      "name": "responsive",
+      "color": "bfdadc",
+      "description": "Responsive design"
+    }
+  ],
+  "priority": [
+    {
+      "name": "priority: critical",
+      "color": "b60205",
+      "description": "Critical priority - immediate attention required"
+    },
+    {
+      "name": "priority: high",
+      "color": "d93f0b",
+      "description": "High priority"
+    },
+    {
+      "name": "priority: medium",
+      "color": "fbca04",
+      "description": "Medium priority"
+    },
+    {
+      "name": "priority: low",
+      "color": "0e8a16",
+      "description": "Low priority"
+    }
+  ]
+}

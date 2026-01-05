@@ -4,5 +4,6 @@
   "template": "app.template",
   "version": "1.0.0",
   "is_template": false,
-  "is_planned": false
+  "is_planned": false,
+  "remote_template": "https://github.com/chimera-lab/app.template"
 }

@@ -1,293 +1,33 @@
 """Template system implementation for chimera-lab-cli.
 
-Provides `TemplateSystem` with manifest loading, inheritance resolution,
-variable substitution, and template application (copy/render modes).
+Provides template management commands using TemplateService for business logic.
 """
 
-import json
-from typing import Any, Dict, Optional, Tuple, List
+from typing import Any, Dict, List, Optional
 from pathlib import Path
-from shutil import copyfileobj
+import shutil
+import fnmatch
 
 import typer
+from rich.table import Table
 
-from cmrlab.core.path_resolver import Walker
-
-from cmrlab.types import (
-	TemplateManifest,
-	TemplateVariable,
-	TemplateFile,
-	ValidationIssue,
-	ValidationResult,
-)
-from cmrlab.core.path_resolver import PathResolver
-from cmrlab.utils.console import console
+from cmrlab.services.template_service import TemplateService
+from cmrlab.utils.console import console, require_org_path
+from cmrlab.utils.patterns import get_doc_patterns
+from cmrlab.core.template_config import TemplateConfig
 
 
-class TemplateSystem:
-	"""Template system that loads manifests and applies templates.
+# Documentation file patterns are now configurable via settings.json
+# See src/cmrlab/utils/patterns.py for default patterns and configuration
 
-	- Supports JSON manifests natively. YAML is supported when `PyYAML` is
-	  available; otherwise, attempting to load a YAML file will raise a clear
-	  error message.
-	- Inheritance via `extends` is resolved recursively; child overrides
-	  variables by name and appends file mappings.
-	- Rendering performs simple `{{var}}` placeholder substitution.
-	"""
 
-	def load_manifest(self, manifest_path: Path) -> TemplateManifest:
-		"""Load a manifest from JSON or YAML (if available)."""
-		suffix = manifest_path.suffix.lower()
-		data: Dict = {}
-		try:
-			if suffix in (".json", ""):
-				data = json.loads(manifest_path.read_text(encoding="utf-8"))
-			elif suffix in (".yaml", ".yml"):
-				try:
-					import yaml  # type: ignore
-				except Exception as e:
-					raise ValueError(
-						"YAML support requires PyYAML; install 'pyyaml'"
-					) from e
-				data = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
-			else:
-				# Default to JSON to avoid unexpected runtime dependencies
-				data = json.loads(manifest_path.read_text(encoding="utf-8"))
-		except Exception as e:
-			raise ValueError(f"Failed to load manifest: {e}")
+def _relpath(path: Path) -> Path:
+    """Return path relative to CWD when possible for user-friendly output."""
+    try:
+        return path.resolve().relative_to(Path.cwd())
+    except ValueError:
+        return path.resolve()
 
-		# Normalize variables/files
-		variables = [TemplateVariable(**v) for v in data.get("variables", [])]
-		files = [TemplateFile(**f) for f in data.get("files", [])]
-
-		return TemplateManifest(
-			name=data.get("name"),
-			version=data.get("version"),
-			extends=data.get("extends"),
-			variables=variables,
-			files=files,
-		)
-
-	def resolve_manifest(self, manifest_path: Path) -> TemplateManifest:
-		"""Load and resolve a manifest, following inheritance via `extends`."""
-		base = self.load_manifest(manifest_path)
-		if not base.extends:
-			return base
-
-		parent_path = (manifest_path.parent / base.extends).resolve()
-		parent = self.resolve_manifest(parent_path)
-		merged = TemplateManifest.merge(parent, base)
-		return merged
-
-	def discover(self, start_path: Optional[Path] = None) -> Tuple[Optional[Path], Optional[Path]]:
-		"""Discover template root and manifest locally or globally.
-
-		Local search: `.github/.template` under repo root found by `Walker.get_repo_path()`
-		or the provided `start_path`.
-
-		Global search: template repositories discovered via `Walker.get_repos()`
-		with `is_template=True`. Looks for `manifest.json` or `template.json` at
-		repo root or inside `.github/.template`.
-
-		Returns `(template_root, manifest_path)` or `(None, None)` if none found.
-		"""
-		# Determine starting repo path
-		repo_root_str = Walker.get_repo_path()
-		repo_root = Path(repo_root_str) if repo_root_str else (start_path or Path.cwd())
-
-		# LOCAL: .github/.template
-		local_root = repo_root / ".github" / ".template"
-		if local_root.exists() and local_root.is_dir():
-			for name in ("manifest.json", "template.json"):
-				mf = local_root / name
-				if mf.exists():
-					return local_root, mf
-
-		# GLOBAL: search template repos
-		org_path = Walker.get_org_path()
-		if org_path:
-			repos = Walker.get_repos()
-			# Prefer shallower level repos first
-			repos = sorted(repos, key=lambda r: (not r.is_template, r.level))
-			for r in repos:
-				if not r.is_template:
-					continue
-				repo_path = Path(r.path)
-				# Look at repo root first
-				for name in ("manifest.json", "template.json"):
-					mf = repo_path / name
-					if mf.exists():
-						return repo_path, mf
-				# Then look inside .github/.template
-				gh_tmpl = repo_path / ".github" / ".template"
-				if gh_tmpl.exists() and gh_tmpl.is_dir():
-					for name in ("manifest.json", "template.json"):
-						mf = gh_tmpl / name
-						if mf.exists():
-							return gh_tmpl, mf
-
-		return None, None
-
-	def apply(
-		self,
-		manifest: TemplateManifest,
-		template_root: Path,
-		dest_root: Path,
-		overrides: Optional[Dict[str, str]] = None,
-		dry_run: bool = True,
-	) -> ValidationResult:
-		"""Apply a template manifest to a destination.
-
-		- `template_root`: directory containing source files referenced by manifest.
-		- `dest_root`: destination directory where files will be created.
-		- `overrides`: variable values to use during rendering (highest precedence).
-		- `dry_run`: when True, only reports actions, does not write files.
-		"""
-
-		overrides = overrides or {}
-		result = ValidationResult()
-
-		# Build variable map with precedence: overrides > manifest > default
-		var_map: Dict[str, str] = {}
-		for v in manifest.variables:
-			if v.name in overrides:
-				var_map[v.name] = overrides[v.name]
-			elif v.default is not None:
-				var_map[v.name] = v.default
-
-		# Check required variables
-		for v in manifest.variables:
-			if v.required and v.name not in var_map:
-				result.issues.append(
-					ValidationIssue(
-						severity="ERROR",
-						check_type="TEMPLATE",
-						file_path=str(dest_root),
-						line_number=None,
-						message=f"Missing required variable '{v.name}'",
-						fixable=False,
-					)
-				)
-				result.total_errors += 1
-
-		# If missing required variables, do not attempt to render
-		if result.total_errors > 0:
-			return result
-
-		# Process files
-		for f in manifest.files:
-			src = (template_root / f.source).resolve()
-			tgt = (dest_root / f.target).resolve()
-
-			if not src.exists():
-				result.issues.append(
-					ValidationIssue(
-						severity="ERROR",
-						check_type="TEMPLATE",
-						file_path=str(src),
-						line_number=None,
-						message="Source file not found",
-						fixable=False,
-					)
-				)
-				result.total_errors += 1
-				continue
-
-			if tgt.exists() and not f.overwrite:
-				result.issues.append(
-					ValidationIssue(
-						severity="INFO",
-						check_type="TEMPLATE",
-						file_path=str(tgt),
-						line_number=None,
-						message="Target exists; overwrite disabled, skipping",
-						fixable=False,
-					)
-				)
-				result.total_infos += 1
-				continue
-
-			# Ensure parent directory exists
-			if not dry_run:
-				tgt.parent.mkdir(parents=True, exist_ok=True)
-
-			if f.mode == "copy":
-				# Copy bytes
-				action_msg = f"Copy {src} -> {tgt}"
-				if dry_run:
-					result.issues.append(
-						ValidationIssue(
-							severity="INFO",
-							check_type="TEMPLATE",
-							file_path=str(tgt),
-							line_number=None,
-							message=action_msg,
-							fixable=False,
-						)
-					)
-					result.total_infos += 1
-				else:
-					with src.open("rb") as r, tgt.open("wb") as w:
-						copyfileobj(r, w)
-					result.issues.append(
-						ValidationIssue(
-							severity="INFO",
-							check_type="TEMPLATE",
-							file_path=str(tgt),
-							line_number=None,
-							message=action_msg,
-							fixable=False,
-						)
-					)
-					result.total_infos += 1
-				continue
-
-			# Render mode
-			try:
-				content = src.read_text(encoding="utf-8")
-			except Exception:
-				# Fallback to binary decode best-effort
-				content = src.read_bytes().decode("utf-8", errors="ignore")
-
-			rendered = self._substitute(content, var_map)
-			action_msg = f"Render {src} -> {tgt}"
-
-			if dry_run:
-				result.issues.append(
-					ValidationIssue(
-						severity="INFO",
-						check_type="TEMPLATE",
-						file_path=str(tgt),
-						line_number=None,
-						message=action_msg,
-						fixable=False,
-					)
-				)
-				result.total_infos += 1
-			else:
-				tgt.parent.mkdir(parents=True, exist_ok=True)
-				tgt.write_text(rendered, encoding="utf-8")
-				result.issues.append(
-					ValidationIssue(
-						severity="INFO",
-						check_type="TEMPLATE",
-						file_path=str(tgt),
-						line_number=None,
-						message=action_msg,
-						fixable=False,
-					)
-				)
-				result.total_infos += 1
-
-		return result
-
-	@staticmethod
-	def _substitute(content: str, variables: Dict[str, str]) -> str:
-		"""Perform simple `{{var}}` substitutions over content."""
-		rendered = content
-		for k, v in variables.items():
-			rendered = rendered.replace(f"{{{{{k}}}}}", v)
-		return rendered
 
 
 class Template(typer.Typer):
@@ -295,7 +35,7 @@ class Template(typer.Typer):
 	
 	def __init__(self, *args: Any, **kwargs: Any) -> None:
 		super().__init__(*args, **kwargs)
-		self.template_system = TemplateSystem()
+		self.template_service = TemplateService()
 		
 		@self.callback()
 		def default() -> None:
@@ -322,7 +62,7 @@ class Template(typer.Typer):
 			try:
 				# Auto-discover if manifest not provided
 				if manifest is None:
-					disc_root, disc_manifest = self.template_system.discover(Path.cwd())
+					disc_root, disc_manifest = self.template_service.discover(Path.cwd())
 					if not disc_manifest:
 						console.print("[bold red]Error:[/bold red] No manifest discovered locally or globally.")
 						console.print("Looked for 'manifest.json' or 'template.json' in .github/.template and template repos.")
@@ -330,8 +70,8 @@ class Template(typer.Typer):
 					manifest = disc_manifest
 					console.print(f"[cyan]Discovered manifest:[/cyan] {manifest}")
 
-				merged = self.template_system.resolve_manifest(manifest)
-				root = template_root or (self.template_system.discover(Path.cwd())[0] or manifest.parent)
+				merged = self.template_service.resolve_manifest(manifest)
+				root = template_root or (self.template_service.discover(Path.cwd())[0] or manifest.parent)
 
 				overrides: Dict[str, str] = {}
 				if var:
@@ -342,7 +82,7 @@ class Template(typer.Typer):
 						k, v = item.split("=", 1)
 						overrides[k] = v
 
-				result = self.template_system.apply(
+				result = self.template_service.apply(
 					manifest=merged,
 					template_root=root,
 					dest_root=dest,
@@ -378,6 +118,246 @@ class Template(typer.Typer):
 			except Exception as e:
 				console.print(f"[bold red]Error:[/bold red] {e}")
 				raise typer.Exit(1)
+
+		@self.command()
+		def list(
+		) -> None:
+			"""List available templates (name and path only).
+			
+			Shows all template repositories available in the organization's
+			template.topic/ directory.
+			
+			Examples:
+				cmr template list
+			"""
+			try:
+				org_path = Path(require_org_path())
+				template_topic_dir = org_path / "template.topic"
+				
+				if not template_topic_dir.exists():
+					console.print(f"[yellow]No template.topic directory found at {org_path}[/yellow]")
+					return
+				
+				# Find all template directories
+				templates = []
+				for item in template_topic_dir.iterdir():
+					if item.is_dir() and not item.name.startswith('.'):
+						templates.append({
+							'name': item.name,
+							'path': item,
+						})
+				
+				if not templates:
+					console.print(f"[yellow]No templates found in {template_topic_dir}[/yellow]")
+					return
+				
+				# Simple table with name and path only
+				table = Table()
+				table.add_column("Template", style="cyan", no_wrap=True)
+				table.add_column("Path", style="dim")
+				
+				for tmpl in sorted(templates, key=lambda x: x['name']):
+					table.add_row(
+						tmpl['name'],
+						str(_relpath(tmpl['path']))
+					)
+				
+				console.print(table)
+				
+			except Exception as e:
+				console.print(f"[bold red]Error:[/bold red] {e}")
+				raise typer.Exit(1)
+
+		@self.command()
+		def reset(
+			path: str = typer.Argument(
+				".",
+				help="Path to repository to reset documentation for"
+			),
+			path_option: Optional[str] = typer.Option(
+				None,
+				"--path",
+				"-d",
+				help="Repository path override (defaults to current directory)"
+			),
+			template: Optional[str] = typer.Option(
+				None,
+				"--template",
+				help="Override template name (defaults to detected template)"
+			),
+			overwrite: bool = typer.Option(
+				False,
+				"--overwrite",
+				help="Overwrite existing documentation files"
+			),
+			include_github: bool = typer.Option(
+				False,
+				"--include-github",
+				help="Include .github documentation assets"
+			),
+			dry_run: bool = typer.Option(
+				False,
+				"--dry-run",
+				help="Preview actions without writing files"
+			),
+			yes: bool = typer.Option(
+				False,
+				"--yes",
+				help="Proceed without confirmation (non-interactive)"
+			),
+			pattern: Optional[str] = typer.Option(
+				None,
+				"--pattern",
+				"-p",
+				help="Glob to select which template docs to copy (e.g., README.md or docs/*.md)"
+			),
+		) -> None:
+			"""Reset documentation files from the repository template.
+
+			Copies documentation assets from the detected template repository into the
+			target repository. This is useful when local docs drift from the template
+			and need to be recreated.
+			
+			Examples:
+				cmr template reset
+				cmr template reset --overwrite
+				cmr template reset --pattern "README.md"
+			"""
+			try:
+				target_path = path_option or path
+				resolved_path = Path(target_path).resolve()
+
+				if not resolved_path.exists():
+					console.print(f"[bold red]Error:[/bold red] Path not found: {target_path}")
+					raise typer.Exit(1)
+
+				repo_path = resolved_path if resolved_path.is_dir() else resolved_path.parent
+
+				# Detect template from configuration unless overridden
+				config = TemplateConfig(repo_path)
+				template_name = template or config.template_name
+
+				template_dir = self._find_template_dir(template_name, repo_path)
+				doc_paths = self._collect_template_docs(template_dir, include_github=include_github, repo_path=repo_path)
+
+				if pattern:
+					doc_paths = [p for p in doc_paths if fnmatch.fnmatch(str(p), pattern)]
+
+				if not doc_paths:
+					console.print("[yellow]No documentation files found in template[/yellow]")
+					return
+
+				console.print(
+					f"\n🧹 [bold]Reset Documentation[/bold]\n"
+					f"   Repo: {_relpath(repo_path)}\n"
+					f"   Template: {template_name}\n"
+					f"   Source: {_relpath(template_dir)}\n"
+					f"   Mode: {'DRY-RUN' if dry_run else 'APPLY'}\n"
+				)
+
+				if not dry_run and not yes:
+					confirm = typer.confirm(
+						f"Reset documentation by copying {len(doc_paths)} file(s) from the template?",
+						default=False,
+					)
+					if not confirm:
+						console.print("[yellow]Cancelled by user[/yellow]")
+						return
+
+				copied: List[Path] = []
+				skipped: List[Path] = []
+
+				for rel_path in doc_paths:
+					src = template_dir / rel_path
+					dst = repo_path / rel_path
+
+					if dst.exists() and not overwrite:
+						skipped.append(rel_path)
+						console.print(f"[yellow]Skip[/yellow] {rel_path} (exists)")
+						continue
+
+					if not dry_run:
+						dst.parent.mkdir(parents=True, exist_ok=True)
+						shutil.copy2(src, dst)
+
+					copied.append(rel_path)
+					console.print(f":check_mark: {rel_path}")
+
+				console.print("\n[bold]Summary:[/bold]")
+				console.print(f"  Copied: {len(copied)}")
+				console.print(f"  Skipped: {len(skipped)}")
+
+				if dry_run:
+					console.print("\n[cyan]No files were written (dry-run)[/cyan]")
+				else:
+					console.print("\n[bold green]✅ Documentation reset complete[/bold green]")
+
+			except typer.Exit:
+				raise
+			except Exception as e:
+				console.print(f"[bold red]Error:[/bold red] {e}")
+				raise typer.Exit(1)
+
+	def _find_template_dir(self, template_name: str, repo_path: Path) -> Path:
+		"""Locate the template directory for a repository.
+
+		Looks for a checked-out template in .chimera-lab/.template first, then
+		falls back to template.topic/<template_name> inside the organization root.
+		"""
+		local_template_dir = repo_path / ".chimera-lab" / ".template"
+
+		if local_template_dir.exists() and local_template_dir.is_dir():
+			return local_template_dir
+
+		org_path = Path(require_org_path())
+		candidate = org_path / "template.topic" / template_name
+
+		# Support text reference file storing the template name
+		reference_file = local_template_dir
+		if reference_file.exists() and reference_file.is_file():
+			declared = reference_file.read_text().strip()
+			declared_path = org_path / "template.topic" / declared
+			if declared and declared_path.exists():
+				return declared_path
+
+		if candidate.exists():
+			return candidate
+
+		raise ValueError(
+			f"Template '{template_name}' not found under {candidate.parent}"
+		)
+
+	def _collect_template_docs(self, template_dir: Path, include_github: bool = False, repo_path: Optional[Path] = None) -> List[Path]:
+		"""Collect documentation files from a template directory using configurable patterns.
+
+		Returns relative paths for markdown and common policy files, optionally
+		including .github assets.
+		
+		Args:
+			template_dir: Directory containing template files
+			include_github: Whether to include .github patterns
+			repo_path: Repository path to load patterns from (uses template_dir parent if None)
+		"""
+		collected: List[Path] = []
+		seen = set()
+
+		# Determine repository path for pattern loading
+		if repo_path is None:
+			repo_path = template_dir.parent
+		
+		patterns = get_doc_patterns(repo_path, include_github=include_github)
+
+		for pattern in patterns:
+			for item in template_dir.glob(pattern):
+				if not item.is_file():
+					continue
+
+				rel = item.relative_to(template_dir)
+				if rel not in seen:
+					seen.add(rel)
+					collected.append(rel)
+
+		return sorted(collected)
 
 
 # Export template command

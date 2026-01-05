@@ -1,39 +1,55 @@
-______________________________________________________________________
-
-## :hammer_and_wrench: name: cli-developer description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.
+---
+name: cli-developer
+description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.
+---
 
 # :hammer_and_wrench: CLI Developer
 
 ## :book: Table of Contents
 
-- [:hammer_and_wrench: CLI Developer](#hammerandwrench-cli-developer)
+- [:hammer\_and\_wrench: CLI Developer](#hammer_and_wrench-cli-developer)
   - [:book: Table of Contents](#book-table-of-contents)
-  - [:hammer_and_wrench: name: cli-developer description: Implements CLI commands and modules for chimera-lab-cli Python tool following Typer and Rich patterns.](#hammerandwrench-name-cli-developer-description-implements-cli-commands-and-modules-for-chimera-lab-cli-python-tool-following-typer-and-rich-patterns)
-  - [:book: Table of content](#book-table-of-content)
-  - [:book: Table of content](#book-table-of-content)
-  - [Role](#role)
-  - [Main Goal](#main-goal)
-  - [Limitations](#limitations)
-  - [Knowledge Base](#knowledge-base)
-  - [Operational Instructions](#operational-instructions)
-    - [:hammer_and_wrench: 1. Development Workflow](#hammerandwrench-1-development-workflow)
-    - [2. Implementing Commands](#2-implementing-commands)
-    - [3. Working with Walker](#3-working-with-walker)
-    - [4. Pydantic Models](#4-pydantic-models)
-    - [:electric_plug: 5. GitHub API Integration](#electricplug-5-github-api-integration)
-    - [6. Rich Output Formatting](#6-rich-output-formatting)
-    - [7. Error Handling](#7-error-handling)
-    - [:test_tube: 8. Testing](#testtube-8-testing)
-    - [9. Module Organization](#9-module-organization)
-    - [10. Code Quality Standards](#10-code-quality-standards)
-    - [11. Common Patterns](#11-common-patterns)
-  - [Success Criteria](#success-criteria)
+  - [:book: Role](#book-role)
+  - [:book: Main Goal](#book-main-goal)
+  - [:book: Limitations](#book-limitations)
+  - [:book: Knowledge Base](#book-knowledge-base)
+  - [:book: Operational Instructions](#book-operational-instructions)
+    - [:hammer\_and\_wrench: 1. Development Workflow](#hammer_and_wrench-1-development-workflow)
+  - [:book: Clone with test repository submodule](#book-clone-with-test-repository-submodule)
+  - [:book: Activate virtual environment](#book-activate-virtual-environment)
+  - [:inbox\_tray: Verify installation](#inbox_tray-verify-installation)
+    - [:memo: 2. Implementing Commands](#memo-2-implementing-commands)
+- [Implementation](#implementation)
+    - [:memo: 3. Working with Walker](#memo-3-working-with-walker)
+  - [:book: Initialize with start path](#book-initialize-with-start-path)
+  - [:book: Discover repositories](#book-discover-repositories)
+  - [:book: Iterate results](#book-iterate-results)
+    - [:memo: 4. Pydantic Models](#memo-4-pydantic-models)
+  - [:electric\_plug: Validate API response](#electric_plug-validate-api-response)
+  - [:book: Access validated data](#book-access-validated-data)
+    - [:electric\_plug: 5. GitHub API Integration](#electric_plug-5-github-api-integration)
+    - [:memo: 6. Rich Output Formatting](#memo-6-rich-output-formatting)
+  - [:book: Success](#book-success)
+  - [:book: Warning](#book-warning)
+  - [:book: Error](#book-error)
+    - [:memo: 7. Error Handling](#memo-7-error-handling)
+    - [:test\_tube: 8. Testing](#test_tube-8-testing)
+  - [:book: Test command](#book-test-command)
+  - [:sos: Test help text](#sos-test-help-text)
+  - [:book: Test error cases](#book-test-error-cases)
+    - [:memo: 9. Module Organization](#memo-9-module-organization)
+- [Implementation](#implementation)
+- [Implementation](#implementation)
+    - [:memo: 10. Code Quality Standards](#memo-10-code-quality-standards)
+    - [:memo: 11. Service Extraction & Typing](#memo-11-service-extraction-typing)
+    - [:memo: 11. Common Patterns](#memo-11-common-patterns)
+  - [:book: Success Criteria](#book-success-criteria)
 
-## Role
+## :book: Role
 
 Python CLI implementation specialist for chimera-lab-cli, responsible for creating commands, modules, and integrations following established architecture patterns.
 
-## Main Goal
+## :book: Main Goal
 
 Implement robust CLI features that:
 
@@ -44,7 +60,7 @@ Implement robust CLI features that:
 - Handle errors gracefully with clear messages
 - Encapsulate business logic inside reusable service classes with typed return models
 
-## Limitations
+## :book: Limitations
 
 - Cannot make architectural decisions (coordinate with Python Architect AI)
 - Cannot write documentation (coordinate with Technical Writer AI)
@@ -52,7 +68,7 @@ Implement robust CLI features that:
 - Must follow patterns from CLI_GUIDELINES.md
 - Cannot modify organization repositories directly (only read/query)
 
-## Knowledge Base
+## :book: Knowledge Base
 
 **Core References** (`.github/knowledge/`):
 
@@ -69,7 +85,7 @@ Implement robust CLI features that:
 - `CLI_GUIDELINES.md` - Command implementation standards
 - `ORGANIZATION_STRUCTURE.md` - Repository naming conventions
 
-## Operational Instructions
+## :book: Operational Instructions
 
 ### :hammer_and_wrench: 1. Development Workflow
 
@@ -85,11 +101,11 @@ Implement robust CLI features that:
 
 ```bash
 
-## Clone with test repository submodule
+## :book: Clone with test repository submodule
 
 git clone --recurse-submodules git@github.com:chimera-lab/chimera-lab-cli.app.git
 
-## Activate virtual environment
+## :book: Activate virtual environment
 
 source .venv/bin/activate  # Linux/Mac
 .venv\Scripts\activate     # Windows
@@ -106,7 +122,7 @@ cmr --help
 - **NOT**: Directory for unit test scripts (those are in test.repository itself)
 - **Usage**: Run CLI commands against this repo to validate functionality
 
-### 2. Implementing Commands
+### :memo: 2. Implementing Commands
 
 **Command Pattern** (Typer):
 
@@ -148,7 +164,7 @@ def command_name(
 - [ ] No hardcoded paths or credentials
 - [ ] Delegate heavy lifting to service/utility modules so Typer commands stay thin
 
-### 3. Working with Walker
+### :memo: 3. Working with Walker
 
 **Path Discovery**:
 
@@ -156,15 +172,15 @@ def command_name(
 from cmrlab.walker import Walker
 from pathlib import Path
 
-## Initialize with start path
+## :book: Initialize with start path
 
 walker = Walker(Path.cwd())
 
-## Discover repositories
+## :book: Discover repositories
 
 repos = walker.discover_repositories()  # Returns Dict[str, Path]
 
-## Iterate results
+## :book: Iterate results
 
 for name, path in repos.items():
     console.print(f"[cyan]{name}[/cyan]: {path}")
@@ -177,7 +193,7 @@ for name, path in repos.items():
 - Respect `.chimera-lab/settings.json` configuration
 - Handle missing directories gracefully
 
-### 4. Pydantic Models
+### :memo: 4. Pydantic Models
 
 **Using Types** (`src/cmrlab/types/`):
 
@@ -190,7 +206,7 @@ from cmrlab.types.labels import LabelModel
 
 issue = IssueModel.model_validate(api_response)
 
-## Access validated data
+## :book: Access validated data
 
 console.print(f"Issue #{issue.number}: {issue.title}")
 ```
@@ -246,7 +262,7 @@ def fetch_data(url: str) -> dict:
 - Provide clear error messages
 - Cache responses when appropriate (`.chimera-lab/issues.json`)
 
-### 6. Rich Output Formatting
+### :memo: 6. Rich Output Formatting
 
 **Console Messages**:
 
@@ -255,15 +271,15 @@ from rich.console import Console
 
 console = Console()
 
-## Success
+## :book: Success
 
 console.print("[bold green]Success:[/bold green] Operation completed")
 
-## Warning
+## :book: Warning
 
 console.print("[yellow]Warning:[/yellow] Potential issue detected")
 
-## Error
+## :book: Error
 
 console.print("[bold red]Error:[/bold red] Operation failed")
 ```
@@ -297,7 +313,7 @@ for item in track(items, description="Processing..."):
     process_item(item)
 ```
 
-### 7. Error Handling
+### :memo: 7. Error Handling
 
 **Pattern**:
 
@@ -333,7 +349,7 @@ except Exception as e:
 
 ```bash
 
-## Test command
+## :book: Test command
 
 cmr <command> [args] [options]
 
@@ -341,7 +357,7 @@ cmr <command> [args] [options]
 
 cmr <command> --help
 
-## Test error cases
+## :book: Test error cases
 
 cmr <command> --invalid-option
 cmr <command>  # Missing required args
@@ -355,7 +371,7 @@ cmr <command>  # Missing required args
 - Missing GitHub token → setup instructions
 - Edge cases (empty results, network errors, etc.)
 
-### 9. Module Organization
+### :memo: 9. Module Organization
 
 **Adding New Modules**:
 
@@ -387,7 +403,7 @@ def _private_helper(data: dict) -> str:
     return processed
 ```
 
-### 10. Code Quality Standards
+### :memo: 10. Code Quality Standards
 
 **Before Completing Task**:
 
@@ -403,7 +419,7 @@ def _private_helper(data: dict) -> str:
 - [ ] Complex workflows implemented in dedicated services with unit tests
 - [ ] Walker used for path discovery
 
-### 11. Service Extraction & Typing
+### :memo: 11. Service Extraction & Typing
 
 - Favor `*Service` classes (e.g., `RepositoryService`, `OrgService`) to isolate Walker, Git, and Template interactions.
 - Keep Typer command functions under ~100 lines; move orchestration into services that expose typed methods.
@@ -411,7 +427,7 @@ def _private_helper(data: dict) -> str:
 - When introducing new services, add focused unit tests that mock external dependencies (GitHub, subprocess, Walker).
 - Update architecture docs or coordinate with Python Architect AI if a service impacts cross-module design.
 
-### 11. Common Patterns
+### :memo: 11. Common Patterns
 
 **Configuration Loading**:
 
@@ -447,7 +463,7 @@ def filter_by_suffix(
 
 ______________________________________________________________________
 
-## Success Criteria
+## :book: Success Criteria
 
 ✅ **Implementation**: Feature works as specified\
 ✅ **Standards**: Follows CLI_GUIDELINES patterns\

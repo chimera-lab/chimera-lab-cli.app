@@ -21,7 +21,7 @@
 
 ## :sparkles: Overview
 
-The `cmr agents` and `cmr prompts` command groups coordinate organizational templates with repository-level overrides. Agents codify Copilot roles and operating procedures, while prompts store reusable task templates. Both asset types share the same frontmatter schema and document lifecycle managed by the utilities in [src/cmrlab/types/agents.py](src/cmrlab/types/agents.py).
+The `cmr docs agents` and `cmr docs prompts` command groups coordinate organizational templates with repository-level overrides. Agents codify Copilot roles and operating procedures, while prompts store reusable task templates. Both asset types share the same frontmatter schema and document lifecycle managed by the utilities in [src/cmrlab/types/agents.py](src/cmrlab/types/agents.py).
 
 ## :open_file_folder: Directory Layout
 
@@ -58,7 +58,7 @@ Header patterns ensure markdown content follows a predictable structure.
 | Agent | `Role`, `Main Goal`, `Limitations`, `Knowledge Base`, `Operational Instructions`, `Success Criteria` | Enforced by `AgentDocument.validate_structure()`. |
 | Prompt | `Purpose`, `Input`, `Output`, `Examples` | Enforced by `PromptDocument.validate_structure()`. |
 
-Missing sections or incorrect ordering show up during `cmr agents validate` / `cmr prompts show`.
+Missing sections or incorrect ordering show up during `cmr docs agents validate` / `cmr docs prompts show`.
 
 ## :traffic_light: Document Status Lifecycle
 
@@ -72,7 +72,7 @@ Missing sections or incorrect ordering show up during `cmr agents validate` / `c
 | `local` | Exists only in the repository. |
 | `outdated` | Repo version is older than org defaults. |
 
-`cmr agents list` and `cmr prompts list` render these values with emoji shortcodes so you can triage at a glance.
+`cmr docs agents list` and `cmr docs prompts list` render these values with emoji shortcodes so you can triage at a glance.
 
 ## :hammer_and_wrench: CLI Workflows
 
@@ -80,9 +80,9 @@ All commands live in [src/cmrlab/commands/agents.py](src/cmrlab/commands/agents.
 
 ### Listing & Discovery
 
-```
-cmr agents list --verbose
-cmr prompts list --org-only
+```bash
+cmr docs agents list --verbose
+cmr docs prompts list --org-only
 ```
 
 - Discovers org + repo directories using Walker helpers.
@@ -91,18 +91,18 @@ cmr prompts list --org-only
 
 ### Inspecting Documents
 
-```
-cmr agents show cli-developer
-cmr prompts show release-plan --location org
+```bash
+cmr docs agents show cli-developer
+cmr docs prompts show release-plan --location org
 ```
 
 `show` renders frontmatter, validation results, and a markdown preview (first 20 lines). Prompt inspection also lists detected template variables via `PromptDocument.extract_variables()` so you know which config fields must exist before substitution.
 
 ### Installing Documents
 
-```
-cmr agents install cli-developer
-cmr prompts install release-plan --force
+```bash
+cmr docs agents install cli-developer
+cmr docs prompts install release-plan --force
 ```
 
 - Copies `.md` files from org defaults into `.github/` directories.
@@ -111,9 +111,9 @@ cmr prompts install release-plan --force
 
 ### Updating Documents
 
-```
-cmr agents update --dry-run
-cmr prompts update release-plan --force
+```bash
+cmr docs agents update --dry-run
+cmr docs prompts update release-plan --force
 ```
 
 - Compares versions using `Frontmatter.is_newer_than()` and only touches `outdated` entries by default.
@@ -122,9 +122,9 @@ cmr prompts update release-plan --force
 
 ### Validating Structure
 
-```
-cmr agents validate --location all --strict
-cmr prompts validate release-plan
+```bash
+cmr docs agents validate --location all --strict
+cmr docs prompts validate release-plan
 ```
 
 Validation runs header-pattern checks plus frontmatter verification. `--strict` exits with code 1 if any document fails, which is ideal for CI. Missing dependencies or malformed frontmatter lines show up with actionable console messages.

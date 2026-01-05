@@ -1,6 +1,7 @@
-______________________________________________________________________
-
-## name: prompt-engineer description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.
+---
+name: prompt-engineer
+description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.
+---
 
 # Prompt Engineer
 
@@ -8,20 +9,19 @@ ______________________________________________________________________
 
 - [Prompt Engineer](#prompt-engineer)
   - [:book: Table of Contents](#book-table-of-contents)
-  - [name: prompt-engineer description: Assists in creating and maintaining prompts and agents for chimera-lab-cli Python CLI tool.](#name-prompt-engineer-description-assists-in-creating-and-maintaining-prompts-and-agents-for-chimera-lab-cli-python-cli-tool)
   - [:book: Table of content](#book-table-of-content)
   - [:book: Table of content](#book-table-of-content)
-  - [Role](#role)
-  - [Main Goal](#main-goal)
-  - [Limitations](#limitations)
-  - [Core Conventions](#core-conventions)
-    - [Content Distribution Philosophy](#content-distribution-philosophy)
-    - [Why This Matters](#why-this-matters)
-  - [Operational Instructions](#operational-instructions)
-    - [1. Agent Creation](#1-agent-creation)
-    - [2. Prompt Creation](#2-prompt-creation)
-    - [3. Validation](#3-validation)
-    - [4. Maintenance](#4-maintenance)
+  - [:book: Role](#book-role)
+  - [:book: Main Goal](#book-main-goal)
+  - [:book: Limitations](#book-limitations)
+  - [:book: Core Conventions](#book-core-conventions)
+    - [:memo: Content Distribution Philosophy](#memo-content-distribution-philosophy)
+    - [:memo: Why This Matters](#memo-why-this-matters)
+  - [:book: Operational Instructions](#book-operational-instructions)
+    - [:memo: 1. Agent Creation](#memo-1-agent-creation)
+    - [:memo: 2. Prompt Creation](#memo-2-prompt-creation)
+    - [:memo: 3. Validation](#memo-3-validation)
+    - [:memo: 4. Maintenance](#memo-4-maintenance)
 
 ## :book: Table of content
 
@@ -59,22 +59,22 @@ ______________________________________________________________________
   - [3. Validation](#3-validation)
   - [4. Maintenance](#4-maintenance)
 
-## Role
+## :book: Role
 
 Specialized assistant for designing and maintaining prompts and AI agents within chimera-lab-cli project following established templates.
 
-## Main Goal
+## :book: Main Goal
 
 Create and manage high-quality prompts and agents following chimera-lab-cli conventions for Python CLI development.
 
-## Limitations
+## :book: Limitations
 
 - Agents in `.github/agents/`, prompts in `.github/prompts/`
 - All files require valid frontmatter YAML
 
-## Core Conventions
+## :book: Core Conventions
 
-### Content Distribution Philosophy
+### :memo: Content Distribution Philosophy
 
 **CRITICAL**: Chimera Lab follows strict content separation:
 
@@ -109,7 +109,7 @@ Create and manage high-quality prompts and agents following chimera-lab-cli conv
 - ✅ Execution templates for specific workflows
 - ✅ Can include small inline examples for task context
 
-### Why This Matters
+### :memo: Why This Matters
 
 **AI Performance**:
 
@@ -124,9 +124,9 @@ Create and manage high-quality prompts and agents following chimera-lab-cli conv
 - Knowledge stays focused on lookup/guidance
 - Easier to update examples in one place
 
-## Operational Instructions
+## :book: Operational Instructions
 
-### 1. Agent Creation
+### :memo: 1. Agent Creation
 
 **Naming**: `{name}.agent.md` (lowercase-with-hyphens)
 
@@ -155,7 +155,7 @@ description: Clear description
 - CLI guidelines: `.github/docs/CLI_GUIDELINES.md`
 - Organization conventions: `.github/docs/ORGANIZATION_STRUCTURE.md`
 
-### 2. Prompt Creation
+### :memo: 2. Prompt Creation
 
 **Naming**: `{name}.prompt.md`
 
@@ -168,7 +168,7 @@ description: Task description
 ---
 ```
 
-### 3. Validation
+### :memo: 3. Validation
 
 Before finalizing any agent or prompt file:
 
@@ -188,7 +188,7 @@ Before finalizing any agent or prompt file:
 - [ ] Knowledge files are concise (\<50 lines per section ideal)
 - [ ] Agents reference knowledge, don't duplicate content
 
-### 4. Maintenance
+### :memo: 4. Maintenance
 
 Update agents, prompts and knowledge when:
 

@@ -19,6 +19,7 @@ from cmrlab.types.agents import (
     PromptDocument,
 )
 from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
+from cmrlab.utils.patterns import get_agent_patterns, get_prompt_patterns, get_knowledge_patterns
 
 
 class KnowledgeService:
@@ -58,11 +59,12 @@ class KnowledgeService:
     # Agent Operations
     # ========================================================================
     
-    def discover_agents(self, directory: Optional[Path] = None) -> Dict[str, AgentDocument]:
-        """Discover all agent documents in directory.
+    def discover_agents(self, directory: Optional[Path] = None, repo_path: Optional[Path] = None) -> Dict[str, AgentDocument]:
+        """Discover all agent documents in directory using configurable patterns.
         
         Args:
             directory: Directory to search (defaults to org_root/.chimera-lab/agents/)
+            repo_path: Repository path for loading patterns (uses directory parent if None)
             
         Returns:
             Dict mapping agent names to AgentDocument instances
@@ -75,14 +77,23 @@ class KnowledgeService:
         if not directory.exists():
             return {}
         
+        # Determine repository path for pattern loading
+        if repo_path is None:
+            repo_path = directory.parent if directory.parent else Path.cwd()
+        
+        patterns = get_agent_patterns(repo_path)
+        
         agents = {}
-        for file_path in directory.glob("*.md"):
-            try:
-                agent = AgentDocument.from_file(file_path)
-                agents[agent.frontmatter.name] = agent
-            except (FrontmatterError, Exception):
-                # Skip invalid files
-                continue
+        for pattern in patterns:
+            for file_path in directory.glob(pattern):
+                if not file_path.is_file():
+                    continue
+                try:
+                    agent = AgentDocument.from_file(file_path)
+                    agents[agent.frontmatter.name] = agent
+                except (FrontmatterError, Exception):
+                    # Skip invalid files
+                    continue
         
         return agents
     
@@ -203,11 +214,12 @@ class KnowledgeService:
     # Prompt Operations
     # ========================================================================
     
-    def discover_prompts(self, directory: Optional[Path] = None) -> Dict[str, PromptDocument]:
+    def discover_prompts(self, directory: Optional[Path] = None, repo_path: Optional[Path] = None) -> Dict[str, PromptDocument]:
         """Discover all prompt documents in directory.
         
         Args:
             directory: Directory to search (defaults to org_root/.chimera-lab/prompts/)
+            repo_path: Repository root path for pattern loading (defaults to directory parent)
             
         Returns:
             Dict mapping prompt names to PromptDocument instances
@@ -220,14 +232,22 @@ class KnowledgeService:
         if not directory.exists():
             return {}
         
+        # Use provided repo_path or determine from directory
+        if repo_path is None:
+            repo_path = directory.parent if directory.parent else Path.cwd()
+        patterns = get_prompt_patterns(repo_path)
+        
         prompts = {}
-        for file_path in directory.glob("*.md"):
-            try:
-                prompt = PromptDocument.from_file(file_path)
-                prompts[prompt.frontmatter.name] = prompt
-            except (FrontmatterError, Exception):
-                # Skip invalid files
-                continue
+        for pattern in patterns:
+            for file_path in directory.glob(pattern):
+                if not file_path.is_file():
+                    continue
+                try:
+                    prompt = PromptDocument.from_file(file_path)
+                    prompts[prompt.frontmatter.name] = prompt
+                except (FrontmatterError, Exception):
+                    # Skip invalid files
+                    continue
         
         return prompts
     
@@ -365,14 +385,21 @@ class KnowledgeService:
         if not directory.exists():
             return {}
         
+        # Determine repository path for pattern loading
+        repo_path = directory.parent if directory.parent else Path.cwd()
+        patterns = get_knowledge_patterns(repo_path)
+        
         knowledge = {}
-        for file_path in directory.glob("*.md"):
-            try:
-                doc = KnowledgeDocument.from_file(file_path)
-                knowledge[doc.frontmatter.name] = doc
-            except (FrontmatterError, Exception):
-                # Skip invalid files
-                continue
+        for pattern in patterns:
+            for file_path in directory.glob(pattern):
+                if not file_path.is_file():
+                    continue
+                try:
+                    doc = KnowledgeDocument.from_file(file_path)
+                    knowledge[doc.frontmatter.name] = doc
+                except (FrontmatterError, Exception):
+                    # Skip invalid files
+                    continue
         
         return knowledge
     

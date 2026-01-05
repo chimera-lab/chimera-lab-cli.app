@@ -9,7 +9,7 @@ from typing import Optional
 import json
 
 from cmrlab.types.template_rules import ValidationRules
-from cmrlab.commands.template import TemplateSystem
+from cmrlab.services.template_service import TemplateService
 
 
 class TemplateConfig:
@@ -83,7 +83,7 @@ class TemplateConfig:
         """Load validation rules from template manifest.
         
         This method:
-        1. Uses TemplateSystem to discover the template manifest
+        1. Uses TemplateService to discover the template manifest
         2. Loads the manifest and extracts "validation" section
         3. Validates and parses using Pydantic
         4. Falls back to defaults if template not found
@@ -93,12 +93,12 @@ class TemplateConfig:
         """
         # Try to discover template manifest
         try:
-            template_system = TemplateSystem()
-            template_root, manifest_path = template_system.discover(self.repo_path)
+            template_service = TemplateService()
+            template_root, manifest_path = template_service.discover(self.repo_path)
             
             if manifest_path and manifest_path.exists():
                 # Load and resolve manifest (handles inheritance)
-                manifest = template_system.resolve_manifest(manifest_path)
+                manifest = template_service.resolve_manifest(manifest_path)
                 
                 # Extract validation rules from manifest
                 # Manifests may have a "validation" key with custom rules

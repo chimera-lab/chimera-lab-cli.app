@@ -1,0 +1,58 @@
+{
+  "default": [
+    {
+      "title": "v1.0.0 - Initial Release",
+      "description": "First production release with core functionality",
+      "state": "open"
+    },
+    {
+      "title": "v1.1.0 - Feature Enhancements",
+      "description": "Additional features and improvements",
+      "state": "open"
+    },
+    {
+      "title": "v2.0.0 - Major Refactor",
+      "description": "Breaking changes and major architectural improvements",
+      "state": "open"
+    }
+  ],
+  "project": [
+    {
+      "title": "Planning Phase",
+      "description": "Requirements gathering, design, and initial planning",
+      "state": "open"
+    },
+    {
+      "title": "Development Phase",
+      "description": "Active development and implementation",
+      "state": "open"
+    },
+    {
+      "title": "Testing Phase",
+      "description": "QA, testing, and bug fixing",
+      "state": "open"
+    },
+    {
+      "title": "Launch Phase",
+      "description": "Final preparations and launch activities",
+      "state": "open"
+    }
+  ],
+  "sprints": [
+    {
+      "title": "Sprint 1",
+      "description": "Two-week sprint - foundational work",
+      "state": "open"
+    },
+    {
+      "title": "Sprint 2",
+      "description": "Two-week sprint - feature development",
+      "state": "open"
+    },
+    {
+      "title": "Sprint 3",
+      "description": "Two-week sprint - polish and refinement",
+      "state": "open"
+    }
+  ]
+}

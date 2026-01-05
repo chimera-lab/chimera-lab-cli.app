@@ -7,6 +7,7 @@ import typer
 import questionary
 from rich.console import Console as RichConsole
 from cmrlab.utils.emoji import normalize_shortcodes_to_emoji
+from cmrlab.core.metadata import load_repo_metadata as _load_repo_metadata, get_template_from_metadata as _get_template_from_metadata
 
 
 class ConsoleWithEmojiSupport(RichConsole):
@@ -134,8 +135,13 @@ def save_json_file(file_path: Path, data: Dict[str, Any], indent: int = 2) -> No
     file_path.write_text(dumps(data, indent=indent))
 
 
+from cmrlab.core.metadata import load_repo_metadata as _load_repo_metadata
+
 def load_repo_metadata(repo_path: Path) -> Dict[str, Any]:
     """Load repository metadata from .chimera-lab/meta.json.
+    
+    Deprecated: Use cmrlab.core.metadata.load_repo_metadata directly.
+    This wrapper maintains backward compatibility for strict behavior.
     
     Args:
         repo_path: Path to repository root
@@ -146,11 +152,13 @@ def load_repo_metadata(repo_path: Path) -> Dict[str, Any]:
     Raises:
         typer.Exit: If metadata file not found or invalid
     """
-    meta_file = repo_path / ".chimera-lab" / "meta.json"
-    return load_json_file(
-        meta_file,
-        f"No .chimera-lab/meta.json found in {repo_path}"
-    )
+    try:
+        result = _load_repo_metadata(repo_path, strict=True)
+        return result or {}
+    except Exception as e:
+        # Convert ConfigError to typer.Exit for backward compatibility
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
 
 
 def load_repo_settings(repo_path: Path) -> Dict[str, Any]:
@@ -174,6 +182,9 @@ def load_repo_settings(repo_path: Path) -> Dict[str, Any]:
 def get_template_from_metadata(repo_path: Path) -> str:
     """Get template name from repository metadata.
     
+    Deprecated: Use cmrlab.core.metadata.get_template_from_metadata directly.
+    This wrapper maintains backward compatibility for strict behavior.
+    
     Args:
         repo_path: Path to repository root
         
@@ -183,14 +194,15 @@ def get_template_from_metadata(repo_path: Path) -> str:
     Raises:
         typer.Exit: If metadata missing or no template specified
     """
-    meta = load_repo_metadata(repo_path)
-    template = meta.get("template")
-    
-    if not template:
-        console.print("[bold red]Error:[/bold red] No template specified in meta.json")
+    try:
+        result = _get_template_from_metadata(repo_path)
+        if result is None:
+            console.print("[bold red]Error:[/bold red] No template specified in meta.json")
+            raise typer.Exit(1)
+        return result
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
         raise typer.Exit(1)
-    
-    return template
 
 
 def filter_repos_by_pattern(repos, pattern: str):

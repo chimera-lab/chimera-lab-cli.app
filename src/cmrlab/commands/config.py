@@ -20,6 +20,8 @@ from rich.console import Console
 from rich.syntax import Syntax
 from rich.table import Table
 
+from cmrlab.core.exceptions import ConfigError
+
 from cmrlab.core.helpers import find_repo_root
 from cmrlab.types.config import (
     AgentsDefaults,
@@ -36,9 +38,9 @@ from cmrlab.types.config import (
     get_org_config_path,
     get_repo_config_path,
 )
+from cmrlab.utils.console import console
 
 app = typer.Typer(help="Manage organization and repository configurations")
-console = Console()
 
 # Sub-command groups
 org_app = typer.Typer(help="Manage organization configuration")
@@ -92,8 +94,12 @@ def load_org_config(org_root: Path) -> Optional[OrgConfig]:
     try:
         data = json.loads(config_path.read_text())
         return OrgConfig.model_validate(data)
-    except Exception as e:
+    except (json.JSONDecodeError, FileNotFoundError) as e:
+        # For service functions, we return None instead of raising
         console.print(f"[bold red]Error loading org config:[/bold red] {e}")
+        return None
+    except Exception as e:
+        console.print(f"[bold red]Error validating org config:[/bold red] {e}")
         return None
 
 
@@ -143,8 +149,11 @@ def load_repo_config(repo_root: Path) -> Optional[RepoConfig]:
     try:
         data = json.loads(config_path.read_text())
         return RepoConfig.model_validate(data)
-    except Exception as e:
+    except (json.JSONDecodeError, FileNotFoundError) as e:
         console.print(f"[bold red]Error loading repo config:[/bold red] {e}")
+        return None
+    except Exception as e:
+        console.print(f"[bold red]Error validating repo config:[/bold red] {e}")
         return None
 
 

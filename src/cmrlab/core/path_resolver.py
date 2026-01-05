@@ -9,6 +9,7 @@ from typing import List, Optional
 
 from git import InvalidGitRepositoryError, Repo
 
+from cmrlab.core.constants import get_template_info
 from cmrlab.types.repository import RepoModel
 
 
@@ -60,14 +61,12 @@ class PathResolver:
             """Current repository Name"""
             repo_name: str = str(repo.working_dir).split("/")[-1]
             
-            """Resolve template type from repo name"""
-            repo_template = repo_name.split('.')[-1] if '.' in repo_name and len(repo_name.split('.')[-1]) > 0 else 'None'
-            if repo_template == "template":
-                template_type = "repository.template"
-                is_template_flag = True
-            else:
-                template_type = repo_template+".template"
-                is_template_flag = False
+            """Resolve template type from repo name using centralized constants"""
+            template_type, is_template_flag = get_template_info(repo_name)
+            
+            # Default to None if no template found (maintains backward compatibility)
+            if template_type is None:
+                template_type = "None"
             
             """Parent repository name"""
             parent_name: str = str(parent.working_dir).split("/")[-1] if parent else ""

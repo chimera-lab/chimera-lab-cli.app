@@ -12,23 +12,77 @@ The chimera-lab-cli now uses a layered architecture that separates CLI concerns 
 │  • Argument parsing (Typer)                                 │
 │  • User input/output (Rich)                                 │
 │  • Delegates to services                                    │
+│  • Uses enhanced exceptions for error handling              │
 └─────────────────────────────────────────────────────────────┘
                            ↓
 ┌─────────────────────────────────────────────────────────────┐
 │                  Service Layer (services/)                  │
+│  • IssueService, LabelService, MilestoneService             │
 │  • GitClient - Git/gh CLI operations                        │
 │  • RepositoryService - Repository logic                     │
 │  • OrgService - Organization logic                          │
+│  • Uses GitHubClient, StatePersistence, core modules        │
 │  • Returns typed models (Pydantic)                          │
 └─────────────────────────────────────────────────────────────┘
                            ↓
 ┌─────────────────────────────────────────────────────────────┐
-│                Core Layer (core/, types/)                   │
+│                Core Abstractions (core/)                    │
+│  • GitHubClient - Centralized API client with retry         │
+│  • StatePersistence[T] - Type-safe JSON persistence         │
+│  • Metadata - Unified metadata loading/saving               │
+│  • Constants - Repository suffix/template mappings          │
+│  • Enhanced Exceptions - Structured error handling          │
+└─────────────────────────────────────────────────────────────┘
+                           ↓
+┌─────────────────────────────────────────────────────────────┐
+│                Foundation Layer (core/, types/)             │
 │  • Walker - Repository discovery                            │
 │  • Pydantic models - Data validation                        │
 │  • File operations                                          │
+│  • Console with emoji support                               │
 └─────────────────────────────────────────────────────────────┘
 ```
+
+## Recent Refactoring (2026)
+
+The architecture was significantly improved through a comprehensive refactoring that introduced centralized abstractions:
+
+### Core Abstractions Added
+
+**`core/github_client.py`** - Unified GitHub API Client
+- Centralized authentication and headers
+- Retry logic with exponential backoff  
+- Rate limit handling
+- Eliminates ~60 lines of duplicate token setup
+
+**`core/state_persistence.py`** - Generic Persistence Layer
+- Type-safe JSON operations with Pydantic
+- Atomic writes to prevent corruption
+- Generic StatePersistence[T] class
+- Eliminates ~80 lines of duplicate load/save logic
+
+**`core/metadata.py`** - Metadata Operations
+- Unified metadata loading with strict/permissive modes
+- Template detection and extraction
+- Consistent error handling
+- Eliminates 3 duplicate implementations
+
+**`core/constants.py`** - Repository Mappings
+- Centralized suffix-to-template mappings
+- Single source of truth for naming conventions
+- Template detection utilities
+
+**`core/exceptions.py`** - Enhanced Error Handling
+- Structured exceptions with hints
+- ConfigError, GitHubAPIError, ValidationError, etc.
+- Consistent error messages and exit codes
+
+### Refactoring Impact
+- **~240 lines eliminated** from duplicate patterns
+- **25+ files** updated with centralized abstractions
+- **Zero breaking changes** to CLI interface
+- **Improved maintainability** through single responsibility
+- **Type-safe operations** with generic persistence layer
 
 ## Services
 

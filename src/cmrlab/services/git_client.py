@@ -4,8 +4,9 @@ Provides a testable interface for git and gh CLI interactions.
 All git operations should go through this client to enable mocking in tests.
 """
 
+import re
 import subprocess
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 from pathlib import Path
 
 from cmrlab.types.service_models import GitCommandResult
@@ -233,6 +234,71 @@ class GitClient:
             return result.stdout.strip()
         return None
     
+    def extract_owner_repo(self, remote_url: str) -> Optional[Tuple[str, str]]:
+        """Extract owner and repository name from a Git remote URL.
+        
+        Supports both HTTPS and SSH formats:
+        - https://github.com/owner/repo.git
+        - git@github.com:owner/repo.git
+        
+        Args:
+            remote_url: Git remote URL
+            
+        Returns:
+            Tuple of (owner, repo) or None if parsing fails
+        """
+        if not remote_url:
+            return None
+        
+        # For SSH format: git@github.com:owner/repo.git
+        ssh_match = re.search(r":([^/]+)/([^/.]+)", remote_url)
+        if ssh_match:
+            owner, repo = ssh_match.groups()
+            return (owner, repo)
+        
+        # For HTTPS format: https://github.com/owner/repo.git
+        # Skip domain (github.com) and match owner/repo
+        https_match = re.search(r"github\.com/([^/]+)/([^/.]+)", remote_url)
+        if https_match:
+            owner, repo = https_match.groups()
+            return (owner, repo)
+        
+        return None
+    
+    def get_repo_info(self, repo_path: Path) -> Optional[Dict[str, Any]]:
+        """Get comprehensive repository information.
+        
+        Extracts owner, repository name, and remote URL from a git repository.
+        Used by services to construct GitHub API URLs.
+        
+        Args:
+            repo_path: Path to git repository
+            
+        Returns:
+            Dict with keys: 'owner', 'repo', 'remote_url', or None if not a git repo
+        """
+        # Check if it's a git repository
+        if not self.is_git_repository(repo_path):
+            return None
+        
+        # Get remote URL
+        remote_url = self.get_remote_url(repo_path)
+        if not remote_url:
+            return None
+        
+        # Extract owner and repo
+        parsed = self.extract_owner_repo(remote_url)
+        if not parsed:
+            return None
+        
+        owner, repo = parsed
+        
+        return {
+            "owner": owner,
+            "repo": repo,
+            "remote_url": remote_url
+        }
+    
     def get_repo_name_with_owner(self, repo_path: Path) -> Optional[str]:
         """Get repository name with owner from GitHub CLI.
         
@@ -271,6 +337,41 @@ class GitClient:
             return result.stdout.strip()
         return None
     
+    def check_github_repo_exists(
+        self,
+        repo_url: str,
+        timeout: Optional[int] = None
+    ) -> bool:
+        """Check if a GitHub repository exists.
+        
+        Args:
+            repo_url: GitHub repository URL (https or ssh)
+            timeout: Timeout in seconds
+            
+        Returns:
+            True if repository exists and is accessible, False otherwise
+        """
+        # Extract owner/repo from URL
+        import re
+        # Support both https://github.com/owner/repo and git@github.com:owner/repo.git
+        match = re.search(r'github\.com[:/]([^/]+)/([^/\s]+?)(?:\.git)?/?$', repo_url)
+        if not match:
+            # Try a more flexible regex for HTTPS URLs (allows dots in repo name)
+            match = re.search(r'github\.com/([^/]+)/([^/\s]+)', repo_url)
+        
+        if not match:
+            return False
+        
+        owner, repo = match.groups()
+        
+        # Use gh api to check if repo exists
+        result = self.run_gh_command(
+            ["api", f"repos/{owner}/{repo}", "--method", "GET"],
+            timeout=timeout or 10
+        )
+        
+        return result.success
+    
     def add_submodule(
         self,
         repo_path: Path,
@@ -291,6 +392,41 @@ class GitClient:
             ["submodule", "add", submodule_url, submodule_path],
             cwd=repo_path,
             timeout=30
+        )
+    
+    def update_submodule(
+        self,
+        repo_path: Path,
+        submodule_path: Optional[str] = None,
+        remote: bool = True,
+        recursive: bool = True
+    ) -> GitCommandResult:
+        """Update git submodules to latest commits.
+        
+        Args:
+            repo_path: Repository path
+            submodule_path: Specific submodule path to update (if None, updates all)
+            remote: Whether to fetch latest from remote
+            recursive: Whether to update submodules recursively
+            
+        Returns:
+            GitCommandResult with operation status
+        """
+        args = ["submodule", "update"]
+        
+        if remote:
+            args.append("--remote")
+        
+        if recursive:
+            args.append("--recursive")
+            
+        if submodule_path:
+            args.append(submodule_path)
+        
+        return self.run_git_command(
+            args,
+            cwd=repo_path,
+            timeout=60  # Longer timeout for submodule updates
         )
     
     def commit(

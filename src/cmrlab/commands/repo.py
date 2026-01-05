@@ -9,19 +9,21 @@ import subprocess
 import re
 import os
 import requests
+import shutil
+import fnmatch
 from cmrlab.core.path_resolver import PathResolver
 from cmrlab.core.helpers import get_github_headers, find_repo_root
-from cmrlab.commands.template import TemplateSystem
 from cmrlab.core.file_filter import get_markdown_files as get_repo_markdown_files
 from cmrlab.services.git_client import GitClient
 from cmrlab.services.repository_service import RepositoryService
+from cmrlab.services.template_service import TemplateService
+from cmrlab.core.metadata import load_repo_metadata, get_template_from_metadata, save_repo_metadata
+from cmrlab.core.template_config import TemplateConfig
 from cmrlab.utils.console import (
     require_org_path,
     require_repo_path,
     load_json_file,
     save_json_file,
-    load_repo_metadata,
-    get_template_from_metadata,
     print_error,
     print_success,
     print_warning,
@@ -46,10 +48,32 @@ from cmrlab.core.org_config import load_org_config
 from rich.table import Table
 from rich.syntax import Syntax
 from cmrlab.utils.console import console
+from cmrlab.utils.patterns import get_doc_patterns
 
 # Initialize services (shared across commands)
 _git_client = GitClient()
 _repo_service = RepositoryService(_git_client)
+_template_service = TemplateService()
+
+
+def get_repo_owner_and_name(repo_path: Path) -> tuple[str, str]:
+    """Get GitHub owner and repository name from git remote.
+    
+    Args:
+        repo_path: Path to repository
+        
+    Returns:
+        Tuple of (owner, repo)
+        
+    Raises:
+        typer.Exit: If repository info cannot be determined
+    """
+    repo_info = _git_client.get_repo_info(repo_path)
+    if not repo_info:
+        print_error("Could not determine repository from git remote")
+        raise typer.Exit(1)
+    
+    return repo_info["owner"], repo_info["repo"]
 
 
 # ============================================================================
@@ -89,51 +113,28 @@ def add_template_as_submodule(repo_path: Path, template_name: str, template_path
         return True
     
     # Get git remote URL from template repository
-    try:
-        result = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
-            cwd=template_path,
-            capture_output=True,
-            text=True,
-            timeout=5
-        )
-        
-        if result.returncode != 0 or not result.stdout.strip():
-            console.print("[yellow]Template has no git remote, skipping submodule[/yellow]")
-            return False
-        
-        remote_url = result.stdout.strip()
-        console.print(f"[dim]Template remote URL:[/dim] {remote_url}")
-        
-    except (subprocess.TimeoutExpired, FileNotFoundError) as e:
-        console.print(f"[yellow]Could not get template remote:[/yellow] {e}")
+    remote_url = _git_client.get_remote_url(template_path)
+    if not remote_url:
+        console.print("[yellow]Template has no git remote, skipping submodule[/yellow]")
         return False
     
-    try:
-        # Add as git submodule using remote URL
-        result = subprocess.run(
-            ["git", "submodule", "add", remote_url, ".chimera-lab/.template"],
-            cwd=repo_path,
-            capture_output=True,
-            text=True,
-            timeout=30
-        )
-        
-        if result.returncode == 0:
-            console.print(f"[green]:check_mark:[/green] Added template as submodule: .chimera-lab/.template")
+    console.print(f"[dim]Template remote URL:[/dim] {remote_url}")
+    
+    # Add as git submodule using remote URL
+    result = _git_client.add_submodule(repo_path, remote_url, ".chimera-lab/.template")
+    
+    if result.success:
+        console.print(f"[green]:check_mark:[/green] Added template as submodule: .chimera-lab/.template")
+        return True
+    else:
+        error_msg = result.stderr.strip()
+        # Don't show full error if it's just already exists
+        if "already exists" in error_msg.lower():
+            console.print("[dim]Template submodule already exists[/dim]")
             return True
         else:
-            error_msg = result.stderr.strip()
-            # Don't show full error if it's just already exists
-            if "already exists" in error_msg.lower():
-                console.print("[dim]Template submodule already exists[/dim]")
-                return True
             console.print(f"[yellow]Warning:[/yellow] Could not add submodule: {error_msg}")
             return False
-            
-    except (subprocess.TimeoutExpired, FileNotFoundError) as e:
-        console.print(f"[yellow]Warning:[/yellow] Git submodule failed: {e}")
-        return False
 
 
 def save_template_reference(repo_path: Path, template_name: str, template_path: Optional[Path] = None) -> None:
@@ -164,10 +165,6 @@ def save_template_reference(repo_path: Path, template_name: str, template_path: 
     
     template_file.write_text(template_name)
     console.print(f"[dim]Saved template reference:[/dim] .chimera-lab/.template")
-
-
-
-
 
 def validate_markdown_structure(repo_path: Path, template_dir: Path) -> Dict[str, Any]:
     """Validate that repository has required .md files from template.
@@ -213,7 +210,7 @@ def create_chimera_lab_structure(repo_path: Path, repo_name: str, template: str)
     """Create .chimera-lab directory structure with metadata."""
     chimera_lab_dir = ensure_chimera_lab_dir(repo_path)
     
-    # Create meta.json
+    # Create meta.json with remote_template URL
     meta = {
         "repo": repo_name,
         "org": "chimera-lab",
@@ -223,8 +220,12 @@ def create_chimera_lab_structure(repo_path: Path, repo_name: str, template: str)
         "is_planned": False
     }
     
+    # Add remote_template URL if template follows chimera-lab naming convention
+    if template and ".template" in template:
+        meta["remote_template"] = f"https://github.com/chimera-lab/{template}"
+    
     meta_path = get_chimera_lab_file(repo_path, "meta.json")
-    save_json_file(meta_path, meta)
+    save_repo_metadata(repo_path, meta)
     console.print(f"[green]:check_mark:[/green] Created {meta_path.relative_to(repo_path)}")
     
     # Create settings.json
@@ -441,31 +442,7 @@ class IssuesCommands(Typer):
                 return
             
             # Get repository info from git
-            try:
-                result = subprocess.run(
-                    ["git", "remote", "get-url", "origin"],
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                    timeout=5
-                )
-                
-                if result.returncode != 0:
-                    print_error("Could not determine repository from git remote")
-                    raise typer.Exit(1)
-                
-                # Parse owner/repo from URL
-                url = result.stdout.strip()
-                match = re.search(r'[:/]([^/]+)/([^/.]+)', url)
-                if not match:
-                    print_error(f"Could not parse repository from URL: {url}")
-                    raise typer.Exit(1)
-                
-                owner, repo = match.groups()
-                
-            except Exception as e:
-                print_error(f"Git error: {e}")
-                raise typer.Exit(1)
+            owner, repo = get_repo_owner_and_name(repo_path)
             
             # Display table
             table = Table(title="Issues to Create" if not dry_run else "Issues Preview")
@@ -554,30 +531,7 @@ class IssuesCommands(Typer):
             collection = load_issue_collection(repo_path)
             
             # Get repository info
-            try:
-                result = subprocess.run(
-                    ["git", "remote", "get-url", "origin"],
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                    timeout=5
-                )
-                
-                if result.returncode != 0:
-                    print_error("Could not determine repository from git remote")
-                    raise typer.Exit(1)
-                
-                url = result.stdout.strip()
-                match = re.search(r'[:/]([^/]+)/([^/.]+)', url)
-                if not match:
-                    print_error(f"Could not parse repository from URL: {url}")
-                    raise typer.Exit(1)
-                
-                owner, repo = match.groups()
-                
-            except Exception as e:
-                print_error(f"Git error: {e}")
-                raise typer.Exit(1)
+            owner, repo = get_repo_owner_and_name(repo_path)
             
             # Fetch from GitHub
             try:
@@ -705,27 +659,9 @@ class IssuesCommands(Typer):
                     raise typer.Exit(1)
                 
                 # Push to GitHub
+                owner, repo = get_repo_owner_and_name(repo_path)
+                
                 try:
-                    result = subprocess.run(
-                        ["git", "remote", "get-url", "origin"],
-                        cwd=repo_path,
-                        capture_output=True,
-                        text=True,
-                        timeout=5
-                    )
-                    
-                    if result.returncode != 0:
-                        print_error("Could not determine repository from git remote")
-                        raise typer.Exit(1)
-                    
-                    url = result.stdout.strip()
-                    match = re.search(r'[:/]([^/]+)/([^/.]+)', url)
-                    if not match:
-                        print_error(f"Could not parse repository from URL: {url}")
-                        raise typer.Exit(1)
-                    
-                    owner, repo = match.groups()
-                    
                     headers = get_github_headers()
                     api_url = f"https://api.github.com/repos/{owner}/{repo}/issues/{issue.github_id}"
                     
@@ -1029,31 +965,7 @@ class MilestonesCommands(Typer):
                 return
             
             # Get repository info from git
-            try:
-                result = subprocess.run(
-                    ["git", "remote", "get-url", "origin"],
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                    timeout=5
-                )
-                
-                if result.returncode != 0:
-                    print_error("Could not determine repository from git remote")
-                    raise typer.Exit(1)
-                
-                # Parse owner/repo from URL
-                url = result.stdout.strip()
-                match = re.search(r'[:/]([^/]+)/([^/.]+)', url)
-                if not match:
-                    print_error(f"Could not parse repository from URL: {url}")
-                    raise typer.Exit(1)
-                
-                owner, repo = match.groups()
-                
-            except Exception as e:
-                print_error(f"Git error: {e}")
-                raise typer.Exit(1)
+            owner, repo = get_repo_owner_and_name(repo_path)
             
             # Display table
             table = Table(title="Milestones to Create" if not dry_run else "Milestones Preview")
@@ -1143,30 +1055,7 @@ class MilestonesCommands(Typer):
             collection = load_milestone_collection(repo_path)
             
             # Get repository info
-            try:
-                result = subprocess.run(
-                    ["git", "remote", "get-url", "origin"],
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                    timeout=5
-                )
-                
-                if result.returncode != 0:
-                    print_error("Could not determine repository from git remote")
-                    raise typer.Exit(1)
-                
-                url = result.stdout.strip()
-                match = re.search(r'[:/]([^/]+)/([^/.]+)', url)
-                if not match:
-                    print_error(f"Could not parse repository from URL: {url}")
-                    raise typer.Exit(1)
-                
-                owner, repo = match.groups()
-                
-            except Exception as e:
-                print_error(f"Git error: {e}")
-                raise typer.Exit(1)
+            owner, repo = get_repo_owner_and_name(repo_path)
             
             # Fetch from GitHub
             try:
@@ -1307,27 +1196,9 @@ class MilestonesCommands(Typer):
                     raise typer.Exit(1)
                 
                 # Push to GitHub
+                owner, repo = get_repo_owner_and_name(repo_path)
+                
                 try:
-                    result = subprocess.run(
-                        ["git", "remote", "get-url", "origin"],
-                        cwd=repo_path,
-                        capture_output=True,
-                        text=True,
-                        timeout=5
-                    )
-                    
-                    if result.returncode != 0:
-                        print_error("Could not determine repository from git remote")
-                        raise typer.Exit(1)
-                    
-                    url = result.stdout.strip()
-                    match = re.search(r'[:/]([^/]+)/([^/.]+)', url)
-                    if not match:
-                        print_error(f"Could not parse repository from URL: {url}")
-                        raise typer.Exit(1)
-                    
-                    owner, repo = match.groups()
-                    
                     headers = get_github_headers()
                     api_url = f"https://api.github.com/repos/{owner}/{repo}/milestones/{milestone.github_id}"
                     
@@ -1908,23 +1779,7 @@ class LabelsCommands(Typer):
                     raise typer.Exit(1)
                 
                 # Get repo owner/name
-                try:
-                    result = subprocess.run(
-                        ["git", "remote", "get-url", "origin"],
-                        cwd=repo_path,
-                        capture_output=True,
-                        text=True,
-                        check=True
-                    )
-                    remote_url = result.stdout.strip()
-                    match = re.search(r"github\.com[:/]([^/]+)/([^/.]+)", remote_url)
-                    if not match:
-                        print_error(f"Cannot parse GitHub owner/repo from: {remote_url}")
-                        raise typer.Exit(1)
-                    owner, repo_name = match.groups()
-                except subprocess.CalledProcessError as e:
-                    print_error(f"Failed to get git remote: {e}")
-                    raise typer.Exit(1)
+                owner, repo_name = get_repo_owner_and_name(repo_path)
                 
                 # PATCH to GitHub API
                 try:
@@ -2417,10 +2272,24 @@ class Repo(Typer):
                 console.print("[dim].chimera-lab structure already exists, updating...[/dim]")
                 # Update meta.json with template if different
                 meta = load_repo_metadata(repo_path)
+                updated = False
                 if meta.get("template") != template:
                     meta["template"] = template
-                    save_json_file(meta_file, meta)
-                    console.print(f"[green]:check_mark:[/green] Updated template in meta.json")
+                    updated = True
+                
+                # Update remote_template if we can derive it
+                if template and not meta.get("remote_template"):
+                    # Try to derive remote_template URL from template name
+                    if ".template" in template:
+                        remote_template_url = f"https://github.com/chimera-lab/{template}"
+                        meta["remote_template"] = remote_template_url
+                        updated = True
+                        console.print(f"[green]:check_mark:[/green] Added remote_template: {remote_template_url}")
+                
+                if updated:
+                    save_repo_metadata(repo_path, meta)
+                    if meta.get("template") != template:
+                        console.print(f"[green]:check_mark:[/green] Updated template in meta.json")
             
             # 3. Find template directory
             org_path = require_org_path()
@@ -2565,6 +2434,457 @@ class Repo(Typer):
             console.print(f"  • Fix any validation issues found above")
             console.print(f"  • Run [cyan]cmr docs check[/cyan] to validate documentation links")
             console.print(f"  • Run [cyan]cmr repo sync --execute[/cyan] to sync with template updates")
+
+        @self.command()
+        def deinit(
+            path: Optional[Path] = Argument(None, help="Repository path (default: current directory)"),
+            remove_structure: bool = Option(False, "--remove-structure", help="Remove entire .chimera-lab directory"),
+            keep_metadata: bool = Option(False, "--keep-metadata/--no-keep-metadata", help="Keep meta.json and settings.json"),
+            force: bool = Option(False, "--force", "-f", help="Skip confirmation prompts"),
+        ) -> None: #type: ignore[reportUnusedFunction]
+            """Remove chimera-lab architecture from repository.
+            
+            This command removes chimera-lab structure from a repository:
+            - Removes .chimera-lab/.template (file or submodule)
+            - Removes all .chimera-lab files by default (use --keep-metadata to preserve meta.json and settings.json)
+            - Optionally removes entire .chimera-lab directory (--remove-structure)
+            - By default removes all files including metadata
+            
+            Use this when:
+            - Need to reset chimera-lab configuration
+            - Want to switch templates (run deinit then init with new template)
+            - Repository no longer needs chimera-lab structure
+            
+            Examples:
+                cmr repo deinit                          # Remove all .chimera-lab files
+                cmr repo deinit --keep-metadata          # Keep meta.json and settings.json
+                cmr repo deinit --remove-structure       # Remove entire .chimera-lab directory
+                cmr repo deinit --force                  # Skip confirmation
+                cmr repo deinit /path/to/repo            # Deinitialize specific repository
+            """
+            # Determine repository path
+            if path is None:
+                repo_path = Path.cwd()
+            else:
+                repo_path = path.resolve()
+                if not repo_path.exists():
+                    print_error(f"Repository path does not exist: {repo_path}")
+                    raise SystemExit(1)
+            
+            repo_name = repo_path.name
+            chimera_lab_dir = repo_path / ".chimera-lab"
+            
+            if not chimera_lab_dir.exists():
+                console.print(f"[yellow]No .chimera-lab directory found in {repo_name}[/yellow]")
+                return
+            
+            console.print(f"\n[bold]Deinitializing repository:[/bold] {repo_name}")
+            console.print(f"[bold]Location:[/bold] {repo_path}\n")
+            
+            # Collect items to remove
+            items_to_remove = []
+            
+            # Check for template reference (file or submodule)
+            template_ref = chimera_lab_dir / ".template"
+            if template_ref.exists():
+                if template_ref.is_dir():
+                    items_to_remove.append((".chimera-lab/.template", "submodule"))
+                else:
+                    items_to_remove.append((".chimera-lab/.template", "file"))
+            
+            if remove_structure:
+                items_to_remove.append((".chimera-lab/", "directory"))
+            else:
+                # Remove cache files
+                for cache_file in ["issues.json", "milestones.json", "labels.json"]:
+                    cache_path = chimera_lab_dir / cache_file
+                    if cache_path.exists():
+                        items_to_remove.append((f".chimera-lab/{cache_file}", "file"))
+                
+                # Remove metadata if requested
+                if not keep_metadata:
+                    for meta_file in ["meta.json", "settings.json"]:
+                        meta_path = chimera_lab_dir / meta_file
+                        if meta_path.exists():
+                            items_to_remove.append((f".chimera-lab/{meta_file}", "file"))
+            
+            if not items_to_remove:
+                console.print("[yellow]Nothing to remove[/yellow]")
+                return
+            
+            # Show what will be removed
+            console.print("[bold]Items to remove:[/bold]")
+            for item, item_type in items_to_remove:
+                console.print(f"  [red]✗[/red] {item} ({item_type})")
+            console.print()
+            
+            # Confirm unless --force
+            if not force:
+                confirm = questionary.confirm(
+                    "Are you sure you want to proceed?",
+                    default=False
+                ).ask()
+                
+                if not confirm:
+                    console.print("[yellow]Cancelled[/yellow]")
+                    return
+            
+            # Remove items
+            removed = []
+            errors = []
+            
+            for item, item_type in items_to_remove:
+                item_path = repo_path / item
+                
+                try:
+                    if item == ".chimera-lab/.template" and item_type == "submodule":
+                        # Remove git submodule
+                        console.print(f"[cyan]Removing submodule:[/cyan] .chimera-lab/.template")
+                        
+                        # Remove from .git/config
+                        subprocess.run(
+                            ["git", "submodule", "deinit", "-f", ".chimera-lab/.template"],
+                            cwd=repo_path,
+                            check=True,
+                            capture_output=True
+                        )
+                        
+                        # Remove from .git/modules
+                        subprocess.run(
+                            ["git", "rm", "-f", ".chimera-lab/.template"],
+                            cwd=repo_path,
+                            check=True,
+                            capture_output=True
+                        )
+                        
+                        # Remove directory if it still exists
+                        if item_path.exists():
+                            shutil.rmtree(item_path)
+                        
+                        removed.append(item)
+                        console.print(f"  [green]:check_mark:[/green] Removed submodule")
+                        
+                    elif item == ".chimera-lab/" and item_type == "directory":
+                        # Remove entire directory
+                        console.print(f"[cyan]Removing directory:[/cyan] .chimera-lab/")
+                        shutil.rmtree(item_path)
+                        removed.append(item)
+                        console.print(f"  [green]:check_mark:[/green] Removed directory")
+                        
+                    elif item_type == "file":
+                        # Remove file
+                        item_path.unlink()
+                        removed.append(item)
+                        console.print(f"  [green]:check_mark:[/green] Removed {item}")
+                        
+                except subprocess.CalledProcessError as e:
+                    errors.append((item, f"Git command failed: {e.stderr.decode() if e.stderr else str(e)}"))
+                    console.print(f"  [red]✗[/red] {item}: Git command failed")
+                except Exception as e:
+                    errors.append((item, str(e)))
+                    console.print(f"  [red]✗[/red] {item}: {e}")
+            
+            # Clean up empty .chimera-lab directory if not removing structure
+            if not remove_structure and chimera_lab_dir.exists():
+                try:
+                    remaining = list(chimera_lab_dir.iterdir())
+                    if not remaining:
+                        chimera_lab_dir.rmdir()
+                        console.print(f"  [dim]Removed empty .chimera-lab directory[/dim]")
+                except Exception:
+                    pass
+            
+            # Summary
+            console.print(f"\n[bold]Summary:[/bold]")
+            if removed:
+                console.print(f"[bold green]Removed {len(removed)} item(s)[/bold green]")
+            if errors:
+                console.print(f"[bold red]Failed to remove {len(errors)} item(s)[/bold red]")
+                for item, error in errors:
+                    console.print(f"  • {item}: {error}")
+            
+            if removed and not errors:
+                console.print(f"\n[bold green]Deinitialization complete![/bold green]")
+                console.print(f"\n[cyan]Repository:[/cyan] {repo_name}")
+                console.print(f"[cyan]Location:[/cyan] {repo_path}")
+                
+                if not remove_structure:
+                    if keep_metadata:
+                        console.print(f"\n[bold]Note:[/bold] meta.json and settings.json were preserved")
+                        console.print(f"Run without [cyan]--keep-metadata[/cyan] to remove all files")
+                    else:
+                        console.print(f"\n[bold]Note:[/bold] All .chimera-lab files were removed")
+                        console.print(f"Run with [cyan]--keep-metadata[/cyan] to preserve meta.json and settings.json")
+
+        @self.command()
+        def status(
+            path: Optional[Path] = Argument(None, help="Repository path (default: current directory)"),
+            verbose: bool = Option(False, "--verbose", "-v", help="Show detailed information"),
+        ) -> None: #type: ignore[reportUnusedFunction]
+            """Show repository status and chimera-lab configuration.
+            
+            Displays comprehensive information about repository status:
+            - Basic repository information (name, location, template)
+            - Chimera-lab structure status (initialized, files present)
+            - Template synchronization status (missing files, outdated)
+            - Documentation validation status (links, headers, structure)
+            - Git repository information (if available)
+            
+            Use --verbose for detailed breakdown of issues and missing files.
+            
+            Examples:
+                cmr repo status                    # Show status for current directory
+                cmr repo status /path/to/repo      # Show status for specific repository
+                cmr repo status --verbose          # Show detailed information
+            """
+            # Determine repository path
+            if path is None:
+                repo_path = Path.cwd()
+            else:
+                repo_path = path.resolve()
+                if not repo_path.exists():
+                    print_error(f"Repository path does not exist: {repo_path}")
+                    raise SystemExit(1)
+            
+            repo_name = repo_path.name
+            chimera_lab_dir = repo_path / ".chimera-lab"
+            
+            console.print(f"\n📊 [bold]Repository Status[/bold]: {repo_name}")
+            console.print(f"[dim]Location:[/dim] {repo_path}\n")
+            
+            # 1. Basic Repository Information
+            console.print("[bold cyan]📂 Repository Information[/bold cyan]")
+            
+            # Git repository check
+            is_git_repo = _git_client.is_git_repository(repo_path)
+            git_status = "[green]✓ Git repository[/green]" if is_git_repo else "[yellow]⚠ Not a git repository[/yellow]"
+            console.print(f"  Git: {git_status}")
+            
+            # Git remote info
+            if is_git_repo:
+                repo_info = _git_client.get_repo_info(repo_path)
+                if repo_info:
+                    console.print(f"  Remote: [cyan]{repo_info['owner']}/{repo_info['repo']}[/cyan]")
+                else:
+                    console.print("  Remote: [yellow]No remote configured[/yellow]")
+            
+            # 2. Chimera-lab Structure Status
+            console.print(f"\n[bold cyan]🏗️ Chimera-lab Structure[/bold cyan]")
+            
+            if not chimera_lab_dir.exists():
+                console.print("  Status: [red]✗ Not initialized[/red]")
+                console.print("  Run [cyan]cmr repo init[/cyan] to initialize chimera-lab structure")
+                return
+            
+            console.print("  Status: [green]✓ Initialized[/green]")
+            
+            # Check for key files
+            key_files = {
+                "meta.json": "Repository metadata",
+                "settings.json": "Repository settings",
+                ".template": "Template reference",
+            }
+            
+            for filename, description in key_files.items():
+                file_path = chimera_lab_dir / filename
+                if file_path.exists():
+                    if filename == ".template" and file_path.is_dir():
+                        console.print(f"  {description}: [green]✓ Submodule[/green]")
+                    else:
+                        console.print(f"  {description}: [green]✓ Present[/green]")
+                else:
+                    console.print(f"  {description}: [red]✗ Missing[/red]")
+            
+            # 3. Template Information
+            console.print(f"\n[bold cyan]🎯 Template Information[/bold cyan]")
+            
+            try:
+                template_name = get_template_from_metadata(repo_path)
+                if template_name:
+                    console.print(f"  Template: [cyan]{template_name}[/cyan]")
+                    
+                    # Check if template exists in organization
+                    org_path = require_org_path()
+                    template_dir = Path(org_path) / "template.topic" / template_name
+                    
+                    if template_dir.exists():
+                        console.print(f"  Template found: [green]✓ {template_dir}[/green]")
+                        
+                        # Check template synchronization
+                        structure_report = validate_markdown_structure(repo_path, template_dir)
+                        missing_count = len(structure_report["missing"])
+                        extra_count = len(structure_report["extra"])
+                        
+                        if missing_count == 0:
+                            console.print("  Synchronization: [green]✓ All template files present[/green]")
+                        else:
+                            console.print(f"  Synchronization: [yellow]⚠ {missing_count} file(s) missing[/yellow]")
+                            if verbose:
+                                for missing_file in structure_report["missing"][:10]:  # Show max 10
+                                    console.print(f"    [red]✗[/red] {missing_file}")
+                                if missing_count > 10:
+                                    console.print(f"    [dim]... and {missing_count - 10} more[/dim]")
+                        
+                        if extra_count > 0:
+                            console.print(f"  Extra files: [blue]ℹ {extra_count} additional file(s)[/blue]")
+                            if verbose:
+                                for extra_file in structure_report["extra"][:5]:  # Show max 5
+                                    console.print(f"    [blue]•[/blue] {extra_file}")
+                                if extra_count > 5:
+                                    console.print(f"    [dim]... and {extra_count - 5} more[/dim]")
+                        
+                    else:
+                        console.print(f"  Template found: [red]✗ Not found in organization[/red]")
+                        console.print(f"    [dim]Expected: {template_dir}[/dim]")
+                else:
+                    console.print("  Template: [yellow]⚠ Not specified in metadata[/yellow]")
+            except Exception as e:
+                console.print(f"  Template: [red]✗ Error reading metadata: {e}[/red]")
+            
+            # 4. Documentation Status  
+            console.print(f"\n[bold cyan]📝 Documentation Status[/bold cyan]")
+            
+            try:
+                from cmrlab.validators.docs_validator import DocsValidator
+                from cmrlab.core.file_filter import get_markdown_files
+                
+                # Get markdown files count
+                md_files = get_markdown_files(repo_path)
+                console.print(f"  Markdown files: [cyan]{len(md_files)}[/cyan]")
+                
+                # Run validation
+                validator = DocsValidator(repo_path)
+                summary = validator.get_summary()
+                
+                total_issues = summary.get('total', 0)
+                errors = summary.get('errors', 0)
+                warnings = summary.get('warnings', 0)
+                
+                if total_issues == 0:
+                    console.print("  Validation: [green]✓ All checks passed[/green]")
+                elif errors > 0:
+                    console.print(f"  Validation: [red]✗ {errors} error(s), {warnings} warning(s)[/red]")
+                    if verbose:
+                        issues = validator.validate_all()
+                        error_issues = [i for i in issues if i.severity == "ERROR"][:5]
+                        for issue in error_issues:
+                            console.print(f"    [red]✗[/red] {issue.file_path}: {issue.message}")
+                        if errors > 5:
+                            console.print(f"    [dim]... and {errors - 5} more errors[/dim]")
+                else:
+                    console.print(f"  Validation: [yellow]⚠ {warnings} warning(s)[/yellow]")
+                    if verbose:
+                        issues = validator.validate_all()
+                        warning_issues = [i for i in issues if i.severity == "WARNING"][:5]
+                        for issue in warning_issues:
+                            console.print(f"    [yellow]⚠[/yellow] {issue.file_path}: {issue.message}")
+                        if warnings > 5:
+                            console.print(f"    [dim]... and {warnings - 5} more warnings[/dim]")
+                            
+            except Exception as e:
+                console.print(f"  Validation: [red]✗ Error running validation: {e}[/red]")
+            
+            # 5. Cache Files Status
+            cache_files = ["issues.json", "milestones.json", "labels.json"]
+            cache_present = []
+            cache_missing = []
+            
+            for cache_file in cache_files:
+                cache_path = chimera_lab_dir / cache_file
+                if cache_path.exists():
+                    cache_present.append(cache_file)
+                else:
+                    cache_missing.append(cache_file)
+            
+            if cache_present or cache_missing:
+                console.print(f"\n[bold cyan]💾 Cache Files[/bold cyan]")
+                if cache_present:
+                    console.print(f"  Present: [green]{', '.join(cache_present)}[/green]")
+                if cache_missing:
+                    console.print(f"  Missing: [yellow]{', '.join(cache_missing)}[/yellow]")
+            
+            # 6. Overall Status Summary
+            console.print(f"\n[bold]📋 Summary[/bold]")
+            
+            # Determine overall status
+            status_items = []
+            
+            if not is_git_repo:
+                status_items.append("⚠ Not a git repository")
+            
+            if not chimera_lab_dir.exists():
+                status_items.append("✗ Not initialized")
+            else:
+                # Check critical files
+                if not (chimera_lab_dir / "meta.json").exists():
+                    status_items.append("✗ Missing metadata")
+                if not (chimera_lab_dir / ".template").exists():
+                    status_items.append("✗ Missing template reference")
+                
+                # Check template sync if possible
+                try:
+                    template_name = get_template_from_metadata(repo_path)
+                    if template_name:
+                        org_path = require_org_path()
+                        template_dir = Path(org_path) / "template.topic" / template_name
+                        if template_dir.exists():
+                            structure_report = validate_markdown_structure(repo_path, template_dir)
+                            if structure_report["missing"]:
+                                status_items.append(f"⚠ {len(structure_report['missing'])} template file(s) missing")
+                except Exception:
+                    pass
+                
+                # Check documentation validation
+                try:
+                    validator = DocsValidator(repo_path)
+                    summary = validator.get_summary()
+                    if summary.get('errors', 0) > 0:
+                        status_items.append(f"✗ {summary['errors']} documentation error(s)")
+                    elif summary.get('warnings', 0) > 0:
+                        status_items.append(f"⚠ {summary['warnings']} documentation warning(s)")
+                except Exception:
+                    pass
+            
+            if not status_items:
+                console.print("  [bold green]✅ Repository is healthy[/bold green]")
+                console.print("  All systems operational")
+            else:
+                console.print(f"  [bold yellow]Issues found:[/bold yellow]")
+                for item in status_items:
+                    console.print(f"    {item}")
+            
+            # Suggested actions
+            console.print(f"\n[bold]🔧 Suggested Actions[/bold]")
+            actions = []
+            
+            if not chimera_lab_dir.exists():
+                actions.append("Run [cyan]cmr repo init[/cyan] to initialize chimera-lab structure")
+            else:
+                try:
+                    template_name = get_template_from_metadata(repo_path)
+                    if template_name:
+                        org_path = require_org_path()
+                        template_dir = Path(org_path) / "template.topic" / template_name
+                        if template_dir.exists():
+                            structure_report = validate_markdown_structure(repo_path, template_dir)
+                            if structure_report["missing"]:
+                                actions.append("Run [cyan]cmr repo sync --execute[/cyan] to sync with template")
+                        
+                        # Check validation
+                        validator = DocsValidator(repo_path)
+                        summary = validator.get_summary()
+                        if summary.get('total', 0) > 0:
+                            actions.append("Run [cyan]cmr docs check --verbose[/cyan] to see detailed validation issues")
+                            if summary.get('errors', 0) > 0:
+                                actions.append("Run [cyan]cmr docs fix --dry-run[/cyan] to preview automatic fixes")
+                except Exception:
+                    pass
+            
+            if not actions:
+                actions.append("Repository appears to be in good state! 🎉")
+            
+            for action in actions:
+                console.print(f"  • {action}")
 
         @self.command()
         def sync(
@@ -3128,8 +3448,760 @@ class Repo(Typer):
             console.print(table)
             console.print("\n[bold green]Done[/bold green] labels processed.")
 
+# ============================================================================
+# Template Management Subgroup
+# ============================================================================
+
+# Documentation file patterns are now configurable via settings.json
+# See src/cmrlab/utils/patterns.py for default patterns and configuration
+
+
+def _relpath(path: Path) -> Path:
+    """Return path relative to CWD when possible for user-friendly output."""
+    try:
+        return path.resolve().relative_to(Path.cwd())
+    except ValueError:
+        return path.resolve()
+
+
+def _has_template(repo_path: Path) -> tuple[bool, Optional[str]]:
+    """Check if repository has a template defined.
+    
+    Uses TemplateService to discover template and automatically add submodule if needed.
+    
+    Returns:
+        Tuple of (has_template, template_name)
+        - (False, None) if no template or template is null
+        - (True, name) if template is defined
+    """
+    # Get template configuration directly from meta.json and settings.json
+    config = _template_service.get_template_config(repo_path)
+    template_name = config.get("template_name")
+    
+    # Check if template is null or not present
+    if not template_name or template_name == "null":
+        return False, None
+    
+    # Try to discover template directory (includes automatic submodule addition)
+    template_dir = _template_service.discover_template_dir(repo_path)
+    
+    if not template_dir:
+        return False, None
+    
+    return True, template_name
+
+
+def _find_template_dir(template_name: str, repo_path: Path) -> Path:
+    """Locate the template directory for a repository.
+
+    Uses the local 'template' name from meta.json to find:
+    1. Checked-out template submodule in .chimera-lab/.template or .github/.template
+    2. Template in organization's template.topic/<template_name> directory
+    
+    Args:
+        template_name: Local template name from meta.json 'template' field
+        repo_path: Path to repository
+        
+    Returns:
+        Path to template directory
+    """
+    # Check .chimera-lab/.template first (submodule)
+    local_template_dir = repo_path / ".chimera-lab" / ".template"
+    if local_template_dir.exists() and local_template_dir.is_dir():
+        return local_template_dir
+
+    # Check .github/.template (alternative submodule location)
+    github_template_dir = repo_path / ".github" / ".template"
+    if github_template_dir.exists() and github_template_dir.is_dir():
+        return github_template_dir
+
+    # Fallback to organization template.topic/<template_name>
+    org_path = Path(require_org_path())
+    candidate = org_path / "template.topic" / template_name
+
+    # Support text reference file storing the template name
+    reference_file = local_template_dir
+    if reference_file.exists() and reference_file.is_file():
+        declared = reference_file.read_text().strip()
+        declared_path = org_path / "template.topic" / declared
+        if declared and declared_path.exists():
+            return declared_path
+
+    if candidate.exists():
+        return candidate
+
+    raise ValueError(
+        f"Template '{template_name}' not found. Checked:"
+        f"\n  - {local_template_dir} (submodule)"
+        f"\n  - {github_template_dir} (submodule)"
+        f"\n  - {candidate} (organization template)"
+    )
+
+
+def _get_remote_template_url(repo_path: Path) -> Optional[str]:
+    """Get remote template URL from meta.json.
+    
+    Args:
+        repo_path: Path to repository
+        
+    Returns:
+        Remote template URL or None if not defined
+    """
+    meta = load_repo_metadata(repo_path)
+    if not meta:
+        return None
+    
+    return meta.get("remote_template")
+
+
+def _update_template_metadata(repo_path: Path, template_name: Optional[str] = None, remote_url: Optional[str] = None):
+    """Update template-related fields in meta.json.
+    
+    Args:
+        repo_path: Path to repository
+        template_name: Local template name (updates 'template' field)  
+        remote_url: Remote template URL (updates 'remote_template' field)
+    """
+    meta = load_repo_metadata(repo_path)
+    if not meta:
+        meta = {}
+    
+    if template_name is not None:
+        meta["template"] = template_name
+        
+    if remote_url is not None:
+        meta["remote_template"] = remote_url
+    
+    save_repo_metadata(repo_path, meta)
+
+
+def _collect_template_docs(template_dir: Path, include_github: bool = False, repo_path: Optional[Path] = None) -> List[Path]:
+    """Collect documentation files from a template directory using configurable patterns.
+
+    Returns relative paths for markdown and common policy files, optionally
+    including .github assets.
+    
+    Args:
+        template_dir: Directory containing template files
+        include_github: Whether to include .github patterns
+        repo_path: Repository path to load patterns from (uses template_dir parent if None)
+    """
+    collected: List[Path] = []
+    seen = set()
+
+    # Determine repository path for pattern loading
+    if repo_path is None:
+        repo_path = template_dir.parent
+    
+    patterns = get_doc_patterns(repo_path, include_github=include_github)
+
+    for pattern in patterns:
+        for item in template_dir.glob(pattern):
+            if not item.is_file():
+                continue
+
+            rel = item.relative_to(template_dir)
+            if rel not in seen:
+                seen.add(rel)
+                collected.append(rel)
+
+    return sorted(collected)
+
+
+template_app = Typer(
+    name="template",
+    help="Manage repository template files",
+    no_args_is_help=True,
+)
+
+
+@template_app.command("list")
+def list_files() -> None:
+    """List files available in the repository's template.
+    
+    Shows all documentation and template files from the template associated
+    with the current repository (from .chimera-lab/meta.json).
+    
+    Examples:
+        cmr repo template list
+    """
+    try:
+        repo_path = Path.cwd()
+        
+        # Check if repository has template
+        has_template, template_name = _has_template(repo_path)
+        if not has_template:
+            console.print("[yellow]This repository does not use a template[/yellow]")
+            console.print("[dim]Template repositories themselves don't have templates[/dim]")
+            console.print("[dim]To manage templates, use 'cmr org list' to find template repositories[/dim]")
+            raise typer.Exit(1)
+        
+        # Find template directory
+        template_dir = _find_template_dir(template_name, repo_path)
+        
+        # Get remote template URL if available
+        remote_template_url = _get_remote_template_url(repo_path)
+        
+        # Collect all template files
+        files = _collect_template_docs(template_dir, include_github=True, repo_path=repo_path)
+        
+        if not files:
+            console.print(f"[yellow]No template files found in {template_name}[/yellow]")
+            return
+        
+        # Display template information
+        console.print(f"\n[bold]Template Information:[/bold]")
+        console.print(f"  Local template: [cyan]{template_name}[/cyan]")
+        if remote_template_url:
+            console.print(f"  Remote template: [blue]{remote_template_url}[/blue]")
+        else:
+            console.print(f"  Remote template: [dim]Not specified[/dim]")
+        console.print(f"  Location: [dim]{_relpath(template_dir)}[/dim]")
+        
+        # Display as table
+        table = Table(title=f"Template Files: {template_name}")
+        table.add_column("File", style="cyan")
+        table.add_column("Path", style="dim")
+        
+        for file in files:
+            table.add_row(file.name, str(file.parent) if file.parent != Path(".") else ".")
+        
+        console.print(table)
+        
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
+
+
+@template_app.command()
+def reset(
+    path: str = typer.Argument(
+        ".",
+        help="Path to repository to reset documentation for"
+    ),
+    path_option: Optional[str] = typer.Option(
+        None,
+        "--path",
+        "-d",
+        help="Repository path override (defaults to current directory)"
+    ),
+    template: Optional[str] = typer.Option(
+        None,
+        "--template",
+        help="Override template name (defaults to detected template)"
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Overwrite existing documentation files"
+    ),
+    include_github: bool = typer.Option(
+        False,
+        "--include-github",
+        help="Include .github documentation assets"
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Preview actions without writing files"
+    ),
+    yes: bool = typer.Option(
+        False,
+        "--yes",
+        help="Proceed without confirmation (non-interactive)"
+    ),
+    pattern: Optional[str] = typer.Option(
+        None,
+        "--pattern",
+        "-p",
+        help="Glob to select which template docs to copy (e.g., README.md or docs/*.md)"
+    ),
+) -> None:
+    """Reset documentation files from the repository template.
+
+    Copies documentation assets from the detected template repository into the
+    target repository. This is useful when local docs drift from the template
+    and need to be recreated.
+    
+    Examples:
+        cmr repo template reset
+        cmr repo template reset --overwrite
+        cmr repo template reset --pattern "README.md"
+    """
+    try:
+        target_path = path_option or path
+        resolved_path = Path(target_path).resolve()
+
+        if not resolved_path.exists():
+            console.print(f"[bold red]Error:[/bold red] Path not found: {target_path}")
+            raise typer.Exit(1)
+
+        repo_path = resolved_path if resolved_path.is_dir() else resolved_path.parent
+
+        # Check if repository has template
+        has_template, template_name_from_meta = _has_template(repo_path)
+        if not has_template and not template:
+            console.print("[yellow]This repository does not use a template[/yellow]")
+            console.print("[dim]Template repositories themselves don't have templates[/dim]")
+            raise typer.Exit(1)
+
+        # Use override or detected template
+        template_name = template or template_name_from_meta
+
+        template_dir = _find_template_dir(template_name, repo_path)
+        doc_paths = _collect_template_docs(template_dir, include_github=include_github, repo_path=repo_path)
+
+        if pattern:
+            doc_paths = [p for p in doc_paths if fnmatch.fnmatch(str(p), pattern)]
+
+        if not doc_paths:
+            console.print("[yellow]No documentation files found in template[/yellow]")
+            return
+
+        console.print(
+            f"\n🧹 [bold]Reset Documentation[/bold]\n"
+            f"   Repo: {_relpath(repo_path)}\n"
+            f"   Template: {template_name}\n"
+            f"   Source: {_relpath(template_dir)}\n"
+            f"   Mode: {'DRY-RUN' if dry_run else 'APPLY'}\n"
+        )
+
+        if not dry_run and not yes:
+            confirm = typer.confirm(
+                f"Reset documentation by copying {len(doc_paths)} file(s) from the template?",
+                default=False,
+            )
+            if not confirm:
+                console.print("[yellow]Cancelled by user[/yellow]")
+                return
+
+        copied: List[Path] = []
+        skipped: List[Path] = []
+
+        for rel_path in doc_paths:
+            src = template_dir / rel_path
+            dst = repo_path / rel_path
+
+            if dst.exists() and not overwrite:
+                skipped.append(rel_path)
+                console.print(f"[yellow]Skip[/yellow] {rel_path} (exists)")
+                continue
+
+            if not dry_run:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+
+            copied.append(rel_path)
+            console.print(f":check_mark: {rel_path}")
+
+        console.print("\n[bold]Summary:[/bold]")
+        console.print(f"  Copied: {len(copied)}")
+        console.print(f"  Skipped: {len(skipped)}")
+
+        if dry_run:
+            console.print("\n[cyan]No files were written (dry-run)[/cyan]")
+        else:
+            console.print("\n[bold green]✅ Documentation reset complete[/bold green]")
+
+    except typer.Exit:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
+
+
+@template_app.command()
+def update(
+    manifest: Optional[Path] = typer.Argument(None, help="Path to template manifest (JSON/YAML); if omitted, auto-discover"),
+    dest: Optional[Path] = typer.Argument(None, help="Destination root (defaults to current directory)"),
+    template_root: Optional[Path] = typer.Option(
+        None, "--template-root", help="Root directory containing template source files"
+    ),
+    var: Optional[List[str]] = typer.Option(
+        None, "--var", help="Variable overrides as key=value (repeatable)",
+    ),
+    dry_run: bool = typer.Option(True, "--dry-run/--no-dry-run", help="Do not write files; report actions"),
+    skip_submodule_update: bool = typer.Option(
+        False, "--skip-submodule-update", help="Skip updating the template submodule"
+    ),
+) -> None:
+    """Apply template manifest to the repository.
+
+    Auto-discovers the template from the current repository's meta.json
+    and applies it using the template manifest. Also updates the template
+    submodule to the latest version and runs verification.
+
+    Example:
+        cmr repo template update --var name=Alice --dry-run
+        cmr repo template update ./manifest.json --var version=2.0.0
+        cmr repo template update --skip-submodule-update  # Skip submodule update
+    """
+    try:
+        dest_root = dest or Path.cwd()
+        
+        # Check if repository has template
+        has_template, template_name = _has_template(dest_root)
+        if not has_template:
+            console.print("[yellow]This repository does not use a template[/yellow]")
+            console.print("[dim]Template repositories themselves don't have templates[/dim]")
+            console.print("[dim]Use 'cmr repo template update' only on repositories that use templates[/dim]")
+            raise typer.Exit(1)
+        
+        console.print(f"[bold cyan]:gear: Template Update[/bold cyan]")
+        console.print(f"[dim]Repository template: {template_name}[/dim]")
+        
+        # Step 1: Update template submodule (unless skipped)
+        if not skip_submodule_update:
+            template_dir = _find_template_dir(template_name, dest_root)
+            template_submodule_path = None
+            
+            # Find which submodule path contains the template
+            for potential_path in [".chimera-lab/.template", ".github/.template"]:
+                full_path = dest_root / potential_path
+                if full_path.exists() and full_path.is_dir():
+                    # Check if this is a git submodule
+                    gitmodules_file = dest_root / ".gitmodules"
+                    if gitmodules_file.exists():
+                        gitmodules_content = gitmodules_file.read_text()
+                        if potential_path in gitmodules_content:
+                            template_submodule_path = potential_path
+                            break
+            
+            if template_submodule_path:
+                console.print(f"[yellow]:arrows_counterclockwise:[/yellow] Updating template submodule: {template_submodule_path}")
+                
+                git_client = GitClient()
+                
+                # First, fetch latest changes from remote
+                fetch_result = git_client.run_git_command(
+                    ["fetch", "--all"],
+                    cwd=dest_root / template_submodule_path,
+                    timeout=30
+                )
+                
+                if not fetch_result.success:
+                    console.print(f"[yellow]:warning:[/yellow] Failed to fetch from remote:")
+                    console.print(f"[dim]{fetch_result.stderr}[/dim]")
+                
+                # Update submodule to latest from remote branch
+                update_result = git_client.update_submodule(
+                    repo_path=dest_root,
+                    submodule_path=template_submodule_path,
+                    remote=True,
+                    recursive=False
+                )
+                
+                if update_result.success:
+                    console.print(f"[green]:check_mark:[/green] Template submodule updated to latest")
+                    
+                    # Show what changed
+                    try:
+                        status_result = git_client.run_git_command(
+                            ["log", "-1", "--oneline"],
+                            cwd=dest_root / template_submodule_path,
+                            timeout=5
+                        )
+                        if status_result.success and status_result.stdout:
+                            console.print(f"[dim]Latest commit: {status_result.stdout.strip()}[/dim]")
+                    except:
+                        pass
+                else:
+                    console.print(f"[yellow]:warning:[/yellow] Failed to update template submodule:")
+                    console.print(f"[dim]{update_result.stderr}[/dim]")
+                    console.print("[dim]Continuing with current template version...[/dim]")
+            else:
+                console.print("[dim]No template submodule found, skipping submodule update[/dim]")
+        else:
+            console.print("[dim]Skipping template submodule update (--skip-submodule-update)[/dim]")
+        
+        # Step 2: Get template configuration and directory
+        template_config = _template_service.get_template_config(dest_root)
+        template_dir = _template_service.discover_template_dir(dest_root)
+        
+        if not template_dir:
+            console.print("[bold red]Error:[/bold red] No template directory found.")
+            console.print("Template configuration should be in:")
+            console.print("  - .chimera-lab/meta.json (template field)")
+            console.print("  - .chimera-lab/settings.json (custom_variables)")
+            console.print("  - Repository template submodule or organization template")
+            console.print("")
+            console.print("Use 'cmr repo init --template <name>' to initialize template configuration.")
+            raise typer.Exit(1)
+
+        console.print(f"[cyan]Template directory:[/cyan] {template_dir}")
+
+        # Step 3: Apply template - copy files from template to repository
+        overrides: Dict[str, str] = {}
+        if var:
+            for item in var:
+                if "=" not in item:
+                    console.print(f"[yellow]Warning:[/yellow] Ignoring invalid var '{item}', expected key=value")
+                    continue
+                k, v = item.split("=", 1)
+                overrides[k] = v
+
+        # Simple file copying with variable substitution
+        skip_files = template_config.get("skip_files", [])
+        custom_variables = template_config.get("custom_variables", {})
+        custom_variables.update(overrides)  # Command line overrides
+        
+        # Get all template files (excluding .git, .chimera-lab)
+        template_files = []
+        for item in template_dir.rglob("*"):
+            if item.is_file() and not any(part.startswith('.git') for part in item.parts):
+                # Skip .chimera-lab in template
+                if '.chimera-lab' in str(item.relative_to(template_dir)):
+                    continue
+                rel_path = item.relative_to(template_dir)
+                if str(rel_path) not in skip_files:
+                    template_files.append(rel_path)
+        
+        # Apply files
+        copied_files = []
+        updated_files = []
+        errors = 0
+        
+        for rel_path in template_files:
+            src_file = template_dir / rel_path
+            dst_file = dest_root / rel_path
+            
+            try:
+                # Read source content
+                src_content = src_file.read_text(encoding='utf-8')
+                
+                # Simple variable substitution
+                for var_name, var_value in custom_variables.items():
+                    src_content = src_content.replace(f"{{{{{var_name}}}}}", var_value)
+                
+                # Check if file needs update
+                needs_update = True
+                if dst_file.exists():
+                    try:
+                        existing_content = dst_file.read_text(encoding='utf-8')
+                        if existing_content == src_content:
+                            needs_update = False
+                    except:
+                        pass  # If can't read, assume needs update
+                
+                if needs_update and not dry_run:
+                    # Create parent directory if needed
+                    dst_file.parent.mkdir(parents=True, exist_ok=True)
+                    # Write file
+                    dst_file.write_text(src_content, encoding='utf-8')
+                
+                if dst_file.exists():
+                    updated_files.append(rel_path)
+                else:
+                    copied_files.append(rel_path)
+                    
+            except Exception as e:
+                errors += 1
+                console.print(f"[red]ERROR[/red] {rel_path}: {e}")
+
+        # Summarize results
+        total_files = len(template_files)
+        console.print(f"[cyan]Template files:[/cyan] {total_files}")
+        
+        if errors:
+            console.print(f"[bold red]Errors:[/bold red] {errors}")
+        console.print(f"[cyan]Info:[/cyan] 0")
+
+        if errors > 0:
+            raise typer.Exit(1)
+        console.print("[bold green]:check_mark: Success:[/bold green] Template applied" + (" (dry-run)" if dry_run else ""))
+        
+        # Update meta.json with remote_template if not dry-run
+        if not dry_run:
+            try:
+                meta = load_repo_metadata(dest_root)
+                updated = False
+                
+                # Ensure template field is set
+                if meta.get("template") != template_name:
+                    meta["template"] = template_name
+                    updated = True
+                
+                # Add or update remote_template if missing
+                if not meta.get("remote_template") and template_name and ".template" in template_name:
+                    remote_template_url = f"https://github.com/chimera-lab/{template_name}"
+                    meta["remote_template"] = remote_template_url
+                    updated = True
+                    console.print(f"[green]:check_mark:[/green] Updated remote_template: {remote_template_url}")
+                
+                if updated:
+                    save_repo_metadata(dest_root, meta)
+                    
+            except Exception as meta_error:
+                console.print(f"[yellow]:warning: Failed to update meta.json:[/yellow] {meta_error}")
+        
+        # Step 3: Run validation after applying template (if not dry-run)
+        if not dry_run:
+            console.print("\n[bold cyan]:mag: Running Post-Update Validation[/bold cyan]")
+            
+            try:
+                # Find template directory again (might have been updated)
+                template_dir = _find_template_dir(template_name, dest_root)
+                
+                # Collect template files (same logic as validate command)
+                template_files = _collect_template_docs(template_dir, include_github=True, repo_path=dest_root)
+                
+                if template_files:
+                    # Compare files (same logic as validate command)
+                    missing: List[Path] = []
+                    modified: List[Path] = []
+                    present: List[Path] = []
+                    
+                    for rel_path in template_files:
+                        repo_file = dest_root / rel_path
+                        template_file = template_dir / rel_path
+                        
+                        if not repo_file.exists():
+                            missing.append(rel_path)
+                        elif repo_file.read_bytes() != template_file.read_bytes():
+                            modified.append(rel_path)
+                        else:
+                            present.append(rel_path)
+                    
+                    # Display validation summary
+                    console.print(f"\n[bold]Validation Summary:[/bold]")
+                    console.print(f"  Missing files: {len(missing)}")
+                    console.print(f"  Modified files: {len(modified)}")
+                    console.print(f"  Synchronized files: {len(present)}")
+                    console.print(f"  Total files: {len(template_files)}")
+                    
+                    if missing:
+                        console.print(f"\n[yellow]:warning: Missing Files ({len(missing)}):[/yellow]")
+                        for file_path in missing[:5]:  # Show first 5
+                            console.print(f"  - {file_path}")
+                        if len(missing) > 5:
+                            console.print(f"  ... and {len(missing) - 5} more")
+                    
+                    if modified:
+                        console.print(f"\n[cyan]:information: Modified Files ({len(modified)}):[/cyan]")
+                        for file_path in modified[:3]:  # Show first 3
+                            console.print(f"  ~ {file_path}")
+                        if len(modified) > 3:
+                            console.print(f"  ... and {len(modified) - 3} more")
+                    
+                    if missing or modified:
+                        console.print(f"\n[dim]Tip: Run 'cmr repo template validate' for detailed comparison[/dim]")
+                        console.print(f"[dim]Tip: Run 'cmr repo template reset --overwrite' to sync all files[/dim]")
+                    else:
+                        console.print(f"\n[bold green]:sparkles: All template files are synchronized![/bold green]")
+                else:
+                    console.print(f"\n[dim]No template files found for validation[/dim]")
+                    
+            except Exception as validation_error:
+                console.print(f"\n[yellow]:warning: Validation failed:[/yellow] {validation_error}")
+                console.print("[dim]Template was applied successfully, but post-validation encountered an error[/dim]")
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
+
+
+@template_app.command()
+def validate() -> None:
+    """Validate repository files against template.
+    
+    Compares files in the current repository with the template to identify:
+    - Missing files that should exist
+    - Modified files that differ from template
+    - Extra files not in template
+    
+    Examples:
+        cmr repo template validate
+    """
+    try:
+        repo_path = Path.cwd()
+        
+        # Check if repository has template
+        has_template, template_name = _has_template(repo_path)
+        if not has_template:
+            console.print("[yellow]This repository does not use a template[/yellow]")
+            console.print("[dim]Template repositories themselves don't have templates[/dim]")
+            console.print("[dim]Nothing to validate[/dim]")
+            raise typer.Exit(1)
+        
+        # Find template directory
+        template_dir = _find_template_dir(template_name, repo_path)
+        
+        # Get remote template URL if available
+        remote_template_url = _get_remote_template_url(repo_path)
+        
+        # Display template information
+        console.print(f"\n📋 [bold]Template Validation[/bold]")
+        console.print(f"  Local template: [cyan]{template_name}[/cyan]")
+        if remote_template_url:
+            console.print(f"  Remote template: [blue]{remote_template_url}[/blue]")
+        else:
+            console.print(f"  Remote template: [dim]Not specified[/dim]")
+        console.print(f"  Location: [dim]{_relpath(template_dir)}[/dim]\n")
+        
+        # Collect template files
+        template_files = _collect_template_docs(template_dir, include_github=True, repo_path=repo_path)
+        
+        if not template_files:
+            console.print(f"[yellow]No template files found in {template_name}[/yellow]")
+            return
+        
+        # Compare files
+        missing: List[Path] = []
+        modified: List[Path] = []
+        present: List[Path] = []
+        
+        for rel_path in template_files:
+            repo_file = repo_path / rel_path
+            template_file = template_dir / rel_path
+            
+            if not repo_file.exists():
+                missing.append(rel_path)
+            elif repo_file.read_bytes() != template_file.read_bytes():
+                modified.append(rel_path)
+            else:
+                present.append(rel_path)
+        
+        # Display results
+        console.print(f"[bold]Validation Results:[/bold]\n")
+        
+        if missing:
+            console.print(f"[bold red]Missing Files ({len(missing)}):[/bold red]")
+            for f in missing:
+                console.print(f"  [red]✗[/red] {f}")
+        
+        if modified:
+            console.print(f"\n[bold yellow]Modified Files ({len(modified)}):[/bold yellow]")
+            for f in modified:
+                console.print(f"  [yellow]~[/yellow] {f}")
+        
+        if present:
+            console.print(f"\n[bold green]Synchronized Files ({len(present)}):[/bold green]")
+            for f in present[:5]:  # Show first 5
+                console.print(f"  [green]✓[/green] {f}")
+            if len(present) > 5:
+                console.print(f"  [dim]... and {len(present) - 5} more[/dim]")
+        
+        console.print(f"\n[bold]Summary:[/bold]")
+        console.print(f"  Missing: {len(missing)}")
+        console.print(f"  Modified: {len(modified)}")
+        console.print(f"  Synchronized: {len(present)}")
+        console.print(f"  Total: {len(template_files)}")
+        
+        if missing or modified:
+            console.print(f"\n[yellow]Tip:[/yellow] Run 'cmr repo template reset --overwrite' to sync all files")
+            raise typer.Exit(1)
+        else:
+            console.print(f"\n[bold green]✅ All files synchronized with template[/bold green]")
+        
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
+
+
 repo = Repo(
     name="repo",
     invoke_without_command=True,
     no_args_is_help=True,
 )
+
+# Add template subgroup to repo
+repo.add_typer(template_app, name="template")

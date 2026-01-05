@@ -1,10 +1,12 @@
 """Prompt management commands.
 
 Commands for managing reusable prompt template documents:
-- cmr prompts list - List available and installed prompts
-- cmr prompts show - Show prompt details
-- cmr prompts install - Install prompt from org defaults
-- cmr prompts update - Update installed prompts
+- cmr docs prompts list - List available and installed prompts
+- cmr docs prompts show - Show prompt details
+- cmr docs prompts install - Install prompt from org defaults
+- cmr docs prompts update - Update installed prompts
+
+Note: Prompts are now part of the unified docs/ command group.
 
 Prompts are stored in:
 - Organization defaults: {org_root}/.chimera-lab/prompts/
@@ -129,11 +131,12 @@ def load_prompt_document(file_path: Path) -> Optional[PromptDocument]:
         return None
 
 
-def discover_prompts(directory: Path) -> Dict[str, PromptDocument]:
-    """Discover all prompt documents in a directory.
+def load_prompts_from_directory(directory: Path, repo_path: Optional[Path] = None) -> Dict[str, PromptDocument]:
+    """Load all prompt documents from a directory using configurable patterns.
     
     Args:
         directory: Directory to search for prompt files
+        repo_path: Repository path for loading patterns (uses directory parent if None)
     
     Returns:
         Dictionary of prompt name to PromptDocument
@@ -143,10 +146,18 @@ def discover_prompts(directory: Path) -> Dict[str, PromptDocument]:
     if not directory.exists():
         return prompts
     
-    for file_path in directory.glob("*.md"):
-        prompt = load_prompt_document(file_path)
-        if prompt:
-            prompts[prompt.frontmatter.name] = prompt
+    # Determine repository path for pattern loading
+    if repo_path is None:
+        repo_path = directory.parent
+    
+    patterns = get_prompt_patterns(repo_path)
+    
+    for pattern in patterns:
+        for file_path in directory.glob(pattern):
+            if file_path.is_file():
+                prompt = load_prompt_document(file_path)
+                if prompt:
+                    prompts[prompt.frontmatter.name] = prompt
     
     return prompts
 
@@ -241,8 +252,8 @@ def list_prompts(
             raise typer.Exit(1)
         
         # Discover prompts
-        org_prompts = discover_prompts(org_dir) if org_dir else {}
-        repo_prompts = discover_prompts(repo_dir) if repo_dir else {}
+        org_prompts = discover_prompts(org_dir, repo_path=org_root) if org_dir else {}
+        repo_prompts = discover_prompts(repo_dir, repo_path=repo_root) if repo_dir else {}
         
         # Get all unique prompt names
         all_names = set(org_prompts.keys()) | set(repo_prompts.keys())
@@ -549,8 +560,8 @@ def update(
             raise typer.Exit(1)
         
         # Discover prompts
-        org_prompts = discover_prompts(org_dir)
-        repo_prompts = discover_prompts(repo_dir)
+        org_prompts = discover_prompts(org_dir, repo_path=org_root)
+        repo_prompts = discover_prompts(repo_dir, repo_path=repo_root)
         
         if not repo_prompts:
             console.print("[yellow]No prompts installed in repository[/yellow]")

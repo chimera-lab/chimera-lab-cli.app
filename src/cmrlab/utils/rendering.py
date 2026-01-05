@@ -18,8 +18,7 @@ from cmrlab.types.service_models import (
     FileHeaderReport,
     TemplateDetectionResult,
 )
-
-console = Console()
+from cmrlab.utils.console import console
 
 
 # ============================================================================

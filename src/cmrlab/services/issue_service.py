@@ -6,10 +6,16 @@ and tracking the status of GitHub issues in chimera-lab repositories.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Dict, List, Optional
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, List, Optional
+
+from cmrlab.services.git_client import GitClient
+from cmrlab.core.state_persistence import StatePersistence
 from cmrlab.types.state import IssueState, IssueStateCollection, StateStatus
+from cmrlab.utils.console import console
 
 
 class IssueService:
@@ -24,32 +30,67 @@ class IssueService:
     - Query and filter issues by status/label/assignee
     
     Usage:
-        service = IssueService()
-        collection = service.load_issues(repo_path)
-        service.create_issues_on_github(repo_path, collection, owner, repo)
+        service = IssueService(repo_path)
+        collection = service.load_issues()
+        service.create_issues_on_github(collection, owner, repo)
     """
+    
+    def __init__(
+        self, 
+        repo_path: Optional[Path] = None,
+        git_client: Optional[GitClient] = None,
+        state_persistence: Optional[StatePersistence] = None
+    ):
+        """Initialize IssueService with dependencies.
+        
+        Args:
+            repo_path: Repository path (used to create other dependencies if not provided)
+            git_client: Git client for gh CLI commands (created if not provided)
+            state_persistence: State persistence layer (created if not provided)
+        """
+        self.repo_path = repo_path
+        self.git_client = git_client or GitClient()
+        
+        if state_persistence:
+            self.state_persistence = state_persistence
+        elif repo_path:
+            self.state_persistence = StatePersistence(repo_path)
+        else:
+            self.state_persistence = None
 
-    def load_issues(self, repo_path: Path) -> IssueStateCollection:
+    def load_issues(self, repo_path: Optional[Path] = None) -> IssueStateCollection:
         """Load issues from .chimera-lab/issues.json.
         
         Args:
-            repo_path: Path to repository
+            repo_path: Path to repository (uses instance repo_path if not provided)
             
         Returns:
             Loaded IssueStateCollection or empty collection if file doesn't exist
         """
-        # TODO: Extract implementation from repo_issues.py load_issue_collection()
-        raise NotImplementedError("Extract from repo_utils.load_issue_collection()")
+        if repo_path is None:
+            if self.state_persistence is None:
+                raise ValueError("repo_path required when no state_persistence configured")
+            persistence = self.state_persistence
+        else:
+            persistence = StatePersistence(repo_path)
+            
+        return persistence.load("issues.json", IssueStateCollection, create_if_missing=True)
 
-    def save_issues(self, repo_path: Path, collection: IssueStateCollection) -> None:
+    def save_issues(self, collection: IssueStateCollection, repo_path: Optional[Path] = None) -> None:
         """Save issues to .chimera-lab/issues.json.
         
         Args:
-            repo_path: Path to repository
             collection: Issue collection to save
+            repo_path: Path to repository (uses instance repo_path if not provided)
         """
-        # TODO: Extract implementation from repo_issues.py save_issue_collection()
-        raise NotImplementedError("Extract from repo_utils.save_issue_collection()")
+        if repo_path is None:
+            if self.state_persistence is None:
+                raise ValueError("repo_path required when no state_persistence configured")
+            persistence = self.state_persistence
+        else:
+            persistence = StatePersistence(repo_path)
+            
+        persistence.save("issues.json", collection)
 
     def plan_issue(
         self,
@@ -58,6 +99,7 @@ class IssueService:
         body: Optional[str] = None,
         labels: Optional[List[str]] = None,
         assignees: Optional[List[str]] = None,
+        milestone: Optional[str] = None,
     ) -> IssueState:
         """Create a new issue in planned state.
         
@@ -67,99 +109,207 @@ class IssueService:
             body: Issue description/body
             labels: List of labels to assign
             assignees: List of GitHub usernames to assign
+            milestone: Milestone title
             
         Returns:
             Created IssueState with "planned" status
         """
-        # TODO: Extract from IssuesCommands.plan()
-        raise NotImplementedError("Extract from repo_issues.py")
+        issue = IssueState(
+            local_id=collection.get_next_local_id(),
+            title=title,
+            body=body,
+            milestone=milestone,
+            labels=labels or [],
+            assignees=assignees or [],
+            status=StateStatus.PLANNED,
+        )
+        collection.issues.append(issue)
+        return issue
 
     def create_issues_on_github(
         self,
-        repo_path: Path,
         collection: IssueStateCollection,
         owner: str,
         repo: str,
-        token: Optional[str] = None,
+        issues_to_create: Optional[List[IssueState]] = None,
     ) -> int:
         """Create planned issues on GitHub.
         
         Args:
-            repo_path: Path to repository
             collection: Issue collection with planned issues
             owner: GitHub organization/user
             repo: GitHub repository name
-            token: GitHub API token (from environment if not provided)
+            issues_to_create: Specific issues to create (default: all planned)
             
         Returns:
             Number of issues created successfully
         """
-        # TODO: Extract from IssuesCommands.create()
-        raise NotImplementedError("Extract from repo_issues.py")
+        if issues_to_create is None:
+            issues_to_create = collection.filter_by_status(StateStatus.PLANNED)
+        
+        if not issues_to_create:
+            return 0
+        
+        created_count = 0
+        
+        for issue in issues_to_create:
+            try:
+                # Use gh CLI to create issue
+                args = ["issue", "create", "--repo", f"{owner}/{repo}",
+                       "--title", issue.title]
+                
+                if issue.body:
+                    args.extend(["--body", issue.body])
+                
+                for label in issue.labels:
+                    args.extend(["--label", label])
+                
+                for assignee in issue.assignees:
+                    args.extend(["--assignee", assignee])
+                
+                if issue.milestone:
+                    args.extend(["--milestone", issue.milestone])
+                
+                args.extend(["--json", "number,title,url,updatedAt"])
+                
+                result = self.git_client.run_gh_command(args, cwd=self.repo_path)
+                
+                if not result.success:
+                    raise Exception(f"gh issue create failed: {result.stderr}")
+                
+                data = json.loads(result.stdout)
+                
+                github_id = data["number"]
+                github_updated_at = data.get("updatedAt", data.get("updated_at", ""))
+                
+                issue.mark_created(github_id, github_updated_at)
+                created_count += 1
+                console.print(f"[green]:check_mark:[/green] Created #{github_id}: {issue.title}")
+                
+            except Exception as exc:
+                console.print(f"[red]:cross_mark:[/red] Failed to create '{issue.title}': {exc}")
+        
+        return created_count
 
     def sync_issues_from_github(
         self,
-        repo_path: Path,
         collection: IssueStateCollection,
         owner: str,
         repo: str,
-        token: Optional[str] = None,
     ) -> int:
         """Sync issue state from GitHub back to local collection.
         
         Args:
-            repo_path: Path to repository
             collection: Issue collection to sync
             owner: GitHub organization/user
             repo: GitHub repository name
-            token: GitHub API token (from environment if not provided)
             
         Returns:
             Number of issues updated
         """
-        # TODO: Extract from IssuesCommands.sync()
-        raise NotImplementedError("Extract from repo_issues.py")
+        updated_count = 0
+        
+        try:
+            # Use gh CLI to list issues
+            args = ["issue", "list", "--repo", f"{owner}/{repo}",
+                   "--state", "all", "--limit", "1000",
+                   "--json", "number,title,body,state,labels,assignees,updatedAt"]
+            
+            result = self.git_client.run_gh_command(args, cwd=self.repo_path)
+            
+            if not result.success:
+                raise Exception(f"gh issue list failed: {result.stderr}")
+            
+            github_issues = json.loads(result.stdout)
+            
+            for gh_issue in github_issues:
+                github_id = gh_issue["number"]
+                issue = collection.get_by_github_id(github_id)
+                
+                if issue:
+                    # Update existing issue (gh CLI returns labels as list of objects with 'name' key)
+                    issue.title = gh_issue["title"]
+                    issue.body = gh_issue.get("body", "")
+                    # Handle both API format [{name: "x"}] and gh CLI format
+                    labels = gh_issue.get("labels", [])
+                    issue.labels = [label["name"] if isinstance(label, dict) else label for label in labels]
+                    assignees = gh_issue.get("assignees", [])
+                    issue.assignees = [assignee["login"] if isinstance(assignee, dict) else assignee for assignee in assignees]
+                    issue.sync.github_updated_at = gh_issue.get("updatedAt", gh_issue.get("updated_at", ""))
+                    issue.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                    
+                    # Update status based on GitHub state
+                    if gh_issue["state"] == "closed":
+                        issue.status = StateStatus.CLOSED
+                    elif issue.status == StateStatus.PLANNED:
+                        issue.status = StateStatus.SYNCED
+                    
+                    updated_count += 1
+                    console.print(f"[cyan]Synced #{github_id}: {issue.title}[/cyan]")
+            
+            console.print(f"\n[bold green]Synced {updated_count} issues from GitHub[/bold green]")
+            
+        except Exception as exc:
+            console.print(f"[red]:cross_mark:[/red] Failed to sync from GitHub: {exc}")
+        
+        return updated_count
 
     def update_issue(
         self,
-        repo_path: Path,
         collection: IssueStateCollection,
-        issue_number: int,
+        issue_id: int,
         title: Optional[str] = None,
         body: Optional[str] = None,
         status: Optional[StateStatus] = None,
         labels: Optional[List[str]] = None,
         assignees: Optional[List[str]] = None,
-        owner: Optional[str] = None,
-        repo: Optional[str] = None,
-        token: Optional[str] = None,
-    ) -> IssueState:
-        """Update an issue's local state and optionally on GitHub.
+        milestone: Optional[str] = None,
+    ) -> Optional[IssueState]:
+        """Update an issue's local state.
         
         Args:
-            repo_path: Path to repository
             collection: Issue collection
-            issue_number: Issue number to update
+            issue_id: Local issue ID to update
             title: New title
             body: New body/description
             status: New status (planned/open/in-progress/done/closed)
             labels: New labels list
             assignees: New assignees list
-            owner: GitHub owner (for API updates)
-            repo: GitHub repo (for API updates)
-            token: GitHub API token
+            milestone: New milestone
             
         Returns:
-            Updated IssueState
+            Updated IssueState or None if not found
         """
-        # TODO: Extract from IssuesCommands.update()
-        raise NotImplementedError("Extract from repo_issues.py")
+        issue = collection.get_by_local_id(issue_id)
+        if not issue:
+            return None
+        
+        if title is not None:
+            issue.title = title
+        if body is not None:
+            issue.body = body
+        if status is not None:
+            issue.status = status
+        if labels is not None:
+            issue.labels = labels
+        if assignees is not None:
+            issue.assignees = assignees
+        if milestone is not None:
+            issue.milestone = milestone
+        
+        return issue
 
-    def get_issue_status(self, collection: IssueStateCollection) -> Dict[str, int]:
+    def get_issue_status_summary(self, collection: IssueStateCollection) -> Dict[str, int]:
         """Get summary of issues by status.
         
+        Args:
+            collection: Issue collection
+        
         Returns:
-            Dict with status counts: {"planned": 5, "open": 3, "in-progress": 2, ...}
+            Dict with status counts: {"planned": 5, "created": 3, "closed": 2, ...}
         """
-        # TODO: Extract from IssuesCommands.status()
-        raise NotImplementedError("Extract from repo_issues.py")
+        summary: Dict[str, int] = {}
+        for issue in collection.issues:
+            status_str = issue.status.value
+            summary[status_str] = summary.get(status_str, 0) + 1
+        return summary

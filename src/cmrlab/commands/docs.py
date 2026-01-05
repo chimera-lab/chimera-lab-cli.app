@@ -1,4 +1,12 @@
-"""Documentation validation commands (refactored with template-aware validators)."""
+"""Documentation management commands (unified structure).
+
+This module provides unified documentation management:
+- docs check/fix - Documentation quality control
+- docs agents/ - AI agent documents (moved from top-level)
+- docs knowledge/ - Knowledge base documents (moved from top-level)  
+- docs prompts/ - Prompt template documents (moved from top-level)
+- docs templates/ - Template-based documentation operations
+"""
 
 import shutil
 from pathlib import Path
@@ -14,7 +22,9 @@ from cmrlab.validators.docs_validator import DocsValidator
 from cmrlab.utils.fixers import DocsFixerOrchestrator
 from cmrlab.utils.template_rules import add_validation_to_meta, apply_validation_to_all_repos
 from cmrlab.core.template_config import TemplateConfig
+from cmrlab.core.file_filter import get_markdown_files
 from cmrlab.utils.console import console, require_org_path
+from cmrlab.utils.patterns import get_docs_default_pattern
 from cmrlab.types.variables import VariableContext
 from cmrlab.types.config import (
     OrgConfig,
@@ -25,6 +35,7 @@ from cmrlab.types.config import (
 )
 from cmrlab.utils.substitution import substitute_text
 import time
+
 def _relpath(path: Path) -> Path:
     """Return path relative to CWD when possible for user-friendly output."""
     try:
@@ -33,11 +44,115 @@ def _relpath(path: Path) -> Path:
         return path.resolve()
 
 
+# ============================================================================
+# Main docs app (parent group)
+# ============================================================================
+docs = typer.Typer(help="Unified documentation management", no_args_is_help=True)
 
-docs_app = typer.Typer(help="Check and fix documentation quality and compliance")
+# Import subgroups from their respective modules
+from cmrlab.commands.agents import app as agents_app
+from cmrlab.commands.prompts import app as prompts_app
+from cmrlab.commands.knowledge import app as knowledge_app
+
+# Add subgroups to docs
+docs.add_typer(agents_app, name="agents")
+docs.add_typer(knowledge_app, name="knowledge")
+docs.add_typer(prompts_app, name="prompts")
+
+# templates_app will be added at the end of this file after it's defined
+
+# ============================================================================
+# Documentation Files Listing
+# ============================================================================
+
+@docs.command("list")
+def list_docs(
+    path: str = typer.Argument(
+        ".",
+        help="Path to repository to scan for documentation files"
+    ),
+    format: str = typer.Option(
+        "table",
+        "--format",
+        help="Output format: table (default) or json"
+    ),
+) -> None:
+    """List all documentation files in the repository.
+    
+    Scans the repository for markdown files (.md) including:
+    - README.md and other documentation files
+    - Files in docs/, .github/, and other directories
+    - Policy files (CODE_OF_CONDUCT.md, LICENSE, etc.)
+    
+    Respects .gitignore rules and excludes common directories like node_modules, .git, etc.
+    """
+    try:
+        from pathlib import Path
+        from rich.table import Table
+        import json
+        
+        repo_path = Path(path).resolve()
+        
+        if not repo_path.exists():
+            console.print(f"[bold red]Error:[/bold red] Path not found: {path}")
+            raise typer.Exit(1)
+        
+        if not repo_path.is_dir():
+            console.print(f"[bold red]Error:[/bold red] Not a directory: {path}")
+            raise typer.Exit(1)
+        
+        # Get all markdown files
+        md_files = get_markdown_files(repo_path)
+        
+        if not md_files:
+            console.print(f"[yellow]No documentation files found in {repo_path}[/yellow]")
+            return
+        
+        # Sort files for consistent output
+        md_files.sort()
+        
+        if format == "json":
+            # Output as JSON
+            files_data = [
+                {
+                    "name": f.name,
+                    "path": str(f.relative_to(repo_path)),
+                    "size": f.stat().st_size if f.exists() else 0,
+                }
+                for f in md_files
+            ]
+            console.print(json.dumps(files_data, indent=2))
+        else:
+            # Output as table
+            table = Table(title=f"Documentation Files in {repo_path.name}")
+            table.add_column("File", style="cyan", no_wrap=False)
+            table.add_column("Path", style="magenta", no_wrap=False)
+            table.add_column("Size", style="green", justify="right")
+            
+            for f in md_files:
+                rel_path = f.relative_to(repo_path)
+                size_kb = f.stat().st_size / 1024 if f.exists() else 0
+                size_str = f"{size_kb:.1f} KB" if size_kb > 0 else "0 KB"
+                
+                table.add_row(
+                    f.name,
+                    str(rel_path.parent) if rel_path.parent != Path(".") else ".",
+                    size_str
+                )
+            
+            console.print(table)
+            console.print(f"\n[bold]Total:[/bold] {len(md_files)} documentation files")
+    
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
 
 
-@docs_app.command()
+# ============================================================================
+# Quality Control Commands (check, fix)
+# ============================================================================
+
+@docs.command()
 def check(
     path: str = typer.Argument(
         ".",
@@ -52,6 +167,12 @@ def check(
         "table",
         "--format",
         help="Output format: table (default), summary, or detailed"
+    ),
+    verbose: bool = typer.Option(
+        False,
+        "--verbose",
+        "-v",
+        help="Show files being checked"
     ),
 ) -> None:
     """Check documentation quality and compliance.
@@ -78,24 +199,59 @@ def check(
         repo_path = resolved_path.parent if is_file else resolved_path
         target_file = resolved_path.relative_to(repo_path) if is_file else None
         
+        # Print header
+        console.print(f"\n📋 [bold]Documentation Check[/bold]")
+        console.print(f"   Path: {_relpath(repo_path)}")
+        
+        # Get markdown files before running validation to show them
+        md_files = get_markdown_files(repo_path)
+        
+        if verbose:
+            console.print(f"\n[bold]Files to check:[/bold] {len(md_files)} markdown files\n")
+            for md_file in md_files:
+                rel_path = md_file.relative_to(repo_path)
+                console.print(f"  [dim]→[/dim] {rel_path}")
+            console.print()
+        
         # Run validation
         validator = DocsValidator(repo_path)
         summary = validator.get_summary()
         
-        # Print header
-        console.print(
-            f"\n📋 [bold]Documentation Check[/bold] - "
-            f"[cyan]{summary['template']}[/cyan]"
-        )
-        console.print(f"   Path: {_relpath(repo_path)}\n")
+        console.print(f"   Template: [cyan]{summary['template']}[/cyan]")
+        console.print(f"   Files checked: [yellow]{len(md_files)}[/yellow]\n")
         
         # Print results by format
-        if format == "table":
-            _print_table_format(validator, target_file, repo_path)
-        elif format == "detailed":
-            _print_detailed_format(validator, target_file, repo_path)
+        if format == "table" or format == "detailed":
+            # Print issues
+            all_issues = validator.validate_all()
+            if target_file:
+                all_issues = [
+                    issue for issue in all_issues 
+                    if issue.file_path and target_file in Path(issue.file_path).parts
+                ]
+            
+            if all_issues:
+                from rich.table import Table
+                table = Table(title="Documentation Issues")
+                table.add_column("File", style="cyan")
+                table.add_column("Line", style="yellow")
+                table.add_column("Severity", style="magenta")
+                table.add_column("Message")
+                
+                for issue in all_issues[:50]:  # Limit to 50 issues
+                    table.add_row(
+                        str(issue.file_path) if issue.file_path else "",
+                        str(issue.line_number) if issue.line_number else "",
+                        issue.severity,
+                        issue.message
+                    )
+                console.print(table)
+            else:
+                console.print("[green]✓ No issues found[/green]")
         else:  # summary
-            _print_summary_format(validator, summary, target_file, repo_path)
+            console.print(f"Template: {summary['template']}")
+            console.print(f"Files checked: {summary.get('files_checked', 0)}")
+            console.print(f"Total issues: {summary.get('total_issues', 0)}")
         
         # Get filtered issues for exit code determination
         all_issues = validator.validate_all()
@@ -134,7 +290,7 @@ def check(
         raise typer.Exit(1)
 
 
-@docs_app.command()
+@docs.command()
 def fix(
     path: str = typer.Argument(
         ".",
@@ -145,10 +301,16 @@ def fix(
         "--dry-run",
         help="Show what would be fixed without making changes"
     ),
-    pattern: str = typer.Option(
-        "**/*.md",
+    pattern: Optional[str] = typer.Option(
+        None,
         "--pattern",
-        help="Glob pattern for markdown files to fix"
+        help="Glob pattern for markdown files to fix (default: from settings.json or **/*.md)"
+    ),
+    verbose: bool = typer.Option(
+        False,
+        "--verbose",
+        "-v",
+        help="Show files being processed"
     ),
 ) -> None:
     """Fix common documentation issues (auto-correction).
@@ -160,6 +322,7 @@ def fix(
     - Table of Contents (auto-generates if enabled)
     
     Use --dry-run to preview changes without applying them.
+    Uses configurable patterns from settings.json for file discovery.
     """
     try:
         resolved_path = Path(path).resolve()
@@ -168,9 +331,33 @@ def fix(
             console.print(f"[bold red]Error:[/bold red] Path not found: {path}")
             raise typer.Exit(1)
         
+        repo_path = resolved_path if resolved_path.is_dir() else resolved_path.parent
+        
+        # Use configurable pattern if not specified
+        if pattern is None:
+            pattern = get_docs_default_pattern(repo_path)
+            raise typer.Exit(1)
+        
         # If path is a file, use its parent directory as repo root
         # If path is a directory, use it directly
         repo_path = resolved_path.parent if resolved_path.is_file() else resolved_path
+        
+        # Print header
+        console.print(
+            f"\n🔧 [bold]Auto-Fix Documentation[/bold] - "
+            f"{'[bold yellow]DRY-RUN[/bold yellow]' if dry_run else '[green]APPLY[/green]'}"
+        )
+        console.print(f"   Path: {_relpath(repo_path)}")
+        console.print(f"   Pattern: {pattern}")
+        
+        # Get markdown files before fixing to show them
+        if verbose:
+            md_files = get_markdown_files(repo_path)
+            console.print(f"\n[bold]Files to process:[/bold] {len(md_files)} markdown files\n")
+            for md_file in md_files:
+                rel_path = md_file.relative_to(repo_path)
+                console.print(f"  [dim]→[/dim] {rel_path}")
+            console.print()
         
         # Initialize fixer orchestrator
         orchestrator = DocsFixerOrchestrator(repo_path)
@@ -186,14 +373,6 @@ def fix(
         if not summaries:
             console.print("[yellow]No markdown files found matching pattern[/yellow]")
             return
-        
-        # Print header
-        console.print(
-            f"\n🔧 [bold]Auto-Fix Documentation[/bold] - "
-            f"{'[bold yellow]DRY-RUN[/bold yellow]' if dry_run else '[green]APPLY[/green]'}"
-        )
-        console.print(f"   Path: {_relpath(repo_path)}")
-        console.print(f"   Pattern: {pattern}\n")
         
         # Print results per file
         files_with_fixes = 0
@@ -264,499 +443,7 @@ def fix(
         raise typer.Exit(1)
 
 
-@docs_app.command()
-def reset(
-    path: str = typer.Argument(
-        ".",
-        help="Path to repository to reset documentation for"
-    ),
-    path_option: Optional[str] = typer.Option(
-        None,
-        "--path",
-        "-d",
-        help="Repository path override (defaults to current directory)"
-    ),
-    template: Optional[str] = typer.Option(
-        None,
-        "--template",
-        help="Override template name (defaults to detected template)"
-    ),
-    overwrite: bool = typer.Option(
-        False,
-        "--overwrite",
-        help="Overwrite existing documentation files"
-    ),
-    include_github: bool = typer.Option(
-        False,
-        "--include-github",
-        help="Include .github documentation assets"
-    ),
-    dry_run: bool = typer.Option(
-        False,
-        "--dry-run",
-        help="Preview actions without writing files"
-    ),
-    yes: bool = typer.Option(
-        False,
-        "--yes",
-        help="Proceed without confirmation (non-interactive)"
-    ),
-    pattern: Optional[str] = typer.Option(
-        None,
-        "--pattern",
-        "-p",
-        help="Glob to select which template docs to copy (e.g., README.md or docs/*.md)"
-    ),
-) -> None:
-    """Reset documentation files from the repository template.
 
-    Copies documentation assets from the detected template repository into the
-    target repository. This is useful when local docs drift from the template
-    and need to be recreated.
-    """
-    try:
-        target_path = path_option or path
-        resolved_path = Path(target_path).resolve()
-
-        if not resolved_path.exists():
-            console.print(f"[bold red]Error:[/bold red] Path not found: {target_path}")
-            raise typer.Exit(1)
-
-        repo_path = resolved_path if resolved_path.is_dir() else resolved_path.parent
-
-        # Detect template from configuration unless overridden
-        config = TemplateConfig(repo_path)
-        template_name = template or config.template_name
-
-        template_dir = _find_template_dir(template_name, repo_path)
-        doc_paths = _collect_template_docs(template_dir, include_github=include_github)
-
-        if pattern:
-            doc_paths = [p for p in doc_paths if fnmatch.fnmatch(str(p), pattern)]
-
-        if not doc_paths:
-            console.print("[yellow]No documentation files found in template[/yellow]")
-            return
-
-        console.print(
-            f"\n🧹 [bold]Reset Documentation[/bold]\n"
-            f"   Repo: {_relpath(repo_path)}\n"
-            f"   Template: {template_name}\n"
-            f"   Source: {_relpath(template_dir)}\n"
-            f"   Mode: {'DRY-RUN' if dry_run else 'APPLY'}\n"
-        )
-
-        if not dry_run and not yes:
-            confirm = typer.confirm(
-                f"Reset documentation by copying {len(doc_paths)} file(s) from the template?",
-                default=False,
-            )
-            if not confirm:
-                console.print("[yellow]Cancelled by user[/yellow]")
-                return
-
-        copied: List[Path] = []
-        skipped: List[Path] = []
-
-        for rel_path in doc_paths:
-            src = template_dir / rel_path
-            dst = repo_path / rel_path
-
-            if dst.exists() and not overwrite:
-                skipped.append(rel_path)
-                console.print(f"[yellow]Skip[/yellow] {rel_path} (exists)")
-                continue
-
-            if not dry_run:
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dst)
-
-            copied.append(rel_path)
-            console.print(f":check_mark: {rel_path}")
-
-        console.print("\n[bold]Summary:[/bold]")
-        console.print(f"  Copied: {len(copied)}")
-        console.print(f"  Skipped: {len(skipped)}")
-
-        if dry_run:
-            console.print("\n[cyan]No files were written (dry-run)[/cyan]")
-        else:
-            console.print("\n[bold green]✅ Documentation reset complete[/bold green]")
-
-    except typer.Exit:
-        raise
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}")
-        raise typer.Exit(1)
-
-
-# ============================================================================
-# Helper functions
-# ============================================================================
-
-_DOC_PATTERNS = [
-    "*.md",
-    "docs/**/*.md",
-    "SECURITY.md",
-    "LICENSE",
-    "LICENSE.md",
-    "SUPPORT.md",
-]
-
-
-def _find_template_dir(template_name: str, repo_path: Path) -> Path:
-    """Locate the template directory for a repository.
-
-    Looks for a checked-out template in .chimera-lab/.template first, then
-    falls back to template.topic/<template_name> inside the organization root.
-    """
-    local_template_dir = repo_path / ".chimera-lab" / ".template"
-
-    if local_template_dir.exists() and local_template_dir.is_dir():
-        return local_template_dir
-
-    org_path = Path(require_org_path())
-    candidate = org_path / "template.topic" / template_name
-
-    # Support text reference file storing the template name
-    reference_file = local_template_dir
-    if reference_file.exists() and reference_file.is_file():
-        declared = reference_file.read_text().strip()
-        declared_path = org_path / "template.topic" / declared
-        if declared and declared_path.exists():
-            return declared_path
-
-    if candidate.exists():
-        return candidate
-
-    raise ValueError(
-        f"Template '{template_name}' not found under {candidate.parent}"
-    )
-
-
-def _collect_template_docs(template_dir: Path, include_github: bool = False) -> List[Path]:
-    """Collect documentation files from a template directory.
-
-    Returns relative paths for markdown and common policy files, optionally
-    including .github assets.
-    """
-    collected: List[Path] = []
-    seen = set()
-
-    patterns = list(_DOC_PATTERNS)
-    if include_github:
-        patterns.extend([".github/*.md", ".github/**/*.md"])
-
-    for pattern in patterns:
-        for item in template_dir.glob(pattern):
-            if not item.is_file():
-                continue
-
-            rel_path = item.relative_to(template_dir)
-            if not include_github and rel_path.parts and rel_path.parts[0] == ".github":
-                continue
-            if ".git" in rel_path.parts:
-                continue
-            if rel_path in seen:
-                continue
-
-            seen.add(rel_path)
-            collected.append(rel_path)
-
-    return sorted(collected, key=lambda p: str(p))
-
-def _normalize_issue_path(issue_file_path: str, repo_path: Path) -> str:
-    """Normalize an issue file path to relative path from current working directory.
-    
-    Args:
-        issue_file_path: File path from validation issue (may be absolute or relative)
-        repo_path: Repository root path (used to resolve relative paths)
-        
-    Returns:
-        Normalized relative path from CWD as string
-    """
-    issue_path = Path(issue_file_path)
-    
-    # If it's relative, resolve it relative to repo_path first
-    if not issue_path.is_absolute():
-        issue_path = (repo_path / issue_path).resolve()
-    
-    # Make it relative to CWD
-    try:
-        return str(issue_path.relative_to(Path.cwd()))
-    except ValueError:
-        # If it can't be made relative to CWD, return absolute path
-        return str(issue_path)
-
-
-def _dedupe_issues(issues: list) -> list:
-    """Remove duplicate issues keeping order."""
-    seen = set()
-    deduped = []
-    for issue in issues:
-        key = (
-            issue.severity,
-            issue.check_type,
-            issue.file_path,
-            issue.line_number,
-            issue.message,
-        )
-        if key in seen:
-            continue
-        seen.add(key)
-        deduped.append(issue)
-    return deduped
-
-
-def _matches_target_file(issue_file_path: str, target_file: Path, repo_path: Path) -> bool:
-    """Check if an issue file matches the target file.
-    
-    Args:
-        issue_file_path: File path from validation issue
-        target_file: Target file path (relative to repo_path)
-        repo_path: Repository root path
-        
-    Returns:
-        True if the issue file matches the target file
-    """
-    normalized = _normalize_issue_path(issue_file_path, repo_path)
-    target_str = str(target_file)
-    # Require exact relative path match to avoid accidental matches
-    return normalized == target_str
-
-
-def _print_summary_format(validator: DocsValidator, summary: dict, target_file: Optional[Path] = None, repo_path: Optional[Path] = None) -> None:
-    """Print validation results in summary format.
-    
-    Args:
-        validator: DocsValidator instance with validation results
-        summary: Summary dictionary from validator.get_summary()
-        target_file: Optional specific file to filter results for
-        repo_path: Repository root path (needed for path normalization)
-    """
-    issues = _dedupe_issues(validator.validate_all())
-    
-    # Filter by target file if specified
-    if target_file and repo_path:
-        issues = [
-            issue for issue in issues 
-            if _matches_target_file(issue.file_path, target_file, repo_path)
-        ]
-    
-
-
-    # Recalculate summary for filtered results
-    errors = len([i for i in issues if i.severity == "ERROR"])
-    warnings = len([i for i in issues if i.severity == "WARNING"])
-    infos = len([i for i in issues if i.severity == "INFO"])
-    
-    console.print(f"[bold]Summary:[/bold]")
-    console.print(f"  Total issues: {len(issues)}")
-    console.print(f"  Errors: [bold red]{errors}[/bold red]")
-    console.print(f"  Warnings: [bold yellow]{warnings}[/bold yellow]")
-    console.print(f"  Infos: {infos}")
-    _print_timings(validator)
-    
-    # Top issues by type
-    by_type = {}
-    for issue in issues:
-        by_type.setdefault(issue.check_type, []).append(issue)
-    
-    if by_type:
-        console.print(f"\n[bold]Top Issues:[/bold]")
-        sorted_types = sorted(
-            by_type.items(),
-            key=lambda x: len(x[1]),
-            reverse=True
-        )[:5]
-        
-        for check_type, type_issues in sorted_types:
-            count = len(type_issues)
-            console.print(f"  {check_type}: {count}")
-
-
-def _print_table_format(validator: DocsValidator, target_file: Optional[Path] = None, repo_path: Optional[Path] = None) -> None:
-    """Print validation results in table format (one table per file).
-    
-    Args:
-        validator: DocsValidator instance with validation results
-        target_file: Optional specific file to filter results for
-        repo_path: Repository root path (needed for path normalization)
-    """
-    by_file = validator.validate_by_file()
-    # Dedupe within each file bucket
-    for file_key, items in list(by_file.items()):
-        by_file[file_key] = _dedupe_issues(items)
-    
-    # Filter by target file if specified
-    if target_file and repo_path:
-        filtered_by_file = {}
-        for file_path, issues in by_file.items():
-            if _matches_target_file(file_path, target_file, repo_path):
-                filtered_by_file[file_path] = issues
-        by_file = filtered_by_file
-    
-    if not by_file:
-        console.print("[green]✅ No issues found![/green]")
-        _print_timings(validator)
-        return
-    
-    # Print one table per file
-    for file_path in sorted(by_file.keys()):
-        issues = by_file[file_path]
-        rel_path = _normalize_issue_path(file_path, repo_path or Path.cwd())
-        
-        table = Table(title=f"[magenta]{rel_path}[/magenta]")
-        table.add_column("Severity", style="cyan", width=12)
-        table.add_column("Line", justify="right", width=6)
-        table.add_column("Issue")
-        
-        for issue in issues:
-            severity_color = {
-                "ERROR": "bold red",
-                "WARNING": "bold yellow",
-                "INFO": "blue"
-            }.get(issue.severity, "white")
-            
-            table.add_row(
-                f"[{severity_color}]{issue.severity}[/{severity_color}]",
-                str(issue.line_number or "-"),
-                issue.message,
-            )
-        
-        console.print(table)
-        console.print()  # Blank line between tables
-
-    _print_timings(validator)
-
-
-def _print_detailed_format(validator: DocsValidator, target_file: Optional[Path] = None, repo_path: Optional[Path] = None) -> None:
-    """Print validation results in detailed format.
-    
-    Args:
-        validator: DocsValidator instance with validation results
-        target_file: Optional specific file to filter results for
-        repo_path: Repository root path (needed for path normalization)
-    """
-    by_file = validator.validate_by_file()
-    # Dedupe within each file bucket
-    for file_key, items in list(by_file.items()):
-        by_file[file_key] = _dedupe_issues(items)
-    
-    # Filter by target file if specified
-    if target_file and repo_path:
-        filtered_by_file = {}
-        for file_path, issues in by_file.items():
-            if _matches_target_file(file_path, target_file, repo_path):
-                filtered_by_file[file_path] = issues
-        by_file = filtered_by_file
-    
-    if not by_file:
-        console.print("[green]✅ No issues found![/green]")
-        return
-    
-    for file_path in sorted(by_file.keys()):
-        issues = by_file[file_path]
-        rel_path = _normalize_issue_path(file_path, repo_path or Path.cwd())
-        console.print(f"\n[bold cyan]{rel_path}[/bold cyan]")
-        
-        for issue in issues:
-            severity_color = {
-                "ERROR": "bold red",
-                "WARNING": "bold yellow",
-                "INFO": "blue"
-            }.get(issue.severity, "white")
-            
-            line_str = f":{issue.line_number}" if issue.line_number else ""
-            console.print(
-                f"  [{severity_color}]{issue.severity}[/{severity_color}] "
-                f"{issue.check_type}{line_str}"
-            )
-            console.print(f"    {issue.message}")
-
-    _print_timings(validator)
-
-
-def _print_timings(validator: DocsValidator) -> None:
-    timings = getattr(validator, "timings", {}) or {}
-    total = timings.pop("total", None)
-    if not timings:
-        return
-    top = sorted(timings.items(), key=lambda x: x[1], reverse=True)[:3]
-    total_val = total if total is not None else sum(val for _, val in top)
-    console.print(
-        "[dim]Timings (s): "
-        + ", ".join(f"{name}={val:.3f}" for name, val in top)
-        + f" | total={total_val:.3f}[/dim]"
-    )
-
-
-@docs_app.command()
-def apply_validation(
-    path: str = typer.Argument(
-        ".",
-        help="Path to repository"
-    ),
-    dry_run: bool = typer.Option(
-        False,
-        "--dry-run",
-        help="Preview changes without writing to disk"
-    ),
-) -> None:
-    """Apply template-specific validation rules to .chimera-lab/meta.json.
-    
-    Automatically adds a 'validation' section to meta.json based on the
-    repository's template type. This enables template-aware validation
-    for all cmr docs commands.
-    """
-    try:
-        repo_path = Path(path).resolve()
-        
-        if not repo_path.exists():
-            console.print(f"[bold red]Error:[/bold red] Path not found: {path}")
-            raise typer.Exit(1)
-        
-        meta_path = repo_path / ".chimera-lab" / "meta.json"
-        
-        if not meta_path.exists():
-            console.print(
-                f"[bold red]Error:[/bold red] "
-                f".chimera-lab/meta.json not found at {repo_path}"
-            )
-            raise typer.Exit(1)
-        
-        console.print(
-            f"\n✍️  [bold]Apply Validation Rules[/bold] - "
-            f"{'[bold yellow]DRY-RUN[/bold yellow]' if dry_run else '[green]APPLY[/green]'}"
-        )
-        console.print(f"   Repository: {repo_path.name}")
-        console.print(f"   Meta file: .chimera-lab/meta.json\n")
-        
-        # Apply validation rules
-        changed = add_validation_to_meta(repo_path, dry_run=dry_run)
-        
-        if changed:
-            console.print(
-                "[bold green]✅ Validation rules added[/bold green] "
-                "to .chimera-lab/meta.json"
-            )
-            if dry_run:
-                console.print(
-                    "[yellow]Run without --dry-run to apply changes[/yellow]"
-                )
-        else:
-            console.print(
-                "[blue]ℹ️ [/blue] Validation rules already up-to-date"
-            )
-    
-    except typer.Exit:
-        raise
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}")
-        raise typer.Exit(1)
-
-
-# ============================================================================
 # Helper Functions for Variable Substitution
 # ============================================================================
 
@@ -802,11 +489,11 @@ def _load_repo_config(repo_path: Path) -> Optional[RepoConfig]:
 
 
 def _get_markdown_files(repo_path: Path, pattern: Optional[str] = None) -> List[Path]:
-    """Get markdown files in repository.
+    """Get markdown files in repository using configurable patterns.
     
     Args:
         repo_path: Path to repository
-        pattern: Optional glob pattern to filter files
+        pattern: Optional glob pattern to filter files (overrides default)
         
     Returns:
         List of markdown file paths
@@ -816,13 +503,18 @@ def _get_markdown_files(repo_path: Path, pattern: Optional[str] = None) -> List[
     # Common directories to skip
     skip_dirs = {".git", ".venv", "venv", "node_modules", "__pycache__", ".chimera-lab"}
     
-    for md_file in repo_path.rglob("*.md"):
+    # Use configurable pattern if none provided
+    if pattern is None:
+        pattern = get_docs_default_pattern(repo_path)
+    
+    # Use rglob with the pattern
+    for md_file in repo_path.glob(pattern):
+        # Skip if not a file
+        if not md_file.is_file():
+            continue
+            
         # Skip if in excluded directory
         if any(part in skip_dirs for part in md_file.parts):
-            continue
-        
-        # Apply pattern if provided
-        if pattern and not fnmatch.fnmatch(str(md_file.relative_to(repo_path)), pattern):
             continue
         
         files.append(md_file)
@@ -831,15 +523,14 @@ def _get_markdown_files(repo_path: Path, pattern: Optional[str] = None) -> List[
 
 
 # ============================================================================
-# Format Command Group (Variable Substitution)
+# Templates Subgroup (Template-based documentation operations)
 # ============================================================================
 
+templates_app = typer.Typer(help="Template-based documentation operations")
 
-format_app = typer.Typer(help="Apply variable substitution to documentation files")
 
-
-@format_app.command()
-def apply(
+@templates_app.command(name="format")
+def templates_format(
     path: str = typer.Argument(".", help="Path to repository or specific markdown file"),
     pattern: Optional[str] = typer.Option(None, "--pattern", "-p", help="Glob pattern to filter files (e.g., 'README.md', 'docs/*.md')"),
     backup: bool = typer.Option(True, "--backup/--no-backup", help="Create .bak files before modifying"),
@@ -965,7 +656,7 @@ def apply(
         raise typer.Exit(1)
 
 
-@format_app.command()
+@templates_app.command()
 def preview(
     path: str = typer.Argument(".", help="Path to repository or specific markdown file"),
     pattern: Optional[str] = typer.Option(None, "--pattern", "-p", help="Glob pattern to filter files"),
@@ -1072,7 +763,7 @@ def preview(
         raise typer.Exit(1)
 
 
-@format_app.command()
+@templates_app.command()
 def validate(
     path: str = typer.Argument(".", help="Path to repository or specific markdown file"),
     pattern: Optional[str] = typer.Option(None, "--pattern", "-p", help="Glob pattern to filter files"),
@@ -1182,12 +873,77 @@ def validate(
         raise typer.Exit(1)
 
 
+@templates_app.command(name="apply-rules")
+def apply_template_rules(
+    path: str = typer.Argument(
+        ".",
+        help="Path to repository"
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Preview changes without writing to disk"
+    ),
+) -> None:
+    """Apply template-specific validation rules to .chimera-lab/meta.json.
+    
+    Automatically adds a 'validation' section to meta.json based on the
+    repository's template type. This enables template-aware validation
+    for all cmr docs commands.
+    
+    Examples:
+        cmr docs templates apply-rules
+        cmr docs templates apply-rules --dry-run
+    """
+    try:
+        repo_path = Path(path).resolve()
+        
+        if not repo_path.exists():
+            console.print(f"[bold red]Error:[/bold red] Path not found: {path}")
+            raise typer.Exit(1)
+        
+        meta_path = repo_path / ".chimera-lab" / "meta.json"
+        
+        if not meta_path.exists():
+            console.print(
+                f"[bold red]Error:[/bold red] "
+                f".chimera-lab/meta.json not found at {repo_path}"
+            )
+            raise typer.Exit(1)
+        
+        console.print(
+            f"\n✍️  [bold]Apply Validation Rules[/bold] - "
+            f"{'[bold yellow]DRY-RUN[/bold yellow]' if dry_run else '[green]APPLY[/green]'}"
+        )
+        console.print(f"   Repository: {repo_path.name}")
+        console.print(f"   Meta file: .chimera-lab/meta.json\n")
+        
+        # Apply validation rules
+        changed = add_validation_to_meta(repo_path, dry_run=dry_run)
+        
+        if changed:
+            console.print(
+                "[bold green]✅ Validation rules added[/bold green] "
+                "to .chimera-lab/meta.json"
+            )
+            if dry_run:
+                console.print(
+                    "[yellow]Run without --dry-run to apply changes[/yellow]"
+                )
+        else:
+            console.print(
+                "[blue]ℹ️ [/blue] Validation rules already up-to-date"
+            )
+    
+    except typer.Exit:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
+
+
 # ============================================================================
-# Register format command group
+# Register templates subgroup to docs
 # ============================================================================
 
-docs_app.add_typer(format_app, name="format")
-
-
-# Export as 'docs' for CLI
-docs = docs_app
+docs.add_typer(templates_app, name="templates")

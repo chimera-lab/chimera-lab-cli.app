@@ -16,7 +16,7 @@ from typing import Optional
 
 import pytest
 
-from cmrlab.commands.docs import docs_app
+from cmrlab.commands.docs import docs
 from cmrlab.types.config import OrgConfig, RepoConfig, EffectiveConfig
 from cmrlab.validators.docs_validator import DocsValidator
 from cmrlab.utils.fixers import DocsFixerOrchestrator
@@ -122,7 +122,7 @@ def test_check_success(mock_validator_class, tmp_path, mock_docs_validator, runn
     test_file = tmp_path / "README.md"
     test_file.write_text("# Test\n\nContent")
     
-    result = runner.invoke(docs_app, ["check", str(tmp_path)])
+    result = runner.invoke(docs, ["check", str(tmp_path)])
     
     assert result.exit_code == 0
     assert "Documentation Check" in result.stdout
@@ -131,7 +131,7 @@ def test_check_success(mock_validator_class, tmp_path, mock_docs_validator, runn
 @patch('cmrlab.commands.docs.DocsValidator')
 def test_check_nonexistent_path(mock_validator_class, runner):
     """Test check command with non-existent path."""
-    result = runner.invoke(docs_app, ["check", "/nonexistent/path"])
+    result = runner.invoke(docs, ["check", "/nonexistent/path"])
     
     assert result.exit_code == 1
     assert "Path not found" in result.stdout
@@ -145,7 +145,7 @@ def test_check_with_table_format(mock_validator_class, tmp_path, mock_docs_valid
     test_file = tmp_path / "README.md"
     test_file.write_text("# Test")
     
-    result = runner.invoke(docs_app, ["check", str(tmp_path), "--format", "table"])
+    result = runner.invoke(docs, ["check", str(tmp_path), "--format", "table"])
     
     assert result.exit_code == 0
     assert "Documentation Check" in result.stdout
@@ -159,7 +159,7 @@ def test_check_with_detailed_format(mock_validator_class, tmp_path, mock_docs_va
     test_file = tmp_path / "README.md"
     test_file.write_text("# Test")
     
-    result = runner.invoke(docs_app, ["check", str(tmp_path), "--format", "detailed"])
+    result = runner.invoke(docs, ["check", str(tmp_path), "--format", "detailed"])
     
     assert result.exit_code == 0
     assert "Documentation Check" in result.stdout
@@ -173,7 +173,7 @@ def test_check_file_argument(mock_validator_class, tmp_path, mock_docs_validator
     test_file = tmp_path / "README.md"
     test_file.write_text("# Test")
     
-    result = runner.invoke(docs_app, ["check", str(test_file)])
+    result = runner.invoke(docs, ["check", str(test_file)])
     
     assert result.exit_code == 0
     mock_validator_class.assert_called_once()
@@ -193,7 +193,7 @@ def test_check_strict_mode(mock_validator_class, tmp_path, mock_docs_validator, 
     test_file = tmp_path / "README.md"
     test_file.write_text("# Test")
     
-    result = runner.invoke(docs_app, ["check", str(tmp_path), "--strict"])
+    result = runner.invoke(docs, ["check", str(tmp_path), "--strict"])
     
     assert result.exit_code == 0
 
@@ -229,7 +229,7 @@ def test_fix_success(mock_orchestrator_class, tmp_path, runner):
     orchestrator.timings = {}
     mock_orchestrator_class.return_value = orchestrator
     
-    result = runner.invoke(docs_app, ["fix", str(tmp_path)])
+    result = runner.invoke(docs, ["fix", str(tmp_path)])
     
     assert result.exit_code == 0
     assert "Auto-Fix Documentation" in result.stdout
@@ -258,7 +258,7 @@ def test_fix_dry_run(mock_orchestrator_class, tmp_path, runner):
     orchestrator.timings = {}
     mock_orchestrator_class.return_value = orchestrator
     
-    result = runner.invoke(docs_app, ["fix", str(tmp_path), "--dry-run"])
+    result = runner.invoke(docs, ["fix", str(tmp_path), "--dry-run"])
     
     assert result.exit_code == 0
     assert "DRY-RUN" in result.stdout or "dry" in result.stdout.lower()
@@ -288,7 +288,7 @@ def test_fix_with_pattern(mock_orchestrator_class, tmp_path, runner):
     mock_orchestrator_class.return_value = orchestrator
     
     result = runner.invoke(
-        docs_app,
+        docs,
         ["fix", str(tmp_path), "--pattern", "docs/**/*.md"]
     )
     
@@ -301,7 +301,7 @@ def test_fix_with_pattern(mock_orchestrator_class, tmp_path, runner):
 @patch('cmrlab.commands.docs.DocsFixerOrchestrator')
 def test_fix_nonexistent_path(mock_orchestrator_class, runner):
     """Test fix command with non-existent path."""
-    result = runner.invoke(docs_app, ["fix", "/nonexistent/path"])
+    result = runner.invoke(docs, ["fix", "/nonexistent/path"])
     
     assert result.exit_code == 1
     assert "Path not found" in result.stdout
@@ -312,49 +312,16 @@ def test_fix_no_markdown_files(mock_orchestrator_class, tmp_path, runner):
     """Test fix command when no markdown files found."""
     mock_orchestrator_class.return_value.fix_directory.return_value = []
     
-    result = runner.invoke(docs_app, ["fix", str(tmp_path)])
+    result = runner.invoke(docs, ["fix", str(tmp_path)])
     
     assert result.exit_code == 0
     assert "No markdown files found" in result.stdout
 
 
 # ============================================================================
-# Tests: reset command
+# Tests: reset command - REMOVED (command moved to template.py)
 # ============================================================================
-
-
-@patch('cmrlab.commands.docs.Path.is_dir')
-@patch('cmrlab.commands.docs.Path.exists')
-def test_reset_handles_missing_template(mock_exists, mock_is_dir, runner):
-    """Test reset command handles missing template gracefully."""
-    mock_exists.return_value = True
-    mock_is_dir.return_value = True
-    
-    result = runner.invoke(docs_app, ["reset", "/tmp", "--yes"])
-    
-    # Should complete gracefully even if template not found
-    assert result.exit_code in [0, 1]
-
-
-@patch('cmrlab.commands.docs.shutil.copy2')
-def test_reset_with_yes_flag(mock_copy, tmp_path, runner):
-    """Test reset command with --yes flag to skip confirmation."""
-    # Create a minimal template structure
-    docs_dir = tmp_path / "docs"
-    docs_dir.mkdir()
-    (docs_dir / "ARCHITECTURE.md").write_text("# Architecture")
-    
-    meta_file = tmp_path / ".chimera-lab" / "meta.json"
-    meta_file.parent.mkdir(parents=True, exist_ok=True)
-    meta_file.write_text('{"template": "default"}')
-    
-    result = runner.invoke(
-        docs_app,
-        ["reset", str(tmp_path), "--yes"]
-    )
-    
-    # Command should run without confirmation
-    assert result.exit_code in [0, 1]  # May exit with error for other reasons
+# Note: reset command was moved from docs to template during CLI restructuring
 
 
 # ============================================================================
@@ -379,7 +346,7 @@ def test_apply_validation_success(mock_repo_cfg, mock_org_cfg, tmp_path, runner)
     test_file = tmp_path / "README.md"
     test_file.write_text("# Test")
     
-    result = runner.invoke(docs_app, ["apply-validation", str(tmp_path)])
+    result = runner.invoke(docs, ["apply-validation", str(tmp_path)])
     
     # Should complete (may have issues, but should run)
     assert result.exit_code in [0, 1, 2]
@@ -396,7 +363,7 @@ def test_apply_template_requires_path(mock_exists, runner):
     mock_exists.return_value = True
     
     # Apply command should require arguments
-    result = runner.invoke(docs_app, ["apply"])
+    result = runner.invoke(docs, ["apply"])
     
     # Should fail due to missing required argument
     assert result.exit_code != 0
@@ -414,7 +381,7 @@ def test_preview_requires_template(mock_substitute, runner):
     mock_substitute.return_value = "Substituted content"
     
     # Preview command should require template argument
-    result = runner.invoke(docs_app, ["preview"])
+    result = runner.invoke(docs, ["preview"])
     
     # Should fail due to missing required argument
     assert result.exit_code != 0
@@ -432,7 +399,7 @@ def test_validate_requires_path(mock_exists, runner):
     mock_exists.return_value = True
     
     # Validate command should require path argument
-    result = runner.invoke(docs_app, ["validate"])
+    result = runner.invoke(docs, ["validate"])
     
     # Should fail due to missing required argument
     assert result.exit_code != 0
@@ -490,7 +457,7 @@ def test_check_integration_with_real_markdown(mock_validator_class, tmp_path, mo
     docs_dir.mkdir()
     (docs_dir / "ARCHITECTURE.md").write_text("# Architecture\n\nDetails.")
     
-    result = runner.invoke(docs_app, ["check", str(tmp_path)])
+    result = runner.invoke(docs, ["check", str(tmp_path)])
     
     assert result.exit_code == 0
 
@@ -523,7 +490,7 @@ def test_fix_integration_multiple_fixes(mock_orchestrator_class, tmp_path, mock_
     }
     orchestrator.timings = {}
     
-    result = runner.invoke(docs_app, ["fix", str(tmp_path)])
+    result = runner.invoke(docs, ["fix", str(tmp_path)])
     
     assert result.exit_code == 0
     assert "5" in result.stdout or "fixes" in result.stdout.lower()
@@ -542,7 +509,7 @@ def test_check_handles_validator_exception(mock_validator_class, tmp_path, runne
     test_file = tmp_path / "README.md"
     test_file.write_text("# Test")
     
-    result = runner.invoke(docs_app, ["check", str(tmp_path)])
+    result = runner.invoke(docs, ["check", str(tmp_path)])
     
     assert result.exit_code == 1
     assert "Error" in result.stdout
@@ -556,7 +523,7 @@ def test_fix_handles_fixer_exception(mock_orchestrator_class, tmp_path, runner):
     test_file = tmp_path / "README.md"
     test_file.write_text("# Test")
     
-    result = runner.invoke(docs_app, ["fix", str(tmp_path)])
+    result = runner.invoke(docs, ["fix", str(tmp_path)])
     
     assert result.exit_code == 1
     assert "Error" in result.stdout

@@ -94,6 +94,38 @@ class GitOperationError(CLIError):
     pass
 
 
+class GitHubAPIError(CLIError):
+    """Raised when GitHub API operations fail.
+    
+    Examples:
+        - API request failures
+        - Authentication errors
+        - Rate limiting issues
+        - Network connectivity problems
+    """
+    pass
+
+
+class RateLimitError(GitHubAPIError):
+    """Raised when GitHub API rate limit is exceeded.
+    
+    This is a specialized GitHub API error for rate limiting scenarios
+    that may require specific handling (waiting, retry logic, etc.).
+    """
+    pass
+
+
+class AuthenticationError(GitHubAPIError):
+    """Raised when GitHub API authentication fails.
+    
+    Examples:
+        - Invalid or expired token
+        - Insufficient permissions
+        - Token not provided
+    """
+    pass
+
+
 class TemplateError(CLIError):
     """Raised when template operations fail.
     

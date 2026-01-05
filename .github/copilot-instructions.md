@@ -138,16 +138,23 @@
 ```
 src/cmrlab/
 ├── __init__.py          # Package version
-├── app.py               # Typer app, command groups, entry point
-├── walker.py            # Path discovery utility (Walker class)
-├── repo.py              # Repository operations (issues, milestones, labels)
-├── docs.py              # Documentation checking and fixing
-├── graph.py             # GraphML generation
-├── rules.py             # Rule enforcement
-├── template.py          # Template application
-├── tree.py              # Directory tree generation
-├── tst.py               # Testing utilities
-├── cwd.py               # Current working directory operations
+├── app.py               # Typer app (deprecated, use cli.py)
+├── cli.py               # Main CLI entry point with 7 command groups
+├── commands/
+│   ├── __init__.py
+│   ├── agents.py        # Agent management (under docs/)
+│   ├── cache.py         # Cache management (under utils/)
+│   ├── config.py        # Configuration management
+│   ├── docs.py          # Unified documentation (agents, knowledge, prompts, templates subgroups)
+│   ├── graph.py         # Graph analytics (under utils/)
+│   ├── knowledge.py     # Knowledge base (under docs/)
+│   ├── org.py           # Organization operations (includes tree)
+│   ├── prompts.py       # Prompt templates (under docs/)
+│   ├── repo.py          # Repository operations (includes template subgroup)
+│   ├── submodules.py    # Submodule management
+│   ├── template.py      # Template class (legacy, kept for TemplateService compatibility)
+│   ├── utils.py         # Utilities command group
+│   └── wd.py            # Working directory (under utils/)
 └── types/
     ├── __init__.py
     ├── issues.py        # IssueModel
@@ -338,31 +345,38 @@ def fetch_issues(owner: str, repo: str) -> list:
 
 ## Command Groups
 
+> **Current Structure (v0.3.0+)**: The CLI has 6 logical command groups. Template commands moved to `cmr repo template`. See [CLI_REFERENCE.md](../CLI_REFERENCE.md) for complete command reference.
+
 ### Tier 1: Organization & Repository
 
-- `cmr org list` - List all repositories
-- `cmr org topic` - Show topic repositories
-- `cmr org terms` - Generate terminology graph
+- `cmr org list` - List all repositories (supports table, json, tree, graphml output)
+- `cmr org topic` - Show topic repositories with hierarchy
+- `cmr org tree` - Display repository hierarchy tree (moved from `cmr graph tree`)
 - `cmr repo issues` - Manage issues
 - `cmr repo milestones` - Manage milestones
 - `cmr repo labels` - Manage labels
+- `cmr repo template list` - List files in current repository's template
+- `cmr repo template reset` - Reset documentation from template
+- `cmr repo template update` - Apply template manifest to repository
+- `cmr repo template validate` - Validate template file synchronization
 - `cmr submodules *` - Submodule operations
 
-### :books: Tier 2: Documentation & Automation
+### Tier 2: Unified Documentation
 
+- `cmr docs list` - List all documentation files in repository
 - `cmr docs check` - Validate documentation
 - `cmr docs fix` - Fix documentation issues
-- `cmr templates update` - Apply templates
-- `cmr rules check` - Validate rules
-- `cmr rules fix` - Fix rule violations
+- `cmr docs agents *` - Manage AI agent documents (moved from `cmr agents`)
+- `cmr docs knowledge *` - Manage knowledge base documents (moved from `cmr knowledge`)
+- `cmr docs prompts *` - Manage prompt templates (moved from `cmr prompts`)
+- `cmr docs templates *` - Template-based documentation operations (format, preview, validate, apply-rules)
 
-### Tier 3: Visualization & Utilities
+### Tier 3: Configuration & Utilities
 
-- `cmr graph *` - Generate GraphML visualizations
-- `cmr tree` - Generate directory trees
-- `cmr cwd *` - Current directory operations
-- `cmr workspace *` - Workspace management
-- `cmr project *` - Project operations
+- `cmr config *` - Manage configurations
+- `cmr utils cache *` - Cache management (moved from `cmr cache`)
+- `cmr utils wd *` - Working directory navigation (moved from `cmr wd`)
+- `cmr utils graph template` - Template usage statistics (moved from `cmr graph template`)
 
 ## :hammer_and_wrench: Development Workflow
 

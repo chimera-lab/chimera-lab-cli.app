@@ -2,17 +2,12 @@ from typer import Typer
 from typing import Any
 
 # Import command groups from commands package
-from cmrlab.commands.wd import wd
 from cmrlab.commands.repo import repo
 from cmrlab.commands.docs import docs
 from cmrlab.commands.org import org
-from cmrlab.commands.template import template
 from cmrlab.commands.submodules import submodules
-from cmrlab.commands.graph import graph
 from cmrlab.commands.config import app as config_app
-from cmrlab.commands.agents import app as agents_app
-from cmrlab.commands.prompts import app as prompts_app
-from cmrlab.commands.knowledge import knowledge as knowledge_app
+from cmrlab.commands.utils import utils
 
 """Env variable name with the fallback path"""
 config = "./.chimera-lab/config/repos.json"
@@ -31,14 +26,10 @@ class ChimeraLab(Typer):
         kwargs.setdefault("invoke_without_command", True)
 
         super().__init__(*args, **kwargs)
-        self.add_typer(config_app, name="config")
-        self.add_typer(agents_app, name="agents")
-        self.add_typer(prompts_app, name="prompts")
-        self.add_typer(knowledge_app, name="knowledge")
-        self.add_typer(wd, name="wd")
+        # Core command groups (6 main groups - template moved to repo subgroup)
+        self.add_typer(org, name="org")
         self.add_typer(repo, name="repo")
         self.add_typer(docs, name="docs")
-        self.add_typer(org, name="org")
-        self.add_typer(template, name="template")
-        self.add_typer(graph, name="graph")
+        self.add_typer(config_app, name="config")
         self.add_typer(submodules, name="submodules")
+        self.add_typer(utils, name="utils")

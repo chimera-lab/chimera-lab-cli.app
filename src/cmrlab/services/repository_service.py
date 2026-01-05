@@ -22,9 +22,8 @@ from cmrlab.utils.console import (
     load_repo_metadata,
     get_chimera_lab_dir,
     ensure_chimera_lab_dir,
+    console,
 )
-
-console = Console()
 
 
 class RepositoryService:

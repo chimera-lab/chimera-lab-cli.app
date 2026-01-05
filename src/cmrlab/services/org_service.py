@@ -13,6 +13,7 @@ from cmrlab.core.path_resolver import PathResolver, Walker
 from cmrlab.types.repository import RepoModel
 from cmrlab.types.service_models import OrgStatsResult
 from cmrlab.utils.console import filter_repos_by_pattern
+from cmrlab.core.metadata import load_repo_metadata as _load_repo_metadata
 
 
 class OrgService:
@@ -128,7 +129,7 @@ class OrgService:
     # ========================================================================
     # Metadata Operations
     # ========================================================================
-    
+
     def load_repo_metadata(self, repo_path: Path) -> Optional[Dict[str, Any]]:
         """Load metadata from .chimera-lab/meta.json if it exists.
         
@@ -138,15 +139,7 @@ class OrgService:
         Returns:
             Dictionary with metadata or None if not found
         """
-        import json
-        
-        meta_file = repo_path / ".chimera-lab" / "meta.json"
-        if not meta_file.exists():
-            return None
-        try:
-            return json.loads(meta_file.read_text(encoding="utf-8"))
-        except Exception:
-            return None
+        return _load_repo_metadata(repo_path, strict=False)
     
     # ========================================================================
     # Sorting and Organization

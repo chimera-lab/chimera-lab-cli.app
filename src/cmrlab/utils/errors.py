@@ -52,7 +52,27 @@ def handle_cli_error(error: CLIError) -> None:
     Args:
         error: The CLIError to handle
     """
-    print_error(str(error), error.hint)
+    from cmrlab.exceptions import GitHubAPIError, RateLimitError, AuthenticationError
+    
+    # Special handling for GitHub API errors
+    if isinstance(error, RateLimitError):
+        print_error(
+            str(error), 
+            "Wait for rate limit reset or use a different GitHub token"
+        )
+    elif isinstance(error, AuthenticationError):
+        print_error(
+            str(error),
+            "Check CHIMERA_LAB_CLI_GITHUB_API environment variable"
+        )
+    elif isinstance(error, GitHubAPIError):
+        print_error(
+            str(error),
+            "Check GitHub API status and network connectivity"
+        )
+    else:
+        print_error(str(error), error.hint)
+    
     raise typer.Exit(error.exit_code)
 
 

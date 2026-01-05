@@ -1,10 +1,12 @@
 """Knowledge management commands.
 
 Commands for managing reusable knowledge base documents:
-- cmr knowledge list - List available and installed knowledge docs
-- cmr knowledge show - Show knowledge document details
-- cmr knowledge install - Install knowledge doc from org defaults
-- cmr knowledge update - Update installed knowledge docs
+- cmr docs knowledge list - List available and installed knowledge docs
+- cmr docs knowledge show - Show knowledge document details
+- cmr docs knowledge install - Install knowledge doc from org defaults
+- cmr docs knowledge update - Update installed knowledge docs
+
+Note: Knowledge is now part of the unified docs/ command group.
 
 Knowledge documents are stored in:
 - Organization defaults: {org_root}/.chimera-lab/knowledge/
@@ -127,8 +129,8 @@ class Knowledge(typer.Typer):
             org_dir = org_root / ".chimera-lab" / "knowledge" if org_root else None
             repo_dir = repo_root / ".github" / "knowledge" if repo_root else None
             
-            org_docs = self.knowledge_service.discover_knowledge(org_dir)
-            repo_docs = self.knowledge_service.discover_knowledge(repo_dir)
+            org_docs = self.knowledge_service.discover_knowledge(org_dir, repo_path=org_root)
+            repo_docs = self.knowledge_service.discover_knowledge(repo_dir, repo_path=repo_root)
 
             names = set(org_docs.keys()) | set(repo_docs.keys())
             if not names:
@@ -368,8 +370,8 @@ class Knowledge(typer.Typer):
                 console.print("[yellow]No repository knowledge directory found[/yellow]")
                 raise typer.Exit(1)
 
-            org_docs = self.knowledge_service.discover_knowledge(org_dir)
-            repo_docs = self.knowledge_service.discover_knowledge(repo_dir)
+            org_docs = self.knowledge_service.discover_knowledge(org_dir, repo_path=org_root)
+            repo_docs = self.knowledge_service.discover_knowledge(repo_dir, repo_path=repo_root)
 
             if not repo_docs:
                 console.print("[yellow]No knowledge documents installed in repository[/yellow]")
@@ -465,3 +467,6 @@ class Knowledge(typer.Typer):
 
 # Create instance for CLI registration
 knowledge = Knowledge(help="Manage knowledge base documents")
+
+# Also export as 'app' for consistency with agents/prompts
+app = knowledge
