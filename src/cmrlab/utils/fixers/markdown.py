@@ -4,7 +4,9 @@ Applies mdformat linter to automatically fix markdown formatting issues.
 Uses mdformat for standardized markdown formatting.
 """
 
-from typing import Tuple
+import re
+from typing import Tuple, List, Optional
+from pathlib import Path
 
 from cmrlab.utils.fixers.base import BaseFixer
 
