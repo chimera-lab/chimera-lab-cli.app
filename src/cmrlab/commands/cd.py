@@ -4,7 +4,7 @@ from typing import List
 
 import typer
 
-from cmrlab.core.path_resolver import Walker
+from cmrlab.core.path_resolver import PathResolver
 from cmrlab.types.repository import RepoModel
 from cmrlab.utils.console import require_org_path, select_with_preview, console
 
@@ -86,7 +86,7 @@ def main(
         return
     
     # Get all repositories
-    repos = Walker.get_repos()
+    repos = PathResolver.get_repos()
     if not repos:
         console.print("[red]Error:[/red] No repositories found")
         raise typer.Exit(1)

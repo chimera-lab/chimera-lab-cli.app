@@ -15,53 +15,39 @@ Agents are stored in:
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import typer
 from rich.syntax import Syntax
 from rich.table import Table
 
-from cmrlab.core.helpers import find_repo_root
-from cmrlab.services.knowledge_service import KnowledgeService
+from cmrlab.core.path_resolver import PathResolver
+from cmrlab.core.document_manager import DocumentManager
 from cmrlab.types.agents import (
     AgentDocument,
     DocumentStatus,
     Frontmatter,
 )
 from cmrlab.utils.console import console
+from cmrlab.utils.document_renderer import DocumentRenderer
 from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
+from cmrlab.utils.patterns import get_agent_patterns
 
 app = typer.Typer(help="Manage AI agent documents")
 
-# Initialize knowledge service for discovery
-_knowledge_service = KnowledgeService()
+# Initialize document manager for discovery
+_agent_manager = DocumentManager(
+    doc_type="agents",
+    org_subdir=".chimera-lab/agents",
+    repo_subdir=".github/agents",
+    loader=lambda path: AgentDocument.from_file(path),
+    patterns_func=get_agent_patterns
+)
 
 
 # ============================================================================
-# Helper Functions
+# Helper Functions - Using DocumentPathResolver
 # ============================================================================
-
-
-def find_org_root() -> Optional[Path]:
-    """Find organization root by looking for .chimera-lab/ directory.
-    
-    Searches upward from current directory.
-    
-    Returns:
-        Organization root path or None if not found
-    """
-    current = Path.cwd()
-    
-    # Check current directory and parents
-    for parent in [current] + list(current.parents):
-        chimera_lab_dir = parent / ".chimera-lab"
-        if chimera_lab_dir.exists() and chimera_lab_dir.is_dir():
-            # Check if it has config directory (org level)
-            config_dir = chimera_lab_dir / "config"
-            if config_dir.exists():
-                return parent
-    
-    return None
 
 
 def get_org_agents_dir() -> Optional[Path]:
@@ -70,12 +56,7 @@ def get_org_agents_dir() -> Optional[Path]:
     Returns:
         Path to org agents directory or None if not found
     """
-    org_root = find_org_root()
-    if not org_root:
-        return None
-    
-    agents_dir = org_root / ".chimera-lab" / "agents"
-    return agents_dir if agents_dir.exists() else None
+    return PathResolver.get_org_dir("agents")
 
 
 def get_repo_agents_dir(create: bool = False) -> Optional[Path]:
@@ -87,16 +68,7 @@ def get_repo_agents_dir(create: bool = False) -> Optional[Path]:
     Returns:
         Path to repo agents directory or None if not found
     """
-    repo_root = find_repo_root()
-    if not repo_root:
-        return None
-    
-    agents_dir = repo_root / ".github" / "agents"
-    
-    if create and not agents_dir.exists():
-        agents_dir.mkdir(parents=True, exist_ok=True)
-    
-    return agents_dir if agents_dir.exists() or create else None
+    return PathResolver.get_repo_dir(".github/agents", create=create)
 
 
 def load_agent_document(file_path: Path) -> Optional[AgentDocument]:
@@ -132,89 +104,6 @@ def load_agent_document(file_path: Path) -> Optional[AgentDocument]:
         return None
 
 
-def load_agents_from_directory(directory: Path, repo_path: Optional[Path] = None) -> Dict[str, AgentDocument]:
-    """Load all agent documents from a directory using configurable patterns.
-    
-    Args:
-        directory: Directory to search for agent files
-        repo_path: Repository path for loading patterns (uses directory parent if None)
-    
-    Returns:
-        Dictionary of agent name to AgentDocument
-    """
-    agents = {}
-    
-    if not directory.exists():
-        return agents
-    
-    # Determine repository path for pattern loading
-    if repo_path is None:
-        repo_path = directory.parent
-    
-    patterns = get_agent_patterns(repo_path)
-    
-    for pattern in patterns:
-        for file_path in directory.glob(pattern):
-            if file_path.is_file():
-                agent = load_agent_document(file_path)
-                if agent:
-                    agents[agent.frontmatter.name] = agent
-    
-    return agents
-
-
-def compare_agents(org_agent: AgentDocument, repo_agent: AgentDocument) -> DocumentStatus:
-    """Compare org and repo agents to determine status.
-    
-    Args:
-        org_agent: Agent from org defaults
-        repo_agent: Agent from repo
-    
-    Returns:
-        DocumentStatus indicating relationship
-    """
-    # Check if versions differ
-    if org_agent.frontmatter.version != repo_agent.frontmatter.version:
-        # Check if repo version is older
-        if org_agent.frontmatter.is_newer_than(repo_agent.frontmatter.version):
-            return DocumentStatus.OUTDATED
-    
-    # Check if content differs (customized)
-    if org_agent.content != repo_agent.content:
-        return DocumentStatus.CUSTOMIZED
-    
-    # Same version and content
-    return DocumentStatus.INSTALLED
-
-
-def get_agent_status(name: str, org_agents: Dict[str, AgentDocument], 
-                     repo_agents: Dict[str, AgentDocument]) -> DocumentStatus:
-    """Determine status of an agent.
-    
-    Args:
-        name: Agent name
-        org_agents: Agents from org defaults
-        repo_agents: Agents from repo
-    
-    Returns:
-        DocumentStatus for the agent
-    """
-    in_org = name in org_agents
-    in_repo = name in repo_agents
-    
-    if not in_repo and in_org:
-        return DocumentStatus.AVAILABLE
-    
-    if in_repo and not in_org:
-        return DocumentStatus.LOCAL
-    
-    if in_repo and in_org:
-        return compare_agents(org_agents[name], repo_agents[name])
-    
-    # Should not reach here
-    return DocumentStatus.AVAILABLE
-
-
 # ============================================================================
 # Commands
 # ============================================================================
@@ -233,6 +122,11 @@ def list_agents(
     repo_only: bool = typer.Option(
         False, "--repo-only",
         help="Show only repo agents"
+    ),
+    format: str = typer.Option(
+        "table",
+        "--format",
+        help="Output format (table, json)"
     )
 ):
     """List available and installed agents.
@@ -242,8 +136,8 @@ def list_agents(
     """
     try:
         # Get directories and root paths
-        org_root = find_org_root()
-        repo_root = find_repo_root()
+        org_root = PathResolver.find_org_root()
+        repo_root = PathResolver.find_repo_root()
         org_dir = get_org_agents_dir()
         repo_dir = get_repo_agents_dir(create=False)
         
@@ -254,71 +148,24 @@ def list_agents(
             console.print("  - {repo}/.github/agents/")
             raise typer.Exit(1)
         
-        # Discover agents
-        org_agents = _knowledge_service.discover_agents(org_dir, repo_path=org_root) if org_dir else {}
-        repo_agents = _knowledge_service.discover_agents(repo_dir, repo_path=repo_root) if repo_dir else {}
-        
-        # Get all unique agent names
-        all_names = set(org_agents.keys()) | set(repo_agents.keys())
-        
-        if not all_names:
-            console.print("[yellow]No agents found[/yellow]")
-            return
+        # Discover agents using DocumentManager
+        org_agents = _agent_manager.discover_documents(org_dir, repo_path=org_root) if org_dir else {}
+        repo_agents = _agent_manager.discover_documents(repo_dir, repo_path=repo_root) if repo_dir else {}
         
         # Filter by flags
         if org_only:
-            all_names = set(org_agents.keys())
+            repo_agents = {}
         elif repo_only:
-            all_names = set(repo_agents.keys())
+            org_agents = {}
         
-        # Build table
-        table = Table(title="AI Agents")
-        table.add_column("Name", style="cyan", no_wrap=True)
-        table.add_column("Version", style="magenta")
-        table.add_column("Status", style="green")
-        
-        if verbose:
-            table.add_column("Description", style="white")
-            table.add_column("Role", style="blue")
-        
-        # Sort names
-        sorted_names = sorted(all_names)
-        
-        for name in sorted_names:
-            # Determine which agent to show
-            agent = repo_agents.get(name) or org_agents.get(name)
-            status = get_agent_status(name, org_agents, repo_agents)
-            
-            # Format status with emoji
-            status_display = {
-                DocumentStatus.AVAILABLE: ":package: Available",
-                DocumentStatus.INSTALLED: ":check_mark: Installed",
-                DocumentStatus.OUTDATED: ":warning: Outdated",
-                DocumentStatus.CUSTOMIZED: ":pencil: Customized",
-                DocumentStatus.LOCAL: ":house: Local"
-            }.get(status, str(status))
-            
-            row = [
-                name,
-                agent.frontmatter.version,
-                status_display
-            ]
-            
-            if verbose:
-                row.append(agent.frontmatter.description[:50] + "..." 
-                          if len(agent.frontmatter.description) > 50 
-                          else agent.frontmatter.description)
-                row.append(agent.frontmatter.role or "-")
-            
-            table.add_row(*row)
-        
-        console.print(table)
-        
-        # Summary
-        console.print(f"\n[bold]Summary:[/bold]")
-        console.print(f"  Organization: {len(org_agents)} agents")
-        console.print(f"  Repository: {len(repo_agents)} agents")
-        console.print(f"  Total: {len(all_names)} unique agents")
+        # Use DocumentRenderer for output
+        DocumentRenderer.render_list_table(
+            org_docs=org_agents,
+            repo_docs=repo_agents,
+            title="AI Agents",
+            document_type="agents",
+            format=format
+        )
         
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
@@ -342,12 +189,15 @@ def show(
     Displays frontmatter, content, and validation status.
     """
     try:
-        # Normalize agent name (ensure .md extension)
-        if not name.endswith(".md"):
-            name_with_ext = f"{name}.md"
-        else:
+        # Normalize agent name (ensure .agent.md extension)
+        if name.endswith(".agent.md"):
             name_with_ext = name
-            name = name[:-3]
+            name = name[:-9]  # Remove .agent.md
+        elif name.endswith(".md"):
+            name_with_ext = name
+            name = name[:-3]  # Remove .md
+        else:
+            name_with_ext = f"{name}.agent.md"
         
         # Determine which location to check
         agent = None
@@ -378,54 +228,13 @@ def show(
                 console.print(f"  - {{org}}/.chimera-lab/agents/{name_with_ext}")
             raise typer.Exit(1)
         
-        # Display agent information
-        console.print(f"[bold cyan]Agent:[/bold cyan] {agent.frontmatter.name}")
-        console.print(f"[bold]Location:[/bold] {agent_path}")
-        console.print()
+        # Use DocumentRenderer for display
+        DocumentRenderer.render_document_details(agent, f"Agent: {agent.frontmatter.name}")
         
-        # Frontmatter table
-        table = Table(title="Frontmatter", show_header=False, box=None)
-        table.add_column("Field", style="cyan")
-        table.add_column("Value", style="white")
-        
-        table.add_row("Name", agent.frontmatter.name)
-        table.add_row("Version", agent.frontmatter.version)
-        table.add_row("Description", agent.frontmatter.description)
-        
-        if agent.frontmatter.role:
-            table.add_row("Role", agent.frontmatter.role)
-        if agent.frontmatter.mode:
-            table.add_row("Mode", agent.frontmatter.mode)
-        if agent.frontmatter.tags:
-            table.add_row("Tags", ", ".join(agent.frontmatter.tags))
-        if agent.frontmatter.dependencies:
-            table.add_row("Dependencies", ", ".join(agent.frontmatter.dependencies))
-        if agent.frontmatter.author:
-            table.add_row("Author", agent.frontmatter.author)
-        
-        console.print(table)
-        console.print()
-        
-        # Validation
+        # Validation note
         console.print("[bold]Validation:[/bold]")
-        errors = agent.validate_structure()
-        if errors:
-            console.print("[yellow]Validation issues found:[/yellow]")
-            for error in errors:
-                console.print(f"  - {error}")
-        else:
-            console.print("[green]:check_mark: Agent structure valid[/green]")
+        console.print("[dim]Use 'cmr docs check' for comprehensive validation (TypedHeaderValidator, links, etc.)[/dim]")
         console.print()
-        
-        # Content preview
-        console.print("[bold]Content Preview:[/bold]")
-        preview_lines = agent.content.split("\n")[:20]
-        preview = "\n".join(preview_lines)
-        if len(agent.content.split("\n")) > 20:
-            preview += "\n... (truncated)"
-        
-        syntax = Syntax(preview, "markdown", theme="monokai", line_numbers=False)
-        console.print(syntax)
         
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
@@ -495,10 +304,10 @@ def install(
         # Copy file
         shutil.copy2(source_path, target_path)
         
-        # Load agent to get version
+        # Load agent to verify installation
         agent = load_agent_document(target_path)
         if agent:
-            console.print(f"[green]:check_mark: Installed agent '{name}' (v{agent.frontmatter.version})[/green]")
+            console.print(f"[green]:check_mark: Installed agent '{name}')[/green]")
             console.print(f"[bold]Location:[/bold] {target_path}")
             
             # Show dependencies if any
@@ -540,8 +349,8 @@ def update(
     """
     try:
         # Get directories and root paths
-        org_root = find_org_root()
-        repo_root = find_repo_root()
+        org_root = PathResolver.find_org_root()
+        repo_root = PathResolver.find_repo_root()
         org_dir = get_org_agents_dir()
         if not org_dir:
             console.print("[bold red]Error:[/bold red] Organization agents directory not found")
@@ -552,15 +361,15 @@ def update(
             console.print("[yellow]No repository agents directory found[/yellow]")
             raise typer.Exit(1)
         
-        # Discover agents
-        org_agents = _knowledge_service.discover_agents(org_dir, repo_path=org_root)
-        repo_agents = _knowledge_service.discover_agents(repo_dir, repo_path=repo_root)
+        # Discover agents using DocumentManager
+        org_agents = _agent_manager.discover_documents(org_dir, repo_path=org_root)
+        repo_agents = _agent_manager.discover_documents(repo_dir, repo_path=repo_root)
         
         if not repo_agents:
             console.print("[yellow]No agents installed in repository[/yellow]")
             return
         
-        # Determine which agents to update
+        # Determine which agents to update using DocumentRenderer status logic
         agents_to_update = []
         
         if name:
@@ -573,7 +382,7 @@ def update(
                 console.print(f"[yellow]Warning:[/yellow] Agent '{name}' not found in org defaults (local agent)")
                 return
             
-            status = get_agent_status(name, org_agents, repo_agents)
+            status = DocumentRenderer._determine_status(org_agents.get(name), repo_agents.get(name))
             if status in (DocumentStatus.OUTDATED, DocumentStatus.CUSTOMIZED) or force:
                 agents_to_update.append(name)
             else:
@@ -583,7 +392,7 @@ def update(
             # Update all outdated agents
             for agent_name in repo_agents.keys():
                 if agent_name in org_agents:
-                    status = get_agent_status(agent_name, org_agents, repo_agents)
+                    status = DocumentRenderer._determine_status(org_agents[agent_name], repo_agents[agent_name])
                     if status == DocumentStatus.OUTDATED:
                         agents_to_update.append(agent_name)
                     elif status == DocumentStatus.CUSTOMIZED and force:
@@ -603,12 +412,12 @@ def update(
         for agent_name in agents_to_update:
             repo_agent = repo_agents[agent_name]
             org_agent = org_agents[agent_name]
-            status = get_agent_status(agent_name, org_agents, repo_agents)
+            status = DocumentRenderer._determine_status(org_agent, repo_agent)
             
             table.add_row(
                 agent_name,
-                repo_agent.frontmatter.version,
-                org_agent.frontmatter.version,
+                "-",  # version removed
+                "-",  # version removed
                 "Customized" if status == DocumentStatus.CUSTOMIZED else "Outdated"
             )
         
@@ -678,10 +487,44 @@ def validate(
     """
     try:
         # Get directories and root paths
-        org_root = find_org_root()
-        repo_root = find_repo_root()
-        org_dir = get_org_agents_dir() if location in ("org", "all") else None
-        repo_dir = get_repo_agents_dir() if location in ("repo", "all") else None
+        org_root = PathResolver.find_org_root()
+        repo_root = PathResolver.find_repo_root()
+        
+        # Get directories based on location and patterns from settings
+        org_dir = None
+        repo_dir = None
+        
+        if location in ("org", "all") and org_root:
+            org_dir = org_root / ".chimera-lab" / "agents"
+            if not org_dir.exists():
+                org_dir = None
+        
+        if location in ("repo", "all") and repo_root:
+            # Get agent patterns from settings.json dynamically
+            from cmrlab.utils.patterns import get_agent_patterns
+            patterns = get_agent_patterns(repo_root)
+            
+            # Extract base directory from first pattern
+            # Examples: ".github/agents/*.agent.md" -> ".github/agents"
+            #          "**/*.agent.md" -> None (search everywhere)
+            repo_dir = None
+            if patterns:
+                import os
+                first_pattern = patterns[0]
+                
+                # If pattern is specific (not starting with **), extract directory
+                if not first_pattern.startswith("**"):
+                    base_dir = os.path.dirname(first_pattern.rstrip("*"))
+                    if base_dir:
+                        repo_dir = repo_root / base_dir.rstrip("/")
+                        if not repo_dir.exists():
+                            repo_dir = None
+            
+            # Fallback to common location if pattern-based search fails
+            if not repo_dir:
+                repo_dir = repo_root / ".github" / "agents"
+                if not repo_dir.exists():
+                    repo_dir = None
         
         if not org_dir and not repo_dir:
             console.print("[yellow]No agent directories found[/yellow]")
@@ -719,12 +562,12 @@ def validate(
         else:
             # All agents
             if repo_dir:
-                repo_agents = _knowledge_service.discover_agents(repo_dir, repo_path=repo_root)
+                repo_agents = _agent_manager.discover_documents(repo_dir, repo_path=repo_root)
                 for agent_name, agent in repo_agents.items():
                     agents_to_validate.append((agent_name, agent, "repo"))
             
             if org_dir:
-                org_agents = _knowledge_service.discover_agents(org_dir, repo_path=org_root)
+                org_agents = _agent_manager.discover_documents(org_dir, repo_path=org_root)
                 for agent_name, agent in org_agents.items():
                     # Avoid duplicates
                     if not any(a[0] == agent_name and a[2] == "repo" for a in agents_to_validate):
@@ -734,33 +577,109 @@ def validate(
             console.print("[yellow]No agents found to validate[/yellow]")
             return
         
-        # Validate agents
-        has_errors = False
-        valid_count = 0
-        error_count = 0
+        console.print("[yellow]💡 Use 'cmr docs validate --only agents' for unified validation[/yellow]\n")
         
-        for agent_name, agent, loc in agents_to_validate:
-            errors = agent.validate_structure()
-            
-            if errors:
-                has_errors = True
-                error_count += 1
-                console.print(f"\n[yellow]:warning: {agent_name}[/yellow] ({loc})")
-                for error in errors:
-                    console.print(f"  - {error}")
-            else:
-                valid_count += 1
-                console.print(f"[green]:check_mark: {agent_name}[/green] ({loc})")
+        # Quick check without full validation infrastructure
+        from cmrlab.core.file_filter import get_markdown_files_with_patterns
         
-        # Summary
-        console.print(f"\n[bold]Validation Summary:[/bold]")
-        console.print(f"  Total: {len(agents_to_validate)}")
-        console.print(f"  Valid: {valid_count}")
-        console.print(f"  Errors: {error_count}")
+        # Get agent files
+        if repo_dir:
+            agent_files = list(repo_dir.rglob("*.md"))
+        elif org_dir:
+            agent_files = list(org_dir.rglob("*.md"))
+        else:
+            console.print("[yellow]No agent directories found[/yellow]")
+            return
         
-        if strict and has_errors:
-            raise typer.Exit(1)
+        console.print(f"[bold]🤖 Agents:[/bold] {len(agent_files)} file(s) found")
+        console.print("[dim]Run 'cmr docs validate --only agents' for full validation[/dim]")
         
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
         raise typer.Exit(1)
+
+
+def _validate_agents(name: Optional[str] = None, location: str = "repo", silent: bool = False) -> Tuple[int, int, List[Tuple[str, List[str], str]]]:
+    """Reusable agent validation function.
+    
+    Args:
+        name: Optional agent name to validate (all if None)
+        location: Where to validate (org, repo, all)
+        silent: If True, suppress console output
+    
+    Returns:
+        Tuple of (valid_count, error_count, results)
+        results = List[Tuple[agent_name, errors, location]]
+    """
+    # Get directories and root paths
+    org_root = PathResolver.find_org_root()
+    repo_root = PathResolver.find_repo_root()
+    org_dir = get_org_agents_dir() if location in ("org", "all") else None
+    repo_dir = get_repo_agents_dir() if location in ("repo", "all") else None
+    
+    if not org_dir and not repo_dir:
+        return 0, 0, []
+    
+    # Collect agents to validate
+    agents_to_validate: List[Tuple[str, AgentDocument, str]] = []
+    
+    if name:
+        # Single agent
+        if not name.endswith(".md"):
+            name_with_ext = f"{name}.md"
+        else:
+            name_with_ext = name
+        
+        # Try repo first
+        if repo_dir:
+            agent_file_path = repo_dir / name_with_ext
+            if agent_file_path.exists():
+                agent = load_agent_document(agent_file_path)
+                if agent:
+                    agents_to_validate.append((agent.frontmatter.name, agent, "repo"))
+        
+        # Try org if not found
+        if not agents_to_validate and org_dir:
+            agent_file_path = org_dir / name_with_ext
+            if agent_file_path.exists():
+                agent = load_agent_document(agent_file_path)
+                if agent:
+                    agents_to_validate.append((agent.frontmatter.name, agent, "org"))
+    else:
+        # All agents
+        if repo_dir:
+            repo_agents = _agent_manager.discover_documents(repo_dir, repo_path=repo_root)
+            for agent_name, agent in repo_agents.items():
+                agents_to_validate.append((agent_name, agent, "repo"))
+        
+        if org_dir:
+            org_agents = _agent_manager.discover_documents(org_dir, repo_path=org_root)
+            for agent_name, agent in org_agents.items():
+                # Avoid duplicates
+                if not any(a[0] == agent_name and a[2] == "repo" for a in agents_to_validate):
+                    agents_to_validate.append((agent_name, agent, "org"))
+    
+    if not agents_to_validate:
+        return 0, 0, []
+    
+    # Validate agents
+    valid_count = 0
+    error_count = 0
+    results = []
+    
+    for agent_name, agent, loc in agents_to_validate:
+        errors = agent.validate_structure()
+        results.append((agent_name, errors, loc))
+        
+        if errors:
+            error_count += 1
+            if not silent:
+                console.print(f"\n[yellow]:warning: {agent_name}[/yellow] ({loc})")
+                for error in errors:
+                    console.print(f"  - {error}")
+        else:
+            valid_count += 1
+            if not silent:
+                console.print(f"[green]:check_mark: {agent_name}[/green] ({loc})")
+    
+    return valid_count, error_count, results

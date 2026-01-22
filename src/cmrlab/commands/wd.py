@@ -4,7 +4,7 @@ from typing import List, Any, Optional
 
 import typer
 
-from cmrlab.core.path_resolver import Walker
+from cmrlab.core.path_resolver import PathResolver
 from cmrlab.types.repository import RepoModel
 from cmrlab.utils.console import require_org_path, select_with_preview, filter_repos_by_pattern, console
 
@@ -53,40 +53,40 @@ class Wd(typer.Typer):
         ) -> None: #type: ignore[reportUnusedFunction]
             """Display or navigate to working directory paths.
             
-            Without arguments: Shows current organization path
+            Without arguments: Shows current repository path
             With target: Navigates to repository (prints path)
             
             Examples:
-                cmr utils wd                  # Show current org path
+                cmr utils wd                  # Show current repo path
                 cmr utils wd org              # Show current org path (explicit)
-                cmr utils wd repo             # Show current repo path
+                cmr utils wd repo             # Show current repo path (explicit)
                 cmr utils wd cli              # Navigate to matching repo (fuzzy)
                 cmr utils wd chimera-lab-cli.app  # Navigate to exact repo
             
             Note: wd is now part of the utils/ command group.
             """
             if target is None:
-                # No argument - show org path
-                org_path = Walker.get_org_path()
-                if not org_path:
-                    Console(stderr=True).print("[red]Error:[/red] Unable to find organization path")
+                # No argument - show repo path
+                repo_path = PathResolver.get_repo_path()
+                if not repo_path:
+                    console.print("[red]Error:[/red] Unable to find repository path")
                     raise typer.Exit(1)
-                print(org_path)
+                print(repo_path)
                 return
             
             # Handle special keywords
             if target == "org":
-                org_path = Walker.get_org_path()
+                org_path = PathResolver.get_org_path()
                 if not org_path:
-                    Console(stderr=True).print("[red]Error:[/red] Unable to find organization path")
+                    console.print("[red]Error:[/red] Unable to find organization path")
                     raise typer.Exit(1)
                 print(org_path)
                 return
             
             if target == "repo":
-                repo_path = Walker.get_repo_path()
+                repo_path = PathResolver.get_repo_path()
                 if not repo_path:
-                    Console(stderr=True).print("[red]Error:[/red] Unable to find repository path")
+                    console.print("[red]Error:[/red] Unable to find repository path")
                     raise typer.Exit(1)
                 print(repo_path)
                 return
@@ -97,18 +97,18 @@ class Wd(typer.Typer):
         @self.command()
         def org() -> None: #type: ignore[reportUnusedFunction]
             """Display path of the current working organization."""
-            org_path = Walker.get_org_path()
+            org_path = PathResolver.get_org_path()
             if not org_path:
-                Console(stderr=True).print("[red]Error:[/red] Unable to find organization path")
+                console.print("[red]Error:[/red] Unable to find organization path")
                 raise typer.Exit(1)
             print(org_path)
         
         @self.command()
         def repo() -> None: #type: ignore[reportUnusedFunction]
             """Display path of the current working repository."""
-            repo_path = Walker.get_repo_path()
+            repo_path = PathResolver.get_repo_path()
             if not repo_path:
-                Console(stderr=True).print("[red]Error:[/red] Unable to find repository path")
+                console.print("[red]Error:[/red] Unable to find repository path")
                 raise typer.Exit(1)
             print(repo_path)
     
@@ -127,7 +127,7 @@ class Wd(typer.Typer):
             return
         
         # Get all repositories
-        repos = Walker.get_repos()
+        repos = PathResolver.get_repos()
         if not repos:
             console.print("[red]Error:[/red] No repositories found")
             raise typer.Exit(1)

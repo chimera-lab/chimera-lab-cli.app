@@ -8,9 +8,11 @@ from cmrlab.commands.org import org
 from cmrlab.commands.submodules import submodules
 from cmrlab.commands.config import app as config_app
 from cmrlab.commands.utils import utils
+from cmrlab.commands.wd import wd
+from cmrlab.commands.ls import ls
 
 """Env variable name with the fallback path"""
-config = "./.chimera-lab/config/repos.json"
+config = "./.chimera-lab/settings.json"
 
 
 """Chimera-lab CLI app"""
@@ -26,10 +28,12 @@ class ChimeraLab(Typer):
         kwargs.setdefault("invoke_without_command", True)
 
         super().__init__(*args, **kwargs)
-        # Core command groups (6 main groups - template moved to repo subgroup)
+        # Core command groups (8 main groups - wd and ls promoted to top level)
         self.add_typer(org, name="org")
         self.add_typer(repo, name="repo")
         self.add_typer(docs, name="docs")
         self.add_typer(config_app, name="config")
         self.add_typer(submodules, name="submodules")
         self.add_typer(utils, name="utils")
+        self.add_typer(wd, name="wd")
+        self.add_typer(ls, name="ls")

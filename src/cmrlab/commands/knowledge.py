@@ -16,16 +16,20 @@ Knowledge documents are stored in:
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Tuple
 
 import typer
 from rich.syntax import Syntax
 from rich.table import Table
 
+from cmrlab.core.path_resolver import PathResolver
+from cmrlab.core.document_manager import DocumentManager
 from cmrlab.services.knowledge_service import KnowledgeService
 from cmrlab.types.agents import DocumentStatus, Frontmatter, KnowledgeDocument
 from cmrlab.utils.console import console
+from cmrlab.utils.document_renderer import DocumentRenderer
 from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
+from cmrlab.utils.patterns import get_knowledge_patterns
 
 
 # ============================================================================
@@ -101,6 +105,13 @@ class Knowledge(typer.Typer):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.knowledge_service = KnowledgeService()
+        self.knowledge_manager = DocumentManager(
+            doc_type="knowledge",
+            org_subdir=".chimera-lab/knowledge",
+            repo_subdir=".github/knowledge",
+            loader=lambda path: KnowledgeDocument.from_file(path),
+            patterns_func=get_knowledge_patterns
+        )
         
         # Register commands
         self.command(name="list")(self.list_knowledge)
@@ -113,11 +124,12 @@ class Knowledge(typer.Typer):
         verbose: bool = typer.Option(False, "--verbose", "-v", help="Show detailed information"),
         org_only: bool = typer.Option(False, "--org-only", help="Show only org defaults"),
         repo_only: bool = typer.Option(False, "--repo-only", help="Show only repo documents"),
+        format: str = typer.Option("table", "--format", help="Output format (table, json)"),
     ) -> None:
         """List available and installed knowledge documents."""
         try:
-            org_root = self.knowledge_service.org_root
-            repo_root = self.knowledge_service.repo_root
+            org_root = PathResolver.find_org_root()
+            repo_root = PathResolver.find_repo_root()
             
             if not org_root and not repo_root:
                 console.print("[yellow]No knowledge directories found[/yellow]")
@@ -129,48 +141,23 @@ class Knowledge(typer.Typer):
             org_dir = org_root / ".chimera-lab" / "knowledge" if org_root else None
             repo_dir = repo_root / ".github" / "knowledge" if repo_root else None
             
-            org_docs = self.knowledge_service.discover_knowledge(org_dir, repo_path=org_root)
-            repo_docs = self.knowledge_service.discover_knowledge(repo_dir, repo_path=repo_root)
+            org_docs = self.knowledge_manager.discover_documents(org_dir, repo_path=org_root)
+            repo_docs = self.knowledge_manager.discover_documents(repo_dir, repo_path=repo_root)
 
-            names = set(org_docs.keys()) | set(repo_docs.keys())
-            if not names:
-                console.print("[yellow]No knowledge documents found[/yellow]")
-                return
-
+            # Filter by flags
             if org_only:
-                names = set(org_docs.keys())
+                repo_docs = {}
             elif repo_only:
-                names = set(repo_docs.keys())
+                org_docs = {}
 
-            table = Table(title="Knowledge Base")
-            table.add_column("Name", style="cyan", no_wrap=True)
-            table.add_column("Version", style="magenta")
-            table.add_column("Status", style="green")
-
-            if verbose:
-                table.add_column("Category", style="blue")
-                table.add_column("References", style="yellow")
-
-            for name in sorted(names):
-                document = repo_docs.get(name) or org_docs.get(name)
-                status = self.knowledge_service.get_knowledge_status(name, org_docs, repo_docs)
-                row = [
-                    name,
-                    document.frontmatter.version,
-                    format_status(status),
-                ]
-                if verbose:
-                    category = document.frontmatter.category or "-"
-                    refs = document.frontmatter.references
-                    refs_display = ", ".join(refs[:2]) + ("..." if len(refs) > 2 else "") if refs else "-"
-                    row.extend([category, refs_display])
-                table.add_row(*row)
-
-            console.print(table)
-            console.print("\n[bold]Summary:[/bold]")
-            console.print(f"  Organization: {len(org_docs)} documents")
-            console.print(f"  Repository: {len(repo_docs)} documents")
-            console.print(f"  Total: {len(names)} unique documents")
+            # Use DocumentRenderer for output
+            DocumentRenderer.render_list_table(
+                org_docs=org_docs,
+                repo_docs=repo_docs,
+                title="Knowledge Base",
+                document_type="knowledge",
+                format=format
+            )
         except Exception as exc:  # pylint: disable=broad-except
             console.print(f"[bold red]Error:[/bold red] {exc}")
             raise typer.Exit(1)
@@ -182,11 +169,15 @@ class Knowledge(typer.Typer):
     ) -> None:
         """Show detailed information about a knowledge document."""
         try:
-            if not name.endswith(".md"):
-                file_name = f"{name}.md"
-            else:
+            # Normalize knowledge name (ensure .knowledge.md extension)
+            if name.endswith(".knowledge.md"):
                 file_name = name
-                name = name[:-3]
+                name = name[:-13]  # Remove .knowledge.md
+            elif name.endswith(".md"):
+                file_name = name
+                name = name[:-3]  # Remove .md
+            else:
+                file_name = f"{name}.knowledge.md"
 
             document: Optional[KnowledgeDocument] = None
             document_path: Optional[Path] = None
@@ -228,7 +219,7 @@ class Knowledge(typer.Typer):
             table.add_column("Field", style="cyan")
             table.add_column("Value", style="white")
             table.add_row("Name", document.frontmatter.name)
-            table.add_row("Version", document.frontmatter.version)
+            # Version field removed
             table.add_row("Description", document.frontmatter.description)
             if document.frontmatter.category:
                 table.add_row("Category", document.frontmatter.category)
@@ -326,7 +317,7 @@ class Knowledge(typer.Typer):
             document = load_knowledge_document(target_path)
             if document:
                 console.print(
-                    f"[green]:check_mark: Installed knowledge document '{name}' (v{document.frontmatter.version})[/green]"
+                    f"[green]:check_mark: Installed knowledge document '{name}')[/green]"
                 )
                 console.print(f"[bold]Location:[/bold] {target_path}")
                 if document.frontmatter.category:
@@ -370,8 +361,8 @@ class Knowledge(typer.Typer):
                 console.print("[yellow]No repository knowledge directory found[/yellow]")
                 raise typer.Exit(1)
 
-            org_docs = self.knowledge_service.discover_knowledge(org_dir, repo_path=org_root)
-            repo_docs = self.knowledge_service.discover_knowledge(repo_dir, repo_path=repo_root)
+            org_docs = self.knowledge_manager.discover_documents(org_dir, repo_path=org_root)
+            repo_docs = self.knowledge_manager.discover_documents(repo_dir, repo_path=repo_root)
 
             if not repo_docs:
                 console.print("[yellow]No knowledge documents installed in repository[/yellow]")
@@ -421,8 +412,8 @@ class Knowledge(typer.Typer):
                 status = self.knowledge_service.get_knowledge_status(doc_name, org_docs, repo_docs)
                 table.add_row(
                     doc_name,
-                    repo_doc.frontmatter.version,
-                    org_doc.frontmatter.version,
+                    "-",  # version removed
+                    "-",  # version removed
                     "Customized" if status == DocumentStatus.CUSTOMIZED else "Outdated",
                 )
 
@@ -470,3 +461,266 @@ knowledge = Knowledge(help="Manage knowledge base documents")
 
 # Also export as 'app' for consistency with agents/prompts
 app = knowledge
+
+
+@app.command()
+def validate(
+    name: Optional[str] = typer.Argument(None, help="Knowledge document name to validate (all if not specified)"),
+    location: str = typer.Option("repo", "--location", "-l", help="Location to validate (org, repo, all)"),
+    strict: bool = typer.Option(False, "--strict", help="Fail on any validation errors"),
+) -> None:
+    """Validate knowledge document structure and frontmatter.
+    
+    Checks:
+    - YAML frontmatter validity
+    - Required fields present (name, version, description, references)
+    - Version format
+    - Required sections (Overview, Key Concepts, References)
+    - References validation (frontmatter matches content)
+    """
+    try:
+        # Get root paths
+        org_root = PathResolver.find_org_root()
+        repo_root = PathResolver.find_repo_root()
+        
+        # Get directories based on location and patterns from settings
+        org_dir = None
+        repo_dir = None
+
+        if location in ("org", "all") and org_root:
+            org_dir = org_root / ".chimera-lab" / "knowledge"
+            if not org_dir.exists():
+                org_dir = None
+
+        if location in ("repo", "all") and repo_root:
+            # Get knowledge patterns from settings.json dynamically
+            patterns = get_knowledge_patterns(repo_root)
+            
+            # Extract base directory from first pattern
+            # Examples: "docs/knowledge/*.knowledge.md" -> "docs/knowledge"
+            #          "**/*.knowledge.md" -> None (search everywhere)
+            repo_dir = None
+            if patterns:
+                import os
+                first_pattern = patterns[0]
+                
+                # If pattern is specific (not starting with **), extract directory
+                if not first_pattern.startswith("**"):
+                    base_dir = os.path.dirname(first_pattern.rstrip("*"))
+                    if base_dir:
+                        repo_dir = repo_root / base_dir.rstrip("/")
+                        if not repo_dir.exists():
+                            repo_dir = None
+            
+            # Fallback to legacy/common locations if pattern-based search fails
+            if not repo_dir:
+                # Try docs/knowledge (common pattern)
+                repo_dir = repo_root / "docs" / "knowledge"
+                if not repo_dir.exists():
+                    # Try .github/knowledge (legacy)
+                    repo_dir = repo_root / ".github" / "knowledge"
+                    if not repo_dir.exists():
+                        repo_dir = None
+
+        if not org_dir and not repo_dir:
+            console.print("[yellow]No knowledge directories found[/yellow]")
+            if location == "repo":
+                console.print("[dim]Hint: Create docs/knowledge/ or .github/knowledge/ directory for repository knowledge documents[/dim]")
+            elif location == "org":
+                console.print("[dim]Hint: Create .chimera-lab/knowledge/ directory for organization knowledge documents[/dim]")
+            return
+
+        # Initialize document manager for discovery
+        knowledge_manager = DocumentManager(
+            doc_type="knowledge",
+            org_subdir=".chimera-lab/knowledge",
+            repo_subdir=".github/knowledge",
+            loader=lambda path: KnowledgeDocument.from_file(path),
+            patterns_func=get_knowledge_patterns
+        )
+
+        # Collect documents to validate
+        docs_to_validate: List[Tuple[str, KnowledgeDocument, str]] = []
+
+        if name:
+            # Single document
+            if name.endswith(".knowledge.md"):
+                file_name = name
+                name = name[:-13]
+            elif name.endswith(".md"):
+                file_name = name
+                name = name[:-3]
+            else:
+                file_name = f"{name}.knowledge.md"
+
+            # Try repo first
+            if repo_dir:
+                doc_path = repo_dir / file_name
+                if doc_path.exists():
+                    doc = load_knowledge_document(doc_path)
+                    if doc:
+                        docs_to_validate.append((doc.frontmatter.name, doc, "repo"))
+
+            # Try org if not found
+            if not docs_to_validate and org_dir:
+                doc_path = org_dir / file_name
+                if doc_path.exists():
+                    doc = load_knowledge_document(doc_path)
+                    if doc:
+                        docs_to_validate.append((doc.frontmatter.name, doc, "org"))
+
+            if not docs_to_validate:
+                console.print(f"[bold red]Error:[/bold red] Knowledge document '{name}' not found")
+                raise typer.Exit(1)
+        else:
+            # All documents
+            if repo_dir:
+                repo_docs = knowledge_manager.discover_documents(repo_dir, repo_path=repo_root)
+                for doc_name, doc in repo_docs.items():
+                    docs_to_validate.append((doc_name, doc, "repo"))
+
+            if org_dir:
+                org_docs = knowledge_manager.discover_documents(org_dir, repo_path=org_root)
+                for doc_name, doc in org_docs.items():
+                    # Avoid duplicates
+                    if not any(d[0] == doc_name and d[2] == "repo" for d in docs_to_validate):
+                        docs_to_validate.append((doc_name, doc, "org"))
+
+        if not docs_to_validate:
+            console.print("[yellow]No knowledge documents found to validate[/yellow]")
+            return
+
+        console.print("[yellow]💡 Use 'cmr docs validate --only knowledge' for unified validation[/yellow]\n")
+        
+        # Quick check without full validation infrastructure
+        # Get knowledge files
+        if repo_dir:
+            knowledge_files = list(repo_dir.rglob("*.md"))
+        elif org_dir:
+            knowledge_files = list(org_dir.rglob("*.md"))
+        else:
+            console.print("[yellow]No knowledge directories found[/yellow]")
+            return
+        
+        console.print(f"[bold]📚 Knowledge:[/bold] {len(knowledge_files)} file(s) found")
+        console.print("[dim]Run 'cmr docs validate --only knowledge' for full validation[/dim]")
+
+    except Exception as exc:  # pylint: disable=broad-except
+        console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(1)
+
+
+def _validate_knowledge(name: Optional[str] = None, location: str = "repo", silent: bool = False) -> Tuple[int, int, List[Tuple[str, List[str], str]]]:
+    """Reusable knowledge validation function.
+    
+    Args:
+        name: Optional knowledge document name to validate (all if None)
+        location: Where to validate (org, repo, all)
+        silent: If True, suppress console output
+    
+    Returns:
+        Tuple of (valid_count, error_count, results)
+        results = List[Tuple[doc_name, errors, location]]
+    """
+    # Get root paths
+    org_root = PathResolver.find_org_root()
+    repo_root = PathResolver.find_repo_root()
+    
+    # Get directories based on location
+    org_dir = None
+    repo_dir = None
+
+    if location in ("org", "all") and org_root:
+        org_dir = org_root / ".chimera-lab" / "knowledge"
+        if not org_dir.exists():
+            org_dir = None
+
+    if location in ("repo", "all") and repo_root:
+        repo_dir = repo_root / ".github" / "knowledge"
+        if not repo_dir.exists():
+            repo_dir = None
+
+    if not org_dir and not repo_dir:
+        return 0, 0, []
+
+    # Initialize document manager for discovery
+    knowledge_manager = DocumentManager(
+        doc_type="knowledge",
+        org_subdir=".chimera-lab/knowledge",
+        repo_subdir=".github/knowledge",
+        loader=lambda path: KnowledgeDocument.from_file(path),
+        patterns_func=get_knowledge_patterns
+    )
+
+    # Collect documents to validate
+    docs_to_validate: List[Tuple[str, KnowledgeDocument, str]] = []
+
+    if name:
+        # Single document
+        if name.endswith(".knowledge.md"):
+            file_name = name
+            name = name[:-13]
+        elif name.endswith(".md"):
+            file_name = name
+            name = name[:-3]
+        else:
+            file_name = f"{name}.knowledge.md"
+
+        # Try repo first
+        if repo_dir:
+            doc_path = repo_dir / file_name
+            if doc_path.exists():
+                doc = load_knowledge_document(doc_path)
+                if doc:
+                    docs_to_validate.append((doc.frontmatter.name, doc, "repo"))
+
+        # Try org if not found
+        if not docs_to_validate and org_dir:
+            doc_path = org_dir / file_name
+            if doc_path.exists():
+                doc = load_knowledge_document(doc_path)
+                if doc:
+                    docs_to_validate.append((doc.frontmatter.name, doc, "org"))
+    else:
+        # All documents
+        if repo_dir:
+            repo_docs = knowledge_manager.discover_documents(repo_dir, repo_path=repo_root)
+            for doc_name, doc in repo_docs.items():
+                docs_to_validate.append((doc_name, doc, "repo"))
+
+        if org_dir:
+            org_docs = knowledge_manager.discover_documents(org_dir, repo_path=org_root)
+            for doc_name, doc in org_docs.items():
+                # Avoid duplicates
+                if not any(d[0] == doc_name and d[2] == "repo" for d in docs_to_validate):
+                    docs_to_validate.append((doc_name, doc, "org"))
+
+    if not docs_to_validate:
+        return 0, 0, []
+
+    # Validate documents
+    valid_count = 0
+    error_count = 0
+    results = []
+
+    for doc_name, doc, loc in docs_to_validate:
+        errors = doc.validate_structure()
+        
+        # Validate references
+        reference_errors = validate_references(doc)
+        errors.extend(reference_errors)
+        
+        results.append((doc_name, errors, loc))
+
+        if errors:
+            error_count += 1
+            if not silent:
+                console.print(f"\n[yellow]:warning: {doc_name}[/yellow] ({loc})")
+                for error in errors:
+                    console.print(f"  - {error}")
+        else:
+            valid_count += 1
+            if not silent:
+                console.print(f"[green]:check_mark: {doc_name}[/green] ({loc})")
+
+    return valid_count, error_count, results

@@ -6,19 +6,17 @@ import typer
 import questionary
 import subprocess
 import re
-import requests
 import shutil
 import fnmatch
-from cmrlab.core.helpers import get_github_headers
 from cmrlab.services.git_client import GitClient
 from cmrlab.services.repository_service import RepositoryService
 from cmrlab.services.template_service import TemplateService
+from cmrlab.services.github_operations_service import get_github_backend
 from cmrlab.core.metadata import load_repo_metadata, get_template_from_metadata, save_repo_metadata
 from cmrlab.utils.console import (
     require_org_path,
     require_repo_path,
     load_json_file,
-    save_json_file,
     print_error,
     select_from_list,
     get_chimera_lab_dir,
@@ -26,7 +24,7 @@ from cmrlab.utils.console import (
     get_chimera_lab_file,
 )
 from cmrlab.types.validation import LabelModel, MilestoneModel
-from cmrlab.types.issues import IssueModel
+from cmrlab.types.issues import LocalIssueModel
 from cmrlab.types.state import (
     IssueState,
     IssueStateCollection,
@@ -156,95 +154,148 @@ def save_template_reference(repo_path: Path, template_name: str, template_path: 
     template_file.write_text(template_name)
     console.print(f"[dim]Saved template reference:[/dim] .chimera-lab/.template")
 
-def validate_markdown_structure(repo_path: Path, template_dir: Path) -> Dict[str, Any]:
-    """Validate that repository has required .md files from template.
+
+def create_chimera_lab_structure(
+    repo_path: Path, 
+    repo_name: str, 
+    template: Optional[str],
+    skip_template_inference: bool = False
+) -> None:
+    """Create .chimera-lab directory structure with minimal metadata.
     
-    DEPRECATED: Use RepositoryService.validate_markdown_structure instead.
-    Kept for backward compatibility. Returns dict for backward compatibility.
-    """
-    report = _repo_service.validate_markdown_structure(repo_path, template_dir)
-    return {
-        "missing": report.missing,
-        "extra": report.extra,
-        "matching": report.matching,
-        "template_count": report.template_count,
-        "repo_count": report.repo_count
-    }
-
-
-def validate_file_headers(repo_path: Path, template_dir: Path, file_rel_path: Path) -> Dict[str, Any]:
-    """Validate that a file has expected headers from template.
+    Creates only essential configuration files with minimal data:
+    - meta.json: Only repo name, template (or null), org (rest resolved from org defaults)
+    - settings.json: Empty by default (org defaults used)
     
-    DEPRECATED: Use RepositoryService.validate_file_headers instead.
-    Kept for backward compatibility. Returns dict for backward compatibility.
-    """
-    report = _repo_service.validate_file_headers(repo_path, template_dir, file_rel_path)
-    return {
-        "template_headers": report.template_headers,
-        "repo_headers": report.repo_headers,
-        "missing_headers": report.missing_headers,
-        "valid": report.is_valid
-    }
-
-
-def get_available_templates() -> List[str]:
-    """Get list of available templates from organization repositories.
+    The hierarchical resolution system will handle:
+    - Group references (issues, labels, milestones)
+    - Organization defaults
+    - Template-specific configurations
     
-    DEPRECATED: Use RepositoryService.get_available_templates instead.
-    Kept for backward compatibility.
+    Args:
+        repo_path: Path to repository
+        repo_name: Repository name (auto-detected from path if needed)
+        template: Template name (can be None if not detected)
+        skip_template_inference: If True, don't auto-infer template from repo type
     """
-    return _repo_service.get_available_templates()
-
-
-def create_chimera_lab_structure(repo_path: Path, repo_name: str, template: str) -> None:
-    """Create .chimera-lab directory structure with metadata."""
+    from cmrlab.types.metadata import ConsolidatedMetadata
+    from cmrlab.types.settings import SettingsModel
+    import json
+    
     ensure_chimera_lab_dir(repo_path)
     
-    # Create meta.json with remote_template URL
-    meta = {
-        "repo": repo_name,
-        "org": "chimera-lab",
-        "template": template,
-        "version": "1.0.0",
-        "is_template": False,
-        "is_planned": False
-    }
+    # Infer data from path/context
+    if not repo_name:
+        repo_name = repo_path.name
     
-    # Add remote_template URL if template follows chimera-lab naming convention
-    if template and ".template" in template:
-        meta["remote_template"] = f"https://github.com/chimera-lab/{template}"
+    # Detect repository type from name suffix
+    repo_type = ""
+    if ".app" in repo_name:
+        repo_type = "app"
+    elif ".topic" in repo_name:
+        repo_type = "topic"
+    elif ".project" in repo_name:
+        repo_type = "project"
+    elif ".package" in repo_name:
+        repo_type = "package"
+    elif ".template" in repo_name:
+        repo_type = "template"
+    
+    # Infer template from type if not provided (unless explicitly skipped)
+    if not template and not skip_template_inference:
+        if repo_type == "app":
+            template = "app.template"
+        elif repo_type == "topic":
+            template = "topic.template"
+        elif repo_type == "project":
+            template = "project.template"
+        elif repo_type == "package":
+            template = "package.template"
+        # If still no template, leave as None (will be null in JSON)
+    
+    # Create minimal meta.json using Pydantic (new v0.4.0+ structure)
+    meta = ConsolidatedMetadata(
+        repo={
+            "name": repo_name,
+            "template": template,  # Can be None (will be null in JSON)
+            "type": repo_type,
+            "issues": {"org": [], "repo": []},
+            "labels": {"org": [], "repo": []},
+            "milestones": {"org": [], "repo": []}
+        },
+        org={"name": "chimera-lab"}
+    )
+    
+    # Export to dict with smart filtering
+    meta_dict = meta.model_dump(mode="json", exclude_none=False)
+    
+    # Clean up empty structures for minimal JSON
+    def filter_for_minimal_json(d, parent_key=None):
+        """Keep only essential fields, remove empty nested structures."""
+        if not isinstance(d, dict):
+            return d
+        result = {}
+        for k, v in d.items():
+            # Process nested dicts
+            if isinstance(v, dict):
+                filtered = filter_for_minimal_json(v, parent_key=k)
+                # Keep validation with ALL its nested structure (even if empty)
+                # This preserves headers, links, toc, markdown, template_files, submodules
+                if k == 'validation' or parent_key == 'validation':
+                    result[k] = v  # Keep original, not filtered
+                # Keep issues/labels/milestones inside repo even if empty
+                elif parent_key == 'repo' and k in ['issues', 'labels', 'milestones']:
+                    result[k] = filtered
+                # Always include repo and org
+                elif k in ['repo', 'org']:
+                    result[k] = filtered
+                # Include other non-empty dicts
+                elif filtered:
+                    result[k] = filtered
+            # Keep empty lists inside repo.issues/labels/milestones (org/repo arrays)
+            elif isinstance(v, list):
+                if parent_key in ['issues', 'labels', 'milestones']:
+                    result[k] = v  # Keep even if empty
+                elif v:  # Only keep non-empty lists elsewhere
+                    result[k] = v
+            # Include everything else (including None, strings, etc)
+            else:
+                result[k] = v
+        return result
+    
+    meta_dict = filter_for_minimal_json(meta_dict)
+    
+    meta_json = json.dumps(meta_dict, indent=2, ensure_ascii=False)
     
     meta_path = get_chimera_lab_file(repo_path, "meta.json")
-    save_repo_metadata(repo_path, meta)
+    meta_path.write_text(meta_json + "\n")
     console.print(f"[green]:check_mark:[/green] Created {meta_path.relative_to(repo_path)}")
     
-    # Create settings.json
-    settings = {
-        "skip_files": [],
-        "custom_variables": {}
-    }
+    if template:
+        console.print(f"[dim]  Template: {template}[/dim]")
+    else:
+        console.print(f"[yellow]  Template: null (not detected - use 'cmr repo template install' to add later)[/yellow]")
     
-    settings_path = get_chimera_lab_file(repo_path, "settings.json")
-    save_json_file(settings_path, settings)
-    console.print(f"[green]:check_mark:[/green] Created {settings_path.relative_to(repo_path)}")
+    # Create minimal settings.json (empty by default)
+    settings = SettingsModel.create_default()
+    settings_dict = settings.to_dict_smart()
     
-    # Create empty issues.json
-    issues = {"items": []}
-    issues_path = get_chimera_lab_file(repo_path, "issues.json")
-    save_json_file(issues_path, issues)
-    console.print(f"[green]:check_mark:[/green] Created {issues_path.relative_to(repo_path)}")
+    # Only create settings.json if there are non-default values
+    if settings_dict:
+        settings_json = json.dumps(settings_dict, indent=2, ensure_ascii=False)
+        settings_path = get_chimera_lab_file(repo_path, "settings.json")
+        settings_path.write_text(settings_json + "\n")
+        console.print(f"[green]:check_mark:[/green] Created {settings_path.relative_to(repo_path)}")
+    else:
+        # Create empty settings.json for consistency
+        settings_path = get_chimera_lab_file(repo_path, "settings.json")
+        settings_path.write_text("{}\n")
+        console.print(f"[green]:check_mark:[/green] Created {settings_path.relative_to(repo_path)} (empty)")
     
-    # Create empty milestones.json
-    milestones = {"default": []}
-    milestones_path = get_chimera_lab_file(repo_path, "milestones.json")
-    save_json_file(milestones_path, milestones)
-    console.print(f"[green]:check_mark:[/green] Created {milestones_path.relative_to(repo_path)}")
-    
-    # Create empty labels.json
-    labels = {"default": []}
-    labels_path = get_chimera_lab_file(repo_path, "labels.json")
-    save_json_file(labels_path, labels)
-    console.print(f"[green]:check_mark:[/green] Created {labels_path.relative_to(repo_path)}")
+    console.print(f"\n[dim]ℹ Organization defaults will be resolved from:[/dim]")
+    console.print(f"[dim]  • Issues: groups referenced in meta.json[/dim]")
+    console.print(f"[dim]  • Labels: groups referenced in meta.json[/dim]")
+    console.print(f"[dim]  • Milestones: groups referenced in meta.json[/dim]")
 
 
 # ============================================================================
@@ -253,40 +304,65 @@ def create_chimera_lab_structure(repo_path: Path, repo_name: str, template: str)
 
 
 def load_issue_collection(repo_path: Path) -> IssueStateCollection:
-    """Load issue collection from .chimera-lab/issues.json.
+    """Load issue collection from meta.json.
     
     Args:
         repo_path: Path to repository
         
     Returns:
-        IssueStateCollection (empty if file doesn't exist)
+        IssueStateCollection with state tracking
+        
+    Raises:
+        FileNotFoundError: If meta.json doesn't exist
+        ValueError: If meta.json is invalid
     """
-    issues_file = repo_path / ".chimera-lab" / "issues.json"
+    from cmrlab.services.issue_service import IssueService
     
-    if not issues_file.exists():
-        return IssueStateCollection()
-    
-    try:
-        data = loads(issues_file.read_text())
-        return IssueStateCollection.model_validate(data)
-    except Exception as e:
-        console.print(f"[bold red]Error loading issues.json:[/bold red] {e}")
-        console.print("[yellow]Starting with empty collection[/yellow]")
-        return IssueStateCollection()
+    service = IssueService(repo_path)
+    return service.load_issues_new_format()
 
 
 def save_issue_collection(repo_path: Path, collection: IssueStateCollection) -> None:
-    """Save issue collection to .chimera-lab/issues.json.
+    """Save issue collection to .chimera-lab/issues.json using new org/local format.
     
     Args:
         repo_path: Path to repository
         collection: IssueStateCollection to save
+        
+    Note: This function converts from the old IssueStateCollection format to the new
+    org/local format for forward compatibility.
     """
-    ensure_chimera_lab_dir(repo_path)
-    issues_file = repo_path / ".chimera-lab" / "issues.json"
+    from cmrlab.services.issue_service import IssueService
+    from cmrlab.types.issues import IssueCollection, LocalIssueModel
     
-    collection.touch()
-    issues_file.write_text(collection.model_dump_json(indent=2))
+    service = IssueService(repo_path)
+    
+    # Load existing collection in new format (if exists)
+    try:
+        new_collection = service.load_issues_new_format()
+    except Exception:
+        new_collection = IssueCollection()
+    
+    # Convert old format issues to new format
+    new_local_issues = []
+    for issue_state in collection.local:
+        local_issue = LocalIssueModel(
+            id=issue_state.local_id,
+            title=issue_state.title,
+            body=issue_state.body,
+            milestone=issue_state.milestone,
+            labels=issue_state.labels,
+            assignees=issue_state.assignees,
+            state=issue_state.state,
+            is_created=(issue_state.status == StateStatus.CREATED)
+        )
+        new_local_issues.append(local_issue)
+    
+    # Update local issues in new collection
+    new_collection.local = new_local_issues
+    
+    # Save in new format
+    service.save_issues_new_format(new_collection)
 
 
 # ============================================================================
@@ -306,9 +382,9 @@ class IssuesCommands(Typer):
         
         @self.command()
         def init() -> None: # type: ignore[reportUnusedFunction]
-            """Initialize issues.json with state management structure.
+            """Initialize issues.json with org/local structure.
             
-            Creates .chimera-lab/issues.json with IssueStateCollection schema.
+            Creates .chimera-lab/issues.json with new org/local format.
             
             Example:
                 cmr repo issues init
@@ -327,15 +403,166 @@ class IssuesCommands(Typer):
                     console.print("[yellow]Cancelled[/yellow]")
                     raise typer.Exit(0)
             
-            # Create empty collection
-            collection = IssueStateCollection()
-            save_issue_collection(repo_path, collection)
+            # Create empty collection in new format
+            from cmrlab.services.issue_service import IssueService
+            from cmrlab.types.issues import IssueCollection
             
-            console.print(f"[green]:check_mark:[/green] Initialized {issues_file.relative_to(repo_path)}")
+            service = IssueService(repo_path)
+            collection = IssueCollection()
+            service.save_issues_new_format(collection)
+            
+            console.print(f"[green]:check_mark:[/green] Initialized {issues_file.relative_to(repo_path)} with org/local format")
             console.print("\n[bold]Next steps:[/bold]")
             console.print("  1. Add issues: [cyan]cmr repo issues plan[/cyan]")
             console.print("  2. Create on GitHub: [cyan]cmr repo issues create[/cyan]")
             console.print("  3. Sync with GitHub: [cyan]cmr repo issues sync[/cyan]")
+        
+        @self.command()
+        def info(
+            conflicts: bool = Option(False, "--conflicts", help="Show only conflicts"),
+            pending: bool = Option(False, "--pending", help="Show only pending sync"),
+            json_output: bool = Option(False, "--json", help="Output as JSON"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Display issues with sync status and GitHub synchronization state.
+            
+            Shows all issues with status tracking and indicates if repository is synchronized with GitHub.
+            
+            Examples:
+                cmr repo issues info                  # All issues with sync status
+                cmr repo issues info --conflicts      # Only conflicts
+                cmr repo issues info --pending        # Only pending sync
+                cmr repo issues info --json           # JSON output
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            try:
+                collection = load_issue_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
+            
+            # Check if we have any issues (local or org groups)
+            has_org_groups = len(collection.org) > 0
+            has_local_issues = len(collection.local) > 0
+            
+            if not has_local_issues and not has_org_groups:
+                console.print("[yellow]No issues found. Run 'cmr repo issues plan' to add issues.[/yellow]")
+                raise typer.Exit(0)
+            
+            # Filter issues
+            if conflicts:
+                issues_to_show = collection.filter_by_status(StateStatus.CONFLICT)
+            elif pending:
+                issues_to_show = collection.get_pending_sync()
+            else:
+                issues_to_show = collection.local
+            
+            if not issues_to_show and not has_org_groups:
+                if pending:
+                    console.print("[green]No pending issues[/green]")
+                elif conflicts:
+                    console.print("[green]No conflicts[/green]")
+                raise typer.Exit(0)
+            
+            # Check sync status with GitHub
+            pending_sync_count = len(collection.get_pending_sync())
+            is_synced = pending_sync_count == 0
+            
+            if json_output:
+                output = {
+                    "total": len(issues_to_show),
+                    "synced_with_remote": is_synced,
+                    "pending_sync": pending_sync_count,
+                    "org_groups": collection.org,
+                    "issues": [issue.model_dump() for issue in issues_to_show]
+                }
+                console.print(dumps(output, indent=2))
+                return
+            
+            # Helper function to create and populate table
+            def create_issue_table(title: str, issues: List[IssueState]) -> Table:
+                """Create a formatted table for issues."""
+                table = Table(title=title)
+                table.add_column("Local ID", style="cyan")
+                table.add_column("GitHub ID", style="blue")
+                table.add_column("Title", style="magenta")
+                table.add_column("Status", style="yellow")
+                table.add_column("State", style="green")
+                table.add_column("Labels", style="dim")
+                
+                for issue in issues:
+                    github_id_str = str(issue.github_id) if issue.github_id else "-"
+                    status_str = issue.status.value
+                    if issue.status == StateStatus.CONFLICT:
+                        status_str = f"[red]{status_str}[/red]"
+                    elif issue.status.is_pending_sync():
+                        status_str = f"[yellow]{status_str}[/yellow]"
+                    else:
+                        status_str = f"[green]{status_str}[/green]"
+                    
+                    labels_str = ", ".join(issue.labels[:3]) if issue.labels else ""
+                    if len(issue.labels) > 3:
+                        labels_str += "..."
+                    
+                    table.add_row(
+                        str(issue.local_id),
+                        github_id_str,
+                        issue.title[:50],
+                        status_str,
+                        issue.state,
+                        labels_str
+                    )
+                
+                return table
+            
+            # Display org group issues if present
+            if has_org_groups:
+                from cmrlab.services.group_resolution_service import GroupResolutionService
+                from cmrlab.core.path_resolver import PathResolver
+                
+                org_root = PathResolver.get_org_path()
+                if org_root:
+                    resolver = GroupResolutionService(org_root)
+                    
+                    for group_name in collection.org:
+                        # Resolve single group
+                        group_issues = resolver.resolve_issue_groups([group_name])
+                        
+                        if group_issues:
+                            group_table = create_issue_table(
+                                f":package: Organization Issues - Group: [bold]{group_name}[/bold]",
+                                group_issues
+                            )
+                            console.print(group_table)
+                            console.print(f"[dim]Total in group '{group_name}': {len(group_issues)} issues[/dim]\n")
+                        else:
+                            console.print(f"[yellow]Warning:[/yellow] Group '{group_name}' not found or empty\n")
+                else:
+                    console.print("[yellow]Warning:[/yellow] Could not determine organization root for group resolution\n")
+            
+            # Display local issues if present
+            if issues_to_show:
+                sync_indicator = "[green]:check_mark: Synced[/green]" if is_synced else f"[yellow]:warning: {pending_sync_count} pending[/yellow]"
+                local_table = create_issue_table(
+                    f":file_folder: Local Issues - {sync_indicator}",
+                    issues_to_show
+                )
+                console.print(local_table)
+                console.print(f"[dim]Total local: {len(issues_to_show)} issues[/dim]")
+                
+                # Summary by status
+                by_status: Dict[StateStatus, int] = {}
+                for issue in collection.local:
+                    by_status[issue.status] = by_status.get(issue.status, 0) + 1
+                
+                if len(by_status) > 1:
+                    console.print("\n[bold]Local Issues by Status:[/bold]")
+                    for status, count in sorted(by_status.items(), key=lambda x: x[0].value):
+                        console.print(f"  {status.value}: {count}")
         
         @self.command()
         def plan(
@@ -388,7 +615,7 @@ class IssuesCommands(Typer):
                 status=StateStatus.PLANNED
             )
             
-            collection.issues.append(issue)
+            collection.local.append(issue)
             save_issue_collection(repo_path, collection)
             
             console.print(f"[green]:check_mark:[/green] Planned issue #{issue.local_id}: {issue.title}")
@@ -417,7 +644,11 @@ class IssuesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_issue_collection(repo_path)
+            try:
+                collection = load_issue_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
             
             # Determine which issues to create
             if local_ids:
@@ -461,32 +692,28 @@ class IssuesCommands(Typer):
                 console.print("[yellow]Cancelled[/yellow]")
                 return
             
-            # Create on GitHub
+            # Get GitHub backend (CLI or API)
             try:
-                headers = get_github_headers()
-            except ValueError as e:
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
                 print_error(str(e))
                 raise typer.Exit(1)
-            
-            api_url = f"https://api.github.com/repos/{owner}/{repo}/issues"
+            except Exception as e:
+                print_error(f"Failed to initialize GitHub backend: {e}")
+                raise typer.Exit(1)
             
             created_count = 0
             for issue in issues_to_create:
-                payload = {
-                    "title": issue.title,
-                    "body": issue.body or "",
-                    "labels": issue.labels,
-                }
-                if issue.milestone:
-                    payload["milestone"] = issue.milestone
-                
                 try:
-                    response = requests.post(api_url, headers=headers, json=payload, timeout=30)
-                    response.raise_for_status()
+                    data = backend.create_issue(
+                        title=issue.title,
+                        body=issue.body or "",
+                        labels=issue.labels,
+                        milestone=issue.milestone
+                    )
                     
-                    data = response.json()
                     github_id = data["number"]
-                    github_updated_at = data["updated_at"]
+                    github_updated_at = data["updatedAt"] if "updatedAt" in data else data.get("updated_at")
                     
                     # Update issue state
                     issue.mark_created(github_id, github_updated_at)
@@ -494,7 +721,7 @@ class IssuesCommands(Typer):
                     
                     console.print(f"[green]:check_mark:[/green] Created #{github_id}: {issue.title}")
                     
-                except requests.RequestException as e:
+                except Exception as e:
                     console.print(f"[red]:cross_mark:[/red] Failed to create '{issue.title}': {e}")
             
             # Save updated collection
@@ -518,28 +745,25 @@ class IssuesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_issue_collection(repo_path)
-            
-            # Get repository info
-            owner, repo = get_repo_owner_and_name(repo_path)
-            
-            # Fetch from GitHub
             try:
-                headers = get_github_headers()
-            except ValueError as e:
-                print_error(str(e))
+                collection = load_issue_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
                 raise typer.Exit(1)
             
-            api_url = f"https://api.github.com/repos/{owner}/{repo}/issues"
-            params = {"state": "all", "per_page": 100}
+            # Fetch from GitHub using backend
+            try:
+                from cmrlab.services.github_operations_service import get_github_backend
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
+                print_error(str(e))
+                raise typer.Exit(1)
             
             console.print("[cyan]Fetching issues from GitHub...[/cyan]")
             
             try:
-                response = requests.get(api_url, headers=headers, params=params, timeout=30)
-                response.raise_for_status()
-                github_issues = response.json()
-            except requests.RequestException as e:
+                github_issues = backend.list_issues(state="all")
+            except Exception as e:
                 print_error(f"Failed to fetch issues: {e}")
                 raise typer.Exit(1)
             
@@ -578,7 +802,7 @@ class IssuesCommands(Typer):
                         status=StateStatus.SYNCED
                     )
                     new_issue.sync.mark_synced(gh_issue["updated_at"])
-                    collection.issues.append(new_issue)
+                    collection.local.append(new_issue)
                     new_count += 1
             
             # Save updated collection
@@ -591,6 +815,233 @@ class IssuesCommands(Typer):
             if conflict_count > 0:
                 console.print(f"  [yellow]Conflicts: {conflict_count}[/yellow]")
                 console.print("  Use [cyan]cmr repo issues status --conflicts[/cyan] to review")
+        
+        @self.command()
+        def push(
+            force: bool = Option(False, "--force", "-f", help="Force push, overwrite remote"),
+            dry_run: bool = Option(False, "--dry-run", help="Preview changes without pushing"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Push local issues to GitHub.
+            
+            Creates/updates issues on GitHub based on local changes.
+            Uses org/local structure from meta.json.
+            
+            Examples:
+                cmr repo issues push
+                cmr repo issues push --dry-run
+                cmr repo issues push --force
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            # Load using new format (org/local)
+            from cmrlab.services.issue_service import IssueService
+            service = IssueService(repo_path)
+            
+            try:
+                collection = service.load_issues_new_format()
+            except Exception as e:
+                console.print(f"[bold red]Error loading issues:[/bold red] {e}")
+                raise typer.Exit(1)
+            
+            # Get repository info
+            owner, repo = get_repo_owner_and_name(repo_path)
+            
+            # Resolve org groups to actual issues
+            all_issues = collection.local.copy()
+            if collection.org:
+                from cmrlab.services.group_resolution_service import GroupResolutionService
+                from cmrlab.core.path_resolver import PathResolver
+                
+                org_root = PathResolver.get_org_path()
+                if org_root:
+                    resolver = GroupResolutionService(org_root)
+                    org_issues = resolver.resolve_issue_groups(collection.org)
+                    all_issues.extend(org_issues)
+            
+            # Check what needs to be pushed based on status
+            to_create = [issue for issue in all_issues if issue.status == StateStatus.PLANNED]
+            to_update = [issue for issue in all_issues if issue.status == StateStatus.UPDATED or (force and issue.github_id)]
+            
+            if not to_create and not to_update:
+                console.print("[green]Nothing to push - all issues are synced[/green]")
+                return
+            
+            console.print(f"[bold]Push Preview:[/bold]")
+            if to_create:
+                console.print(f"  • Create: {len(to_create)} new issues")
+            if to_update:
+                console.print(f"  • Update: {len(to_update)} existing issues")
+            
+            if dry_run:
+                console.print("\n[yellow]Dry run - no changes will be made[/yellow]")
+                return
+            
+            # Get GitHub backend
+            try:
+                from cmrlab.services.github_operations_service import get_github_backend
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
+                print_error(str(e))
+                raise typer.Exit(1)
+            
+            # Create new issues
+            created = 0
+            if to_create:
+                console.print(f"\n[cyan]Creating {len(to_create)} issues...[/cyan]")
+                
+                for issue in to_create:
+                    try:
+                        data = backend.create_issue(
+                            title=issue.title,
+                            body=issue.body or "",
+                            labels=issue.labels or []
+                        )
+                        
+                        issue.github_id = data["number"]
+                        issue.status = StateStatus.SYNCED
+                        from datetime import datetime, timezone
+                        issue.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        created += 1
+                        console.print(f"[green]:check_mark:[/green] Created #{data['number']}: {issue.title}")
+                    except Exception as e:
+                        console.print(f"[red]:cross_mark:[/red] Failed to create '{issue.title}': {e}")
+            
+            # Update existing issues
+            updated = 0
+            if to_update:
+                console.print(f"\n[cyan]Updating {len(to_update)} issues...[/cyan]")
+                
+                for issue in to_update:
+                    try:
+                        backend.update_issue(
+                            number=issue.github_id,
+                            title=issue.title,
+                            body=issue.body or "",
+                            labels=issue.labels or [],
+                            state=issue.state or "open"
+                        )
+                        
+                        issue.status = StateStatus.SYNCED
+                        from datetime import datetime, timezone
+                        issue.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        updated += 1
+                        console.print(f"[green]:check_mark:[/green] Updated #{issue.github_id}: {issue.title}")
+                    except Exception as e:
+                        console.print(f"[red]:cross_mark:[/red] Failed to update #{issue.github_id}: {e}")
+            
+            # Save updated collection
+            service.save_issues_new_format(collection)
+            
+            console.print(f"\n[bold green]Push complete:[/bold green]")
+            console.print(f"  Created: {created}")
+            console.print(f"  Updated: {updated}")
+        
+        @self.command()
+        def pull(
+            force: bool = Option(False, "--force", "-f", help="Force pull, overwrite local changes"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Pull issues from GitHub to local state.
+            
+            Fetches all issues from GitHub and updates local collection.
+            Uses org/local structure from meta.json.
+            
+            Examples:
+                cmr repo issues pull
+                cmr repo issues pull --force
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            # Load using new format (org/local)
+            from cmrlab.services.issue_service import IssueService
+            service = IssueService(repo_path)
+            
+            try:
+                collection = service.load_issues_new_format()
+            except Exception as e:
+                console.print(f"[bold red]Error loading issues:[/bold red] {e}")
+                raise typer.Exit(1)
+            
+            # Fetch from GitHub using backend
+            try:
+                from cmrlab.services.github_operations_service import get_github_backend
+                backend = get_github_backend(repo_path)
+                console.print("[cyan]Fetching issues from GitHub...[/cyan]")
+                github_issues = backend.list_issues(state="all")
+            except RuntimeError as e:
+                print_error(str(e))
+                raise typer.Exit(1)
+            except Exception as e:
+                print_error(f"Failed to fetch issues: {e}")
+                raise typer.Exit(1)
+            
+            # Sync logic
+            new_count = 0
+            updated_count = 0
+            skipped_count = 0
+            
+            for gh_issue in github_issues:
+                github_id = gh_issue["number"]
+                
+                # Find existing local issue
+                existing = None
+                for issue in collection.local:
+                    if issue.github_id == github_id:
+                        existing = issue
+                        break
+                
+                if existing:
+                    # Update existing
+                    if force or existing.status not in (StateStatus.PLANNED, StateStatus.UPDATED):
+                        existing.title = gh_issue["title"]
+                        existing.body = gh_issue.get("body")
+                        existing.state = gh_issue["state"].lower()
+                        existing.labels = [l["name"] for l in gh_issue.get("labels", [])]
+                        existing.status = StateStatus.SYNCED
+                        existing.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        updated_count += 1
+                    else:
+                        skipped_count += 1
+                        console.print(f"[yellow]Skipped #{github_id}:[/yellow] has local modifications (use --force to overwrite)")
+                else:
+                    # New issue from GitHub
+                    from cmrlab.types.state import IssueState, SyncMetadata
+                    from datetime import datetime, timezone
+                    
+                    new_id = service.get_next_local_id(collection)
+                    now = datetime.now(timezone.utc).isoformat()
+                    new_issue = IssueState(
+                        local_id=new_id,
+                        github_id=github_id,
+                        status=StateStatus.SYNCED,
+                        sync=SyncMetadata(
+                            created_at=now,
+                            updated_at=now,
+                            synced_at=now
+                        ),
+                        title=gh_issue["title"],
+                        body=gh_issue.get("body"),
+                        state=gh_issue["state"].lower(),
+                        labels=[l["name"] for l in gh_issue.get("labels", [])]
+                    )
+                    collection.local.append(new_issue)
+                    new_count += 1
+            
+            # Save updated collection
+            service.save_issues_new_format(collection)
+            
+            console.print(f"\n[bold green]Pull complete:[/bold green]")
+            console.print(f"  New: {new_count}")
+            console.print(f"  Updated: {updated_count}")
+            if skipped_count > 0:
+                console.print(f"  [yellow]Skipped (modified): {skipped_count}[/yellow]")
         
         @self.command()
         def update(
@@ -617,9 +1068,14 @@ class IssuesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_issue_collection(repo_path)
-            issue = collection.get_by_local_id(local_id)
+            try:
+                collection = load_issue_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
             
+            # Find issue
+            issue = collection.get_by_local_id(local_id)
             if not issue:
                 print_error(f"Issue #{local_id} not found")
                 raise typer.Exit(1)
@@ -649,20 +1105,17 @@ class IssuesCommands(Typer):
                     raise typer.Exit(1)
                 
                 # Push to GitHub
-                owner, repo = get_repo_owner_and_name(repo_path)
-                
                 try:
-                    headers = get_github_headers()
-                    api_url = f"https://api.github.com/repos/{owner}/{repo}/issues/{issue.github_id}"
+                    from cmrlab.services.github_operations_service import get_github_backend
+                    backend = get_github_backend(repo_path)
                     
-                    payload = {
-                        "title": issue.title,
-                        "body": issue.body or "",
-                        "labels": issue.labels,
-                        "state": issue.state,
-                    }
-                    
-                    response = requests.patch(api_url, headers=headers, json=payload, timeout=30)
+                    backend.update_issue(
+                        number=issue.github_id,
+                        title=issue.title,
+                        body=issue.body or "",
+                        labels=issue.labels,
+                        state=issue.state
+                    )
                     response.raise_for_status()
                     
                     data = response.json()
@@ -676,20 +1129,17 @@ class IssuesCommands(Typer):
                     raise typer.Exit(1)
         
         @self.command()
-        def status(
-            conflicts: bool = Option(False, "--conflicts", help="Show only conflicts"),
-            pending: bool = Option(False, "--pending", help="Show only pending sync"),
-            json_output: bool = Option(False, "--json", help="Output as JSON"),
+        def delete(
+            issue_id: int = typer.Argument(..., help="Local issue ID to delete"),
+            force: bool = Option(False, "--force", "-f", help="Skip confirmation"),
         ) -> None: # type: ignore[reportUnusedFunction]
-            """Show status of all local issues.
+            """Delete a local issue.
             
-            Displays issues with their sync status, GitHub ID, and metadata.
+            Removes issue from local state. Does not affect GitHub.
             
             Examples:
-                cmr repo issues status                  # All issues
-                cmr repo issues status --conflicts      # Only conflicts
-                cmr repo issues status --pending        # Only pending sync
-                cmr repo issues status --json           # JSON output
+                cmr repo issues delete 1
+                cmr repo issues delete 2 --force
             """
             try:
                 repo_path = Path(require_repo_path())
@@ -697,72 +1147,43 @@ class IssuesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_issue_collection(repo_path)
+            try:
+                collection = load_issue_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                raise typer.Exit(1)
             
-            # Filter issues
-            if conflicts:
-                issues_to_show = collection.filter_by_status(StateStatus.CONFLICT)
-            elif pending:
-                issues_to_show = collection.get_pending_sync()
-            else:
-                issues_to_show = collection.issues
+            # Find issue
+            issue_to_delete = None
+            issue_index = None
+            for idx, issue in enumerate(collection.local):
+                if issue.local_id == issue_id:
+                    issue_to_delete = issue
+                    issue_index = idx
+                    break
             
-            if not issues_to_show:
-                console.print("[yellow]No issues found[/yellow]")
-                return
+            if not issue_to_delete:
+                print_error(f"Issue #{issue_id} not found in local state")
+                raise typer.Exit(1)
             
-            if json_output:
-                output = {
-                    "total": len(issues_to_show),
-                    "issues": [issue.model_dump() for issue in issues_to_show]
-                }
-                console.print(dumps(output, indent=2))
-                return
-            
-            # Rich table output
-            table = Table(title="Issues Status")
-            table.add_column("Local ID", style="cyan")
-            table.add_column("GitHub ID", style="blue")
-            table.add_column("Title", style="magenta")
-            table.add_column("Status", style="yellow")
-            table.add_column("State", style="green")
-            table.add_column("Labels", style="dim")
-            
-            for issue in issues_to_show:
-                github_id_str = str(issue.github_id) if issue.github_id else "-"
-                status_str = issue.status.value
-                if issue.status == StateStatus.CONFLICT:
-                    status_str = f"[red]{status_str}[/red]"
-                elif issue.status.is_pending_sync():
-                    status_str = f"[yellow]{status_str}[/yellow]"
-                else:
-                    status_str = f"[green]{status_str}[/green]"
+            # Confirmation
+            if not force:
+                import questionary
+                confirm = questionary.confirm(
+                    f"Delete issue #{issue_id}: {issue_to_delete.title}?",
+                    default=False
+                ).ask()
                 
-                labels_str = ", ".join(issue.labels[:3]) if issue.labels else ""
-                if len(issue.labels) > 3:
-                    labels_str += "..."
-                
-                table.add_row(
-                    str(issue.local_id),
-                    github_id_str,
-                    issue.title[:50],
-                    status_str,
-                    issue.state,
-                    labels_str
-                )
+                if not confirm:
+                    console.print("[yellow]Cancelled[/yellow]")
+                    raise typer.Exit(0)
             
-            console.print(table)
-            console.print(f"\n[bold]Total:[/bold] {len(issues_to_show)} issues")
+            # Delete from collection
+            collection.local.pop(issue_index)
             
-            # Summary by status
-            by_status: Dict[StateStatus, int] = {}
-            for issue in collection.issues:
-                by_status[issue.status] = by_status.get(issue.status, 0) + 1
+            # Save
+            save_issue_collection(repo_path, collection)
             
-            if len(by_status) > 1:
-                console.print("\n[bold]By Status:[/bold]")
-                for status, count in sorted(by_status.items(), key=lambda x: x[0].value):
-                    console.print(f"  {status.value}: {count}")
+            console.print(f"[green]:check_mark:[/green] Deleted issue #{issue_id}: {issue_to_delete.title}")
 
 
 # ============================================================================
@@ -771,26 +1192,22 @@ class IssuesCommands(Typer):
 
 
 def load_milestone_collection(repo_path: Path) -> MilestoneStateCollection:
-    """Load milestone collection from .chimera-lab/milestones.json.
+    """Load milestone collection from .chimera-lab/meta.json.
     
     Args:
         repo_path: Path to repository
         
     Returns:
-        MilestoneStateCollection (empty if file doesn't exist)
+        MilestoneStateCollection
+        
+    Raises:
+        FileNotFoundError: If meta.json doesn't exist
+        ValueError: If meta.json is invalid
     """
-    milestones_file = repo_path / ".chimera-lab" / "milestones.json"
+    from cmrlab.services.milestone_service import MilestoneService
     
-    if not milestones_file.exists():
-        return MilestoneStateCollection()
-    
-    try:
-        data = loads(milestones_file.read_text())
-        return MilestoneStateCollection.model_validate(data)
-    except Exception as e:
-        console.print(f"[bold red]Error loading milestones.json:[/bold red] {e}")
-        console.print("[yellow]Starting with empty collection[/yellow]")
-        return MilestoneStateCollection()
+    service = MilestoneService(repo_path)
+    return service.load_milestones()
 
 
 def save_milestone_collection(repo_path: Path, collection: MilestoneStateCollection) -> None:
@@ -800,11 +1217,10 @@ def save_milestone_collection(repo_path: Path, collection: MilestoneStateCollect
         repo_path: Path to repository
         collection: MilestoneStateCollection to save
     """
-    ensure_chimera_lab_dir(repo_path)
-    milestones_file = repo_path / ".chimera-lab" / "milestones.json"
+    from cmrlab.services.milestone_service import MilestoneService
     
-    collection.touch()
-    milestones_file.write_text(collection.model_dump_json(indent=2))
+    service = MilestoneService(repo_path)
+    service.save_milestones(collection)
 
 
 # ============================================================================
@@ -856,6 +1272,160 @@ class MilestonesCommands(Typer):
             console.print("  3. Sync with GitHub: [cyan]cmr repo milestones sync[/cyan]")
         
         @self.command()
+        def info(
+            conflicts: bool = Option(False, "--conflicts", help="Show only conflicts"),
+            pending: bool = Option(False, "--pending", help="Show only pending sync"),
+            json_output: bool = Option(False, "--json", help="Output as JSON"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Display milestones with sync status and GitHub synchronization state.
+            
+            Shows all milestones with status tracking and indicates if repository is synchronized with GitHub.
+            
+            Examples:
+                cmr repo milestones info                  # All milestones with sync status
+                cmr repo milestones info --conflicts      # Only conflicts
+                cmr repo milestones info --pending        # Only pending sync
+                cmr repo milestones info --json           # JSON output
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            try:
+                collection = load_milestone_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
+            
+            # Check if we have any milestones (local or org groups)
+            has_org_groups = len(collection.org) > 0
+            has_local_milestones = len(collection.local) > 0
+            
+            if not has_local_milestones and not has_org_groups:
+                console.print("[yellow]No milestones found. Run 'cmr repo milestones plan' to add milestones.[/yellow]")
+                raise typer.Exit(0)
+            
+            # Filter milestones
+            if conflicts:
+                milestones_to_show = collection.filter_by_status(StateStatus.CONFLICT)
+            elif pending:
+                milestones_to_show = collection.get_pending_sync()
+            else:
+                milestones_to_show = collection.local
+            
+            if not milestones_to_show and not has_org_groups:
+                if pending:
+                    console.print("[green]No pending milestones[/green]")
+                elif conflicts:
+                    console.print("[green]No conflicts[/green]")
+                raise typer.Exit(0)
+            
+            # Check sync status with GitHub
+            pending_sync_count = len(collection.get_pending_sync())
+            is_synced = pending_sync_count == 0
+            
+            if json_output:
+                output = {
+                    "total": len(milestones_to_show),
+                    "synced_with_remote": is_synced,
+                    "pending_sync": pending_sync_count,
+                    "org_groups": collection.org,
+                    "milestones": [ms.model_dump() for ms in milestones_to_show]
+                }
+                console.print(dumps(output, indent=2))
+                return
+            
+            # Helper function to create and populate table
+            def create_milestone_table(title: str, milestones: List[MilestoneState]) -> Table:
+                """Create a formatted table for milestones."""
+                table = Table(title=title)
+                table.add_column("Local ID", style="cyan")
+                table.add_column("GitHub ID", style="blue")
+                table.add_column("Title", style="magenta")
+                table.add_column("Status", style="yellow")
+                table.add_column("State", style="green")
+                table.add_column("Progress", style="dim")
+                table.add_column("Due Date", style="dim")
+                
+                for ms in milestones:
+                    github_id_str = str(ms.github_id) if ms.github_id else "-"
+                    status_str = ms.status.value
+                    if ms.status == StateStatus.CONFLICT:
+                        status_str = f"[red]{status_str}[/red]"
+                    elif ms.status.is_pending_sync():
+                        status_str = f"[yellow]{status_str}[/yellow]"
+                    else:
+                        status_str = f"[green]{status_str}[/green]"
+                    
+                    # Calculate progress
+                    total_issues = ms.open_issues + ms.closed_issues
+                    if total_issues > 0:
+                        progress_str = f"{ms.closed_issues}/{total_issues} ({ms.completion_percentage():.0f}%)"
+                    else:
+                        progress_str = "-"
+                    
+                    due_str = ms.due_on[:10] if ms.due_on else "-"
+                    
+                    table.add_row(
+                        str(ms.local_id),
+                        github_id_str,
+                        ms.title[:40],
+                        status_str,
+                        ms.state,
+                        progress_str,
+                        due_str
+                    )
+                
+                return table
+            
+            # Display org group milestones if present
+            if has_org_groups:
+                from cmrlab.services.group_resolution_service import GroupResolutionService
+                from cmrlab.core.path_resolver import PathResolver
+                
+                org_root = PathResolver.get_org_path()
+                if org_root:
+                    resolver = GroupResolutionService(org_root)
+                    
+                    for group_name in collection.org:
+                        # Resolve single group
+                        group_milestones = resolver.resolve_milestone_groups([group_name])
+                        
+                        if group_milestones:
+                            group_table = create_milestone_table(
+                                f":package: Organization Milestones - Group: [bold]{group_name}[/bold]",
+                                group_milestones
+                            )
+                            console.print(group_table)
+                            console.print(f"[dim]Total in group '{group_name}': {len(group_milestones)} milestones[/dim]\n")
+                        else:
+                            console.print(f"[yellow]Warning:[/yellow] Group '{group_name}' not found or empty\n")
+                else:
+                    console.print("[yellow]Warning:[/yellow] Could not determine organization root for group resolution\n")
+            
+            # Display local milestones if present
+            if milestones_to_show:
+                sync_indicator = "[green]:check_mark: Synced[/green]" if is_synced else f"[yellow]:warning: {pending_sync_count} pending[/yellow]"
+                local_table = create_milestone_table(
+                    f":file_folder: Local Milestones - {sync_indicator}",
+                    milestones_to_show
+                )
+                console.print(local_table)
+                console.print(f"[dim]Total local: {len(milestones_to_show)} milestones[/dim]")
+                
+                # Summary by status
+                by_status: Dict[StateStatus, int] = {}
+                for ms in collection.local:
+                    by_status[ms.status] = by_status.get(ms.status, 0) + 1
+                
+                if len(by_status) > 1:
+                    console.print("\n[bold]Local Milestones by Status:[/bold]")
+                    for status, count in sorted(by_status.items(), key=lambda x: x[0].value):
+                        console.print(f"  {status.value}: {count}")
+        
+        @self.command()
         def plan(
             title: Optional[str] = Option(None, "--title", "-t", help="Milestone title"),
             description: Optional[str] = Option(None, "--description", "-d", help="Milestone description"),
@@ -877,7 +1447,11 @@ class MilestonesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_milestone_collection(repo_path)
+            try:
+                collection = load_milestone_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
             
             # Interactive mode
             if interactive or not title:
@@ -911,7 +1485,7 @@ class MilestonesCommands(Typer):
                 status=StateStatus.PLANNED
             )
             
-            collection.milestones.append(milestone)
+            collection.local.append(milestone)
             save_milestone_collection(repo_path, collection)
             
             console.print(f"[green]:check_mark:[/green] Planned milestone #{milestone.local_id}: {milestone.title}")
@@ -940,7 +1514,11 @@ class MilestonesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_milestone_collection(repo_path)
+            try:
+                collection = load_milestone_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
             
             # Determine which milestones to create
             if local_ids:
@@ -984,30 +1562,26 @@ class MilestonesCommands(Typer):
                 console.print("[yellow]Cancelled[/yellow]")
                 return
             
-            # Create on GitHub
+            # Get GitHub backend (CLI or API)
             try:
-                headers = get_github_headers()
-            except ValueError as e:
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
                 print_error(str(e))
                 raise typer.Exit(1)
-            
-            api_url = f"https://api.github.com/repos/{owner}/{repo}/milestones"
+            except Exception as e:
+                print_error(f"Failed to initialize GitHub backend: {e}")
+                raise typer.Exit(1)
             
             created_count = 0
             for milestone in milestones_to_create:
-                payload = {
-                    "title": milestone.title,
-                    "description": milestone.description or "",
-                    "state": milestone.state,
-                }
-                if milestone.due_on:
-                    payload["due_on"] = milestone.due_on
-                
                 try:
-                    response = requests.post(api_url, headers=headers, json=payload, timeout=30)
-                    response.raise_for_status()
+                    data = backend.create_milestone(
+                        title=milestone.title,
+                        state=milestone.state,
+                        description=milestone.description or "",
+                        due_on=milestone.due_on
+                    )
                     
-                    data = response.json()
                     github_id = data["number"]
                     github_updated_at = data["updated_at"]
                     
@@ -1017,7 +1591,7 @@ class MilestonesCommands(Typer):
                     
                     console.print(f"[green]:check_mark:[/green] Created #{github_id}: {milestone.title}")
                     
-                except requests.RequestException as e:
+                except Exception as e:
                     console.print(f"[red]:cross_mark:[/red] Failed to create '{milestone.title}': {e}")
             
             # Save updated collection
@@ -1042,28 +1616,30 @@ class MilestonesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_milestone_collection(repo_path)
+            try:
+                collection = load_milestone_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
             
             # Get repository info
             owner, repo = get_repo_owner_and_name(repo_path)
             
             # Fetch from GitHub
             try:
-                headers = get_github_headers()
-            except ValueError as e:
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
                 print_error(str(e))
                 raise typer.Exit(1)
-            
-            api_url = f"https://api.github.com/repos/{owner}/{repo}/milestones"
-            params = {"state": "all", "per_page": 100}
+            except Exception as e:
+                print_error(f"Failed to initialize GitHub backend: {e}")
+                raise typer.Exit(1)
             
             console.print("[cyan]Fetching milestones from GitHub...[/cyan]")
             
             try:
-                response = requests.get(api_url, headers=headers, params=params, timeout=30)
-                response.raise_for_status()
-                github_milestones = response.json()
-            except requests.RequestException as e:
+                github_milestones = backend.list_milestones(state="all")
+            except Exception as e:
                 print_error(f"Failed to fetch milestones: {e}")
                 raise typer.Exit(1)
             
@@ -1106,7 +1682,7 @@ class MilestonesCommands(Typer):
                         status=StateStatus.SYNCED
                     )
                     new_milestone.sync.mark_synced(gh_ms["updated_at"])
-                    collection.milestones.append(new_milestone)
+                    collection.local.append(new_milestone)
                     new_count += 1
             
             # Save updated collection
@@ -1119,6 +1695,236 @@ class MilestonesCommands(Typer):
             if conflict_count > 0:
                 console.print(f"  [yellow]Conflicts: {conflict_count}[/yellow]")
                 console.print("  Use [cyan]cmr repo milestones status --conflicts[/cyan] to review")
+        
+        @self.command()
+        def push(
+            force: bool = Option(False, "--force", "-f", help="Force push, overwrite remote"),
+            dry_run: bool = Option(False, "--dry-run", help="Preview changes without pushing"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Push local milestones to GitHub.
+            
+            Creates/updates milestones on GitHub based on local changes.
+            Uses org/local structure from meta.json.
+            
+            Examples:
+                cmr repo milestones push
+                cmr repo milestones push --dry-run
+                cmr repo milestones push --force
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            # Load using new format (org/local)
+            from cmrlab.services.milestone_service import MilestoneService
+            service = MilestoneService(repo_path)
+            
+            try:
+                collection = service.load_milestones_new_format()
+            except Exception as e:
+                console.print(f"[bold red]Error loading milestones:[/bold red] {e}")
+                raise typer.Exit(1)
+            
+            # Get repository info
+            owner, repo = get_repo_owner_and_name(repo_path)
+            
+            # Resolve org groups to actual milestones
+            all_milestones = collection.local.copy()
+            if collection.org:
+                from cmrlab.services.group_resolution_service import GroupResolutionService
+                from cmrlab.core.path_resolver import PathResolver
+                
+                org_root = PathResolver.get_org_path()
+                if org_root:
+                    resolver = GroupResolutionService(org_root)
+                    org_milestones = resolver.resolve_milestone_groups(collection.org)
+                    all_milestones.extend(org_milestones)
+            
+            # Check what needs to be pushed based on status
+            to_create = [ms for ms in all_milestones if ms.status == StateStatus.PLANNED]
+            to_update = [ms for ms in all_milestones if ms.status == StateStatus.UPDATED or (force and ms.github_id)]
+            
+            if not to_create and not to_update:
+                console.print("[green]Nothing to push - all milestones are synced[/green]")
+                return
+            
+            console.print(f"[bold]Push Preview:[/bold]")
+            if to_create:
+                console.print(f"  • Create: {len(to_create)} new milestones")
+            if to_update:
+                console.print(f"  • Update: {len(to_update)} existing milestones")
+            
+            if dry_run:
+                console.print("\n[yellow]Dry run - no changes will be made[/yellow]")
+                return
+            
+            # Get GitHub backend
+            try:
+                from cmrlab.services.github_operations_service import get_github_backend
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
+                print_error(str(e))
+                raise typer.Exit(1)
+            
+            # Create new milestones
+            created = 0
+            if to_create:
+                console.print(f"\n[cyan]Creating {len(to_create)} milestones...[/cyan]")
+                
+                for ms in to_create:
+                    try:
+                        result = backend.create_milestone(
+                            title=ms.title,
+                            description=ms.description or "",
+                            state=ms.state or "open",
+                            due_on=ms.due_on
+                        )
+                        
+                        ms.github_id = result["number"]
+                        ms.status = StateStatus.SYNCED
+                        from datetime import datetime, timezone
+                        ms.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        created += 1
+                        console.print(f"[green]:check_mark:[/green] Created #{result['number']}: {ms.title}")
+                    except Exception as e:
+                        console.print(f"[red]:cross_mark:[/red] Failed to create '{ms.title}': {e}")
+            
+            # Update existing milestones
+            updated = 0
+            if to_update:
+                console.print(f"\n[cyan]Updating {len(to_update)} milestones...[/cyan]")
+                
+                for ms in to_update:
+                    try:
+                        backend.update_milestone(
+                            number=ms.github_id,
+                            title=ms.title,
+                            description=ms.description or "",
+                            state=ms.state or "open",
+                            due_on=ms.due_on
+                        )
+                        
+                        ms.status = StateStatus.SYNCED
+                        from datetime import datetime, timezone
+                        ms.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        updated += 1
+                        console.print(f"[green]:check_mark:[/green] Updated #{ms.github_id}: {ms.title}")
+                    except Exception as e:
+                        console.print(f"[red]:cross_mark:[/red] Failed to update #{ms.github_id}: {e}")
+            
+            # Save updated collection
+            service.save_milestones_new_format(collection)
+            
+            console.print(f"\n[bold green]Push complete:[/bold green]")
+            console.print(f"  Created: {created}")
+            console.print(f"  Updated: {updated}")
+        
+        @self.command()
+        def pull(
+            force: bool = Option(False, "--force", "-f", help="Force pull, overwrite local changes"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Pull milestones from GitHub to local state.
+            
+            Fetches all milestones from GitHub and updates local collection.
+            Uses org/local structure from meta.json.
+            
+            Examples:
+                cmr repo milestones pull
+                cmr repo milestones pull --force
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            # Load using new format (org/local)
+            from cmrlab.services.milestone_service import MilestoneService
+            service = MilestoneService(repo_path)
+            
+            try:
+                collection = service.load_milestones_new_format()
+            except Exception as e:
+                console.print(f"[bold red]Error loading milestones:[/bold red] {e}")
+                raise typer.Exit(1)
+            
+            # Fetch from GitHub using backend
+            try:
+                from cmrlab.services.github_operations_service import get_github_backend
+                backend = get_github_backend(repo_path)
+                console.print("[cyan]Fetching milestones from GitHub...[/cyan]")
+                github_milestones = backend.list_milestones(state="all")
+            except RuntimeError as e:
+                print_error(str(e))
+                raise typer.Exit(1)
+            except Exception as e:
+                print_error(f"Failed to fetch milestones: {e}")
+                raise typer.Exit(1)
+            
+            # Sync logic
+            new_count = 0
+            updated_count = 0
+            skipped_count = 0
+            
+            for gh_ms in github_milestones:
+                github_id = gh_ms["number"]
+                
+                # Find existing local milestone
+                existing = None
+                for ms in collection.local:
+                    if ms.github_id == github_id:
+                        existing = ms
+                        break
+                
+                if existing:
+                    # Update existing
+                    if force or existing.status not in (StateStatus.PLANNED, StateStatus.UPDATED):
+                        existing.title = gh_ms["title"]
+                        existing.description = gh_ms.get("description")
+                        existing.due_on = gh_ms.get("due_on")
+                        existing.state = gh_ms["state"].lower()
+                        existing.open_issues = gh_ms.get("open_issues", 0)
+                        existing.closed_issues = gh_ms.get("closed_issues", 0)
+                        existing.status = StateStatus.SYNCED
+                        existing.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        updated_count += 1
+                    else:
+                        skipped_count += 1
+                        console.print(f"[yellow]Skipped #{github_id}:[/yellow] has local modifications (use --force to overwrite)")
+                else:
+                    # New milestone from GitHub
+                    from cmrlab.types.state import MilestoneState, SyncMetadata
+                    from datetime import datetime, timezone
+                    
+                    new_id = service.get_next_local_id(collection)
+                    now = datetime.now(timezone.utc).isoformat()
+                    new_ms = MilestoneState(
+                        local_id=new_id,
+                        github_id=github_id,
+                        status=StateStatus.SYNCED,
+                        sync=SyncMetadata(
+                            created_at=now,
+                            updated_at=now,
+                            synced_at=now
+                        ),
+                        title=gh_ms["title"],
+                        description=gh_ms.get("description"),
+                        due_on=gh_ms.get("due_on"),
+                        state=gh_ms["state"].lower()
+                    )
+                    collection.local.append(new_ms)
+                    new_count += 1
+            
+            # Save updated collection
+            service.save_milestones_new_format(collection)
+            
+            console.print(f"\n[bold green]Pull complete:[/bold green]")
+            console.print(f"  New: {new_count}")
+            console.print(f"  Updated: {updated_count}")
+            if skipped_count > 0:
+                console.print(f"  [yellow]Skipped (modified): {skipped_count}[/yellow]")
         
         @self.command()
         def update(
@@ -1145,9 +1951,14 @@ class MilestonesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_milestone_collection(repo_path)
-            milestone = collection.get_by_local_id(local_id)
+            try:
+                collection = load_milestone_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
             
+            # Find milestone
+            milestone = collection.get_by_local_id(local_id)
             if not milestone:
                 print_error(f"Milestone #{local_id} not found")
                 raise typer.Exit(1)
@@ -1185,26 +1996,23 @@ class MilestonesCommands(Typer):
                     print_error("Milestone not on GitHub yet. Use 'cmr repo milestones create' first.")
                     raise typer.Exit(1)
                 
-                # Push to GitHub
-                owner, repo = get_repo_owner_and_name(repo_path)
-                
+                # Push to GitHub using backend
                 try:
-                    headers = get_github_headers()
-                    api_url = f"https://api.github.com/repos/{owner}/{repo}/milestones/{milestone.github_id}"
+                    from cmrlab.services.github_operations_service import get_github_backend
+                    backend = get_github_backend(repo_path)
                     
-                    payload = {
-                        "title": milestone.title,
-                        "description": milestone.description or "",
-                        "state": milestone.state,
-                    }
-                    if milestone.due_on:
-                        payload["due_on"] = milestone.due_on
+                    # Update milestone on GitHub
+                    backend.update_milestone(
+                        number=milestone.github_id,
+                        title=milestone.title,
+                        description=milestone.description or "",
+                        state=milestone.state,
+                        due_on=milestone.due_on
+                    )
                     
-                    response = requests.patch(api_url, headers=headers, json=payload, timeout=30)
-                    response.raise_for_status()
-                    
-                    data = response.json()
-                    milestone.mark_synced(data["updated_at"])
+                    # Mark as synced (note: update_milestone doesn't return updated_at, using current time)
+                    from datetime import datetime, timezone
+                    milestone.mark_synced(datetime.now(timezone.utc).isoformat())
                     save_milestone_collection(repo_path, collection)
                     
                     console.print(f"[green]:check_mark:[/green] Pushed to GitHub: #{milestone.github_id}")
@@ -1214,20 +2022,17 @@ class MilestonesCommands(Typer):
                     raise typer.Exit(1)
         
         @self.command()
-        def status(
-            conflicts: bool = Option(False, "--conflicts", help="Show only conflicts"),
-            pending: bool = Option(False, "--pending", help="Show only pending sync"),
-            json_output: bool = Option(False, "--json", help="Output as JSON"),
+        def delete(
+            milestone_id: int = typer.Argument(..., help="Local milestone ID to delete"),
+            force: bool = Option(False, "--force", "-f", help="Skip confirmation"),
         ) -> None: # type: ignore[reportUnusedFunction]
-            """Show status of all local milestones.
+            """Delete a local milestone.
             
-            Displays milestones with their sync status, GitHub ID, progress, and metadata.
+            Removes milestone from local state. Does not affect GitHub.
             
             Examples:
-                cmr repo milestones status                  # All milestones
-                cmr repo milestones status --conflicts      # Only conflicts
-                cmr repo milestones status --pending        # Only pending sync
-                cmr repo milestones status --json           # JSON output
+                cmr repo milestones delete 1
+                cmr repo milestones delete 2 --force
             """
             try:
                 repo_path = Path(require_repo_path())
@@ -1235,79 +2040,44 @@ class MilestonesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_milestone_collection(repo_path)
+            try:
+                collection = load_milestone_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                raise typer.Exit(1)
             
-            # Filter milestones
-            if conflicts:
-                milestones_to_show = collection.filter_by_status(StateStatus.CONFLICT)
-            elif pending:
-                milestones_to_show = collection.get_pending_sync()
-            else:
-                milestones_to_show = collection.milestones
+            # Find milestone
+            milestone_to_delete = None
+            milestone_index = None
+            for idx, milestone in enumerate(collection.local):
+                if milestone.local_id == milestone_id:
+                    milestone_to_delete = milestone
+                    milestone_index = idx
+                    break
             
-            if not milestones_to_show:
-                console.print("[yellow]No milestones found[/yellow]")
-                return
+            if not milestone_to_delete:
+                print_error(f"Milestone #{milestone_id} not found in local state")
+                raise typer.Exit(1)
             
-            if json_output:
-                output = {
-                    "total": len(milestones_to_show),
-                    "milestones": [ms.model_dump() for ms in milestones_to_show]
-                }
-                console.print(dumps(output, indent=2))
-                return
-            
-            # Rich table output
-            table = Table(title="Milestones Status")
-            table.add_column("Local ID", style="cyan")
-            table.add_column("GitHub ID", style="blue")
-            table.add_column("Title", style="magenta")
-            table.add_column("Status", style="yellow")
-            table.add_column("State", style="green")
-            table.add_column("Progress", style="dim")
-            table.add_column("Due Date", style="dim")
-            
-            for ms in milestones_to_show:
-                github_id_str = str(ms.github_id) if ms.github_id else "-"
-                status_str = ms.status.value
-                if ms.status == StateStatus.CONFLICT:
-                    status_str = f"[red]{status_str}[/red]"
-                elif ms.status.is_pending_sync():
-                    status_str = f"[yellow]{status_str}[/yellow]"
-                else:
-                    status_str = f"[green]{status_str}[/green]"
+            # Confirmation
+            if not force:
+                import questionary
+                confirm = questionary.confirm(
+                    f"Delete milestone #{milestone_id}: {milestone_to_delete.title}?",
+                    default=False
+                ).ask()
                 
-                # Calculate progress
-                total_issues = ms.open_issues + ms.closed_issues
-                if total_issues > 0:
-                    progress_str = f"{ms.closed_issues}/{total_issues} ({ms.completion_percentage():.0f}%)"
-                else:
-                    progress_str = "-"
-                
-                due_str = ms.due_on[:10] if ms.due_on else "-"
-                
-                table.add_row(
-                    str(ms.local_id),
-                    github_id_str,
-                    ms.title[:40],
-                    status_str,
-                    ms.state,
-                    progress_str,
-                    due_str
-                )
+                if not confirm:
+                    console.print("[yellow]Cancelled[/yellow]")
+                    raise typer.Exit(0)
             
-            console.print(table)
-            console.print(f"\n[bold]Total:[/bold] {len(milestones_to_show)} milestones")
+            # Delete from collection
+            collection.local.pop(milestone_index)
             
-            # Summary by status
-            by_status: Dict[StateStatus, int] = {}
-            for ms in collection.milestones:
-                by_status[ms.status] = by_status.get(ms.status, 0) + 1
+            # Save
+            save_milestone_collection(repo_path, collection)
             
-            if len(by_status) > 1:
-                console.print("\n[bold]By Status:[/bold]")
-                for status, count in sorted(by_status.items(), key=lambda x: x[0].value):
-                    console.print(f"  {status.value}: {count}")
+            console.print(f"[green]:check_mark:[/green] Deleted milestone #{milestone_id}: {milestone_to_delete.title}")
+
 
 
 # ============================================================================
@@ -1316,26 +2086,22 @@ class MilestonesCommands(Typer):
 
 
 def load_label_collection(repo_path: Path) -> LabelStateCollection:
-    """Load label collection from .chimera-lab/labels.json.
+    """Load label collection from .chimera-lab/meta.json.
     
     Args:
         repo_path: Path to repository
         
     Returns:
-        LabelStateCollection (empty if file doesn't exist)
+        LabelStateCollection
+        
+    Raises:
+        FileNotFoundError: If meta.json doesn't exist
+        ValueError: If meta.json is invalid
     """
-    labels_file = repo_path / ".chimera-lab" / "labels.json"
+    from cmrlab.services.label_service import LabelService
     
-    if not labels_file.exists():
-        return LabelStateCollection()
-    
-    try:
-        data = loads(labels_file.read_text())
-        return LabelStateCollection.model_validate(data)
-    except Exception as e:
-        console.print(f"[bold red]Error loading labels.json:[/bold red] {e}")
-        console.print("[yellow]Starting with empty collection[/yellow]")
-        return LabelStateCollection()
+    service = LabelService(repo_path)
+    return service.load_labels()
 
 
 def save_label_collection(repo_path: Path, collection: LabelStateCollection) -> None:
@@ -1345,11 +2111,10 @@ def save_label_collection(repo_path: Path, collection: LabelStateCollection) -> 
         repo_path: Path to repository
         collection: LabelStateCollection to save
     """
-    ensure_chimera_lab_dir(repo_path)
-    labels_file = repo_path / ".chimera-lab" / "labels.json"
+    from cmrlab.services.label_service import LabelService
     
-    collection.touch()
-    labels_file.write_text(collection.model_dump_json(indent=2))
+    service = LabelService(repo_path)
+    service.save_labels(collection)
 
 
 # ============================================================================
@@ -1399,6 +2164,176 @@ class LabelsCommands(Typer):
             console.print("  1. Add labels: [cyan]cmr repo labels plan[/cyan]")
             console.print("  2. Create on GitHub: [cyan]cmr repo labels create[/cyan]")
             console.print("  3. Sync with GitHub: [cyan]cmr repo labels sync[/cyan]")
+        
+        @self.command()
+        def info(
+            pending: bool = Option(False, "--pending", help="Show only pending labels (needs sync)"),
+            conflicts: bool = Option(False, "--conflicts", help="Show only labels with conflicts"),
+            json_output: bool = Option(False, "--json", help="Output as JSON"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Display labels with sync status and GitHub synchronization state.
+            
+            Shows all labels with status tracking and indicates if repository is synchronized with GitHub.
+            
+            Examples:
+                cmr repo labels info                  # All labels with sync status
+                cmr repo labels info --conflicts      # Only conflicts
+                cmr repo labels info --pending        # Only pending sync
+                cmr repo labels info --json           # JSON output
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            try:
+                collection = load_label_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                # Error message already printed by MetadataService
+                raise typer.Exit(1)
+            
+            # Check if we have any labels (local or org groups)
+            has_org_groups = len(collection.org) > 0
+            has_local_labels = len(collection.local) > 0
+            
+            if not has_local_labels and not has_org_groups:
+                console.print("[yellow]No labels found. Run 'cmr repo labels plan' to add labels.[/yellow]")
+                raise typer.Exit(0)
+            
+            # Filter labels
+            if conflicts:
+                labels_to_show = collection.filter_by_status(StateStatus.CONFLICT)
+            elif pending:
+                labels_to_show = collection.get_pending_sync()
+            else:
+                labels_to_show = collection.local
+            
+            if not labels_to_show and not has_org_groups:
+                if pending:
+                    console.print("[green]No pending labels[/green]")
+                elif conflicts:
+                    console.print("[green]No conflicts[/green]")
+                raise typer.Exit(0)
+            
+            # Check sync status with GitHub
+            pending_sync_count = len(collection.get_pending_sync())
+            is_synced = pending_sync_count == 0
+            
+            # JSON output
+            if json_output:
+                output = {
+                    "total": len(labels_to_show),
+                    "synced_with_remote": is_synced,
+                    "pending_sync": pending_sync_count,
+                    "org_groups": collection.org,
+                    "labels": [
+                        {
+                            "local_id": label.local_id,
+                            "github_id": label.github_id,
+                            "status": label.status.value,
+                            "sync": {
+                                "created_at": label.sync.created_at,
+                                "updated_at": label.sync.updated_at,
+                                "synced_at": label.sync.synced_at,
+                            },
+                            "name": label.name,
+                            "color": label.color,
+                            "description": label.description,
+                        }
+                        for label in labels_to_show
+                    ]
+                }
+                console.print(dumps(output, indent=2))
+                raise typer.Exit(0)
+            
+            # Helper function to create and populate table
+            def create_label_table(title: str, labels: List[LabelState]) -> Table:
+                """Create a formatted table for labels."""
+                table = Table(title=title)
+                table.add_column("Local ID", style="cyan", no_wrap=True)
+                table.add_column("GitHub ID", style="blue")
+                table.add_column("Name", style="magenta")
+                table.add_column("Status", style="yellow")
+                table.add_column("Color", style="green")
+                table.add_column("Description")
+                
+                for label in labels:
+                    github_id_str = str(label.github_id) if label.github_id else "-"
+                    
+                    # Color status
+                    status_str = label.status.value
+                    if label.status == StateStatus.CONFLICT:
+                        status_str = f"[bold red]{status_str}[/bold red]"
+                    elif label.status == StateStatus.SYNCED:
+                        status_str = f"[green]{status_str}[/green]"
+                    elif label.status == StateStatus.PLANNED:
+                        status_str = f"[yellow]{status_str}[/yellow]"
+                    
+                    # Truncate description
+                    desc_str = label.description[:30] if label.description else ""
+                    if label.description and len(label.description) > 30:
+                        desc_str += "..."
+                    
+                    # Color preview block with hex code
+                    color_hex = label.color.lstrip('#')
+                    color_display = f"[#{color_hex}]█[/#{color_hex}] #{color_hex}"
+                    
+                    table.add_row(
+                        str(label.local_id),
+                        github_id_str,
+                        label.name,
+                        status_str,
+                        color_display,
+                        desc_str
+                    )
+                
+                return table
+            
+            # Display org group labels if present
+            if has_org_groups:
+                from cmrlab.services.group_resolution_service import GroupResolutionService
+                from cmrlab.core.path_resolver import PathResolver
+                
+                org_root = PathResolver.get_org_path()
+                if org_root:
+                    resolver = GroupResolutionService(org_root)
+                    
+                    for group_name in collection.org:
+                        # Resolve single group
+                        group_labels = resolver.resolve_label_groups([group_name])
+                        
+                        if group_labels:
+                            group_table = create_label_table(
+                                f":package: Organization Labels - Group: [bold]{group_name}[/bold]",
+                                group_labels
+                            )
+                            console.print(group_table)
+                            console.print(f"[dim]Total in group '{group_name}': {len(group_labels)} labels[/dim]\n")
+                        else:
+                            console.print(f"[yellow]Warning:[/yellow] Group '{group_name}' not found or empty\n")
+                else:
+                    console.print("[yellow]Warning:[/yellow] Could not determine organization root for group resolution\n")
+            
+            # Display local labels if present
+            if labels_to_show:
+                sync_indicator = "[green]:check_mark: Synced[/green]" if is_synced else f"[yellow]:warning: {pending_sync_count} pending[/yellow]"
+                local_table = create_label_table(
+                    f":file_folder: Local Labels - {sync_indicator}",
+                    labels_to_show
+                )
+                console.print(local_table)
+                console.print(f"[dim]Total local: {len(labels_to_show)} labels[/dim]")
+                
+                # Summary by status
+                by_status: Dict[StateStatus, int] = {}
+                for label in collection.local:
+                    by_status[label.status] = by_status.get(label.status, 0) + 1
+                
+                if len(by_status) > 1:
+                    console.print("\n[bold]Local Labels by Status:[/bold]")
+                    for status, count in sorted(by_status.items(), key=lambda x: x[0].value):
+                        console.print(f"  {status.value}: {count}")
         
         @self.command()
         def plan(
@@ -1455,7 +2390,7 @@ class LabelsCommands(Typer):
             color = color.lstrip("#")
             
             # Check for duplicates
-            for label in collection.labels:
+            for label in collection.local:
                 if label.name.lower() == name.lower():
                     print_error(f"Label '{name}' already exists (local_id: {label.local_id})")
                     raise typer.Exit(1)
@@ -1474,7 +2409,7 @@ class LabelsCommands(Typer):
                 print_error(f"Invalid label data: {e}")
                 raise typer.Exit(1)
             
-            collection.labels.append(label)
+            collection.local.append(label)
             save_label_collection(repo_path, collection)
             
             console.print(f"[green]:check_mark:[/green] Planned label #{label.local_id}: {label.name}")
@@ -1505,10 +2440,10 @@ class LabelsCommands(Typer):
             collection = load_label_collection(repo_path)
             
             # Filter labels with status=planned
-            planned_labels = [l for l in collection.labels if l.status == StateStatus.PLANNED]
+            planned_labels = [l for l in collection.local if l.status == StateStatus.PLANNED]
             
             if not planned_labels:
-                console.print("[yellow]No planned labels to create[/yellow]")
+                console.print("[yellow]No labels to create[/yellow]")
                 raise typer.Exit(0)
             
             # Show labels to create
@@ -1537,65 +2472,36 @@ class LabelsCommands(Typer):
                 console.print("[yellow]Cancelled[/yellow]")
                 raise typer.Exit(0)
             
-            # Get GitHub API headers
+            # Get GitHub backend (CLI or API)
             try:
-                headers = get_github_headers()
-            except ValueError as e:
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
                 print_error(str(e))
-                console.print("\n[yellow]Set token:[/yellow] export CHIMERA_LAB_CLI_GITHUB_API=your_token")
                 raise typer.Exit(1)
-            
-            # Get repo owner/name from git remote
-            try:
-                result = subprocess.run(
-                    ["git", "remote", "get-url", "origin"],
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                    check=True
-                )
-                remote_url = result.stdout.strip()
-                match = re.search(r"github\.com[:/]([^/]+)/([^/.]+)", remote_url)
-                if not match:
-                    print_error(f"Cannot parse GitHub owner/repo from: {remote_url}")
-                    raise typer.Exit(1)
-                owner, repo_name = match.groups()
-            except subprocess.CalledProcessError as e:
-                print_error(f"Failed to get git remote: {e}")
+            except Exception as e:
+                print_error(f"Failed to initialize GitHub backend: {e}")
                 raise typer.Exit(1)
             
             # Create labels on GitHub
             created_count = 0
             for label in planned_labels:
                 try:
-                    # POST to GitHub API
-                    url = f"https://api.github.com/repos/{owner}/{repo_name}/labels"
-                    payload = {
-                        "name": label.name,
-                        "color": label.color,
-                    }
-                    if label.description:
-                        payload["description"] = label.description
-                    
-                    response = requests.post(url, headers=headers, json=payload, timeout=30)
-                    response.raise_for_status()
+                    # Create label using backend
+                    gh_label = backend.create_label(
+                        name=label.name,
+                        color=label.color,
+                        description=label.description or ""
+                    )
                     
                     # Update label with GitHub ID
-                    gh_label = response.json()
                     label.github_id = gh_label["id"]
                     label.mark_created()
                     
                     console.print(f"[green]:check_mark:[/green] Created label #{label.local_id}: {label.name} (GitHub ID: {label.github_id})")
                     created_count += 1
                     
-                except requests.RequestException as e:
+                except Exception as e:
                     print_error(f"Failed to create label '{label.name}': {e}")
-                    if hasattr(e, 'response') and e.response is not None:
-                        try:
-                            error_data = e.response.json()
-                            print_error(f"  GitHub API error: {error_data.get('message', 'Unknown error')}")
-                        except:
-                            pass
             
             # Save updated collection
             if created_count > 0:
@@ -1622,15 +2528,7 @@ class LabelsCommands(Typer):
             
             collection = load_label_collection(repo_path)
             
-            # Get GitHub API headers
-            try:
-                headers = get_github_headers()
-            except ValueError as e:
-                print_error(str(e))
-                console.print("\n[yellow]Set token:[/yellow] export CHIMERA_LAB_CLI_GITHUB_API=your_token")
-                raise typer.Exit(1)
-            
-            # Get repo owner/name from git remote
+            # Get repo owner/name from git remote (for display purposes)
             try:
                 result = subprocess.run(
                     ["git", "remote", "get-url", "origin"],
@@ -1649,19 +2547,26 @@ class LabelsCommands(Typer):
                 print_error(f"Failed to get git remote: {e}")
                 raise typer.Exit(1)
             
+            # Get GitHub backend (CLI or API)
+            try:
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
+                print_error(str(e))
+                raise typer.Exit(1)
+            except Exception as e:
+                print_error(f"Failed to initialize GitHub backend: {e}")
+                raise typer.Exit(1)
+            
             # Fetch labels from GitHub
             try:
-                url = f"https://api.github.com/repos/{owner}/{repo_name}/labels"
-                response = requests.get(url, headers=headers, timeout=30)
-                response.raise_for_status()
-                gh_labels = response.json()
-            except requests.RequestException as e:
+                gh_labels = backend.list_labels()
+            except Exception as e:
                 print_error(f"Failed to fetch labels from GitHub: {e}")
                 raise typer.Exit(1)
             
             # Build mapping of github_id -> label
             local_by_github_id: Dict[int, LabelState] = {}
-            for label in collection.labels:
+            for label in collection.local:
                 if label.github_id:
                     local_by_github_id[label.github_id] = label
             
@@ -1702,7 +2607,7 @@ class LabelsCommands(Typer):
                         description=gh_label.get("description"),
                     )
                     new_label.mark_synced()
-                    collection.labels.append(new_label)
+                    collection.local.append(new_label)
                     synced_count += 1
             
             # Save updated collection
@@ -1711,6 +2616,229 @@ class LabelsCommands(Typer):
             console.print(f"[green]:check_mark:[/green] Synced {synced_count} labels from GitHub")
             if conflict_count > 0:
                 console.print(f"[yellow]:warning:[/yellow] {conflict_count} conflicts detected (status: conflict)")
+        
+        @self.command()
+        def push(
+            force: bool = Option(False, "--force", "-f", help="Force push, overwrite remote"),
+            dry_run: bool = Option(False, "--dry-run", help="Preview changes without pushing"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Push local labels to GitHub.
+            
+            Creates/updates labels on GitHub based on local changes.
+            Uses org/local structure from meta.json.
+            
+            Examples:
+                cmr repo labels push
+                cmr repo labels push --dry-run
+                cmr repo labels push --force
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            # Load using new format (org/local)
+            from cmrlab.services.label_service import LabelService
+            service = LabelService(repo_path)
+            
+            try:
+                collection = service.load_labels_new_format()
+            except Exception as e:
+                console.print(f"[bold red]Error loading labels:[/bold red] {e}")
+                raise typer.Exit(1)
+            
+            # Get repository info
+            owner, repo = get_repo_owner_and_name(repo_path)
+            
+            # Resolve org groups to actual labels
+            all_labels = collection.local.copy()
+            if collection.org:
+                from cmrlab.services.group_resolution_service import GroupResolutionService
+                from cmrlab.core.path_resolver import PathResolver
+                
+                org_root = PathResolver.get_org_path()
+                if org_root:
+                    resolver = GroupResolutionService(org_root)
+                    org_labels = resolver.resolve_label_groups(collection.org)
+                    all_labels.extend(org_labels)
+            
+            # Check what needs to be pushed based on status
+            to_create = [label for label in all_labels if label.status == StateStatus.PLANNED]
+            to_update = [label for label in all_labels if label.status == StateStatus.UPDATED or (force and label.github_id)]
+            
+            if not to_create and not to_update:
+                console.print("[green]Nothing to push - all labels are synced[/green]")
+                return
+            
+            console.print(f"[bold]Push Preview:[/bold]")
+            if to_create:
+                console.print(f"  • Create: {len(to_create)} new labels")
+            if to_update:
+                console.print(f"  • Update: {len(to_update)} existing labels")
+            
+            if dry_run:
+                console.print("\n[yellow]Dry run - no changes will be made[/yellow]")
+                return
+            
+            # Get GitHub backend
+            try:
+                from cmrlab.services.github_operations_service import get_github_backend
+                backend = get_github_backend(repo_path)
+            except RuntimeError as e:
+                print_error(str(e))
+                raise typer.Exit(1)
+            
+            # Create new labels
+            created = 0
+            if to_create:
+                console.print(f"\n[cyan]Creating {len(to_create)} labels...[/cyan]")
+                
+                for label in to_create:
+                    try:
+                        data = backend.create_label(
+                            name=label.name,
+                            color=label.color.lstrip("#"),
+                            description=label.description or ""
+                        )
+                        
+                        label.github_id = data["id"]
+                        label.status = StateStatus.SYNCED
+                        from datetime import datetime, timezone
+                        label.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        created += 1
+                        console.print(f"[green]:check_mark:[/green] Created: {label.name}")
+                    except Exception as e:
+                        console.print(f"[red]:cross_mark:[/red] Failed to create '{label.name}': {e}")
+            
+            # Update existing labels
+            updated = 0
+            if to_update:
+                console.print(f"\n[cyan]Updating {len(to_update)} labels...[/cyan]")
+                
+                for label in to_update:
+                    try:
+                        backend.update_label(
+                            name=label.name,
+                            color=label.color.lstrip("#"),
+                            description=label.description or ""
+                        )
+                        
+                        label.status = StateStatus.SYNCED
+                        from datetime import datetime, timezone
+                        label.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        updated += 1
+                        console.print(f"[green]:check_mark:[/green] Updated: {label.name}")
+                    except Exception as e:
+                        console.print(f"[red]:cross_mark:[/red] Failed to update '{label.name}': {e}")
+            
+            # Save updated collection
+            service.save_labels_new_format(collection)
+            
+            console.print(f"\n[bold green]Push complete:[/bold green]")
+            console.print(f"  Created: {created}")
+            console.print(f"  Updated: {updated}")
+        
+        @self.command()
+        def pull(
+            force: bool = Option(False, "--force", "-f", help="Force pull, overwrite local changes"),
+        ) -> None: # type: ignore[reportUnusedFunction]
+            """Pull labels from GitHub to local state.
+            
+            Fetches all labels from GitHub and updates local collection.
+            Uses org/local structure from meta.json.
+            
+            Examples:
+                cmr repo labels pull
+                cmr repo labels pull --force
+            """
+            try:
+                repo_path = Path(require_repo_path())
+            except SystemExit:
+                print_error("Not in a repository. Run from repository root.")
+                raise
+            
+            # Load using new format (org/local)
+            from cmrlab.services.label_service import LabelService
+            service = LabelService(repo_path)
+            
+            try:
+                collection = service.load_labels_new_format()
+            except Exception as e:
+                console.print(f"[bold red]Error loading labels:[/bold red] {e}")
+                raise typer.Exit(1)
+            
+            # Fetch from GitHub using backend
+            try:
+                from cmrlab.services.github_operations_service import get_github_backend
+                backend = get_github_backend(repo_path)
+                console.print("[cyan]Fetching labels from GitHub...[/cyan]")
+                github_labels = backend.list_labels()
+            except RuntimeError as e:
+                print_error(str(e))
+                raise typer.Exit(1)
+            except Exception as e:
+                print_error(f"Failed to fetch labels: {e}")
+                raise typer.Exit(1)
+            
+            # Sync logic
+            new_count = 0
+            updated_count = 0
+            skipped_count = 0
+            
+            for gh_label in github_labels:
+                gh_id = gh_label["id"]
+                
+                # Find existing local label
+                existing = None
+                for label in collection.local:
+                    if label.github_id == gh_id:
+                        existing = label
+                        break
+                
+                if existing:
+                    # Update existing
+                    if force or existing.status not in (StateStatus.PLANNED, StateStatus.UPDATED):
+                        existing.name = gh_label["name"]
+                        existing.color = gh_label["color"].lower()
+                        existing.description = gh_label.get("description")
+                        existing.status = StateStatus.SYNCED
+                        existing.sync.synced_at = datetime.now(timezone.utc).isoformat()
+                        updated_count += 1
+                    else:
+                        skipped_count += 1
+                        console.print(f"[yellow]Skipped {existing.name}:[/yellow] has local modifications (use --force to overwrite)")
+                else:
+                    # New label from GitHub
+                    from cmrlab.types.state import LabelState, SyncMetadata
+                    from datetime import datetime, timezone
+                    
+                    new_id = service.get_next_local_id(collection)
+                    now = datetime.now(timezone.utc).isoformat()
+                    new_label = LabelState(
+                        local_id=new_id,
+                        github_id=gh_id,
+                        status=StateStatus.SYNCED,
+                        sync=SyncMetadata(
+                            created_at=now,
+                            updated_at=now,
+                            synced_at=now
+                        ),
+                        name=gh_label["name"],
+                        color=gh_label["color"].lower(),
+                        description=gh_label.get("description")
+                    )
+                    collection.local.append(new_label)
+                    new_count += 1
+            
+            # Save updated collection
+            service.save_labels_new_format(collection)
+            
+            console.print(f"\n[bold green]Pull complete:[/bold green]")
+            console.print(f"  New: {new_count}")
+            console.print(f"  Updated: {updated_count}")
+            if skipped_count > 0:
+                console.print(f"  [yellow]Skipped (modified): {skipped_count}[/yellow]")
         
         @self.command()
         def update(
@@ -1762,31 +2890,23 @@ class LabelsCommands(Typer):
                     raise typer.Exit(1)
                 
                 try:
-                    headers = get_github_headers()
-                except ValueError as e:
+                    from cmrlab.services.github_operations_service import get_github_backend
+                    backend = get_github_backend(repo_path)
+                except RuntimeError as e:
                     print_error(str(e))
-                    console.print("\n[yellow]Set token:[/yellow] export CHIMERA_LAB_CLI_GITHUB_API=your_token")
                     raise typer.Exit(1)
                 
-                # Get repo owner/name
-                owner, repo_name = get_repo_owner_and_name(repo_path)
-                
-                # PATCH to GitHub API
+                # Update on GitHub
                 try:
-                    url = f"https://api.github.com/repos/{owner}/{repo_name}/labels/{label.name}"
-                    payload = {
-                        "new_name": label.name,
-                        "color": label.color,
-                    }
-                    if label.description:
-                        payload["description"] = label.description
-                    
-                    response = requests.patch(url, headers=headers, json=payload, timeout=30)
-                    response.raise_for_status()
+                    backend.update_label(
+                        name=label.name,
+                        color=label.color.lstrip("#"),
+                        description=label.description or ""
+                    )
                     
                     label.mark_synced()
                     console.print(f"[green]:check_mark:[/green] Pushed label #{label.local_id} to GitHub")
-                except requests.RequestException as e:
+                except Exception as e:
                     print_error(f"Failed to push label: {e}")
                     raise typer.Exit(1)
             
@@ -1800,21 +2920,17 @@ class LabelsCommands(Typer):
             console.print(f"  Status: {label.status.value}")
         
         @self.command()
-        def status(
-            pending: bool = Option(False, "--pending", help="Show only pending labels (needs sync)"),
-            conflicts: bool = Option(False, "--conflicts", help="Show only labels with conflicts"),
-            json_output: bool = Option(False, "--json", help="Output as JSON"),
+        def delete(
+            label_id: int = typer.Argument(..., help="Local label ID to delete"),
+            force: bool = Option(False, "--force", "-f", help="Skip confirmation"),
         ) -> None: # type: ignore[reportUnusedFunction]
-            """Show labels status and state.
+            """Delete a local label.
             
-            Displays all labels with their status, GitHub ID, and color.
-            Supports filtering by pending sync or conflicts.
+            Removes label from local state. Does not affect GitHub.
             
             Examples:
-                cmr repo labels status
-                cmr repo labels status --pending
-                cmr repo labels status --conflicts
-                cmr repo labels status --json
+                cmr repo labels delete 1
+                cmr repo labels delete 2 --force
             """
             try:
                 repo_path = Path(require_repo_path())
@@ -1822,98 +2938,43 @@ class LabelsCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
             
-            collection = load_label_collection(repo_path)
+            try:
+                collection = load_label_collection(repo_path)
+            except (FileNotFoundError, ValueError):
+                raise typer.Exit(1)
             
-            if not collection.labels:
-                console.print("[yellow]No labels found. Run 'cmr repo labels plan' to add labels.[/yellow]")
-                raise typer.Exit(0)
+            # Find label
+            label_to_delete = None
+            label_index = None
+            for idx, label in enumerate(collection.local):
+                if label.local_id == label_id:
+                    label_to_delete = label
+                    label_index = idx
+                    break
             
-            # Filter labels
-            labels_to_show = collection.labels
+            if not label_to_delete:
+                print_error(f"Label #{label_id} not found in local state")
+                raise typer.Exit(1)
             
-            if pending:
-                labels_to_show = collection.get_pending_sync()
-            elif conflicts:
-                labels_to_show = collection.filter_by_status(StateStatus.CONFLICT)
-            
-            if not labels_to_show:
-                if pending:
-                    console.print("[green]No pending labels[/green]")
-                elif conflicts:
-                    console.print("[green]No conflicts[/green]")
-                raise typer.Exit(0)
-            
-            # JSON output
-            if json_output:
-                output = {
-                    "total": len(labels_to_show),
-                    "labels": [
-                        {
-                            "local_id": label.local_id,
-                            "github_id": label.github_id,
-                            "status": label.status.value,
-                            "sync": {
-                                "created_at": label.sync.created_at,
-                                "updated_at": label.sync.updated_at,
-                                "synced_at": label.sync.synced_at,
-                            },
-                            "name": label.name,
-                            "color": label.color,
-                            "description": label.description,
-                        }
-                        for label in labels_to_show
-                    ]
-                }
-                console.print(dumps(output, indent=2))
-                raise typer.Exit(0)
-            
-            # Rich table output
-            table = Table(title="Labels")
-            table.add_column("Local ID", style="cyan", no_wrap=True)
-            table.add_column("GitHub ID", style="blue")
-            table.add_column("Name", style="magenta")
-            table.add_column("Status", style="yellow")
-            table.add_column("Color", style="green")
-            table.add_column("Description")
-            
-            for label in labels_to_show:
-                github_id_str = str(label.github_id) if label.github_id else "-"
+            # Confirmation
+            if not force:
+                import questionary
+                confirm = questionary.confirm(
+                    f"Delete label #{label_id}: {label_to_delete.name}?",
+                    default=False
+                ).ask()
                 
-                # Color status
-                status_str = label.status.value
-                if label.status == StateStatus.CONFLICT:
-                    status_str = f"[bold red]{status_str}[/bold red]"
-                elif label.status == StateStatus.SYNCED:
-                    status_str = f"[green]{status_str}[/green]"
-                elif label.status == StateStatus.PLANNED:
-                    status_str = f"[yellow]{status_str}[/yellow]"
-                
-                # Truncate description
-                desc_str = label.description[:30] if label.description else ""
-                if label.description and len(label.description) > 30:
-                    desc_str += "..."
-                
-                table.add_row(
-                    str(label.local_id),
-                    github_id_str,
-                    label.name,
-                    status_str,
-                    f"#{label.color}",
-                    desc_str
-                )
+                if not confirm:
+                    console.print("[yellow]Cancelled[/yellow]")
+                    raise typer.Exit(0)
             
-            console.print(table)
-            console.print(f"\n[bold]Total:[/bold] {len(labels_to_show)} labels")
+            # Delete from collection
+            collection.local.pop(label_index)
             
-            # Summary by status
-            by_status: Dict[StateStatus, int] = {}
-            for label in collection.labels:
-                by_status[label.status] = by_status.get(label.status, 0) + 1
+            # Save
+            save_label_collection(repo_path, collection)
             
-            if len(by_status) > 1:
-                console.print("\n[bold]By Status:[/bold]")
-                for status, count in sorted(by_status.items(), key=lambda x: x[0].value):
-                    console.print(f"  {status.value}: {count}")
+            console.print(f"[green]:check_mark:[/green] Deleted label #{label_id}: {label_to_delete.name}")
 
 
 # ============================================================================
@@ -1974,7 +3035,7 @@ class Repo(Typer):
                     console.print(f"[cyan]Detected template:[/cyan] {template}")
                 else:
                     # Interactive template selection
-                    available = get_available_templates()
+                    available = _repo_service.get_available_templates()
                     if not available:
                         print_error("No templates found in organization")
                         raise SystemExit(1)
@@ -2147,6 +3208,7 @@ class Repo(Typer):
             validate: bool = Option(True, "--validate/--no-validate", help="Validate markdown structure and headers"),
             create_structure: bool = Option(True, "--create/--no-create", help="Create .chimera-lab structure if missing"),
             copy_missing: bool = Option(True, "--copy/--no-copy", help="Copy missing files from template"),
+            config: bool = Option(False, "--config", help="Force re-initialize repository configuration even if exists"),
         ) -> None: #type: ignore[reportUnusedFunction]
             """Initialize chimera-lab architecture in existing repository.
             
@@ -2170,6 +3232,7 @@ class Repo(Typer):
                 cmr repo init --no-validate             # Skip validation
                 cmr repo init --no-copy                 # Don't copy missing files
                 cmr repo init /path/to/repo            # Initialize specific repository
+                cmr repo init --config                  # Re-initialize configuration
             """
             # Determine repository path
             if path is None:
@@ -2183,6 +3246,34 @@ class Repo(Typer):
             repo_name = repo_path.name
             console.print(f"\n[bold]Setting up repository:[/bold] {repo_name}")
             console.print(f"[bold]Location:[/bold] {repo_path}\n")
+            
+            # Track if user explicitly selected "null" template (for skip_template_inference)
+            user_selected_null = False
+            
+            # 0. Initialize repository configuration (config repo init)
+            config_path = repo_path / ".chimera-lab" / "config" / "repo.json"
+            if not config_path.exists() or config:
+                if config and config_path.exists():
+                    console.print("[cyan]Re-initializing repository configuration (--config flag)...[/cyan]")
+                else:
+                    console.print("[cyan]Initializing repository configuration...[/cyan]")
+                try:
+                    # Import config command
+                    from cmrlab.commands.config import repo_init as config_repo_init
+                    
+                    # Call config repo init with defaults (force if --config flag used)
+                    config_repo_init(
+                        repo_name=None,  # Will use folder name
+                        github_repo=None,  # Will auto-detect from gh cli
+                        description=None,
+                        force=config,  # Force overwrite if --config flag used
+                    )
+                    console.print("[green]✓[/green] Repository configuration initialized\n")
+                except Exception as e:
+                    console.print(f"[yellow]Warning:[/yellow] Could not initialize config: {e}")
+                    console.print("[dim]Continuing with repository initialization...[/dim]\n")
+            else:
+                console.print("[dim]Repository configuration already exists[/dim]\n")
             
             # 1. Determine template (priority order)
             if not template:
@@ -2219,7 +3310,7 @@ class Repo(Typer):
             if not template:
                 # Interactive selection as last resort
                 console.print("[yellow]Could not auto-detect template.[/yellow]")
-                available = get_available_templates()
+                available = _repo_service.get_available_templates()
                 
                 if not available:
                     # Prompt for "fake" template name
@@ -2238,17 +3329,50 @@ class Repo(Typer):
                     
                     console.print(f"[cyan]Using specified template:[/cyan] {template}")
                 else:
-                    template = select_from_list(
-                        "Select template:",
-                        available,
-                        allow_cancel=True
+                    # Add "Null (no template)" option to the list
+                    import questionary
+                    from questionary import Choice
+                    
+                    template_choices = []
+                    
+                    # Add Null option with emoji for visual distinction
+                    template_choices.append(
+                        Choice(title="∅ Null (no template)", value="null")
                     )
                     
-                    if template is None:
+                    # Add all available templates
+                    for tmpl in available:
+                        template_choices.append(Choice(title=tmpl, value=tmpl))
+                    
+                    selected = questionary.select(
+                        "Select template:",
+                        choices=template_choices,
+                        style=questionary.Style([
+                            ('question', 'bold'),
+                            ('answer', 'fg:#ff0066 bold'),
+                            ('pointer', 'fg:#ff0066 bold'),
+                            ('highlighted', 'fg:#ff0066 bold'),
+                            ('selected', 'fg:#cc5454'),
+                            ('separator', 'fg:#cc5454'),
+                            ('instruction', ''),
+                            ('text', ''),
+                        ])
+                    ).ask()
+                    
+                    if selected is None:
                         console.print("[yellow]Cancelled[/yellow]")
                         raise SystemExit(130)
+                    
+                    # Handle "null" selection as None
+                    # Track if user explicitly selected "null" to skip auto-inference
+                    user_selected_null = (selected == "null")
+                    template = None if user_selected_null else selected
             
-            console.print(f"[bold]Template:[/bold] {template}\n")
+            # Display template message
+            if template and template != "null":
+                console.print(f"[bold]Template:[/bold] {template}\n")
+            else:
+                console.print(f"[bold]Template:[/bold] [dim]Null (no template)[/dim]\n")
             
             # 2. Create .chimera-lab structure if requested
             chimera_lab_dir = get_chimera_lab_dir(repo_path)
@@ -2256,15 +3380,23 @@ class Repo(Typer):
             
             if not meta_file.exists() and create_structure:
                 console.print("[cyan]Creating .chimera-lab structure...[/cyan]")
-                create_chimera_lab_structure(repo_path, repo_name, template)
+                # Skip template inference if user explicitly selected "null"
+                # user_selected_null is True only when interactive selection happened
+                create_chimera_lab_structure(repo_path, repo_name, template, skip_template_inference=user_selected_null)
                 console.print()
             elif meta_file.exists() and create_structure:
                 console.print("[dim].chimera-lab structure already exists, updating...[/dim]")
                 # Update meta.json with template if different
                 meta = load_repo_metadata(repo_path)
                 updated = False
-                if meta.get("template") != template:
-                    meta["template"] = template
+                
+                # Check current template value
+                current_template = meta.get("repo", {}).get("template")
+                
+                if current_template != template:
+                    if "repo" not in meta:
+                        meta["repo"] = {}
+                    meta["repo"]["template"] = template
                     updated = True
                 
                 # Update remote_template if we can derive it
@@ -2278,8 +3410,15 @@ class Repo(Typer):
                 
                 if updated:
                     save_repo_metadata(repo_path, meta)
-                    if meta.get("template") != template:
-                        console.print(f"[green]:check_mark:[/green] Updated template in meta.json")
+                    console.print(f"[green]:check_mark:[/green] Updated template in meta.json")
+            
+            # Skip template-related operations if no template selected
+            if template is None:
+                console.print(f"\n[bold green]Setup complete![/bold green]")
+                console.print(f"[cyan]Repository:[/cyan] {repo_name}")
+                console.print(f"[cyan]Template:[/cyan] None (use 'cmr repo template install' to add later)")
+                console.print(f"[cyan]Location:[/cyan] {repo_path}")
+                return
             
             # 3. Find template directory
             org_path = require_org_path()
@@ -2361,53 +3500,53 @@ class Repo(Typer):
             if validate:
                 console.print("[bold cyan]Validating markdown structure...[/bold cyan]")
                 
-                structure_report = validate_markdown_structure(repo_path, template_dir)
+                structure_report = _repo_service.validate_markdown_structure(repo_path, template_dir)
                 
-                if structure_report["missing"]:
-                    console.print(f"\n[bold red]Missing {len(structure_report['missing'])} markdown files:[/bold red]")
-                    for missing_file in structure_report["missing"]:
+                if structure_report.missing:
+                    console.print(f"\n[bold red]Missing {len(structure_report.missing)} markdown files:[/bold red]")
+                    for missing_file in structure_report.missing:
                         console.print(f"  [red]✗[/red] {missing_file}")
                 else:
                     console.print(f"[green]:check_mark:[/green] All template markdown files present")
                 
-                if structure_report["extra"]:
+                if structure_report.extra:
                     console.print(f"\n[bold yellow]Extra markdown files (not in template):[/bold yellow]")
-                    for extra_file in structure_report["extra"]:
+                    for extra_file in structure_report.extra:
                         console.print(f"  [yellow]•[/yellow] {extra_file}")
                 
-                console.print(f"\n[dim]Template files:[/dim] {structure_report['template_count']}")
-                console.print(f"[dim]Repository files:[/dim] {structure_report['repo_count']}")
-                console.print(f"[dim]Matching:[/dim] {len(structure_report['matching'])}")
+                console.print(f"\n[dim]Template files:[/dim] {structure_report.template_count}")
+                console.print(f"[dim]Repository files:[/dim] {structure_report.repo_count}")
+                console.print(f"[dim]Matching:[/dim] {len(structure_report.matching)}")
                 
                 # 5. Validate headers for matching files
                 console.print(f"\n[bold cyan]Validating markdown headers...[/bold cyan]")
                 
                 invalid_headers = []
-                for file_path in structure_report["matching"]:
-                    header_report = validate_file_headers(repo_path, template_dir, file_path)
+                for file_path in structure_report.matching:
+                    header_report = _repo_service.validate_file_headers(repo_path, template_dir, file_path)
                     
-                    if not header_report["valid"]:
+                    if not header_report.is_valid:
                         invalid_headers.append((file_path, header_report))
                 
                 if invalid_headers:
                     console.print(f"\n[bold red]Files with missing/incorrect headers:[/bold red]")
                     for file_path, report in invalid_headers:
                         console.print(f"\n[red]✗[/red] {file_path}")
-                        for missing_header in report["missing_headers"]:
+                        for missing_header in report.missing_headers:
                             console.print(f"    Missing: [yellow]{missing_header}[/yellow]")
                 else:
                     console.print(f"[green]:check_mark:[/green] All markdown headers match template")
                 
                 # 6. Summary
                 console.print(f"\n[bold]Validation Summary:[/bold]")
-                total_issues = len(structure_report["missing"]) + len(invalid_headers)
+                total_issues = len(structure_report.missing) + len(invalid_headers)
                 
                 if total_issues == 0:
                     console.print(f"[bold green]:check_mark: Repository structure is valid![/bold green]")
                 else:
                     console.print(f"[bold yellow]⚠ Found {total_issues} issue(s):[/bold yellow]")
-                    if structure_report["missing"]:
-                        console.print(f"  • {len(structure_report['missing'])} missing markdown files")
+                    if structure_report.missing:
+                        console.print(f"  • {len(structure_report.missing)} missing markdown files")
                     if invalid_headers:
                         console.print(f"  • {len(invalid_headers)} files with incorrect headers")
             
@@ -2485,12 +3624,6 @@ class Repo(Typer):
             if remove_structure:
                 items_to_remove.append((".chimera-lab/", "directory"))
             else:
-                # Remove cache files
-                for cache_file in ["issues.json", "milestones.json", "labels.json"]:
-                    cache_path = chimera_lab_dir / cache_file
-                    if cache_path.exists():
-                        items_to_remove.append((f".chimera-lab/{cache_file}", "file"))
-                
                 # Remove metadata if requested
                 if not keep_metadata:
                     for meta_file in ["meta.json", "settings.json"]:
@@ -2701,16 +3834,16 @@ class Repo(Typer):
                         console.print(f"  Template found: [green]✓ {template_dir}[/green]")
                         
                         # Check template synchronization
-                        structure_report = validate_markdown_structure(repo_path, template_dir)
-                        missing_count = len(structure_report["missing"])
-                        extra_count = len(structure_report["extra"])
+                        structure_report = _repo_service.validate_markdown_structure(repo_path, template_dir)
+                        missing_count = len(structure_report.missing)
+                        extra_count = len(structure_report.extra)
                         
                         if missing_count == 0:
                             console.print("  Synchronization: [green]✓ All template files present[/green]")
                         else:
                             console.print(f"  Synchronization: [yellow]⚠ {missing_count} file(s) missing[/yellow]")
                             if verbose:
-                                for missing_file in structure_report["missing"][:10]:  # Show max 10
+                                for missing_file in structure_report.missing[:10]:  # Show max 10
                                     console.print(f"    [red]✗[/red] {missing_file}")
                                 if missing_count > 10:
                                     console.print(f"    [dim]... and {missing_count - 10} more[/dim]")
@@ -2718,7 +3851,7 @@ class Repo(Typer):
                         if extra_count > 0:
                             console.print(f"  Extra files: [blue]ℹ {extra_count} additional file(s)[/blue]")
                             if verbose:
-                                for extra_file in structure_report["extra"][:5]:  # Show max 5
+                                for extra_file in structure_report.extra[:5]:  # Show max 5
                                     console.print(f"    [blue]•[/blue] {extra_file}")
                                 if extra_count > 5:
                                     console.print(f"    [dim]... and {extra_count - 5} more[/dim]")
@@ -2774,24 +3907,26 @@ class Repo(Typer):
             except Exception as e:
                 console.print(f"  Validation: [red]✗ Error running validation: {e}[/red]")
             
-            # 5. Cache Files Status
-            cache_files = ["issues.json", "milestones.json", "labels.json"]
-            cache_present = []
-            cache_missing = []
+            # 5. Data Storage Status
+            meta_path = chimera_lab_dir / "meta.json"
             
-            for cache_file in cache_files:
-                cache_path = chimera_lab_dir / cache_file
-                if cache_path.exists():
-                    cache_present.append(cache_file)
-                else:
-                    cache_missing.append(cache_file)
-            
-            if cache_present or cache_missing:
-                console.print(f"\n[bold cyan]💾 Cache Files[/bold cyan]")
-                if cache_present:
-                    console.print(f"  Present: [green]{', '.join(cache_present)}[/green]")
-                if cache_missing:
-                    console.print(f"  Missing: [yellow]{', '.join(cache_missing)}[/yellow]")
+            if meta_path.exists():
+                try:
+                    meta_data = loads(meta_path.read_text())
+                    has_issues = "issues" in meta_data and meta_data["issues"]
+                    has_milestones = "milestones" in meta_data and meta_data["milestones"]
+                    has_labels = "labels" in meta_data and meta_data["labels"]
+                    
+                    console.print(f"\n[bold cyan]💾 Data Storage (meta.json)[/bold cyan]")
+                    console.print(f"  Issues data: [green]{'Yes' if has_issues else 'Empty'}[/green]")
+                    console.print(f"  Milestones data: [green]{'Yes' if has_milestones else 'Empty'}[/green]")
+                    console.print(f"  Labels data: [green]{'Yes' if has_labels else 'Empty'}[/green]")
+                except Exception:
+                    console.print(f"\n[bold cyan]💾 Data Storage[/bold cyan]")
+                    console.print(f"  meta.json: [red]Invalid JSON[/red]")
+            else:
+                console.print(f"\n[bold cyan]💾 Data Storage[/bold cyan]")
+                console.print(f"  meta.json: [yellow]Missing[/yellow]")
             
             # 6. Overall Status Summary
             console.print(f"\n[bold]📋 Summary[/bold]")
@@ -2818,9 +3953,9 @@ class Repo(Typer):
                         org_path = require_org_path()
                         template_dir = Path(org_path) / "template.topic" / template_name
                         if template_dir.exists():
-                            structure_report = validate_markdown_structure(repo_path, template_dir)
-                            if structure_report["missing"]:
-                                status_items.append(f"⚠ {len(structure_report['missing'])} template file(s) missing")
+                            structure_report = _repo_service.validate_markdown_structure(repo_path, template_dir)
+                            if structure_report.missing:
+                                status_items.append(f"⚠ {len(structure_report.missing)} template file(s) missing")
                 except Exception:
                     pass
                 
@@ -2856,8 +3991,8 @@ class Repo(Typer):
                         org_path = require_org_path()
                         template_dir = Path(org_path) / "template.topic" / template_name
                         if template_dir.exists():
-                            structure_report = validate_markdown_structure(repo_path, template_dir)
-                            if structure_report["missing"]:
+                            structure_report = _repo_service.validate_markdown_structure(repo_path, template_dir)
+                            if structure_report.missing:
                                 actions.append("Run [cyan]cmr repo sync --execute[/cyan] to sync with template")
                         
                         # Check validation
@@ -2912,12 +4047,9 @@ class Repo(Typer):
                 console.print(f"[red]Error:[/red] Template {template_name} not found")
                 raise SystemExit(1)
             
-            # Load skip_files from settings
-            settings_file = get_chimera_lab_file(repo_path, "settings.json")
-            skip_files = []
-            if settings_file.exists():
-                settings = load_json_file(settings_file)
-                skip_files = settings.get("skip_files", [])
+            # Load skip_files from settings with strict typing
+            from cmrlab.services.settings_service import SettingsService
+            skip_files = SettingsService.get_skip_files(repo_path)
             
             # Scan template files
             template_files = []
@@ -2969,8 +4101,8 @@ class Repo(Typer):
 
             Sources (priority):
             1) --file path provided
-            2) <repo>/.chimera-lab/issues.json
-            3) <org>/.chimera-lab/config/issues.json
+            2) <repo>/.chimera-lab/meta.json
+            3) <org>/.chimera-lab/settings.json
             4) <org>/.github/issues.json
 
             Examples:
@@ -2994,33 +4126,33 @@ class Repo(Typer):
             if file:
                 issues_path = file.resolve()
             else:
-                repo_issues = repo_path / ".chimera-lab" / "issues.json"
-                if repo_issues.exists():
-                    issues_path = repo_issues
+                repo_meta = repo_path / ".chimera-lab" / "meta.json"
+                if repo_meta.exists():
+                    issues_path = repo_meta
                 else:
                     org_path = Path(require_org_path())
-                    org_config = org_path / ".chimera-lab" / "config" / "issues.json"
+                    org_settings = org_path / ".chimera-lab" / "settings.json"
                     org_github = org_path / ".github" / "issues.json"
-                    if org_config.exists():
-                        issues_path = org_config
+                    if org_settings.exists():
+                        issues_path = org_settings
                     elif org_github.exists():
                         issues_path = org_github
 
             if not issues_path or not issues_path.exists():
-                print_error("issues.json not found (looked in repo and org defaults). Use --file to provide a path.")
+                print_error("Issues data not found (looked in repo meta.json and org defaults). Use --file to provide a path.")
 
-            def _load_issues_from_file(path: Path) -> List[IssueModel]:
+            def _load_issues_from_file(path: Path) -> List[LocalIssueModel]:
                 raw = load_json_file(path)
                 if isinstance(raw, dict) and "items" in raw:
                     raw = raw.get("items", [])
                 if not isinstance(raw, list):
                     print_error("issues.json must be an array or an object with 'items' list")
 
-                issues_list: List[IssueModel] = []
+                issues_list: List[LocalIssueModel] = []
                 errors: List[str] = []
                 for idx, item in enumerate(raw):
                     try:
-                        issues_list.append(IssueModel.model_validate(item))
+                        issues_list.append(LocalIssueModel.model_validate(item))
                     except Exception as e:
                         errors.append(f"Item {idx}: {e}")
                 if errors:
@@ -3127,8 +4259,8 @@ class Repo(Typer):
 
             Sources (priority):
             1) --file path provided
-            2) <repo>/.chimera-lab/milestones.json
-            3) <org>/.chimera-lab/config/milestones.json
+            2) <repo>/.chimera-lab/meta.json
+            3) <org>/.chimera-lab/settings.json
             4) <org>/.github/milestones.json
 
             Examples:
@@ -3153,20 +4285,20 @@ class Repo(Typer):
             if file:
                 milestones_path = file.resolve()
             else:
-                repo_milestones = repo_path / ".chimera-lab" / "milestones.json"
-                if repo_milestones.exists():
-                    milestones_path = repo_milestones
+                repo_meta = repo_path / ".chimera-lab" / "meta.json"
+                if repo_meta.exists():
+                    milestones_path = repo_meta
                 else:
                     org_path = Path(require_org_path())
-                    org_config = org_path / ".chimera-lab" / "config" / "milestones.json"
+                    org_settings = org_path / ".chimera-lab" / "settings.json"
                     org_github = org_path / ".github" / "milestones.json"
-                    if org_config.exists():
-                        milestones_path = org_config
+                    if org_settings.exists():
+                        milestones_path = org_settings
                     elif org_github.exists():
                         milestones_path = org_github
 
             if not milestones_path or not milestones_path.exists():
-                print_error("milestones.json not found (looked in repo and org defaults). Use --file to provide a path.")
+                print_error("Milestones data not found (looked in repo meta.json and org defaults). Use --file to provide a path.")
 
             def _load_milestones_from_file(path: Path) -> Dict[str, List[MilestoneModel]]:
                 raw = load_json_file(path)
@@ -3303,8 +4435,8 @@ class Repo(Typer):
             
             Sources (priority):
             1) --file path provided
-            2) <repo>/.chimera-lab/labels.json
-            3) <org>/.chimera-lab/config/labels.json
+            2) <repo>/.chimera-lab/meta.json
+            3) <org>/.chimera-lab/settings.json
             4) <org>/.github/labels.json
             
             Examples:
@@ -3331,20 +4463,20 @@ class Repo(Typer):
             if file:
                 labels_path = file.resolve()
             else:
-                repo_labels = repo_path / ".chimera-lab" / "labels.json"
-                if repo_labels.exists():
-                    labels_path = repo_labels
+                repo_meta = repo_path / ".chimera-lab" / "meta.json"
+                if repo_meta.exists():
+                    labels_path = repo_meta
                 else:
                     org_path = Path(require_org_path())
-                    org_config = org_path / ".chimera-lab" / "config" / "labels.json"
+                    org_settings = org_path / ".chimera-lab" / "settings.json"
                     org_github = org_path / ".github" / "labels.json"
-                    if org_config.exists():
-                        labels_path = org_config
+                    if org_settings.exists():
+                        labels_path = org_settings
                     elif org_github.exists():
                         labels_path = org_github
 
             if not labels_path or not labels_path.exists():
-                print_error("labels.json not found (looked in repo and org defaults). Use --file to provide a path.")
+                print_error("Labels data not found (looked in repo meta.json and org defaults). Use --file to provide a path.")
 
             # Load and validate labels
             def _load_labels_from_file(path: Path) -> Dict[str, List[LabelModel]]:
@@ -3464,18 +4596,27 @@ def _has_template(repo_path: Path) -> tuple[bool, Optional[str]]:
         - (False, None) if no template or template is null
         - (True, name) if template is defined
     """
-    # Get template configuration directly from meta.json and settings.json
-    config = _template_service.get_template_config(repo_path)
-    template_name = config.get("template_name")
+    from cmrlab.services.metadata_service import MetadataService
     
-    # Check if template is null or not present
-    if not template_name or template_name == "null":
+    # Load meta.json to check template field
+    meta_service = MetadataService(repo_path)
+    meta = meta_service.load_metadata()
+    
+    if not meta or not hasattr(meta, 'repo'):
+        return False, None
+    
+    template_name = meta.repo.template if hasattr(meta.repo, 'template') else None
+    
+    # Check if template is null, empty, or not present
+    if not template_name or template_name == "null" or template_name.strip() == "":
         return False, None
     
     # Try to discover template directory (includes automatic submodule addition)
-    template_dir = _template_service.discover_template_dir(repo_path)
-    
-    if not template_dir:
+    try:
+        template_dir = _template_service.discover_template_dir(repo_path)
+        if not template_dir:
+            return False, None
+    except Exception:
         return False, None
     
     return True, template_name
@@ -3557,7 +4698,9 @@ def _update_template_metadata(repo_path: Path, template_name: Optional[str] = No
         meta = {}
     
     if template_name is not None:
-        meta["template"] = template_name
+        if "repo" not in meta:
+            meta["repo"] = {}
+        meta["repo"]["template"] = template_name
         
     if remote_url is not None:
         meta["remote_template"] = remote_url
@@ -3605,6 +4748,175 @@ template_app = Typer(
 )
 
 
+@template_app.command()
+def install(
+    template_name: str = typer.Argument(
+        ...,
+        help="Template name to install (e.g., app.template, topic.template)"
+    ),
+    remote_url: Optional[str] = typer.Option(
+        None,
+        "--remote",
+        "-r",
+        help="Remote template URL (defaults to chimera-lab GitHub organization)"
+    ),
+    submodule: bool = typer.Option(
+        True,
+        "--submodule/--no-submodule",
+        help="Add template as git submodule"
+    ),
+    copy_docs: bool = typer.Option(
+        False,
+        "--copy-docs",
+        help="Copy documentation files from template after installation"
+    ),
+) -> None:
+    """Install a template for this repository.
+    
+    Updates meta.json with template information and optionally adds the template
+    as a git submodule. This allows repositories without templates to adopt one.
+    
+    Examples:
+        # Install app template
+        cmr repo template install app.template
+        
+        # Install custom template with remote URL
+        cmr repo template install my.template --remote https://github.com/user/my.template
+        
+        # Install and copy documentation files
+        cmr repo template install app.template --copy-docs
+        
+        # Install without submodule (use org template directory)
+        cmr repo template install app.template --no-submodule
+    """
+    try:
+        from cmrlab.services.metadata_service import MetadataService
+        import json
+        
+        repo_path = Path.cwd()
+        
+        # Verify .chimera-lab exists
+        chimera_lab_dir = repo_path / ".chimera-lab"
+        if not chimera_lab_dir.exists():
+            console.print("[bold red]Error:[/bold red] Not a chimera-lab repository")
+            console.print("[dim]Run 'cmr repo init' first[/dim]")
+            raise typer.Exit(1)
+        
+        # Load current metadata
+        meta_service = MetadataService(repo_path)
+        meta = meta_service.load_metadata()
+        
+        if not meta:
+            console.print("[bold red]Error:[/bold red] Could not load meta.json")
+            raise typer.Exit(1)
+        
+        # Check if template already exists
+        current_template = meta.repo.template if hasattr(meta.repo, 'template') else None
+        if current_template and current_template != "null" and current_template.strip():
+            console.print(f"[yellow]Repository already has template:[/yellow] {current_template}")
+            confirm = typer.confirm("Replace existing template?", default=False)
+            if not confirm:
+                console.print("[yellow]Cancelled by user[/yellow]")
+                return
+        
+        # Generate remote URL if not provided
+        if not remote_url:
+            if ".template" in template_name:
+                remote_url = f"https://github.com/chimera-lab/{template_name}"
+            else:
+                console.print(f"[yellow]Warning:[/yellow] Template name '{template_name}' doesn't follow .template convention")
+                console.print("[dim]Defaulting to chimera-lab organization[/dim]")
+                remote_url = f"https://github.com/chimera-lab/{template_name}"
+        
+        # Update meta.json
+        meta.repo.template = template_name
+        meta.remote_template = remote_url
+        
+        # Save updated metadata
+        meta_path = chimera_lab_dir / "meta.json"
+        meta_dict = meta.to_dict_smart()
+        meta_json = json.dumps(meta_dict, indent=2, ensure_ascii=False)
+        meta_path.write_text(meta_json + "\n")
+        
+        console.print(f"\n[bold green]:check_mark: Template installed:[/bold green]")
+        console.print(f"  Template: [cyan]{template_name}[/cyan]")
+        console.print(f"  Remote: [blue]{remote_url}[/blue]")
+        
+        # Add submodule if requested
+        if submodule:
+            console.print(f"\n[dim]Adding template as git submodule...[/dim]")
+            submodule_path = chimera_lab_dir / ".template"
+            
+            try:
+                import subprocess
+                result = subprocess.run(
+                    ["git", "submodule", "add", "-f", remote_url, str(submodule_path)],
+                    cwd=repo_path,
+                    capture_output=True,
+                    text=True,
+                    check=False
+                )
+                
+                if result.returncode == 0:
+                    console.print(f"[green]:check_mark: Submodule added at {submodule_path.relative_to(repo_path)}[/green]")
+                else:
+                    # Check if submodule already exists
+                    if "already exists" in result.stderr.lower():
+                        console.print(f"[yellow]Submodule already exists at {submodule_path.relative_to(repo_path)}[/yellow]")
+                    else:
+                        console.print(f"[yellow]Warning:[/yellow] Could not add submodule")
+                        console.print(f"[dim]{result.stderr.strip()}[/dim]")
+                        console.print(f"[dim]You can add it manually: git submodule add {remote_url} {submodule_path}[/dim]")
+            except FileNotFoundError:
+                console.print("[yellow]Warning:[/yellow] git command not found")
+                console.print("[dim]Submodule not added - install git to use this feature[/dim]")
+        
+        # Copy docs if requested
+        if copy_docs:
+            console.print(f"\n[dim]Copying documentation files...[/dim]")
+            try:
+                # Check if template is available
+                has_template, _ = _has_template(repo_path)
+                if has_template:
+                    template_dir = _find_template_dir(template_name, repo_path)
+                    doc_paths = _collect_template_docs(template_dir, include_github=False, repo_path=repo_path)
+                    
+                    copied = 0
+                    for rel_path in doc_paths:
+                        src = template_dir / rel_path
+                        dst = repo_path / rel_path
+                        
+                        if dst.exists():
+                            console.print(f"[yellow]Skip[/yellow] {rel_path} (exists)")
+                            continue
+                        
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, dst)
+                        console.print(f":check_mark: {rel_path}")
+                        copied += 1
+                    
+                    console.print(f"\n[green]Copied {copied} documentation file(s)[/green]")
+                else:
+                    console.print("[yellow]Template not yet available - run 'git submodule update --init' first[/yellow]")
+            except Exception as e:
+                console.print(f"[yellow]Warning:[/yellow] Could not copy docs: {e}")
+        
+        console.print("\n[bold green]✨ Template installation complete![/bold green]")
+        console.print("\n[dim]Next steps:[/dim]")
+        if submodule:
+            console.print("[dim]  • Run 'git submodule update --init' to fetch template files[/dim]")
+        console.print("[dim]  • Use 'cmr repo template list' to see available files[/dim]")
+        console.print("[dim]  • Use 'cmr repo template reset' to copy documentation[/dim]")
+        
+    except typer.Exit:
+        raise
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        import traceback
+        console.print(f"[dim]{traceback.format_exc()}[/dim]")
+        raise typer.Exit(1)
+
+
 @template_app.command("list")
 def list_files() -> None:
     """List files available in the repository's template.
@@ -3621,10 +4933,9 @@ def list_files() -> None:
         # Check if repository has template
         has_template, template_name = _has_template(repo_path)
         if not has_template:
-            console.print("[yellow]This repository does not use a template[/yellow]")
-            console.print("[dim]Template repositories themselves don't have templates[/dim]")
-            console.print("[dim]To manage templates, use 'cmr org list' to find template repositories[/dim]")
-            raise typer.Exit(1)
+            console.print("[yellow]This repository does not have a template configured[/yellow]")
+            console.print("[dim]Use 'cmr repo template install <name>' to add a template[/dim]")
+            raise typer.Exit(0)
         
         # Find template directory
         template_dir = _find_template_dir(template_name, repo_path)
@@ -3731,9 +5042,9 @@ def reset(
         # Check if repository has template
         has_template, template_name_from_meta = _has_template(repo_path)
         if not has_template and not template:
-            console.print("[yellow]This repository does not use a template[/yellow]")
-            console.print("[dim]Template repositories themselves don't have templates[/dim]")
-            raise typer.Exit(1)
+            console.print("[yellow]This repository does not have a template configured[/yellow]")
+            console.print("[dim]Use 'cmr repo template install <name>' to add a template first[/dim]")
+            raise typer.Exit(0)
 
         # Use override or detected template
         template_name = template or template_name_from_meta
@@ -3832,10 +5143,9 @@ def update(
         # Check if repository has template
         has_template, template_name = _has_template(dest_root)
         if not has_template:
-            console.print("[yellow]This repository does not use a template[/yellow]")
-            console.print("[dim]Template repositories themselves don't have templates[/dim]")
-            console.print("[dim]Use 'cmr repo template update' only on repositories that use templates[/dim]")
-            raise typer.Exit(1)
+            console.print("[yellow]This repository does not have a template configured[/yellow]")
+            console.print("[dim]Use 'cmr repo template install <name>' to add a template first[/dim]")
+            raise typer.Exit(0)
         
         console.print(f"[bold cyan]:gear: Template Update[/bold cyan]")
         console.print(f"[dim]Repository template: {template_name}[/dim]")
@@ -4006,9 +5316,14 @@ def update(
                 meta = load_repo_metadata(dest_root)
                 updated = False
                 
+                # Check current template value
+                current_template = meta.get("repo", {}).get("template")
+                
                 # Ensure template field is set
-                if meta.get("template") != template_name:
-                    meta["template"] = template_name
+                if current_template != template_name:
+                    if "repo" not in meta:
+                        meta["repo"] = {}
+                    meta["repo"]["template"] = template_name
                     updated = True
                 
                 # Add or update remote_template if missing
@@ -4107,10 +5422,10 @@ def validate() -> None:
         # Check if repository has template
         has_template, template_name = _has_template(repo_path)
         if not has_template:
-            console.print("[yellow]This repository does not use a template[/yellow]")
-            console.print("[dim]Template repositories themselves don't have templates[/dim]")
+            console.print("[yellow]This repository does not have a template configured[/yellow]")
+            console.print("[dim]Use 'cmr repo template install <name>' to add a template first[/dim]")
             console.print("[dim]Nothing to validate[/dim]")
-            raise typer.Exit(1)
+            raise typer.Exit(0)
         
         # Find template directory
         template_dir = _find_template_dir(template_name, repo_path)

@@ -5,7 +5,6 @@ from typing import Any
 import typer
 
 from cmrlab.commands.cache import app as cache_app
-from cmrlab.commands.wd import wd as wd_app
 from cmrlab.commands.graph import graph as graph_app
 
 
@@ -21,7 +20,6 @@ class Utils(typer.Typer):
 
         # Register utility command groups
         self.add_typer(cache_app, name="cache")
-        self.add_typer(wd_app, name="wd")
         self.add_typer(graph_app, name="graph")
 
 

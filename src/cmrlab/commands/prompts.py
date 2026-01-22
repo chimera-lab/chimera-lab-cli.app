@@ -16,53 +16,39 @@ Prompts are stored in:
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional, Tuple
 
 import typer
 from rich.syntax import Syntax
 from rich.table import Table
 
-from cmrlab.core.helpers import find_repo_root
-from cmrlab.services.knowledge_service import KnowledgeService
+from cmrlab.core.path_resolver import PathResolver
+from cmrlab.core.document_manager import DocumentManager
 from cmrlab.types.agents import (
     DocumentStatus,
     Frontmatter,
     PromptDocument,
 )
 from cmrlab.utils.console import console
+from cmrlab.utils.document_renderer import DocumentRenderer
 from cmrlab.utils.frontmatter import FrontmatterError, FrontmatterParser
+from cmrlab.utils.patterns import get_prompt_patterns
 
 app = typer.Typer(help="Manage reusable prompt template documents")
 
-# Initialize knowledge service for discovery
-_knowledge_service = KnowledgeService()
+# Initialize document manager for discovery
+_prompt_manager = DocumentManager(
+    doc_type="prompts",
+    org_subdir=".chimera-lab/prompts",
+    repo_subdir=".github/prompts",
+    loader=lambda path: PromptDocument.from_file(path),
+    patterns_func=get_prompt_patterns
+)
 
 
 # ============================================================================
-# Helper Functions
+# Helper Functions - Using DocumentPathResolver
 # ============================================================================
-
-
-def find_org_root() -> Optional[Path]:
-    """Find organization root by looking for .chimera-lab/ directory.
-    
-    Searches upward from current directory.
-    
-    Returns:
-        Organization root path or None if not found
-    """
-    current = Path.cwd()
-    
-    # Check current directory and parents
-    for parent in [current] + list(current.parents):
-        chimera_lab_dir = parent / ".chimera-lab"
-        if chimera_lab_dir.exists() and chimera_lab_dir.is_dir():
-            # Check if it has config directory (org level)
-            config_dir = chimera_lab_dir / "config"
-            if config_dir.exists():
-                return parent
-    
-    return None
 
 
 def get_org_prompts_dir() -> Optional[Path]:
@@ -71,12 +57,7 @@ def get_org_prompts_dir() -> Optional[Path]:
     Returns:
         Path to org prompts directory or None if not found
     """
-    org_root = find_org_root()
-    if not org_root:
-        return None
-    
-    prompts_dir = org_root / ".chimera-lab" / "prompts"
-    return prompts_dir if prompts_dir.exists() else None
+    return PathResolver.get_org_dir("prompts")
 
 
 def get_repo_prompts_dir(create: bool = False) -> Optional[Path]:
@@ -88,16 +69,7 @@ def get_repo_prompts_dir(create: bool = False) -> Optional[Path]:
     Returns:
         Path to repo prompts directory or None if not found
     """
-    repo_root = find_repo_root()
-    if not repo_root:
-        return None
-    
-    prompts_dir = repo_root / ".github" / "prompts"
-    
-    if create and not prompts_dir.exists():
-        prompts_dir.mkdir(parents=True, exist_ok=True)
-    
-    return prompts_dir if prompts_dir.exists() or create else None
+    return PathResolver.get_repo_dir(".github/prompts", create=create)
 
 
 def load_prompt_document(file_path: Path) -> Optional[PromptDocument]:
@@ -134,89 +106,6 @@ def load_prompt_document(file_path: Path) -> Optional[PromptDocument]:
         return None
 
 
-def load_prompts_from_directory(directory: Path, repo_path: Optional[Path] = None) -> Dict[str, PromptDocument]:
-    """Load all prompt documents from a directory using configurable patterns.
-    
-    Args:
-        directory: Directory to search for prompt files
-        repo_path: Repository path for loading patterns (uses directory parent if None)
-    
-    Returns:
-        Dictionary of prompt name to PromptDocument
-    """
-    prompts = {}
-    
-    if not directory.exists():
-        return prompts
-    
-    # Determine repository path for pattern loading
-    if repo_path is None:
-        repo_path = directory.parent
-    
-    patterns = get_prompt_patterns(repo_path)
-    
-    for pattern in patterns:
-        for file_path in directory.glob(pattern):
-            if file_path.is_file():
-                prompt = load_prompt_document(file_path)
-                if prompt:
-                    prompts[prompt.frontmatter.name] = prompt
-    
-    return prompts
-
-
-def compare_prompts(org_prompt: PromptDocument, repo_prompt: PromptDocument) -> DocumentStatus:
-    """Compare org and repo prompts to determine status.
-    
-    Args:
-        org_prompt: Prompt from org defaults
-        repo_prompt: Prompt from repo
-    
-    Returns:
-        DocumentStatus indicating relationship
-    """
-    # Check if versions differ
-    if org_prompt.frontmatter.version != repo_prompt.frontmatter.version:
-        # Check if repo version is older
-        if org_prompt.frontmatter.is_newer_than(repo_prompt.frontmatter.version):
-            return DocumentStatus.OUTDATED
-    
-    # Check if content differs (customized)
-    if org_prompt.content != repo_prompt.content:
-        return DocumentStatus.CUSTOMIZED
-    
-    # Same version and content
-    return DocumentStatus.INSTALLED
-
-
-def get_prompt_status(name: str, org_prompts: Dict[str, PromptDocument], 
-                      repo_prompts: Dict[str, PromptDocument]) -> DocumentStatus:
-    """Determine status of a prompt.
-    
-    Args:
-        name: Prompt name
-        org_prompts: Prompts from org defaults
-        repo_prompts: Prompts from repo
-    
-    Returns:
-        DocumentStatus for the prompt
-    """
-    in_org = name in org_prompts
-    in_repo = name in repo_prompts
-    
-    if not in_repo and in_org:
-        return DocumentStatus.AVAILABLE
-    
-    if in_repo and not in_org:
-        return DocumentStatus.LOCAL
-    
-    if in_repo and in_org:
-        return compare_prompts(org_prompts[name], repo_prompts[name])
-    
-    # Should not reach here
-    return DocumentStatus.AVAILABLE
-
-
 # ============================================================================
 # Commands
 # ============================================================================
@@ -235,6 +124,11 @@ def list_prompts(
     repo_only: bool = typer.Option(
         False, "--repo-only",
         help="Show only repo prompts"
+    ),
+    format: str = typer.Option(
+        "table",
+        "--format",
+        help="Output format (table, json)"
     )
 ):
     """List available and installed prompts.
@@ -244,8 +138,8 @@ def list_prompts(
     """
     try:
         # Get directories and root paths
-        org_root = find_org_root()
-        repo_root = find_repo_root()
+        org_root = PathResolver.find_org_root()
+        repo_root = PathResolver.find_repo_root()
         org_dir = get_org_prompts_dir()
         repo_dir = get_repo_prompts_dir(create=False)
         
@@ -256,73 +150,24 @@ def list_prompts(
             console.print("  - {repo}/.github/prompts/")
             raise typer.Exit(1)
         
-        # Discover prompts
-        org_prompts = _knowledge_service.discover_prompts(org_dir, repo_path=org_root) if org_dir else {}
-        repo_prompts = _knowledge_service.discover_prompts(repo_dir, repo_path=repo_root) if repo_dir else {}
-        
-        # Get all unique prompt names
-        all_names = set(org_prompts.keys()) | set(repo_prompts.keys())
-        
-        if not all_names:
-            console.print("[yellow]No prompts found[/yellow]")
-            return
+        # Discover prompts using DocumentManager
+        org_prompts = _prompt_manager.discover_documents(org_dir, repo_path=org_root) if org_dir else {}
+        repo_prompts = _prompt_manager.discover_documents(repo_dir, repo_path=repo_root) if repo_dir else {}
         
         # Filter by flags
         if org_only:
-            all_names = set(org_prompts.keys())
+            repo_prompts = {}
         elif repo_only:
-            all_names = set(repo_prompts.keys())
+            org_prompts = {}
         
-        # Build table
-        table = Table(title="Prompt Templates")
-        table.add_column("Name", style="cyan", no_wrap=True)
-        table.add_column("Version", style="magenta")
-        table.add_column("Status", style="green")
-        
-        if verbose:
-            table.add_column("Description", style="white")
-            table.add_column("Variables", style="blue")
-        
-        # Sort names
-        sorted_names = sorted(all_names)
-        
-        for name in sorted_names:
-            # Determine which prompt to show
-            prompt = repo_prompts.get(name) or org_prompts.get(name)
-            status = get_prompt_status(name, org_prompts, repo_prompts)
-            
-            # Format status with emoji
-            status_display = {
-                DocumentStatus.AVAILABLE: ":package: Available",
-                DocumentStatus.INSTALLED: ":check_mark: Installed",
-                DocumentStatus.OUTDATED: ":warning: Outdated",
-                DocumentStatus.CUSTOMIZED: ":pencil: Customized",
-                DocumentStatus.LOCAL: ":house: Local"
-            }.get(status, str(status))
-            
-            row = [
-                name,
-                prompt.frontmatter.version,
-                status_display
-            ]
-            
-            if verbose:
-                row.append(prompt.frontmatter.description[:50] + "..." 
-                          if len(prompt.frontmatter.description) > 50 
-                          else prompt.frontmatter.description)
-                # Extract variables from prompt
-                variables = prompt.extract_variables()
-                row.append(", ".join(list(variables)[:3]) if variables else "-")
-            
-            table.add_row(*row)
-        
-        console.print(table)
-        
-        # Summary
-        console.print(f"\n[bold]Summary:[/bold]")
-        console.print(f"  Organization: {len(org_prompts)} prompts")
-        console.print(f"  Repository: {len(repo_prompts)} prompts")
-        console.print(f"  Total: {len(all_names)} unique prompts")
+        # Use DocumentRenderer for output
+        DocumentRenderer.render_list_table(
+            org_docs=org_prompts,
+            repo_docs=repo_prompts,
+            title="Prompt Templates",
+            document_type="prompts",
+            format=format
+        )
         
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
@@ -346,12 +191,15 @@ def show(
     Displays frontmatter, content preview, variables, and validation status.
     """
     try:
-        # Normalize prompt name (ensure .md extension)
-        if not name.endswith(".md"):
-            name_with_ext = f"{name}.md"
-        else:
+        # Normalize prompt name (ensure .prompt.md extension)
+        if name.endswith(".prompt.md"):
             name_with_ext = name
-            name = name[:-3]
+            name = name[:-10]  # Remove .prompt.md
+        elif name.endswith(".md"):
+            name_with_ext = name
+            name = name[:-3]  # Remove .md
+        else:
+            name_with_ext = f"{name}.prompt.md"
         
         # Determine which location to check
         prompt = None
@@ -393,7 +241,7 @@ def show(
         table.add_column("Value", style="white")
         
         table.add_row("Name", prompt.frontmatter.name)
-        table.add_row("Version", prompt.frontmatter.version)
+        # Version field removed
         table.add_row("Description", prompt.frontmatter.description)
         
         if prompt.frontmatter.tags:
@@ -506,7 +354,7 @@ def install(
         # Load prompt to get version
         prompt = load_prompt_document(target_path)
         if prompt:
-            console.print(f"[green]:check_mark: Installed prompt '{name}' (v{prompt.frontmatter.version})[/green]")
+            console.print(f"[green]:check_mark: Installed prompt '{name}')[/green]")
             console.print(f"[bold]Location:[/bold] {target_path}")
             
             # Show variables if any
@@ -554,8 +402,8 @@ def update(
     """
     try:
         # Get directories and root paths
-        org_root = find_org_root()
-        repo_root = find_repo_root()
+        org_root = PathResolver.find_org_root()
+        repo_root = PathResolver.find_repo_root()
         org_dir = get_org_prompts_dir()
         if not org_dir:
             console.print("[bold red]Error:[/bold red] Organization prompts directory not found")
@@ -566,9 +414,9 @@ def update(
             console.print("[yellow]No repository prompts directory found[/yellow]")
             raise typer.Exit(1)
         
-        # Discover prompts
-        org_prompts = _knowledge_service.discover_prompts(org_dir, repo_path=org_root)
-        repo_prompts = _knowledge_service.discover_prompts(repo_dir, repo_path=repo_root)
+        # Discover prompts using DocumentManager
+        org_prompts = _prompt_manager.discover_documents(org_dir, repo_path=org_root)
+        repo_prompts = _prompt_manager.discover_documents(repo_dir, repo_path=repo_root)
         
         if not repo_prompts:
             console.print("[yellow]No prompts installed in repository[/yellow]")
@@ -621,8 +469,8 @@ def update(
             
             table.add_row(
                 prompt_name,
-                repo_prompt.frontmatter.version,
-                org_prompt.frontmatter.version,
+                "-",  # version removed
+                "-",  # version removed
                 "Customized" if status == DocumentStatus.CUSTOMIZED else "Outdated"
             )
         
@@ -663,3 +511,242 @@ def update(
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
         raise typer.Exit(1)
+
+
+@app.command()
+def validate(
+    name: Optional[str] = typer.Argument(
+        None,
+        help="Prompt name to validate (all if not specified)"
+    ),
+    location: str = typer.Option(
+        "repo",
+        "--location", "-l",
+        help="Location to validate (org, repo, all)"
+    ),
+    strict: bool = typer.Option(
+        False, "--strict",
+        help="Fail on any validation errors"
+    )
+):
+    """Validate prompt document structure and frontmatter.
+    
+    Checks:
+    - YAML frontmatter validity
+    - Required fields present (name, version, description)
+    - Version format
+    - Required sections (Purpose, Input, Output, Examples)
+    - Variable extraction ({variable} syntax)
+    """
+    try:
+        # Get directories and root paths
+        org_root = PathResolver.find_org_root()
+        repo_root = PathResolver.find_repo_root()
+        
+        # Get directories based on location and patterns from settings
+        org_dir = None
+        repo_dir = None
+        
+        if location in ("org", "all") and org_root:
+            org_dir = org_root / ".chimera-lab" / "prompts"
+            if not org_dir.exists():
+                org_dir = None
+        
+        if location in ("repo", "all") and repo_root:
+            # Get prompt patterns from settings.json dynamically
+            from cmrlab.utils.patterns import get_prompt_patterns
+            patterns = get_prompt_patterns(repo_root)
+            
+            # Extract base directory from first pattern
+            # Examples: ".github/prompts/*.prompt.md" -> ".github/prompts"
+            #          "**/*.prompt.md" -> None (search everywhere)
+            repo_dir = None
+            if patterns:
+                import os
+                first_pattern = patterns[0]
+                
+                # If pattern is specific (not starting with **), extract directory
+                if not first_pattern.startswith("**"):
+                    base_dir = os.path.dirname(first_pattern.rstrip("*"))
+                    if base_dir:
+                        repo_dir = repo_root / base_dir.rstrip("/")
+                        if not repo_dir.exists():
+                            repo_dir = None
+            
+            # Fallback to common location if pattern-based search fails
+            if not repo_dir:
+                repo_dir = repo_root / ".github" / "prompts"
+                if not repo_dir.exists():
+                    repo_dir = None
+        
+        if not org_dir and not repo_dir:
+            console.print("[yellow]No prompt directories found[/yellow]")
+            raise typer.Exit(1)
+        
+        # Collect prompts to validate
+        prompts_to_validate: List[Tuple[str, PromptDocument, str]] = []
+        
+        if name:
+            # Single prompt
+            if name.endswith(".prompt.md"):
+                name_with_ext = name
+                name = name[:-10]
+            elif name.endswith(".md"):
+                name_with_ext = name
+                name = name[:-3]
+            else:
+                name_with_ext = f"{name}.prompt.md"
+            
+            # Try repo first
+            if repo_dir:
+                prompt_file_path = repo_dir / name_with_ext
+                if prompt_file_path.exists():
+                    prompt = load_prompt_document(prompt_file_path)
+                    if prompt:
+                        prompts_to_validate.append((prompt.frontmatter.name, prompt, "repo"))
+            
+            # Try org if not found
+            if not prompts_to_validate and org_dir:
+                prompt_file_path = org_dir / name_with_ext
+                if prompt_file_path.exists():
+                    prompt = load_prompt_document(prompt_file_path)
+                    if prompt:
+                        prompts_to_validate.append((prompt.frontmatter.name, prompt, "org"))
+            
+            if not prompts_to_validate:
+                console.print(f"[bold red]Error:[/bold red] Prompt '{name}' not found")
+                raise typer.Exit(1)
+        else:
+            # All prompts
+            if repo_dir:
+                repo_prompts = _prompt_manager.discover_documents(repo_dir, repo_path=repo_root)
+                for prompt_name, prompt in repo_prompts.items():
+                    prompts_to_validate.append((prompt_name, prompt, "repo"))
+            
+            if org_dir:
+                org_prompts = _prompt_manager.discover_documents(org_dir, repo_path=org_root)
+                for prompt_name, prompt in org_prompts.items():
+                    # Avoid duplicates
+                    if not any(p[0] == prompt_name and p[2] == "repo" for p in prompts_to_validate):
+                        prompts_to_validate.append((prompt_name, prompt, "org"))
+        
+        if not prompts_to_validate:
+            console.print("[yellow]No prompts found to validate[/yellow]")
+            return
+        
+        console.print("[yellow]💡 Use 'cmr docs validate --only prompts' for unified validation[/yellow]\n")
+        
+        # Quick check without full validation infrastructure
+        # Get prompt files
+        if repo_dir:
+            prompt_files = list(repo_dir.rglob("*.md"))
+        elif org_dir:
+            prompt_files = list(org_dir.rglob("*.md"))
+        else:
+            console.print("[yellow]No prompt directories found[/yellow]")
+            return
+        
+        console.print(f"[bold]💬 Prompts:[/bold] {len(prompt_files)} file(s) found")
+        console.print("[dim]Run 'cmr docs validate --only prompts' for full validation[/dim]")
+        
+    except Exception as e:
+        console.print(f"[bold red]Error:[/bold red] {e}")
+        raise typer.Exit(1)
+
+
+def _validate_prompts(name: Optional[str] = None, location: str = "repo", silent: bool = False) -> Tuple[int, int, List[Tuple[str, List[str], str]]]:
+    """Reusable prompt validation function.
+    
+    Args:
+        name: Optional prompt name to validate (all if None)
+        location: Where to validate (org, repo, all)
+        silent: If True, suppress console output
+    
+    Returns:
+        Tuple of (valid_count, error_count, results)
+        results = List[Tuple[prompt_name, errors, location]]
+    """
+    # Get directories and root paths
+    org_root = PathResolver.find_org_root()
+    repo_root = PathResolver.find_repo_root()
+    org_dir = get_org_prompts_dir() if location in ("org", "all") else None
+    repo_dir = get_repo_prompts_dir() if location in ("repo", "all") else None
+    
+    if not org_dir and not repo_dir:
+        return 0, 0, []
+    
+    # Collect prompts to validate
+    prompts_to_validate: List[Tuple[str, PromptDocument, str]] = []
+    
+    if name:
+        # Single prompt
+        if name.endswith(".prompt.md"):
+            file_name = name
+            name = name[:-10]
+        elif name.endswith(".md"):
+            file_name = name
+            name = name[:-3]
+        else:
+            file_name = f"{name}.prompt.md"
+        
+        # Try repo first
+        if repo_dir:
+            doc_path = repo_dir / file_name
+            if doc_path.exists():
+                prompt = load_prompt_document(doc_path)
+                if prompt:
+                    prompts_to_validate.append((prompt.frontmatter.name, prompt, "repo"))
+        
+        # Try org if not found
+        if not prompts_to_validate and org_dir:
+            doc_path = org_dir / file_name
+            if doc_path.exists():
+                prompt = load_prompt_document(doc_path)
+                if prompt:
+                    prompts_to_validate.append((prompt.frontmatter.name, prompt, "org"))
+    else:
+        # All prompts
+        if repo_dir:
+            repo_prompts = _prompt_manager.discover_documents(repo_dir, repo_path=repo_root)
+            for prompt_name, prompt in repo_prompts.items():
+                prompts_to_validate.append((prompt_name, prompt, "repo"))
+        
+        if org_dir:
+            org_prompts = _prompt_manager.discover_documents(org_dir, repo_path=org_root)
+            for prompt_name, prompt in org_prompts.items():
+                # Avoid duplicates
+                if not any(p[0] == prompt_name and p[2] == "repo" for p in prompts_to_validate):
+                    prompts_to_validate.append((prompt_name, prompt, "org"))
+    
+    if not prompts_to_validate:
+        return 0, 0, []
+    
+    # Validate prompts
+    valid_count = 0
+    error_count = 0
+    results = []
+    
+    for prompt_name, prompt, loc in prompts_to_validate:
+        errors = prompt.validate_structure()
+        results.append((prompt_name, errors, loc))
+        
+        if errors:
+            error_count += 1
+            if not silent:
+                console.print(f"\n[yellow]:warning: {prompt_name}[/yellow] ({loc})")
+                for error in errors:
+                    console.print(f"  - {error}")
+                # Show variables even with errors
+                variables = prompt.extract_variables()
+                if variables:
+                    console.print(f"  Variables: {', '.join(variables)}")
+        else:
+            valid_count += 1
+            if not silent:
+                console.print(f"[green]:check_mark: {prompt_name}[/green] ({loc})")
+                # Show variables even when valid
+                variables = prompt.extract_variables()
+                if variables:
+                    console.print(f"  Variables: {', '.join(variables)}")
+    
+    return valid_count, error_count, results

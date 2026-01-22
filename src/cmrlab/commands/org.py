@@ -55,7 +55,7 @@ class Org(typer.Typer):
         ) -> None:  # pyright: ignore[reportUnusedFunction]
             """List all repositories in the organization.
 
-            Displays all repositories discovered via Walker, including their names,
+            Displays all repositories discovered via PathResolver, including their names,
             paths, template types, and hierarchy levels. Supports table, JSON, tree,
             and GraphML output. Optionally filter by suffix (e.g., .topic) or glob (e.g., cli*).
             """
