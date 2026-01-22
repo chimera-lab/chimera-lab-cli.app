@@ -1,9 +1,6 @@
 {
-  "repo": "chimera-lab-cli.app",
-  "org": "chimera-lab",
-  "template": "app.template",
-  "version": "1.0.0",
-  "is_template": false,
-  "is_planned": false,
-  "remote_template": "https://github.com/chimera-lab/app.template"
+  "name": "test",
+  "repo": {
+    "template": "app.template"
+  }
 }
