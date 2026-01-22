@@ -67,22 +67,32 @@ class TOCRules(BaseModel):
     Attributes:
         enabled: Whether TOC validation is enabled
         require_toc: Whether a TOC section is required
-        check_completeness: Check that TOC includes all headers
-        check_links: Check that TOC links point to valid headers
+        strict_mode: Treat TOC as strict auto-generated section (ERROR on sync issues)
+        check_sync: Check that TOC matches auto-generated version (primary check)
+        check_format: Validate TOC structure (header, blank line, list format)
+        check_completeness: Check that TOC includes all headers (legacy)
+        check_links: Check that TOC links point to valid headers (legacy)
         max_depth: Maximum heading depth to include in TOC
         position: Where TOC should be placed
                  - "after_h1": After the first H1 header
                  - "before_first_h2": Before the first H2 header
                  - "custom": No specific position required
         auto_generate: Whether to auto-generate TOC during fix
+        header_format: Expected TOC header format (default: "## :book: Table of Contents")
+        require_blank_line_after_header: Require blank line after TOC header
     """
     enabled: bool = True
     require_toc: bool = True
+    strict_mode: bool = True  # Treat TOC as strict section with ERROR severity
+    check_sync: bool = True  # Primary check: TOC must match generated version
+    check_format: bool = True  # Validate TOC structure and format
     check_completeness: bool = True
     check_links: bool = True
     max_depth: int = 6
     position: str = "after_h1"  # "after_h1", "before_first_h2", "custom"
     auto_generate: bool = True
+    header_format: str = "## :book: Table of Contents"  # Expected header format
+    require_blank_line_after_header: bool = True  # Blank line after header
     
     model_config = ConfigDict(extra="ignore")
 
@@ -149,6 +159,88 @@ class SubmoduleRules(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+class StrictSectionRules(BaseModel):
+    """Rules for strict section validation.
+    
+    These rules enforce specific content requirements for predefined sections
+    like 'Files' and 'References', and validate H1 header emoji prefixes.
+    
+    Attributes:
+        enabled: Whether strict section validation is enabled
+        require_h1_file_folder_emoji: H1 must have :file_folder: emoji prefix
+        validate_files_section: Validate 'Files' section contains only links
+        validate_references_section: Validate 'References' section contains only links
+        links_only_sections: List of section names that must contain only links
+    
+    Example:
+        - H1: "# :file_folder: Chimera-lab"
+        - Files section: Only markdown links in list format
+        - Link format: [{path}]({path}) for files, [{domain}/{last}]({url}) for URLs
+    """
+    enabled: bool = True
+    require_h1_file_folder_emoji: bool = True
+    validate_files_section: bool = True
+    validate_references_section: bool = True
+    links_only_sections: List[str] = Field(
+        default_factory=lambda: ["Files", "References"]
+    )
+    
+    model_config = ConfigDict(extra="ignore")
+
+
+class EmojiFormatRules(BaseModel):
+    """Rules for emoji format validation.
+    
+    Controls how emojis are validated and auto-fixed in documentation.
+    
+    Fields:
+        enabled: Whether emoji format validation is enabled
+        enforce_shortcodes: Require shortcode format (:emoji:) instead of Unicode
+        auto_fix_enabled: Whether auto-fixing is enabled for emoji format issues
+    """
+    enabled: bool = True
+    enforce_shortcodes: bool = True
+    auto_fix_enabled: bool = True
+    
+    model_config = ConfigDict(extra="ignore")
+
+
+class OrderedListRules(BaseModel):
+    """Rules for ordered list numbering validation.
+    
+    Controls validation of ordered list sequential numbering.
+    
+    Fields:
+        enabled: Whether ordered list validation is enabled
+        enforce_sequential: Require sequential numbering (1,2,3...) not lazy (1,1,1...)
+        auto_fix_enabled: Whether auto-fixing is enabled for list numbering
+    """
+    enabled: bool = True
+    enforce_sequential: bool = True  # Enforce sequential numbering by default
+    auto_fix_enabled: bool = True
+    
+    model_config = ConfigDict(extra="ignore")
+
+
+class CodeBlockFormatRules(BaseModel):
+    """Rules for code block format validation.
+    
+    Controls validation of code block language specifiers.
+    
+    Fields:
+        enabled: Whether code block format validation is enabled
+        require_language: Require language specifier for all code blocks
+        detect_language: Attempt to detect language using pygments
+        auto_fix_enabled: Whether auto-fixing is enabled (adds detected language)
+    """
+    enabled: bool = True
+    require_language: bool = True
+    detect_language: bool = True
+    auto_fix_enabled: bool = True
+    
+    model_config = ConfigDict(extra="ignore")
+
+
 class ValidationRules(BaseModel):
     """Complete set of validation rules for a template.
     
@@ -181,6 +273,10 @@ class ValidationRules(BaseModel):
     markdown: MarkdownRules = Field(default_factory=MarkdownRules)
     template_files: TemplateFileRules = Field(default_factory=TemplateFileRules)
     submodules: SubmoduleRules = Field(default_factory=SubmoduleRules)
+    strict_sections: StrictSectionRules = Field(default_factory=StrictSectionRules)
+    emoji_format: EmojiFormatRules = Field(default_factory=EmojiFormatRules)
+    ordered_lists: OrderedListRules = Field(default_factory=OrderedListRules)
+    code_block_format: CodeBlockFormatRules = Field(default_factory=CodeBlockFormatRules)
     
     @classmethod
     def default(cls) -> "ValidationRules":
@@ -228,6 +324,22 @@ class ValidationRules(BaseModel):
                 skip_template_submodules=True,
                 intro_source="first_paragraph",
                 heading_level=2,
+            ),
+            emoji_format=EmojiFormatRules(
+                enabled=True,
+                enforce_shortcodes=True,
+                auto_fix_enabled=True,
+            ),
+            ordered_lists=OrderedListRules(
+                enabled=True,
+                enforce_sequential=True,
+                auto_fix_enabled=True,
+            ),
+            code_block_format=CodeBlockFormatRules(
+                enabled=True,
+                require_language=True,
+                detect_language=True,
+                auto_fix_enabled=True,
             ),
         )
     
@@ -303,6 +415,13 @@ class ValidationRules(BaseModel):
                 "skip_template_submodules": self.submodules.skip_template_submodules,
                 "intro_source": self.submodules.intro_source,
                 "heading_level": self.submodules.heading_level,
+            },
+            "strict_sections": {
+                "enabled": self.strict_sections.enabled,
+                "require_h1_file_folder_emoji": self.strict_sections.require_h1_file_folder_emoji,
+                "validate_files_section": self.strict_sections.validate_files_section,
+                "validate_references_section": self.strict_sections.validate_references_section,
+                "links_only_sections": self.strict_sections.links_only_sections,
             },
         }
     

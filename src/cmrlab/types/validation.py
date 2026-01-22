@@ -1,12 +1,14 @@
 """Validation models for .chimera-lab metadata files and documentation checks.
 
 This module defines Pydantic v2 models for:
-- .chimera-lab/meta.json - Repository metadata
+- .chimera-lab/meta.json - Consolidated repository data (issues, milestones, labels, metadata)
 - .chimera-lab/settings.json - Repository configuration
-- .chimera-lab/issues.json - Issue data
-- .chimera-lab/milestones.json - Release milestone definitions
-- .chimera-lab/labels.json - Issue label definitions
 - Documentation validation results
+
+The meta.json file replaces the previous separate JSON files:
+- issues.json (now meta.json:issues section) 
+- milestones.json (now meta.json:milestones section)
+- labels.json (now meta.json:labels section)
 """
 
 from typing import List, Optional, Dict, Any, Literal
@@ -344,7 +346,7 @@ class SettingsModel(BaseModel):
 
 
 class IssueDataModel(BaseModel):
-    """Issue data model for .chimera-lab/issues.json."""
+    """Issue data model for .chimera-lab/meta.json issues section."""
 
     model_config = ConfigDict(
         extra="ignore",
@@ -387,7 +389,7 @@ class IssueDataModel(BaseModel):
 
 
 class MilestoneModel(BaseModel):
-    """Milestone model for .chimera-lab/milestones.json."""
+    """Milestone model for .chimera-lab/meta.json milestones section."""
 
     model_config = ConfigDict(
         extra="ignore",
@@ -415,7 +417,7 @@ class MilestoneModel(BaseModel):
 
 
 class LabelModel(BaseModel):
-    """Label model for .chimera-lab/labels.json."""
+    """Label model for .chimera-lab/meta.json labels section."""
 
     model_config = ConfigDict(
         extra="ignore",
@@ -457,19 +459,19 @@ class LabelModel(BaseModel):
 # ============================================================================
 
 class IssuesCollection(RootModel):
-    """Collection of issues from .chimera-lab/issues.json."""
+    """Collection of issues from .chimera-lab/meta.json issues section."""
 
     root: List[IssueDataModel] = Field(default_factory=list)
 
 
 class MilestonesCollection(RootModel):
-    """Collection of milestone sets from .chimera-lab/milestones.json."""
+    """Collection of milestone sets from .chimera-lab/meta.json milestones section."""
 
     root: Dict[str, List[MilestoneModel]] = Field(default_factory=dict)
 
 
 class LabelsCollection(RootModel):
-    """Collection of label sets from .chimera-lab/labels.json."""
+    """Collection of label sets from .chimera-lab/meta.json labels section."""
 
     root: Dict[str, List[LabelModel]] = Field(default_factory=dict)
 
@@ -503,6 +505,10 @@ class ValidationIssue(BaseModel):
     fixable: bool = Field(
         default=False,
         description="Whether this issue can be auto-fixed"
+    )
+    validator: Optional[str] = Field(
+        default=None,
+        description="Name of the validator that generated this issue"
     )
 
 

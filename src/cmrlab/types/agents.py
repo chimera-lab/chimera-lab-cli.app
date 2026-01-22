@@ -86,7 +86,6 @@ class Frontmatter(BaseModel):
     ---
     name: agent-name
     description: Brief description
-    version: 1.0.0
     tags: [tag1, tag2]
     dependencies: [other-agent, required-knowledge]
     ---
@@ -103,10 +102,6 @@ class Frontmatter(BaseModel):
     description: str = Field(
         description="Brief description of purpose",
         min_length=1
-    )
-    version: str = Field(
-        description="Semantic version (e.g., 1.0.0)",
-        pattern=r"^\d+\.\d+\.\d+$"
     )
 
     # Optional metadata
@@ -161,65 +156,6 @@ class Frontmatter(BaseModel):
             )
         return v
 
-    @field_validator("version")
-    @classmethod
-    def validate_version(cls, v: str) -> str:
-        """Validate semantic version format."""
-        parts = v.split(".")
-        if len(parts) != 3:
-            raise ValueError(
-                f"Version must be semver format (X.Y.Z): {v}"
-            )
-        for part in parts:
-            if not part.isdigit():
-                raise ValueError(
-                    f"Version parts must be numeric: {v}"
-                )
-        return v
-
-    def compare_version(self, other: str) -> int:
-        """Compare version with another version string.
-        
-        Args:
-            other: Version string to compare with
-            
-        Returns:
-            -1 if self < other, 0 if equal, 1 if self > other
-        """
-        self_parts = [int(p) for p in self.version.split(".")]
-        other_parts = [int(p) for p in other.split(".")]
-        
-        for s, o in zip(self_parts, other_parts):
-            if s < o:
-                return -1
-            elif s > o:
-                return 1
-        return 0
-
-    def is_newer_than(self, other: str) -> bool:
-        """Check if this version is newer than another."""
-        return self.compare_version(other) > 0
-
-    def is_compatible_with(self, required: str) -> bool:
-        """Check if this version is compatible with required version.
-        
-        Uses semantic versioning compatibility:
-        - Major version must match
-        - Minor version must be >= required
-        """
-        self_parts = [int(p) for p in self.version.split(".")]
-        req_parts = [int(p) for p in required.split(".")]
-        
-        # Major version must match
-        if self_parts[0] != req_parts[0]:
-            return False
-        
-        # Minor version must be >= required
-        if self_parts[1] < req_parts[1]:
-            return False
-        
-        return True
-
 
 # ============================================================================
 # Header Patterns
@@ -246,67 +182,6 @@ class HeaderPattern(BaseModel):
         default=True,
         description="Whether custom sections are allowed"
     )
-
-    @classmethod
-    def for_agent(cls) -> HeaderPattern:
-        """Get standard header pattern for agent documents."""
-        return cls(
-            required_sections=[
-                "Role",
-                "Main Goal",
-                "Limitations",
-                "Knowledge Base",
-                "Operational Instructions",
-                "Success Criteria"
-            ],
-            section_order=[
-                "Role",
-                "Main Goal",
-                "Limitations",
-                "Knowledge Base",
-                "Operational Instructions",
-                "Success Criteria"
-            ],
-            allow_custom_sections=True
-        )
-
-    @classmethod
-    def for_prompt(cls) -> HeaderPattern:
-        """Get standard header pattern for prompt documents."""
-        return cls(
-            required_sections=[
-                "Purpose",
-                "Input",
-                "Output",
-                "Examples"
-            ],
-            section_order=[
-                "Purpose",
-                "Input",
-                "Output",
-                "Examples"
-            ],
-            allow_custom_sections=True
-        )
-
-    @classmethod
-    def for_knowledge(cls) -> HeaderPattern:
-        """Get standard header pattern for knowledge documents."""
-        return cls(
-            required_sections=[
-                "Overview",
-                "Key Concepts",
-                "References"
-            ],
-            section_order=[
-                "Overview",
-                "Key Concepts",
-                "Details",
-                "Examples",
-                "References"
-            ],
-            allow_custom_sections=True
-        )
 
 
 # ============================================================================
@@ -463,15 +338,6 @@ class AgentDocument(BaseDocument):
 
     model_config = ConfigDict(extra="ignore", arbitrary_types_allowed=True)
 
-    @classmethod
-    def get_header_pattern(cls) -> HeaderPattern:
-        """Get standard header pattern for agents."""
-        return HeaderPattern.for_agent()
-
-    def validate_structure(self) -> List[str]:
-        """Validate agent document structure."""
-        return self.validate_header_pattern(self.get_header_pattern())
-
     def get_role(self) -> Optional[str]:
         """Get agent role from frontmatter or content."""
         if self.frontmatter.role:
@@ -497,15 +363,6 @@ class PromptDocument(BaseDocument):
         default_factory=dict,
         description="Template variables and their descriptions"
     )
-
-    @classmethod
-    def get_header_pattern(cls) -> HeaderPattern:
-        """Get standard header pattern for prompts."""
-        return HeaderPattern.for_prompt()
-
-    def validate_structure(self) -> List[str]:
-        """Validate prompt document structure."""
-        return self.validate_header_pattern(self.get_header_pattern())
 
     def extract_variables(self) -> Set[str]:
         """Extract variable placeholders from content.
@@ -543,15 +400,6 @@ class KnowledgeDocument(BaseDocument):
     """
 
     model_config = ConfigDict(extra="ignore", arbitrary_types_allowed=True)
-
-    @classmethod
-    def get_header_pattern(cls) -> HeaderPattern:
-        """Get standard header pattern for knowledge docs."""
-        return HeaderPattern.for_knowledge()
-
-    def validate_structure(self) -> List[str]:
-        """Validate knowledge document structure."""
-        return self.validate_header_pattern(self.get_header_pattern())
 
     def get_category(self) -> Optional[str]:
         """Get knowledge category from frontmatter."""

@@ -15,9 +15,10 @@ DocumentManager handles:
 from pathlib import Path
 from typing import Dict, Generic, Optional, Protocol, TypeVar
 
-from cmrlab.core.helpers import find_org_root, find_repo_root
+from cmrlab.core.path_resolver import PathResolver
 from cmrlab.types.agents import DocumentStatus, Frontmatter
 from cmrlab.utils.console import console
+from cmrlab.utils.frontmatter import FrontmatterError
 
 
 # ============================================================================
@@ -54,6 +55,7 @@ class DocumentManager(Generic[T]):
         repo_subdir: Repository subdirectory name
         file_extension: File extension (default: .md)
         loader: Function to load document from file path
+        patterns_func: Function to get file patterns for discovery
     """
     
     def __init__(
@@ -62,6 +64,7 @@ class DocumentManager(Generic[T]):
         org_subdir: str,
         repo_subdir: str,
         loader: callable,
+        patterns_func: Optional[callable] = None,
         file_extension: str = ".md"
     ):
         """Initialize document manager.
@@ -71,12 +74,14 @@ class DocumentManager(Generic[T]):
             org_subdir: Organization subdirectory (e.g., ".chimera-lab/agents")
             repo_subdir: Repository subdirectory (e.g., ".github/agents")
             loader: Function to load document from Path
+            patterns_func: Function to get file patterns (repo_path) -> List[str]
             file_extension: File extension (default: .md)
         """
         self.doc_type = doc_type
         self.org_subdir = org_subdir
         self.repo_subdir = repo_subdir
         self.loader = loader
+        self.patterns_func = patterns_func
         self.file_extension = file_extension
     
     # ========================================================================
@@ -89,7 +94,7 @@ class DocumentManager(Generic[T]):
         Returns:
             Path to org directory or None if not found
         """
-        org_root = find_org_root()
+        org_root = PathResolver.find_org_root()
         if not org_root:
             return None
         
@@ -105,7 +110,7 @@ class DocumentManager(Generic[T]):
         Returns:
             Path to repo directory or None if not found
         """
-        repo_root = find_repo_root()
+        repo_root = PathResolver.find_repo_root()
         if not repo_root:
             return None
         
@@ -120,27 +125,79 @@ class DocumentManager(Generic[T]):
     # Document Discovery
     # ========================================================================
     
-    def discover_documents(self, directory: Optional[Path]) -> Dict[str, T]:
-        """Discover documents in a directory.
+    def discover_documents(self, directory: Optional[Path], repo_path: Optional[Path] = None) -> Dict[str, T]:
+        """Discover documents in a directory using configurable patterns.
         
         Args:
-            directory: Directory to search for documents
+            directory: Directory to search for documents (can be None if using repo-relative patterns)
+            repo_path: Repository path for loading patterns (uses directory parent if None)
         
         Returns:
             Dict mapping document name to document instance
         """
-        if not directory or not directory.exists():
-            return {}
-        
         documents: Dict[str, T] = {}
         
-        for file_path in directory.glob(f"*{self.file_extension}"):
-            doc = self.loader(file_path)
-            if doc:
-                # Use frontmatter name as key (more reliable than filename)
-                # This ensures consistent naming regardless of file naming conventions
-                name = doc.frontmatter.name
-                documents[name] = doc
+        # If patterns_func provided, use configurable patterns
+        if self.patterns_func:
+            # Determine repository path for pattern loading
+            if repo_path is None:
+                if directory and directory.parent:
+                    repo_path = directory.parent
+                else:
+                    repo_path = Path.cwd()
+            
+            # For pattern-based discovery, we don't need directory to exist
+            # since patterns may point to locations relative to repo root
+            
+            patterns = self.patterns_func(repo_path)
+            
+            for pattern in patterns:
+                # Determine if pattern is repo-relative or directory-relative
+                # Patterns starting with a directory path (not *, **, or .) are repo-relative
+                # Examples:
+                #   - ".github/agents/*.md" → repo-relative (starts with dot)
+                #   - "docs/knowledge/*.md" → repo-relative (starts with directory name)
+                #   - "**/*.md" → directory-relative (glob pattern)
+                #   - "*.md" → directory-relative (glob pattern)
+                is_repo_relative = not pattern.startswith('*') and not pattern.startswith('**/')
+                
+                if is_repo_relative:
+                    # Pattern is relative to repo root
+                    base_path = repo_path
+                else:
+                    # Pattern is a glob relative to directory
+                    # If directory is None, skip this pattern
+                    if not directory:
+                        continue
+                    base_path = directory
+                
+                for file_path in base_path.glob(pattern):
+                    if not file_path.is_file():
+                        continue
+                    try:
+                        doc = self.loader(file_path)
+                        if doc:
+                            documents[doc.frontmatter.name] = doc
+                    except (FrontmatterError, Exception):
+                        # Skip invalid files
+                        continue
+        else:
+            # Simple pattern matching by extension (original behavior)
+            # Requires directory to exist
+            if not directory or not directory.exists():
+                return documents
+            
+            for file_path in directory.glob(f"*{self.file_extension}"):
+                try:
+                    doc = self.loader(file_path)
+                    if doc:
+                        # Use frontmatter name as key (more reliable than filename)
+                        # This ensures consistent naming regardless of file naming conventions
+                        name = doc.frontmatter.name
+                        documents[name] = doc
+                except (FrontmatterError, Exception):
+                    # Skip invalid files
+                    continue
         
         return documents
     

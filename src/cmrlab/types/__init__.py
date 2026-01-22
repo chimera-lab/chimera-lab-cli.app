@@ -35,7 +35,7 @@ from cmrlab.types.validation import (
     TemplateManifest,
 )
 from cmrlab.types.repository import RepoModel
-from cmrlab.types.issues import IssueModel, IssueCollection
+from cmrlab.types.issues import IssueCollection, LocalIssueModel
 from cmrlab.types.template_rules import (
     ValidationRules,
     HeaderRules,

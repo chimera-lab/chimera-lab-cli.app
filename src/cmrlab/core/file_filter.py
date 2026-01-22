@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import Set, List, Callable, Optional
 import subprocess
 import logging
+from fnmatch import fnmatch
 
 logger = logging.getLogger(__name__)
 
@@ -342,6 +343,71 @@ def get_markdown_files(
         exclude_patterns=exclude_patterns,
         use_gitignore=use_gitignore,
     )
+
+
+def get_markdown_files_with_patterns(
+    repo_path: Path,
+    include_patterns: Optional[List[str]] = None,
+    ignore_patterns: Optional[List[str]] = None,
+    use_gitignore: bool = True,
+) -> List[Path]:
+    """Get markdown files matching patterns and excluding ignore patterns.
+    
+    Args:
+        repo_path: Repository root path
+        include_patterns: List of glob patterns to include (default: all .md files)
+        ignore_patterns: List of glob patterns to ignore
+        use_gitignore: Whether to respect .gitignore rules (default: True)
+        
+    Returns:
+        List of Path objects for markdown files
+        
+    Example:
+        # Get all markdown files except in .github
+        md_files = get_markdown_files_with_patterns(
+            repo_path,
+            include_patterns=["**/*.md"],
+            ignore_patterns=[".github/**"]
+        )
+    """
+    # Start with all markdown files
+    all_files = get_markdown_files(repo_path, use_gitignore=use_gitignore)
+    
+    # Apply include patterns if specified
+    if include_patterns:
+        included = set()
+        for pattern in include_patterns:
+            for file in all_files:
+                rel_path = str(file.relative_to(repo_path))
+                # Use fnmatch for proper glob pattern matching
+                if fnmatch(rel_path, pattern) or fnmatch(file.name, pattern):
+                    included.add(file)
+        all_files = list(included)
+    
+    # Apply ignore patterns if specified
+    if ignore_patterns:
+        filtered = []
+        for file in all_files:
+            rel_path = str(file.relative_to(repo_path))
+            # Use fnmatch for proper glob pattern matching
+            # Also check if pattern appears in path for simple string patterns
+            should_ignore = False
+            for pattern in ignore_patterns:
+                # Try fnmatch first (handles wildcards like *.md, .github/**)
+                if fnmatch(rel_path, pattern) or fnmatch(file.name, pattern):
+                    should_ignore = True
+                    break
+                # For simple patterns without wildcards, check substring match
+                if '*' not in pattern and '?' not in pattern and '[' not in pattern:
+                    if pattern in rel_path or pattern in file.name:
+                        should_ignore = True
+                        break
+            
+            if not should_ignore:
+                filtered.append(file)
+        all_files = filtered
+    
+    return all_files
 
 
 def get_json_files(

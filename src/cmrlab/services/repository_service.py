@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional, List, Set
 
 from cmrlab.services.git_client import GitClient
-from cmrlab.core.path_resolver import Walker
+from cmrlab.core.path_resolver import PathResolver
 from cmrlab.core.file_filter import get_markdown_files as get_repo_markdown_files
 from cmrlab.types.service_models import (
     TemplateDetectionResult,
@@ -17,11 +17,11 @@ from cmrlab.types.service_models import (
     FileHeaderReport,
 )
 from cmrlab.utils.console import (
-    load_repo_metadata,
     get_chimera_lab_dir,
     ensure_chimera_lab_dir,
     console,
 )
+from cmrlab.core.metadata import load_repo_metadata
 
 
 class RepositoryService:
@@ -145,14 +145,15 @@ class RepositoryService:
         
         # 3. Try metadata
         try:
-            meta = load_repo_metadata(repo_path)
-            template = meta.get("template")
-            if template:
-                return TemplateDetectionResult(
-                    template_name=template,
-                    detection_method="metadata",
-                    confidence="medium"
-                )
+            meta = load_repo_metadata(repo_path, strict=False)
+            if meta:
+                template = meta.get("template")
+                if template:
+                    return TemplateDetectionResult(
+                        template_name=template,
+                        detection_method="metadata",
+                        confidence="medium"
+                    )
         except Exception:
             pass
         
@@ -375,20 +376,20 @@ class RepositoryService:
     def get_available_templates(self) -> List[str]:
         """Get list of available templates from organization repositories.
         
-        Uses Walker to find all repositories that are templates.
+        Uses PathResolver to find all repositories that are templates.
         
         Returns:
             List of template names
         """
         templates: Set[str] = set()
         try:
-            repos = Walker.get_repos()
+            repos = PathResolver.get_repos()
             for repo in repos:
                 if repo.name.endswith(".template") or repo.is_template:
                     templates.add(repo.name)
 
             if not templates:
-                org_path = Walker.get_org_path()
+                org_path = PathResolver.get_org_path()
                 if org_path:
                     template_dir = Path(org_path) / "template.topic"
                     if template_dir.exists():

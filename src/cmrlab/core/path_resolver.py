@@ -26,7 +26,7 @@ class PathResolver:
     
     # Class-level cache for discovered paths
     _org_path_cache: Optional[Path] = None
-    _repo_path_cache: Optional[Path] = None
+    # Note: _repo_path_cache removed - repo path now always searches from CWD
     
     """PathResolver stop trigger"""
     dir: str = ".chimera-lab/"
@@ -36,16 +36,15 @@ class PathResolver:
 
     @classmethod
     def clear_cache(cls) -> None:
-        """Clear cached paths. Useful for testing or when filesystem changes."""
+        """Clear cached paths. Useful for testing or when filesystem changes.
+        
+        Note: Only clears org_path cache. Repo path is always searched from CWD.
+        """
         cls._org_path_cache = None
-        cls._repo_path_cache = None
 
     @staticmethod
-    def get_repos(level: int = 1) -> List[RepoModel]:
+    def get_repos() -> List[RepoModel]:
         """Recursively iterates repositories through git submodules.
-        
-        Args:
-            level (int): Starting level (unused, kept for compatibility)
         
         Returns:
             List[RepoModel]: List of discovered repositories
@@ -64,7 +63,6 @@ class PathResolver:
             """Resolve template type from repo name using centralized constants"""
             template_type, is_template_flag = get_template_info(repo_name)
             
-            # Default to None if no template found (maintains backward compatibility)
             if template_type is None:
                 template_type = "None"
             
@@ -123,41 +121,114 @@ class PathResolver:
         """Find repository root by looking for .chimera-lab/ directory.
         
         Iterates upward from current directory until a .chimera-lab/ directory
-        is found. Falls back to CHIMERA_LAB_CLI_ORG_PATH environment variable.
-        Results are cached for performance.
-        
-        Args:
-            level (int): Starting level (used for compatibility, prefer default)
+        is found. Searches all the way up to filesystem root without artificial
+        limits. Does NOT cache result to ensure fresh detection when CWD changes.
         
         Returns:
             Path to repository root or None if not found
         """
-        # Return cached value if available
-        if cls._repo_path_cache is not None:
-            return cls._repo_path_cache
+        # DO NOT use cache - always search from current directory
+        # This ensures we find the closest .chimera-lab when CWD changes
         
-        current = Path(getcwd())
-        levels_checked = 0
+        current = Path(getcwd()).resolve()
         
-        while levels_checked < level + 10:  # Prevent infinite loops
+        # Search upward until we find .chimera-lab or reach filesystem root
+        while True:
             if (current / cls.dir).exists():
-                cls._repo_path_cache = current
                 return current
+            
+            # Reached filesystem root
             if current == current.parent:
                 break
+            
             current = current.parent
-            levels_checked += 1
         
-        # Fallback to environment variable
+        # Not found in directory tree, try environment variable as fallback
         if cls.env:
             env_path = getenv(cls.env)
             if env_path:
-                path_obj = Path(env_path)
-                if path_obj.exists():
-                    cls._repo_path_cache = path_obj
+                path_obj = Path(env_path).resolve()
+                if path_obj.exists() and (path_obj / cls.dir).exists():
                     return path_obj
         
         return None
+    
+    @staticmethod
+    def find_repo_root(start_path: Optional[Path] = None) -> Optional[Path]:
+        """Find repository root by looking for .git directory.
+        
+        Searches upward from start_path (defaults to cwd) for a .git directory,
+        which indicates the root of a git repository.
+        
+        Args:
+            start_path: Starting directory for search (defaults to Path.cwd())
+            
+        Returns:
+            Repository root path or None if not found
+        """
+        current = start_path or Path(getcwd())
+        
+        # Check current directory and all parents
+        for parent in [current] + list(current.parents):
+            git_dir = parent / ".git"
+            if git_dir.exists():
+                return parent
+        
+        return None
+    
+    @staticmethod
+    def get_org_dir(subdir: str, start_path: Optional[Path] = None) -> Optional[Path]:
+        """Get organization document directory.
+        
+        Args:
+            subdir: Subdirectory path under .chimera-lab (e.g., "agents", "prompts")
+            start_path: Starting directory for org root search
+            
+        Returns:
+            Path to org directory or None if not found
+            
+        Example:
+            >>> PathResolver.get_org_dir("agents")
+            Path("/org/root/.chimera-lab/agents")
+        """
+        org_root = PathResolver.find_org_root(start_path)
+        if not org_root:
+            return None
+        
+        target_dir = org_root / ".chimera-lab" / subdir
+        return target_dir if target_dir.exists() else None
+    
+    @staticmethod
+    def get_repo_dir(
+        subdir: str,
+        create: bool = False,
+        start_path: Optional[Path] = None
+    ) -> Optional[Path]:
+        """Get repository document directory.
+        
+        Args:
+            subdir: Subdirectory path under repo root (e.g., ".github/agents", "docs/knowledge")
+            create: Create directory if it doesn't exist
+            start_path: Starting directory for repo root search
+            
+        Returns:
+            Path to repo directory or None if not found and create=False
+            
+        Example:
+            >>> PathResolver.get_repo_dir(".github/agents", create=True)
+            Path("/repo/root/.github/agents")
+        """
+        # Use get_repo_path() instead of find_repo_root() for consistency
+        repo_root = PathResolver.get_repo_path() if start_path is None else PathResolver.find_repo_root(start_path)
+        if not repo_root:
+            return None
+        
+        target_dir = repo_root / subdir
+        
+        if create and not target_dir.exists():
+            target_dir.mkdir(parents=True, exist_ok=True)
+        
+        return target_dir if target_dir.exists() or create else None
 
     @classmethod
     def get_org_path(cls, level: int = 1) -> Optional[Path]:
@@ -318,8 +389,3 @@ class PathResolver:
                     return env_path_obj
         
         return None
-
-
-# Backwards compatibility alias (deprecated)
-# TODO: Remove in future version after migration complete
-Walker = PathResolver

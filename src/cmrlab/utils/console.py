@@ -135,32 +135,6 @@ def save_json_file(file_path: Path, data: Dict[str, Any], indent: int = 2) -> No
     file_path.write_text(dumps(data, indent=indent))
 
 
-from cmrlab.core.metadata import load_repo_metadata as _load_repo_metadata
-
-def load_repo_metadata(repo_path: Path) -> Dict[str, Any]:
-    """Load repository metadata from .chimera-lab/meta.json.
-    
-    Deprecated: Use cmrlab.core.metadata.load_repo_metadata directly.
-    This wrapper maintains backward compatibility for strict behavior.
-    
-    Args:
-        repo_path: Path to repository root
-        
-    Returns:
-        Metadata dictionary
-        
-    Raises:
-        typer.Exit: If metadata file not found or invalid
-    """
-    try:
-        result = _load_repo_metadata(repo_path, strict=True)
-        return result or {}
-    except Exception as e:
-        # Convert ConfigError to typer.Exit for backward compatibility
-        console.print(f"[bold red]Error:[/bold red] {e}")
-        raise typer.Exit(1)
-
-
 def load_repo_settings(repo_path: Path) -> Dict[str, Any]:
     """Load repository settings from .chimera-lab/settings.json.
     
@@ -181,9 +155,6 @@ def load_repo_settings(repo_path: Path) -> Dict[str, Any]:
 
 def get_template_from_metadata(repo_path: Path) -> str:
     """Get template name from repository metadata.
-    
-    Deprecated: Use cmrlab.core.metadata.get_template_from_metadata directly.
-    This wrapper maintains backward compatibility for strict behavior.
     
     Args:
         repo_path: Path to repository root

@@ -117,7 +117,7 @@ class SyncEngine:
         }
         processed_remote_ids: set[int] = set()
 
-        for issue in collection.issues:
+        for issue in collection.local:
             if issue.github_id:
                 processed_remote_ids.add(issue.github_id)
             if issue.status == StateStatus.PLANNED:
@@ -150,10 +150,9 @@ class SyncEngine:
                 status=StateStatus.SYNCED,
             )
             new_issue.mark_synced(remote.get("updated_at"))
-            collection.issues.append(new_issue)
+            collection.local.append(new_issue)
             result.synced += 1
 
-        collection.touch()
         return result
 
     def sync_milestones(
@@ -178,7 +177,7 @@ class SyncEngine:
         remote_map = {item["number"]: item for item in remote_items}
         processed_remote_ids: set[int] = set()
 
-        for milestone in collection.milestones:
+        for milestone in collection.local:
             if milestone.github_id:
                 processed_remote_ids.add(milestone.github_id)
             if milestone.status == StateStatus.PLANNED:
@@ -210,10 +209,9 @@ class SyncEngine:
                 status=StateStatus.SYNCED,
             )
             new_ms.mark_synced(remote.get("updated_at"))
-            collection.milestones.append(new_ms)
+            collection.local.append(new_ms)
             result.synced += 1
 
-        collection.touch()
         return result
 
     def sync_labels(
@@ -239,7 +237,7 @@ class SyncEngine:
         remote_by_name = {item["name"]: item for item in remote_items}
         processed_remote_ids: set[int] = set()
 
-        for label in collection.labels:
+        for label in collection.local:
             remote = None
             if label.github_id and label.github_id in remote_by_id:
                 remote = remote_by_id[label.github_id]
@@ -275,10 +273,9 @@ class SyncEngine:
                 status=StateStatus.SYNCED,
             )
             new_label.mark_synced(remote.get("updated_at"))
-            collection.labels.append(new_label)
+            collection.local.append(new_label)
             result.synced += 1
 
-        collection.touch()
         return result
 
     # ------------------------------------------------------------------

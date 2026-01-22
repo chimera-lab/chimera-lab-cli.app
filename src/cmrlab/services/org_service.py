@@ -1,14 +1,14 @@
 """Organization service for managing chimera-lab organization operations.
 
 Encapsulates business logic for organization-level operations like
-repository listing, filtering, and statistics. Delegates to Walker
+repository listing, filtering, and statistics. Delegates to PathResolver
 for repository discovery.
 """
 
 from pathlib import Path
 from typing import List, Dict, Optional, Any
 
-from cmrlab.core.path_resolver import Walker
+from cmrlab.core.path_resolver import PathResolver
 from cmrlab.types.repository import RepoModel
 from cmrlab.types.service_models import OrgStatsResult
 from cmrlab.utils.console import filter_repos_by_pattern
@@ -19,7 +19,7 @@ class OrgService:
     """Service for organization-level operations.
     
     Handles repository discovery, filtering, and statistics.
-    Wraps Walker functionality with typed interfaces.
+    Wraps PathResolver functionality with typed interfaces.
     """
     
     def __init__(self):
@@ -30,12 +30,12 @@ class OrgService:
     # ========================================================================
     
     def get_org_path(self) -> Optional[str]:
-        """Get organization path from Walker.
+        """Get organization path from PathResolver.
         
         Returns:
             Organization path or None if not found
         """
-        return Walker.get_org_path()
+        return PathResolver.get_org_path()
     
     def get_all_repos(self) -> List[RepoModel]:
         """Get all repositories in the organization.
@@ -43,7 +43,7 @@ class OrgService:
         Returns:
             List of RepoModel instances
         """
-        return Walker.get_repos()
+        return PathResolver.get_repos()
     
     def get_repos_by_filter(self, pattern: Optional[str] = None) -> List[RepoModel]:
         """Get repositories filtered by pattern.

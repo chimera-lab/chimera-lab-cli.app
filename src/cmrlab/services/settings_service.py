@@ -1,0 +1,140 @@
+"""Settings service for strict loading and validation.
+
+This service provides typed loading of settings.json with detection
+and cleanup of extra/unused fields.
+"""
+
+import json
+from pathlib import Path
+from typing import Dict, Any, List, Optional
+from cmrlab.types.settings import SettingsModel
+from cmrlab.utils.console import console
+
+
+class SettingsService:
+    """Service for loading and managing repository settings.
+    
+    Provides:
+    - Strict Pydantic validation
+    - Detection of extra/unused fields
+    - User warnings for configuration cleanup
+    - Automatic removal of extra fields (with user consent)
+    """
+    
+    @staticmethod
+    def load_settings_raw(repo_path: Path) -> Dict[str, Any]:
+        """Load raw settings.json data without validation.
+        
+        Args:
+            repo_path: Repository root path
+            
+        Returns:
+            Raw settings dict (empty dict if not found/invalid)
+        """
+        settings_file = repo_path / ".chimera-lab" / "settings.json"
+        if not settings_file.exists():
+            return {}
+            
+        try:
+            return json.loads(settings_file.read_text())
+        except (json.JSONDecodeError, Exception):
+            return {}
+    
+    @staticmethod
+    def load_settings_strict(
+        repo_path: Path,
+        warn_extras: bool = True,
+        clean_extras: bool = False
+    ) -> SettingsModel:
+        """Load settings with strict typing and extra field detection.
+        
+        Args:
+            repo_path: Repository root path
+            warn_extras: Show warnings for extra fields
+            clean_extras: Remove extra fields from file
+            
+        Returns:
+            Validated SettingsModel instance
+        """
+        raw_data = SettingsService.load_settings_raw(repo_path)
+        if not raw_data:
+            return SettingsModel()
+        
+        # Load with extra field detection
+        settings, extra_keys = SettingsModel.load_and_clean(raw_data)
+        
+        if extra_keys and warn_extras:
+            settings_file = repo_path / ".chimera-lab" / "settings.json"
+            console.print(
+                f"[yellow]Warning:[/yellow] Found extra fields in {settings_file}:\n"
+                f"  {', '.join(extra_keys)}"
+            )
+            console.print(
+                "[dim]These fields are not used by the CLI and can be removed.[/dim]"
+            )
+            
+            if clean_extras:
+                SettingsService._clean_settings_file(repo_path, settings)
+                console.print("[green]✓[/green] Removed extra fields from settings.json")
+        
+        return settings
+    
+    @staticmethod
+    def _clean_settings_file(repo_path: Path, clean_settings: SettingsModel) -> None:
+        """Write clean settings.json with only valid fields.
+        
+        Args:
+            repo_path: Repository root path
+            clean_settings: Validated settings model
+        """
+        settings_file = repo_path / ".chimera-lab" / "settings.json"
+        clean_data = clean_settings.model_dump(exclude_none=True, exclude_defaults=True)
+        
+        if clean_data:
+            # Only write if there's actual data
+            with settings_file.open("w") as f:
+                json.dump(clean_data, f, indent=2)
+                f.write("\n")
+        else:
+            # Remove empty settings file
+            if settings_file.exists():
+                settings_file.unlink()
+    
+    @staticmethod
+    def get_custom_variables(repo_path: Path) -> Dict[str, Any]:
+        """Get custom variables with strict loading.
+        
+        Args:
+            repo_path: Repository root path
+            
+        Returns:
+            Custom variables dict
+        """
+        settings = SettingsService.load_settings_strict(repo_path, warn_extras=False)
+        return settings.custom_variables
+    
+    @staticmethod
+    def get_skip_files(repo_path: Path) -> List[str]:
+        """Get skip files list with strict loading.
+        
+        Args:
+            repo_path: Repository root path
+            
+        Returns:
+            Skip files list
+        """
+        settings = SettingsService.load_settings_strict(repo_path, warn_extras=False)
+        return settings.skip_files
+    
+    @staticmethod 
+    def get_patterns_config(repo_path: Path) -> Dict[str, Any]:
+        """Get patterns configuration with strict loading.
+        
+        Args:
+            repo_path: Repository root path
+            
+        Returns:
+            Patterns dict compatible with existing code
+        """
+        settings = SettingsService.load_settings_strict(repo_path, warn_extras=False)
+        return settings.patterns.model_dump()

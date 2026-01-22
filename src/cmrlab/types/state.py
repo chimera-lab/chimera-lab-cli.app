@@ -9,7 +9,7 @@ Provides local state tracking with GitHub synchronization support:
 - Bulk operation support
 
 Architecture:
-- Local state stored in: {repo}/.chimera-lab/issues.json, milestones.json, labels.json
+- Local state stored in: {repo}/.chimera-lab/meta.json (sections: issues, milestones, labels)
 - Each entity tracks: local data + GitHub sync status + timestamps
 - Sync logic detects: new, modified, deleted entities
 """
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -134,7 +134,8 @@ class BaseState(BaseModel):
     )
 
     # GitHub identifier (None until created on GitHub)
-    github_id: Optional[int] = Field(
+    # Note: Can be int (issues, milestones) or str (labels use node IDs)
+    github_id: Optional[Union[int, str]] = Field(
         default=None,
         description="GitHub ID (None until created remotely)"
     )
@@ -155,11 +156,11 @@ class BaseState(BaseModel):
         """Check if entity exists on GitHub."""
         return self.github_id is not None
 
-    def mark_created(self, github_id: int, github_updated_at: Optional[str] = None) -> None:
+    def mark_created(self, github_id: Union[int, str], github_updated_at: Optional[str] = None) -> None:
         """Mark entity as created on GitHub.
         
         Args:
-            github_id: GitHub ID assigned to entity
+            github_id: GitHub ID assigned to entity (int for issues/milestones, str for labels)
             github_updated_at: Optional GitHub timestamp
         """
         self.github_id = github_id
@@ -476,33 +477,22 @@ class LabelState(BaseState):
 class IssueStateCollection(BaseModel):
     """Collection of issue states for a repository.
     
-    Stored in: {repo}/.chimera-lab/issues.json
-    
-    Example:
+    Structure (in meta.json):
         {
-            "version": 1,
-            "updated_at": "2025-12-26T10:00:00Z",
-            "issues": [
-                {"local_id": 1, "title": "Feature A", ...},
-                {"local_id": 2, "title": "Bug fix", ...}
-            ]
+            "org": ["default"],  # References to org groups
+            "local": [...]       # Local issues
         }
     """
 
     model_config = ConfigDict(extra="ignore")
 
-    version: int = Field(
-        default=1,
-        description="Schema version for migrations",
-        ge=1
-    )
-    updated_at: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat(),
-        description="ISO 8601 timestamp of last collection update"
-    )
-    issues: List[IssueState] = Field(
+    org: List[str] = Field(
         default_factory=list,
-        description="List of issues with state"
+        description="References to organization-wide issue groups"
+    )
+    local: List[IssueState] = Field(
+        default_factory=list,
+        description="Local issues with state tracking"
     )
 
     def get_next_local_id(self) -> int:
@@ -511,9 +501,9 @@ class IssueStateCollection(BaseModel):
         Returns:
             Next local_id to use
         """
-        if not self.issues:
+        if not self.local:
             return 1
-        return max(issue.local_id for issue in self.issues) + 1
+        return max(issue.local_id for issue in self.local) + 1
 
     def get_by_local_id(self, local_id: int) -> Optional[IssueState]:
         """Get issue by local ID.
@@ -524,7 +514,7 @@ class IssueStateCollection(BaseModel):
         Returns:
             IssueState if found, None otherwise
         """
-        for issue in self.issues:
+        for issue in self.local:
             if issue.local_id == local_id:
                 return issue
         return None
@@ -538,7 +528,7 @@ class IssueStateCollection(BaseModel):
         Returns:
             IssueState if found, None otherwise
         """
-        for issue in self.issues:
+        for issue in self.local:
             if issue.github_id == github_id:
                 return issue
         return None
@@ -552,7 +542,7 @@ class IssueStateCollection(BaseModel):
         Returns:
             List of issues with matching status
         """
-        return [issue for issue in self.issues if issue.status == status]
+        return [issue for issue in self.local if issue.status == status]
 
     def get_pending_sync(self) -> List[IssueState]:
         """Get all issues that need synchronization.
@@ -560,128 +550,114 @@ class IssueStateCollection(BaseModel):
         Returns:
             List of issues with pending sync status
         """
-        return [issue for issue in self.issues if issue.status.is_pending_sync()]
-
-    def touch(self) -> None:
-        """Update collection timestamp."""
-        self.updated_at = datetime.now(timezone.utc).isoformat()
+        return [issue for issue in self.local if issue.status.is_pending_sync()]
 
 
 class MilestoneStateCollection(BaseModel):
     """Collection of milestone states for a repository.
     
-    Stored in: {repo}/.chimera-lab/milestones.json
+    Structure (in meta.json):
+        {
+            "org": ["default"],  # References to org groups
+            "local": [...]       # Local milestones
+        }
     """
 
     model_config = ConfigDict(extra="ignore")
 
-    version: int = Field(
-        default=1,
-        description="Schema version for migrations",
-        ge=1
-    )
-    updated_at: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat(),
-        description="ISO 8601 timestamp of last collection update"
-    )
-    milestones: List[MilestoneState] = Field(
+    org: List[str] = Field(
         default_factory=list,
-        description="List of milestones with state"
+        description="References to organization-wide milestone groups"
+    )
+    local: List[MilestoneState] = Field(
+        default_factory=list,
+        description="Local milestones with state tracking"
     )
 
     def get_next_local_id(self) -> int:
         """Get next available local ID."""
-        if not self.milestones:
+        if not self.local:
             return 1
-        return max(ms.local_id for ms in self.milestones) + 1
+        return max(ms.local_id for ms in self.local) + 1
 
     def get_by_local_id(self, local_id: int) -> Optional[MilestoneState]:
         """Get milestone by local ID."""
-        for milestone in self.milestones:
+        for milestone in self.local:
             if milestone.local_id == local_id:
                 return milestone
         return None
 
     def get_by_github_id(self, github_id: int) -> Optional[MilestoneState]:
         """Get milestone by GitHub ID."""
-        for milestone in self.milestones:
+        for milestone in self.local:
             if milestone.github_id == github_id:
                 return milestone
         return None
 
     def filter_by_status(self, status: StateStatus) -> List[MilestoneState]:
         """Filter milestones by status."""
-        return [ms for ms in self.milestones if ms.status == status]
+        return [ms for ms in self.local if ms.status == status]
 
     def get_pending_sync(self) -> List[MilestoneState]:
         """Get all milestones that need synchronization."""
-        return [ms for ms in self.milestones if ms.status.is_pending_sync()]
-
-    def touch(self) -> None:
-        """Update collection timestamp."""
-        self.updated_at = datetime.now(timezone.utc).isoformat()
+        return [ms for ms in self.local if ms.status.is_pending_sync()]
 
 
 class LabelStateCollection(BaseModel):
     """Collection of label states for a repository.
     
-    Stored in: {repo}/.chimera-lab/labels.json
+    Structure (in meta.json):
+        {
+            "org": ["common", "general"],  # References to org groups
+            "local": [...]                  # Local labels
+        }
     """
 
     model_config = ConfigDict(extra="ignore")
 
-    version: int = Field(
-        default=1,
-        description="Schema version for migrations",
-        ge=1
-    )
-    updated_at: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat(),
-        description="ISO 8601 timestamp of last collection update"
-    )
-    labels: List[LabelState] = Field(
+    org: List[str] = Field(
         default_factory=list,
-        description="List of labels with state"
+        description="References to organization-wide label groups"
+    )
+    local: List[LabelState] = Field(
+        default_factory=list,
+        description="Local labels with state tracking"
     )
 
     def get_next_local_id(self) -> int:
         """Get next available local ID."""
-        if not self.labels:
+        if not self.local:
             return 1
-        return max(label.local_id for label in self.labels) + 1
+        return max(label.local_id for label in self.local) + 1
 
     def get_by_local_id(self, local_id: int) -> Optional[LabelState]:
         """Get label by local ID."""
-        for label in self.labels:
+        for label in self.local:
             if label.local_id == local_id:
                 return label
         return None
 
     def get_by_github_id(self, github_id: int) -> Optional[LabelState]:
         """Get label by GitHub ID."""
-        for label in self.labels:
+        for label in self.local:
             if label.github_id == github_id:
                 return label
         return None
 
     def get_by_name(self, name: str) -> Optional[LabelState]:
         """Get label by name."""
-        for label in self.labels:
+        for label in self.local:
             if label.name == name:
                 return label
         return None
 
     def filter_by_status(self, status: StateStatus) -> List[LabelState]:
         """Filter labels by status."""
-        return [label for label in self.labels if label.status == status]
+        return [label for label in self.local if label.status == status]
 
     def get_pending_sync(self) -> List[LabelState]:
         """Get all labels that need synchronization."""
-        return [label for label in self.labels if label.status.is_pending_sync()]
-
-    def touch(self) -> None:
-        """Update collection timestamp."""
-        self.updated_at = datetime.now(timezone.utc).isoformat()
+        return [label for label in self.local if label.status.is_pending_sync()]
 
 
 # ============================================================================
@@ -819,3 +795,67 @@ class SyncResult(BaseModel):
     def total_operations(self) -> int:
         """Get total number of sync operations performed."""
         return self.created + self.updated + self.deleted + self.synced
+
+
+# ============================================================================
+# Simplified models for org/local structure (without state tracking)
+# ============================================================================
+
+
+class LocalMilestoneModel(BaseModel):
+    """Simplified milestone model for org/local structure."""
+    
+    model_config = ConfigDict(extra="ignore")
+    
+    id: int = Field(..., description="Local milestone ID")
+    title: str = Field(..., description="Milestone title")
+    description: Optional[str] = Field(None, description="Milestone description")
+    due_on: Optional[str] = Field(None, description="Due date (ISO 8601)")
+    state: str = Field(default="open", description="State (open/closed)")
+    open_issues: int = Field(default=0, description="Number of open issues")
+    closed_issues: int = Field(default=0, description="Number of closed issues")
+    github_id: Optional[int] = Field(None, description="GitHub milestone number")
+    modified: bool = Field(default=False, description="Whether milestone has local modifications")
+
+
+class LocalLabelModel(BaseModel):
+    """Simplified label model for org/local structure."""
+    
+    model_config = ConfigDict(extra="ignore")
+    
+    id: int = Field(..., description="Local label ID")
+    name: str = Field(..., description="Label name")
+    color: str = Field(..., description="Label color (hex: RRGGBB)")
+    description: Optional[str] = Field(None, description="Label description")
+    github_id: Optional[int] = Field(None, description="GitHub label ID")
+    modified: bool = Field(default=False, description="Whether label has local modifications")
+
+
+class MilestoneCollection(BaseModel):
+    """Milestones collection with org-wide and local milestones (simplified for push/pull)."""
+    
+    model_config = ConfigDict(extra="ignore")
+    
+    org: List[str] = Field(
+        default_factory=list,
+        description="References to organization-wide milestone groups"
+    )
+    local: List[LocalMilestoneModel] = Field(
+        default_factory=list,
+        description="Local repository-specific milestones"
+    )
+
+
+class LabelCollection(BaseModel):
+    """Labels collection with org-wide and local labels (simplified for push/pull)."""
+    
+    model_config = ConfigDict(extra="ignore")
+    
+    org: List[str] = Field(
+        default_factory=list,
+        description="References to organization-wide label groups"
+    )
+    local: List[LocalLabelModel] = Field(
+        default_factory=list,
+        description="Local repository-specific labels"
+    )

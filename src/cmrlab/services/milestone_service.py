@@ -23,6 +23,7 @@ from typing import Dict, List, Optional
 from cmrlab.services.git_client import GitClient
 from cmrlab.core.state_persistence import StatePersistence
 from cmrlab.types.state import MilestoneState, MilestoneStateCollection, StateStatus
+from cmrlab.services.metadata_service import MetadataService
 from cmrlab.utils.console import console
 
 
@@ -55,7 +56,7 @@ class MilestoneService:
             self.milestones_file = None
     
     def load_milestones(self, repo_path: Optional[Path] = None) -> MilestoneStateCollection:
-        """Load milestones from .chimera-lab/milestones.json.
+        """Load milestones from meta.json.
         
         Args:
             repo_path: Path to repository (uses instance repo_path if not provided)
@@ -63,30 +64,26 @@ class MilestoneService:
         Returns:
             MilestoneStateCollection with all milestones
         """
-        if repo_path is None:
-            if self.state_persistence is None:
-                raise ValueError("repo_path required when no state_persistence configured")
-            persistence = self.state_persistence
-        else:
-            persistence = StatePersistence(repo_path)
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
             
-        return persistence.load("milestones.json", MilestoneStateCollection, create_if_missing=True)
+        metadata_service = MetadataService(target_path)
+        return metadata_service.get_milestones()
     
     def save_milestones(self, collection: MilestoneStateCollection, repo_path: Optional[Path] = None) -> None:
-        """Save milestones to .chimera-lab/milestones.json.
+        """Save milestones to meta.json.
         
         Args:
             collection: MilestoneStateCollection to save
             repo_path: Path to repository (uses instance repo_path if not provided)
         """
-        if repo_path is None:
-            if self.state_persistence is None:
-                raise ValueError("repo_path required when no state_persistence configured")
-            persistence = self.state_persistence
-        else:
-            persistence = StatePersistence(repo_path)
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
             
-        persistence.save("milestones.json", collection)
+        metadata_service = MetadataService(target_path)
+        metadata_service.save_milestones(collection)
     
     def plan_milestone(
         self,
@@ -465,3 +462,51 @@ class MilestoneService:
                 summary[status_key] += 1
         
         return summary
+
+    # ============================================================================
+    # New format methods (org/local structure)
+    # ============================================================================
+
+    def load_milestones_new_format(self, repo_path: Optional[Path] = None):
+        """Load milestones from meta.json using new consolidated format.
+        
+        Args:
+            repo_path: Path to repository (uses instance repo_path if not provided)
+            
+        Returns:
+            MilestoneCollection with org and local sections
+        """
+        
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
+            
+        metadata_service = MetadataService(target_path)
+        return metadata_service.get_milestones()
+
+    def save_milestones_new_format(self, collection, repo_path: Optional[Path] = None) -> None:
+        """Save milestones to meta.json using new consolidated format.
+        
+        Args:
+            collection: Milestone collection to save
+            repo_path: Path to repository (uses instance repo_path if not provided)
+        """
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
+            
+        metadata_service = MetadataService(target_path)
+        metadata_service.save_milestones(collection)
+
+    def get_next_local_id(self, collection) -> int:
+        """Get the next available local ID.
+        
+        Args:
+            collection: Current milestone collection
+            
+        Returns:
+            Next available local ID
+        """
+        if not collection.local:
+            return 1
+        return max(ms.id for ms in collection.local) + 1

@@ -62,7 +62,7 @@ def normalize_text_to_shortcodes(text: str) -> str:
     """Convert all native emojis in text to shortcode format.
     
     Scans text for native emoji characters and converts them to shortcode
-    format. If conversion fails for any emoji, it's left unchanged.
+    format using emoji.demojize(). If conversion fails, returns original text.
     
     Args:
         text: Text containing native emojis
@@ -72,23 +72,12 @@ def normalize_text_to_shortcodes(text: str) -> str:
         
     Example:
         >>> normalize_text_to_shortcodes("✓ Success")
-        ":check_mark: Success"
+        ":check_mark_button: Success"
+        >>> normalize_text_to_shortcodes("📖 Book")
+        ":open_book: Book"
     """
     try:
-        # Get list of all emojis in the text
-        emoji_data = emoji.emoji_list(text)
-        
-        if not emoji_data:
-            return text
-        
-        # Replace emojis from end to start to preserve indices
-        result = text
-        for item in reversed(emoji_data):
-            native_emoji = item['emoji']
-            shortcode = item['emoji_name']
-            result = result.replace(native_emoji, shortcode, 1)
-        
-        return result
+        return emoji.demojize(text)
     except Exception:
         # If conversion fails, return original text
         return text

@@ -5,7 +5,7 @@ managing templates, and filtering files across the organization.
 """
 
 __all__ = [
-    "Walker",
+    "PathResolver",
     "TemplateSystem",
     "get_markdown_files",
     "get_repo_files",

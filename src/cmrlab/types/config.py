@@ -7,8 +7,9 @@ Provides typed configuration system with:
 - Config cascade: org defaults -> repo overrides -> CLI flags
 
 Architecture:
-- Organization config: {org}/.chimera-lab/config/org.json
-- Repository config: {repo}/.chimera-lab/config/repo.json
+- Organization config: {org}/.chimera-lab/settings.json
+- Repository config: {repo}/.chimera-lab/settings.json (with repo-specific config section)
+- Repository data: {repo}/.chimera-lab/meta.json (issues, milestones, labels, metadata)
 - Effective config: Merged org + repo with validation
 """
 
@@ -45,6 +46,7 @@ class BaseConfig(BaseModel):
         description="Config schema version for migration support",
         ge=1
     )
+
     updated_at: Optional[str] = Field(
         default=None,
         description="ISO 8601 timestamp of last update"
@@ -53,6 +55,55 @@ class BaseConfig(BaseModel):
     def touch(self) -> None:
         """Update the updated_at timestamp to current UTC time."""
         self.updated_at = datetime.now(timezone.utc).isoformat()
+
+
+# ============================================================================
+# Header Validation Configuration
+# ============================================================================
+
+
+class HeaderValidationConfig(BaseModel):
+    """Configuration for typed header validation in markdown documents.
+    
+    Controls validation of H2 headers against the typed headers registry.
+    Supports 3-level inheritance: template → org → repo.
+    
+    Example:
+        {
+            "enforce_typed_headers": true,
+            "require_emoji_prefix": true,
+            "allow_custom_headers": false,
+            "custom_headers_patterns": ["^\\\\d+\\\\. .+"],
+            "ignored_files": ["README.md"]
+        }
+    """
+    
+    model_config = ConfigDict(extra="ignore")
+    
+    enforce_typed_headers: bool = Field(
+        default=True,
+        description="Require all H2 headers to match typed registry"
+    )
+    
+    require_emoji_prefix: bool = Field(
+        default=True,
+        description="Require emoji prefix on all H2 headers"
+    )
+    
+    allow_custom_headers: bool = Field(
+        default=False,
+        description="Allow custom headers matching patterns"
+    )
+    
+    custom_headers_patterns: List[str] = Field(
+        default_factory=list,
+        description="Regex patterns for allowed custom headers (when allow_custom_headers=true)"
+    )
+    
+    ignored_files: List[str] = Field(
+        default_factory=list,
+        description="File patterns to skip validation (e.g., 'README.md', '*.draft.md')"
+    )
 
 
 # ============================================================================
@@ -66,8 +117,8 @@ class IssuesDefaults(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     file: str = Field(
-        default="issues.json",
-        description="Default filename for issues data"
+        default="meta.json",
+        description="Default filename for issues data (within issues section)"
     )
     auto_sync: bool = Field(
         default=False,
@@ -93,8 +144,8 @@ class MilestonesDefaults(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     file: str = Field(
-        default="milestones.json",
-        description="Default filename for milestones data"
+        default="meta.json",
+        description="Default filename for milestones data (within milestones section)"
     )
     auto_sync: bool = Field(
         default=False,
@@ -124,8 +175,8 @@ class LabelsDefaults(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     file: str = Field(
-        default="labels.json",
-        description="Default filename for labels data"
+        default="meta.json",
+        description="Default filename for labels data (within labels section)"
     )
     auto_sync: bool = Field(
         default=False,
@@ -334,7 +385,7 @@ class OrgDefaults(BaseModel):
 
 
 class OrgConfig(BaseConfig):
-    """Organization-level configuration (.chimera-lab/config/org.json).
+    """Organization-level configuration (.chimera-lab/settings.json).
     
     This defines organization-wide settings and defaults that apply to all
     repositories unless overridden at the repository level.
@@ -451,7 +502,7 @@ class RepoOverrides(BaseModel):
 
 
 class RepoConfig(BaseConfig):
-    """Repository-level configuration ({repo}/.chimera-lab/config/repo.json).
+    """Repository-level configuration ({repo}/.chimera-lab/settings.json).
     
     Repository configs only need to specify overrides. All unspecified
     settings are inherited from the organization config.
@@ -482,6 +533,10 @@ class RepoConfig(BaseConfig):
     # Repository identity
     repo_name: str = Field(
         description="Repository name (derived from directory if not set)"
+    )
+    github_repo: Optional[str] = Field(
+        default=None,
+        description="GitHub repository path (e.g., owner/repo-name)"
     )
     description: Optional[str] = Field(
         default=None,
@@ -673,31 +728,43 @@ class EffectiveConfig(BaseModel):
 # Configuration File Paths
 # ============================================================================
 
-
-ORG_CONFIG_FILENAME = "org.json"
-REPO_CONFIG_FILENAME = "repo.json"
-CONFIG_DIR = Path(".chimera-lab") / "config"
+# Configuration file constants
+SETTINGS_FILENAME = "settings.json"
+META_FILENAME = "meta.json"
+CHIMERA_LAB_DIR = Path(".chimera-lab")
 
 
 def get_org_config_path(org_root: Path) -> Path:
-    """Get path to organization config file.
+    """Get path to organization settings file.
     
     Args:
         org_root: Organization root directory
         
     Returns:
-        Path to org.json
+        Path to settings.json
     """
-    return org_root / CONFIG_DIR / ORG_CONFIG_FILENAME
+    return org_root / CHIMERA_LAB_DIR / SETTINGS_FILENAME
 
 
 def get_repo_config_path(repo_root: Path) -> Path:
-    """Get path to repository config file.
+    """Get path to repository settings file.
     
     Args:
         repo_root: Repository root directory
         
     Returns:
-        Path to repo.json
+        Path to settings.json
     """
-    return repo_root / CONFIG_DIR / REPO_CONFIG_FILENAME
+    return repo_root / CHIMERA_LAB_DIR / SETTINGS_FILENAME
+
+
+def get_repo_meta_path(repo_root: Path) -> Path:
+    """Get path to repository meta/data file.
+    
+    Args:
+        repo_root: Repository root directory
+        
+    Returns:
+        Path to meta.json
+    """
+    return repo_root / CHIMERA_LAB_DIR / META_FILENAME

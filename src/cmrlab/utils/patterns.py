@@ -22,16 +22,16 @@ DEFAULT_PATTERNS = {
         "SECURITY.md",
     ],
     "github_patterns": [
-        ".github/*",
+        ".github/**/*",
     ],
     "agent_patterns": [
-        "*.agents.md"
+        "**/*.agent.md"
     ],
     "prompt_patterns": [
-        "*.prompts.md"
+        "**/*.prompt.md"
     ],
     "knowledge_patterns": [
-        "*.knowledge.md"
+        "**/*.knowledge.md"
     ],
     "docs_default_pattern": "**/*.md"
 }
@@ -46,47 +46,27 @@ def load_patterns_from_settings(repo_path: Path) -> Dict[str, Any]:
     Returns:
         Dict with patterns configuration, using defaults for missing keys
     """
-    settings_file = repo_path / ".chimera-lab" / "settings.json"
+    from cmrlab.services.settings_service import SettingsService
     
-    patterns = DEFAULT_PATTERNS.copy()
-    
-    if settings_file.exists():
-        try:
-            with open(settings_file, 'r') as f:
-                settings = json.load(f)
-            
-            # Merge custom patterns with defaults
-            custom_patterns = settings.get("patterns", {})
-            for key, value in custom_patterns.items():
-                if key in DEFAULT_PATTERNS:
-                    # Validate that pattern values are strings or lists
-                    if isinstance(value, str):
-                        patterns[key] = value
-                    elif isinstance(value, list) and all(isinstance(item, str) for item in value):
-                        patterns[key] = value
-                    else:
-                        # Invalid pattern format, keep default
-                        continue
-                        
-        except (json.JSONDecodeError, FileNotFoundError, KeyError):
-            # Settings file doesn't exist or is invalid, use defaults
-            pass
-    
-    return patterns
+    try:
+        # Use strict settings loading with patterns support
+        return SettingsService.get_patterns_config(repo_path)
+    except Exception:
+        # Fallback to defaults on any error
+        return DEFAULT_PATTERNS
 
 
 def get_doc_patterns(repo_path: Path, include_github: bool = False) -> List[str]:
-    """Get documentation patterns for _collect_template_docs().
+    """Get documentation file patterns for docs commands.
     
     Args:
         repo_path: Path to repository root
-        include_github: Whether to include .github patterns
+        include_github: Include .github patterns in results
         
     Returns:
         List of glob patterns for documentation files
     """
     patterns_config = load_patterns_from_settings(repo_path)
-    
     doc_patterns = patterns_config["doc_patterns"].copy()
     
     if include_github:
@@ -185,16 +165,11 @@ def create_default_settings_with_patterns(repo_path: Path) -> None:
     settings_file = chimera_lab_dir / "settings.json"
     
     # Load existing settings if they exist
-    existing_settings = {}
-    if settings_file.exists():
-        try:
-            with open(settings_file, 'r') as f:
-                existing_settings = json.load(f)
-        except (json.JSONDecodeError, FileNotFoundError):
-            pass
+    from cmrlab.services.settings_service import SettingsService
+    existing_settings = SettingsService.load_settings_raw(repo_path)
     
-    # Merge with default structure, preserving existing values
-    default_settings = {
+    # Create settings data with defaults, preserving existing values
+    settings_data = {
         "skip_files": existing_settings.get("skip_files", []),
         "custom_variables": existing_settings.get("custom_variables", {}),
         "patterns": DEFAULT_PATTERNS.copy()
@@ -202,7 +177,81 @@ def create_default_settings_with_patterns(repo_path: Path) -> None:
     
     # Preserve any existing custom patterns
     if "patterns" in existing_settings:
-        default_settings["patterns"].update(existing_settings["patterns"])
+        settings_data["patterns"].update(existing_settings["patterns"])
     
-    with open(settings_file, 'w') as f:
-        json.dump(default_settings, f, indent=2)
+    # Create validated settings and save
+    from cmrlab.types.settings import SettingsModel
+    settings = SettingsModel.model_validate(settings_data)
+    SettingsService.save_settings(repo_path, settings)
+
+
+def get_header_validation_config(repo_path: Path) -> "HeaderValidationConfig":
+    """Load header validation config with 3-level cascade.
+    
+    Configuration cascade:
+    1. template/.chimera-lab/settings.json (base defaults)
+    2. org/.chimera-lab/settings.json (organization overrides)
+    3. repo/.chimera-lab/settings.json (repository overrides)
+    
+    Later configs override earlier ones (dict merge for lists/objects).
+    
+    Args:
+        repo_path: Path to repository root
+        
+    Returns:
+        Merged HeaderValidationConfig
+        
+    Example:
+        >>> config = get_header_validation_config(Path("/path/to/repo"))
+        >>> config.enforce_typed_headers
+        True
+        >>> config.ignored_files
+        ['README.md', 'CHANGELOG.md']
+    """
+    from cmrlab.types.config import HeaderValidationConfig
+    from cmrlab.services.settings_service import SettingsService
+    from cmrlab.core.path_resolver import PathResolver
+    
+    configs_to_merge = []
+    
+    # 1. Load template config (if template submodule exists)
+    try:
+        template_path = repo_path / "repository.template"
+        if template_path.exists() and template_path.is_dir():
+            template_settings = SettingsService.load_settings_raw(template_path)
+            if "validation" in template_settings and "headers" in template_settings["validation"]:
+                configs_to_merge.append(template_settings["validation"]["headers"])
+    except Exception:
+        pass  # Template config optional
+    
+    # 2. Load org config (if in organization)
+    try:
+        org_path = PathResolver.get_org_path()
+        if org_path:
+            org_settings = SettingsService.load_settings_raw(org_path)
+            if "validation" in org_settings and "headers" in org_settings["validation"]:
+                configs_to_merge.append(org_settings["validation"]["headers"])
+    except Exception:
+        pass  # Org config optional
+    
+    # 3. Load repo config
+    try:
+        repo_settings = SettingsService.load_settings_raw(repo_path)
+        if "validation" in repo_settings and "headers" in repo_settings["validation"]:
+            configs_to_merge.append(repo_settings["validation"]["headers"])
+    except Exception:
+        pass  # Repo config optional
+    
+    # Merge configs (later overrides earlier)
+    merged_config = {}
+    for config in configs_to_merge:
+        for key, value in config.items():
+            if isinstance(value, list) and key in merged_config:
+                # Merge lists (extend)
+                merged_config[key] = merged_config[key] + value
+            else:
+                # Override scalar values
+                merged_config[key] = value
+    
+    # Create validated config (uses defaults if fields missing)
+    return HeaderValidationConfig.model_validate(merged_config)

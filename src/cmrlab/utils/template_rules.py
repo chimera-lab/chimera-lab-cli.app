@@ -101,8 +101,8 @@ def apply_validation_to_all_repos(
     """
     from cmrlab.core.path_resolver import PathResolver
     
-    walker = PathResolver(org_path)
-    repos = walker.discover_repositories()
+    path_resolver = PathResolver(org_path)
+    repos = path_resolver.discover_repositories()
     
     results = {}
     for repo_name, repo_path in repos.items():

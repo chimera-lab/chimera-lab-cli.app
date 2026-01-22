@@ -194,22 +194,17 @@ class TemplateService:
         # Load meta.json
         meta = load_repo_metadata(repo_path, strict=False) or {}
         
-        # Load settings.json
-        settings = {}
-        settings_file = repo_path / ".chimera-lab" / "settings.json"
-        if settings_file.exists():
-            try:
-                settings = json.loads(settings_file.read_text())
-            except (json.JSONDecodeError, Exception):
-                pass
+        # Load settings.json with strict typing
+        from cmrlab.services.settings_service import SettingsService
+        settings_model = SettingsService.load_settings_strict(repo_path, warn_extras=True)
         
         return {
             "template_name": meta.get("template"),
             "remote_template": meta.get("remote_template"),
-            "custom_variables": settings.get("custom_variables", {}),
-            "skip_files": settings.get("skip_files", []),
+            "custom_variables": settings_model.custom_variables,
+            "skip_files": settings_model.skip_files,
             "meta": meta,
-            "settings": settings
+            "settings": settings_model.model_dump()
         }
     
 

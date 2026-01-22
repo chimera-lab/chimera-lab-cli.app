@@ -22,6 +22,7 @@ from typing import Dict, Optional
 from cmrlab.services.git_client import GitClient
 from cmrlab.core.state_persistence import StatePersistence
 from cmrlab.types.state import LabelState, LabelStateCollection, StateStatus
+from cmrlab.services.metadata_service import MetadataService
 from cmrlab.utils.console import console
 
 
@@ -54,7 +55,7 @@ class LabelService:
             self.labels_file = None
     
     def load_labels(self, repo_path: Optional[Path] = None) -> LabelStateCollection:
-        """Load labels from .chimera-lab/labels.json.
+        """Load labels from meta.json.
         
         Args:
             repo_path: Path to repository (uses instance repo_path if not provided)
@@ -62,30 +63,26 @@ class LabelService:
         Returns:
             LabelStateCollection with all labels
         """
-        if repo_path is None:
-            if self.state_persistence is None:
-                raise ValueError("repo_path required when no state_persistence configured")
-            persistence = self.state_persistence
-        else:
-            persistence = StatePersistence(repo_path)
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
             
-        return persistence.load("labels.json", LabelStateCollection, create_if_missing=True)
+        metadata_service = MetadataService(target_path)
+        return metadata_service.get_labels()
     
     def save_labels(self, collection: LabelStateCollection, repo_path: Optional[Path] = None) -> None:
-        """Save labels to .chimera-lab/labels.json.
+        """Save labels to meta.json.
         
         Args:
             collection: LabelStateCollection to save
             repo_path: Path to repository (uses instance repo_path if not provided)
         """
-        if repo_path is None:
-            if self.state_persistence is None:
-                raise ValueError("repo_path required when no state_persistence configured")
-            persistence = self.state_persistence
-        else:
-            persistence = StatePersistence(repo_path)
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
             
-        persistence.save("labels.json", collection)
+        metadata_service = MetadataService(target_path)
+        metadata_service.save_labels(collection)
     
     def plan_label(
         self,
@@ -439,3 +436,51 @@ class LabelService:
                 summary[status_key] += 1
         
         return summary
+
+    # ============================================================================
+    # New format methods (org/local structure)
+    # ============================================================================
+
+    def load_labels_new_format(self, repo_path: Optional[Path] = None):
+        """Load labels from meta.json using new consolidated format.
+        
+        Args:
+            repo_path: Path to repository (uses instance repo_path if not provided)
+            
+        Returns:
+            LabelCollection with org and local sections
+        """
+        
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
+            
+        metadata_service = MetadataService(target_path)
+        return metadata_service.get_labels()
+
+    def save_labels_new_format(self, collection, repo_path: Optional[Path] = None) -> None:
+        """Save labels to meta.json using new consolidated format.
+        
+        Args:
+            collection: Label collection to save
+            repo_path: Path to repository (uses instance repo_path if not provided)
+        """
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
+            
+        metadata_service = MetadataService(target_path)
+        metadata_service.save_labels(collection)
+
+    def get_next_local_id(self, collection) -> int:
+        """Get the next available local ID.
+        
+        Args:
+            collection: Current label collection
+            
+        Returns:
+            Next available local ID
+        """
+        if not collection.local:
+            return 1
+        return max(label.id for label in collection.local) + 1

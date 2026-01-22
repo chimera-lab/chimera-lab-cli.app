@@ -15,6 +15,8 @@ from typing import Dict, List, Optional
 from cmrlab.services.git_client import GitClient
 from cmrlab.core.state_persistence import StatePersistence
 from cmrlab.types.state import IssueState, IssueStateCollection, StateStatus
+from cmrlab.types.issues import IssueCollection, LocalIssueModel
+from cmrlab.services.metadata_service import MetadataService
 from cmrlab.utils.console import console
 
 
@@ -313,3 +315,87 @@ class IssueService:
             status_str = issue.status.value
             summary[status_str] = summary.get(status_str, 0) + 1
         return summary
+
+    # ============================================================================
+    # New format methods (org/local structure)
+    # ============================================================================
+
+    def load_issues_new_format(self, repo_path: Optional[Path] = None) -> IssueStateCollection:
+        """Load issues from meta.json using new consolidated format.
+        
+        Args:
+            repo_path: Path to repository (uses instance repo_path if not provided)
+            
+        Returns:
+            IssueStateCollection with org and local sections with state tracking
+        """
+        
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
+            
+        metadata_service = MetadataService(target_path)
+        return metadata_service.get_issues()
+
+    def save_issues_new_format(self, collection: IssueStateCollection, repo_path: Optional[Path] = None) -> None:
+        """Save issues to meta.json using new consolidated format.
+        
+        Args:
+            collection: IssueStateCollection to save
+            repo_path: Path to repository (uses instance repo_path if not provided)
+        """
+        
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
+            
+        metadata_service = MetadataService(target_path)
+        metadata_service.save_issues(collection)
+
+    def add_local_issue(self, collection: IssueCollection, issue: LocalIssueModel) -> IssueCollection:
+        """Add a new local issue to the collection.
+        
+        Args:
+            collection: Current issue collection
+            issue: Local issue to add
+            
+        Returns:
+            Updated collection with new issue
+        """
+        # Ensure unique ID
+        existing_ids = {local_issue.id for local_issue in collection.local}
+        if issue.id in existing_ids:
+            # Find next available ID
+            max_id = max(existing_ids) if existing_ids else 0
+            issue.id = max_id + 1
+        
+        collection.local.append(issue)
+        return collection
+
+    def get_next_local_id(self, collection: IssueCollection) -> int:
+        """Get the next available local ID.
+        
+        Args:
+            collection: Current issue collection
+            
+        Returns:
+            Next available local ID
+        """
+        if not collection.local:
+            return 1
+        return max(issue.id for issue in collection.local) + 1
+
+    def find_local_issue_by_id(self, collection: IssueCollection, issue_id: int) -> Optional[LocalIssueModel]:
+        """Find a local issue by ID.
+        
+        Args:
+            collection: Issue collection
+            issue_id: Issue ID to find
+            
+        Returns:
+            Found issue or None
+        """
+        for issue in collection.local:
+            if issue.id == issue_id:
+                return issue
+        return None

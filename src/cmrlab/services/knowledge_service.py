@@ -366,11 +366,12 @@ class KnowledgeService:
     # Knowledge Operations
     # ========================================================================
     
-    def discover_knowledge(self, directory: Optional[Path] = None) -> Dict[str, KnowledgeDocument]:
+    def discover_knowledge(self, directory: Optional[Path] = None, repo_path: Optional[Path] = None) -> Dict[str, KnowledgeDocument]:
         """Discover all knowledge documents in directory.
         
         Args:
             directory: Directory to search (defaults to org_root/.chimera-lab/knowledge/)
+            repo_path: Repository path for loading patterns (uses directory parent if None)
             
         Returns:
             Dict mapping knowledge names to KnowledgeDocument instances
@@ -384,7 +385,9 @@ class KnowledgeService:
             return {}
         
         # Determine repository path for pattern loading
-        repo_path = directory.parent if directory.parent else Path.cwd()
+        if repo_path is None:
+            repo_path = directory.parent if directory.parent else Path.cwd()
+        
         patterns = get_knowledge_patterns(repo_path)
         
         knowledge = {}
