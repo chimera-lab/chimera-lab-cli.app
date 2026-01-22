@@ -1,5 +1,22 @@
 # Configuration Examples
 
+## :book: Table of Contents
+
+- [Configuration Examples](#configuration-examples)
+  - [Estrutura](#estrutura)
+    - [Organization-Wide Configs (`org-config/`)](#organization-wide-configs-org-config)
+    - [Repository Config (`hierarchical-repo-config.json`)](#repository-config-hierarchical-repo-configjson)
+  - [Fluxo de Trabalho](#fluxo-de-trabalho)
+    - [1. Setup Org-Wide Configs (Uma vez no root repo)](#1-setup-org-wide-configs-uma-vez-no-root-repo)
+    - [2. Setup Repository Config](#2-setup-repository-config)
+    - [3. Validar e Visualizar](#3-validar-e-visualizar)
+    - [4. Usar na Criação de Issues/Labels/Milestones](#4-usar-na-criação-de-issueslabelsmilestones)
+  - [Grupos de Exemplo](#grupos-de-exemplo)
+    - [Labels](#labels)
+    - [Milestones](#milestones)
+    - [Issues](#issues)
+  - [Vantagens](#vantagens)
+
 Este diretório contém exemplos de configuração para o sistema hierárquico org-wide + repo-specific.
 
 ## Estrutura
@@ -99,8 +116,8 @@ cmr repo issues create
 
 ## Vantagens
 
-✅ **DRY**: Define uma vez, usa em todos os repos\
-✅ **Consistência**: Mesmas labels/milestones em toda organização\
-✅ **Flexibilidade**: Repos podem adicionar items específicos\
-✅ **Validação**: CLI valida referências a grupos org\
-✅ **Merge automático**: Transparente nos comandos `create`
+:check_mark: **DRY**: Define uma vez, usa em todos os repos\
+:check_mark: **Consistência**: Mesmas labels/milestones em toda organização\
+:check_mark: **Flexibilidade**: Repos podem adicionar items específicos\
+:check_mark: **Validação**: CLI valida referências a grupos org\
+:check_mark: **Merge automático**: Transparente nos comandos `create`

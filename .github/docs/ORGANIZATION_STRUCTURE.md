@@ -2,7 +2,7 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Organization Structure](#filefolder-organization-structure)
+- [:file\_folder: Organization Structure](#file_folder-organization-structure)
   - [:book: Table of Contents](#book-table-of-contents)
   - [:book: Table of content](#book-table-of-content)
   - [:book: Table of content](#book-table-of-content)
@@ -16,13 +16,13 @@
     - [`.template` - Repository Templates](#template---repository-templates)
   - [Hierarchy Levels](#hierarchy-levels)
     - [:book: Level Guidelines](#book-level-guidelines)
-  - [:file_folder: Directory Structure Example](#filefolder-directory-structure-example)
+  - [:file\_folder: Directory Structure Example](#file_folder-directory-structure-example)
   - [Naming Conventions](#naming-conventions)
     - [Repository Names](#repository-names)
     - [Topic Names](#topic-names)
   - [:clipboard: Metadata Requirements](#clipboard-metadata-requirements)
     - [Fields](#fields)
-  - [:file_folder: Git Structure](#filefolder-git-structure)
+  - [:file\_folder: Git Structure](#file_folder-git-structure)
     - [Super-Repository](#super-repository)
     - [Submodules](#submodules)
   - [Decision Tree](#decision-tree)
@@ -32,7 +32,7 @@
     - [Package with Example](#package-with-example)
     - [Topic with Related Projects](#topic-with-related-projects)
   - [Migration from Other Systems](#migration-from-other-systems)
-    - [:file_folder: From Flat Structure](#filefolder-from-flat-structure)
+    - [:file\_folder: From Flat Structure](#file_folder-from-flat-structure)
     - [Adding Suffixes to Existing Repos](#adding-suffixes-to-existing-repos)
   - [Best Practices](#best-practices)
     - [Do's](#dos)
@@ -466,14 +466,7 @@ Every repository must have `.chimera-lab/meta.json`:
 
 ### Fields
 
-| Field | Type | Description | Required |
-|-------|------|-------------|----------|
-| `name` | string | Repository name with suffix | Yes |
-| `template` | string | Template this repo uses | Yes |
-| `parent` | string | Parent topic/directory | Yes |
-| `level` | int | Hierarchical depth | Yes |
-| `is_template` | bool | Is this a template? | Yes |
-| `is_planned` | bool | Planned but not created? | No |
+| Field | Type | Description | Required | |-------|------|-------------|----------| | `name` | string | Repository name with suffix | Yes | | `template` | string | Template this repo uses | Yes | | `parent` | string | Parent topic/directory | Yes | | `level` | int | Hierarchical depth | Yes | | `is_template` | bool | Is this a template? | Yes | | `is_planned` | bool | Planned but not created? | No |
 
 ## :file_folder: Git Structure
 
@@ -588,21 +581,11 @@ After:
 
 ### Do's
 
-✓ Use consistent suffixes across organization
-✓ Keep hierarchies shallow (2-3 levels)
-✓ Add meta.json to all repositories
-✓ Use templates for similar projects
-✓ Document purpose in README
-✓ Use topics to organize related work
+✓ Use consistent suffixes across organization ✓ Keep hierarchies shallow (2-3 levels) ✓ Add meta.json to all repositories ✓ Use templates for similar projects ✓ Document purpose in README ✓ Use topics to organize related work
 
 ### Don'ts
 
-✗ Don't nest more than 4 levels deep
-✗ Don't use underscores in names
-✗ Don't mix naming conventions
-✗ Don't skip metadata files
-✗ Don't create topics for single repos
-✗ Don't duplicate suffix in name
+✗ Don't nest more than 4 levels deep ✗ Don't use underscores in names ✗ Don't mix naming conventions ✗ Don't skip metadata files ✗ Don't create topics for single repos ✗ Don't duplicate suffix in name
 
 ## Validation
 

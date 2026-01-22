@@ -1,90 +1,42 @@
-______________________________________________________________________
+---
+name: commit
+description: Git commit and push operations with submodule sync
+agent: repository-manager
+---
 
-## :gear: agent: repository-manager description: Execute SSH key setup and perform git operations with submodule sync
+# Commit
 
-# /commit - Git Commit and Push with Submodules
+## 🔭 Overview
 
-## :book: Table of Contents
+Git commit and push operations with submodule sync
 
-- [/commit - Git Commit and Push with Submodules](#commit---git-commit-and-push-with-submodules)
-  - [:book: Table of Contents](#book-table-of-contents)
-  - [:gear: agent: repository-manager description: Execute SSH key setup and perform git operations with submodule sync](#gear-agent-repository-manager-description-execute-ssh-key-setup-and-perform-git-operations-with-submodule-sync)
-  - [:book: Table of content](#book-table-of-content)
-  - [:book: Table of content](#book-table-of-content)
-  - [1. Verify SSH Access](#1-verify-ssh-access)
-  - [:gear: 2. SSH Key Setup](#gear-2-ssh-key-setup)
-  - [3. Git Operations](#3-git-operations)
-  - [Expected Output](#expected-output)
-  - [Error Handling](#error-handling)
+**Target Agent**: repository-manager
 
-## :book: Table of content
+## 📝 To-Do List
 
-- [Table of content](#table-of-content)
-  - [agent: repository-manager
-    description: Execute SSH key setup and perform git operations with submodule sync](#agent-repository-manager-description-execute-ssh-key-setup-and-perform-git-operations-with-submodule-sync)
-- [/commit - Git Commit and Push with Submodules](#commit---git-commit-and-push-with-submodules)
-  - [:book: Table of content](#book-table-of-content)
-  - [1. Verify SSH Access](#1-verify-ssh-access)
-  - [:gear: 2. SSH Key Setup](#gear-2-ssh-key-setup)
-  - [3. Git Operations](#3-git-operations)
-  - [Expected Output](#expected-output)
-  - [Error Handling](#error-handling)
+Execute git operations with proper submodule handling
 
-## :book: Table of content
+## 📋 Requirements
 
-- [agent: repository-manager
-  description: Execute SSH key setup and perform git operations with submodule sync](#agent-repository-manager-description-execute-ssh-key-setup-and-perform-git-operations-with-submodule-sync)
-- [Table of content](#table-of-content)
-- [1. Verify SSH Access](#1-verify-ssh-access)
-- [2. SSH Key Setup](#2-ssh-key-setup)
-- [3. Git Operations](#3-git-operations)
-- [Expected Output](#expected-output)
-- [Error Handling](#error-handling)
+- SSH access configured
+- Git repository initialized
+- Changes ready to commit
 
-## 1. Verify SSH Access
+## ⚠ Warnings
 
-Check if SSH is accessible:
+- Always verify SSH key is loaded
+- Check submodule status before operations
+- Use conventional commit format
 
-- Test connection: `ssh -T git@github.com`
-- If fails, check terminal history for previous SSH setup commands
+## 🧭 Step: Execution
 
-## :gear: 2. SSH Key Setup
+1. Verify SSH access with `ssh -T git@github.com`
+2. Setup SSH agent: `eval "$(ssh-agent -s)" && ssh-add ~/.ssh/*github.com`
+3. Check status: `git status` and submodule status
+4. Fetch and pull latest changes
+5. Create logical commit groups using conventional commits
+6. Stage, commit, and push changes
 
-Show one line execution for:
+## 📓 Notes
 
-- Eval ssh socket: `eval "$(ssh-agent -s)"`
-- Add SSH key with "github" in name: `ssh-add ~/.ssh/*github.com`
-
-## 3. Git Operations
-
-Using `git` and `git submodule --recursive` for faster execution:
-
-1. **Check for changes**: `git status` and `git submodule foreach --recursive 'git status'`
-   - If no submodule changes detected, skip all submodule operations (fetch, pull, push)
-1. **Fetch and prune**: `git fetch --prune` and `git submodule foreach --recursive 'git fetch --prune'`
-1. **Pull changes**: `git pull` and `git submodule foreach --recursive 'git pull'`
-1. **Analyze changes**: Review all changes in main repo and submodules, list modified files by type
-1. **Create logical commit groups**: Group related changes together using conventional commit format:
-   - `feat:` - New features
-   - `fix:` - Bug fixes
-   - `docs:` - Documentation changes
-   - `style:` - Code style/formatting
-   - `refactor:` - Code refactoring
-   - `test:` - Test changes
-   - `chore:` - Build/maintenance tasks
-1. **Stage and commit**: For each logical group, stage files and create a commit with appropriate conventional commit message
-1. **Push**: `git push` and `git submodule foreach --recursive 'git push'`
-
-## Expected Output
-
-- SSH agent PID confirmation
-- Identity file added confirmation
-- Git status for main repo and all submodules
-- Fetch, pull, commit, and push results
-- Success/failure messages for each operation
-
-## Error Handling
-
-- Continue execution even if submodules have no changes
-- Report any failed operations
-- Verify SSH key is loaded before proceeding
+Follow agent's operational instructions and knowledge base guidelines when executing this prompt.

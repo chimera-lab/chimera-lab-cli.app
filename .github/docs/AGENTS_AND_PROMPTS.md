@@ -1,22 +1,22 @@
 # :busts_in_silhouette: Agents & Prompts Guide
 
-## :bookmark_tabs: Table of Contents
+## :book: Table of Contents
 
-- [:busts_in_silhouette: Agents & Prompts Guide](#busts_in_silhouette-agents--prompts-guide)
-  - [:bookmark_tabs: Table of Contents](#bookmark_tabs-table-of-contents)
+- [:busts\_in\_silhouette: Agents & Prompts Guide](#busts_in_silhouette-agents-prompts-guide)
+  - [:bookmark\_tabs: Table of Contents](#bookmark_tabs-table-of-contents)
   - [:sparkles: Overview](#sparkles-overview)
-  - [:open_file_folder: Directory Layout](#open_file_folder-directory-layout)
+  - [:open\_file\_folder: Directory Layout](#open_file_folder-directory-layout)
   - [:scroll: Frontmatter Schema](#scroll-frontmatter-schema)
-  - [:triangular_ruler: Required Sections](#triangular_ruler-required-sections)
-  - [:traffic_light: Document Status Lifecycle](#traffic_light-document-status-lifecycle)
-  - [:hammer_and_wrench: CLI Workflows](#hammer_and_wrench-cli-workflows)
-    - [Listing & Discovery](#listing--discovery)
+  - [:triangular\_ruler: Required Sections](#triangular_ruler-required-sections)
+  - [:traffic\_light: Document Status Lifecycle](#traffic_light-document-status-lifecycle)
+  - [:hammer\_and\_wrench: CLI Workflows](#hammer_and_wrench-cli-workflows)
+    - [Listing & Discovery](#listing-discovery)
     - [Inspecting Documents](#inspecting-documents)
     - [Installing Documents](#installing-documents)
     - [Updating Documents](#updating-documents)
     - [Validating Structure](#validating-structure)
-  - [:link: Prompt Variables & Substitution](#link-prompt-variables--substitution)
-  - [:package: Collections & Automation Hooks](#package-collections--automation-hooks)
+  - [:link: Prompt Variables & Substitution](#link-prompt-variables-substitution)
+  - [:package: Collections & Automation Hooks](#package-collections-automation-hooks)
   - [:warning: Troubleshooting](#warning-troubleshooting)
 
 ## :sparkles: Overview
@@ -25,10 +25,7 @@ The `cmr docs agents` and `cmr docs prompts` command groups coordinate organizat
 
 ## :open_file_folder: Directory Layout
 
-| Layer | Agents Path | Prompts Path | Notes |
-| --- | --- | --- | --- |
-| Org defaults | `{org_root}/.chimera-lab/agents/` | `{org_root}/.chimera-lab/prompts/` | Seeded by platform team; tracked per organization. |
-| Repository | `{repo}/.github/agents/` | `{repo}/.github/prompts/` | Created automatically when you run install/update commands. |
+| Layer | Agents Path | Prompts Path | Notes | | --- | --- | --- | --- | | Org defaults | `{org_root}/.chimera-lab/agents/` | `{org_root}/.chimera-lab/prompts/` | Seeded by platform team; tracked per organization. | | Repository | `{repo}/.github/agents/` | `{repo}/.github/prompts/` | Created automatically when you run install/update commands. |
 
 The directories above can be overridden in `OrgConfig.defaults.agents` and `OrgConfig.defaults.prompts` (see [.github/docs/CONFIG_REFERENCE.md](.github/docs/CONFIG_REFERENCE.md)). Commands consult these settings via Walker so paths never need to be hardcoded.
 
@@ -36,16 +33,7 @@ The directories above can be overridden in `OrgConfig.defaults.agents` and `OrgC
 
 Agents, prompts, and knowledge documents all share the `Frontmatter` model defined in [src/cmrlab/types/agents.py](src/cmrlab/types/agents.py).
 
-| Field | Requirement | Description |
-| --- | --- | --- |
-| `name` | Required | Kebab-case identifier (validated on load). |
-| `description` | Required | Human-readable summary. |
-| `version` | Required | `X.Y.Z` semantic version (used for updates and compatibility). |
-| `tags` | Optional | Categorization labels. |
-| `dependencies` | Optional | Other docs that must be installed first. |
-| `author`, `created_at`, `updated_at` | Optional | Provenance metadata. |
-| `role`, `mode` | Optional (agents) | Role description + Copilot mode identifier. |
-| `category`, `references` | Optional (knowledge) | Knowledge-only metadata (included for completeness). |
+| Field | Requirement | Description | | --- | --- | --- | | `name` | Required | Kebab-case identifier (validated on load). | | `description` | Required | Human-readable summary. | | `version` | Required | `X.Y.Z` semantic version (used for updates and compatibility). | | `tags` | Optional | Categorization labels. | | `dependencies` | Optional | Other docs that must be installed first. | | `author`, `created_at`, `updated_at` | Optional | Provenance metadata. | | `role`, `mode` | Optional (agents) | Role description + Copilot mode identifier. | | `category`, `references` | Optional (knowledge) | Knowledge-only metadata (included for completeness). |
 
 Frontmatter parsing and validation is centralized through `FrontmatterParser` and `Frontmatter` so every command benefits from consistent error messages.
 
@@ -53,10 +41,7 @@ Frontmatter parsing and validation is centralized through `FrontmatterParser` an
 
 Header patterns ensure markdown content follows a predictable structure.
 
-| Document | Required Sections | Notes |
-| --- | --- | --- |
-| Agent | `Role`, `Main Goal`, `Limitations`, `Knowledge Base`, `Operational Instructions`, `Success Criteria` | Enforced by `AgentDocument.validate_structure()`. |
-| Prompt | `Purpose`, `Input`, `Output`, `Examples` | Enforced by `PromptDocument.validate_structure()`. |
+| Document | Required Sections | Notes | | --- | --- | --- | | Agent | `Role`, `Main Goal`, `Limitations`, `Knowledge Base`, `Operational Instructions`, `Success Criteria` | Enforced by `AgentDocument.validate_structure()`. | | Prompt | `Purpose`, `Input`, `Output`, `Examples` | Enforced by `PromptDocument.validate_structure()`. |
 
 Missing sections or incorrect ordering show up during `cmr docs agents validate` / `cmr docs prompts show`.
 
@@ -64,13 +49,7 @@ Missing sections or incorrect ordering show up during `cmr docs agents validate`
 
 `DocumentStatus` (see [src/cmrlab/types/agents.py](src/cmrlab/types/agents.py#L66-L96)) communicates how repo copies relate to org defaults:
 
-| Status | Meaning |
-| --- | --- |
-| `available` | Only exists in org defaults; ready to install. |
-| `installed` | Matches the org version and content. |
-| `customized` | Repo copy differs from org defaults. |
-| `local` | Exists only in the repository. |
-| `outdated` | Repo version is older than org defaults. |
+| Status | Meaning | | --- | --- | | `available` | Only exists in org defaults; ready to install. | | `installed` | Matches the org version and content. | | `customized` | Repo copy differs from org defaults. | | `local` | Exists only in the repository. | | `outdated` | Repo version is older than org defaults. |
 
 `cmr docs agents list` and `cmr docs prompts list` render these values with emoji shortcodes so you can triage at a glance.
 

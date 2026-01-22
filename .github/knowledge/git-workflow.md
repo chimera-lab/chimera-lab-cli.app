@@ -15,6 +15,14 @@ author: chimera-lab
 
 # Overview
 
+## :book: Table of Contents
+
+- [Overview](#overview)
+- [Key Concepts](#key-concepts)
+- [Details](#details)
+- [Examples](#examples)
+- [References](#references)
+
 This document describes the recommended git workflow for chimera-lab projects. It focuses on trunk-based development with short-lived feature branches and automated validation.
 
 # Key Concepts

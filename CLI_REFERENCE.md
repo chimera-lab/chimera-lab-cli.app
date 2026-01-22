@@ -1,68 +1,65 @@
 # CMR CLI Command Structure
 
+## :book: Table of Contents
+
+- [CMR CLI Command Structure](#cmr-cli-command-structure)
+  - [Overview](#overview)
+  - [Command Structure](#command-structure)
+  - [Migration Map](#migration-map)
+    - [Template Commands (v0.3.0)](#template-commands-v030)
+    - [Documentation Commands](#documentation-commands)
+    - [Quick Migration Examples](#quick-migration-examples)
+    - [Discover Command Structure](#discover-command-structure)
+  - [Command Reference](#command-reference)
+    - [Documentation Commands](#documentation-commands)
+    - [Organization & Repository Commands](#organization-repository-commands)
+    - [Repository Template Commands (NEW in v0.3.0)](#repository-template-commands-new-in-v030)
+    - [Utilities Commands](#utilities-commands)
+    - [Configuration & Submodules](#configuration-submodules)
+  - [Usage Examples](#usage-examples)
+    - [GitHub Backend Status (NEW in v0.3.0)](#github-backend-status-new-in-v030)
+    - [Template Management (NEW in v0.3.0)](#template-management-new-in-v030)
+    - [Documentation Listing](#documentation-listing)
+    - [Configuration & Submodules](#configuration-submodules)
+  - [Usage Examples](#usage-examples)
+    - [Agent Management](#agent-management)
+
 ## Overview
 
-This document describes the CMR CLI command hierarchy for **v0.3.0+**. The CLI provides 6 top-level command groups for managing chimera-lab organizations, repositories, and documentation.
+This document describes the CMR CLI command hierarchy for **v0.3.0+**. The CLI provides 8 top-level command groups for managing chimera-lab organizations, repositories, and documentation.
 
 > **Breaking Change in v0.3.0**: `cmr template` commands moved to `cmr repo template` subgroup.
 
----
+______________________________________________________________________
 
 ## Command Structure
 
 **Current Structure (v0.3.0+):**
+
 ```
 cmr
 ├── config          # Configuration management
 ├── docs            # Unified documentation (agents, knowledge, prompts, templates)
-│   ├── agents      # Moved from top-level
-│   ├── knowledge   # Moved from top-level
-│   ├── prompts     # Moved from top-level
-│   └── templates   # Template-based doc operations
-├── org             # Organization repositories (expanded with tree)
+├── ls              # File listing by documentation status
+├── org             # Organization repositories
 ├── repo            # Repository management
-│   └── template    # NEW: Template management for current repo
-│       ├── list    # List template files
-│       ├── reset   # Reset docs from template
-│       ├── update  # Apply template manifest
-│       └── validate # Verify template sync
+│   └── template    # Template management for current repo
 ├── submodules      # Submodule operations
-└── utils           # System utilities (cache, wd, graph)
-    ├── cache       # Moved from top-level
-    ├── graph       # Moved from top-level (only template command)
-    └── wd          # Moved from top-level
+├── utils           # System utilities (cache, graph)
+└── wd              # Working directory navigation
 ```
 
----
+______________________________________________________________________
 
 ## Migration Map
 
 ### Template Commands (v0.3.0)
 
-| Old Command (v0.2.0) | New Command (v0.3.0) | Notes |
-|-------------|-------------|-------|
-| `cmr template list` | `cmr repo template list` | Now shows files from current repo's template |
-| `cmr template reset` | `cmr repo template reset` | Moved to repo subgroup |
-| `cmr template update` | `cmr repo template update` | Moved to repo subgroup |
-| N/A | `cmr repo template validate` | NEW: Validate template sync |
+| Old Command (v0.2.0) | New Command (v0.3.0) | Notes | |-------------|-------------|-------| | `cmr template list` | `cmr repo template list` | Now shows files from current repo's template | | `cmr template reset` | `cmr repo template reset` | Moved to repo subgroup | | `cmr template update` | `cmr repo template update` | Moved to repo subgroup | | N/A | `cmr repo template validate` | NEW: Validate template sync |
 
 ### Documentation Commands
 
-| Old Command | New Command | Notes |
-|-------------|-------------|-------|
-| `cmr agents list` | `cmr docs agents list` | Moved under docs/ |
-| `cmr agents show` | `cmr docs agents show` | Moved under docs/ |
-| `cmr agents install` | `cmr docs agents install` | Moved under docs/ |
-| `cmr agents update` | `cmr docs agents update` | Moved under docs/ |
-| `cmr agents validate` | `cmr docs agents validate` | Moved under docs/ |
-| `cmr knowledge list` | `cmr docs knowledge list` | Moved under docs/ |
-| `cmr knowledge show` | `cmr docs knowledge show` | Moved under docs/ |
-| `cmr knowledge install` | `cmr docs knowledge install` | Moved under docs/ |
-| `cmr knowledge update` | `cmr docs knowledge update` | Moved under docs/ |
-| `cmr prompts list` | `cmr docs prompts list` | Moved under docs/ |
-| `cmr prompts show` | `cmr docs prompts show` | Moved under docs/ |
-| `cmr prompts install` | `cmr docs prompts install` | Moved under docs/ |
-| `cmr prompts update` | `cmr docs prompts update` | Moved under docs/ |
+| Old Command | New Command | Notes | |-------------|-------------|-------| | `cmr agents list` | `cmr docs agents list` | Moved under docs/ | | `cmr agents show` | `cmr docs agents show` | Moved under docs/ | | `cmr agents install` | `cmr docs agents install` | Moved under docs/ | | `cmr agents update` | `cmr docs agents update` | Moved under docs/ | | `cmr agents validate` | `cmr docs agents validate` | Moved under docs/ | | `cmr knowledge list` | `cmr docs knowledge list` | Moved under docs/ | | `cmr knowledge show` | `cmr docs knowledge show` | Moved under docs/ | | `cmr knowledge install` | `cmr docs knowledge install` | Moved under docs/ | | `cmr knowledge update` | `cmr docs knowledge update` | Moved under docs/ | | `cmr prompts list` | `cmr docs prompts list` | Moved under docs/ | | `cmr prompts show` | `cmr docs prompts show` | Moved under docs/ | | `cmr prompts install` | `cmr docs prompts install` | Moved under docs/ | | `cmr prompts update` | `cmr docs prompts update` | Moved under docs/ |
 
 ### Quick Migration Examples
 
@@ -89,10 +86,10 @@ cmr repo --help             # See repository commands
 cmr repo template --help    # See template management for current repo
 ```
 
-**Last Updated**: 2026-01-05  
+**Last Updated**: 2026-01-05\
 **Applies to**: v0.3.0+
 
----
+______________________________________________________________________
 
 ## Command Reference
 
@@ -101,6 +98,8 @@ cmr repo template --help    # See template management for current repo
 - `cmr docs list` - List all documentation files in repository
 - `cmr docs check` - Validate documentation quality (use `--verbose` to see files being checked)
 - `cmr docs fix` - Fix documentation issues (use `--verbose` to see files being processed)
+- `cmr docs headers validate <file>` - Validate typed headers in markdown file (use `--show-valid` to see all headers)
+- `cmr docs headers list-typed` - List all 31 typed headers from registry
 - `cmr docs agents list` - List available and installed agents
 - `cmr docs agents show <name>` - Show agent details
 - `cmr docs agents install <name>` - Install agent from org defaults
@@ -143,19 +142,57 @@ cmr repo template --help    # See template management for current repo
 - `cmr utils cache stats` - Display cache statistics
 - `cmr utils cache invalidate` - Invalidate all caches
 - `cmr utils cache clear` - Clear specific cache entries
-- `cmr utils wd [target]` - Navigate working directory
-- `cmr utils wd org` - Show organization path
-- `cmr utils wd repo` - Show repository path
 - `cmr utils graph template` - Show template usage statistics
+
+### Working Directory & Listing Commands
+
+- `cmr wd [target]` - Navigate working directory
+- `cmr wd org` - Show organization path
+- `cmr wd repo` - Show repository path
+- `cmr ls` - List files categorized by documentation status
 
 ### Configuration & Submodules
 
-- `cmr config *` - Manage configurations
+- `cmr config org *` - Manage organization configuration
+- `cmr config repo *` - Manage repository configuration
+- `cmr config github status` - Show GitHub CLI and backend status (NEW in v0.3.0)
 - `cmr submodules *` - Manage git submodules
 
----
+______________________________________________________________________
 
 ## Usage Examples
+
+### GitHub Backend Status (NEW in v0.3.0)
+
+```bash
+# Check GitHub authentication and backend status
+cmr config github status
+
+# Detailed output with rate limits and auth info
+cmr config github status --verbose
+
+# Example output:
+# GitHub Backend Status
+#
+# ✔️ gh CLI found: /usr/bin/gh
+# ✔️ gh CLI authenticated
+# :warning: CHIMERA_LAB_CLI_GITHUB_API not set
+#
+# Backend Selection:
+#   CLI (auto-detected)
+#
+# Recommendations:
+#   ✔️ All set! Using gh CLI backend
+
+# Authenticate with gh CLI (recommended)
+gh auth login
+
+# Or set API token (legacy)
+export CHIMERA_LAB_CLI_GITHUB_API=ghp_your_token
+
+# Force specific backend
+export CHIMERA_LAB_GITHUB_BACKEND=api  # or "cli"
+```
 
 ### Template Management (NEW in v0.3.0)
 
@@ -197,14 +234,19 @@ cmr docs list --format json
 # Count documentation files
 cmr docs list --format json | jq length
 ```
+
 - `cmr utils graph template` - Show template usage statistics
 
 ### Configuration & Submodules
 
-- `cmr config *` - Manage configurations
+- `cmr config org *` - Manage organization configuration
+- `cmr config repo *` - Manage repository configuration
+- `cmr config github status` - Show GitHub CLI and backend status (NEW in v0.3.0)
+- `cmr config headers show` - Show typed header configuration (NEW in v0.4.0)
+- `cmr config headers show --verbose` - Include all 31 typed headers (NEW in v0.4.0)
 - `cmr submodules *` - Manage git submodules
 
----
+______________________________________________________________________
 
 ## Usage Examples
 

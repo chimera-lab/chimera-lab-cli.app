@@ -14,6 +14,18 @@ author: chimera-lab
 
 # Code Review Prompt
 
+## :book: Table of Contents
+
+- [Code Review Prompt](#code-review-prompt)
+  - [Code Changes](#code-changes)
+  - [Review Criteria](#review-criteria)
+  - [Context](#context)
+  - [Output Format](#output-format)
+    - [Summary](#summary)
+    - [Issues Found](#issues-found)
+    - [Suggestions](#suggestions)
+    - [Approval Status](#approval-status)
+
 Conduct a thorough code review for the provided code changes.
 
 ## Code Changes

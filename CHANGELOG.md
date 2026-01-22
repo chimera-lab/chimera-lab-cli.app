@@ -1,86 +1,65 @@
 # Changelog
 
-## Table of content
+## [v0.4.0] - 2026-01-18
 
-- [Changelog](#changelog)
-  - [Table of content](#table-of-content)
-  - [:telescope: Overview](#telescope-overview)
-  - [v0.3.0 (Unreleased)](#v030-unreleased)
+### Added
 
-## :telescope: Overview
+**Typed Header Validation System**:
+- New typed header registry with 31 predefined headers (28 fixed + 3 variable)
+- TypedHeaderValidator for enforcing consistent H2 header structure
+- CLI commands: `cmr config headers show`, `cmr docs headers validate`, `cmr docs headers list-typed`
+- Configuration cascade support via `.chimera-lab/settings.json`
+- Emoji variation selector handling (⌨️ U+2328+FE0F, ⚠️ U+26A0+FE0F)
 
-## v0.3.0 (Unreleased)
+**Document Migration**:
+- Migrated 6 agent documents to typed header structure
+- Migrated 11 prompt documents to typed header structure  
+- Migrated 5 knowledge documents to typed header structure
+- All 22 documents validated with 0 errors
 
-### :boom: Breaking Changes
+**Testing**:
+- 21 unit tests for TypedHeaderValidator (100% pass rate)
+- 18 integration tests for header validation workflows (100% pass rate)
+- Tests cover emoji variation selectors, variable headers, config cascade, edge cases
 
-**Template Commands Moved to Repository Subgroup**
+### Fixed
 
-All `cmr template` commands have been moved to `cmr repo template` to better reflect that template operations are contextual to the current repository.
+- Emoji pattern now includes Miscellaneous Technical range (U+2300-U+23FF) for keyboard emoji ⌨
+- Emoji stripping correctly handles variation selectors (U+FE00-U+FE0F)
+- Emoji detection regex updated to handle variation selectors in validation
 
-**Migration Guide:**
+### Changed
 
-| Old Command (v0.2.0)      | New Command (v0.3.0)         |
-|---------------------------|------------------------------|
-| `cmr template list`       | `cmr repo template list`     |
-| `cmr template reset`      | `cmr repo template reset`    |
-| `cmr template update`     | `cmr repo template update`   |
+- Extended EMOJI_PATTERN in typed_headers.py to include U+2300-U+23FF and U+FE00-U+FE0F
+- Updated TypedHeaderValidator emoji detection to handle variation selectors
+- Document structure standardized across agents, prompts, and knowledge base
 
-**New Command:**
-- `cmr repo template validate` - Validates that repository files are synchronized with the template
+### Documentation
 
-**Behavior Changes:**
-- `cmr repo template list` now shows files from the **current repository's template** (from `.chimera-lab/meta.json`), not all templates in the organization
-- All template commands now work in the context of the current repository
-- Template discovery checks both `.chimera-lab/.template` and `.github/.template`
+- Updated ARCHITECTURE.md with Typed Header Validation System section
+- Added detailed description of 31 typed headers and configuration options
+- Documented CLI commands and design rationale
 
-**Example:**
-```bash
-# Before (v0.2.0)
-cmr template list          # Listed all org templates
-cmr template reset         # Reset docs from template
+### Technical Details
 
-# After (v0.3.0)
-cmr repo template list     # Lists current repo's template files
-cmr repo template reset    # Reset docs from current repo's template
-cmr repo template validate # NEW: Check sync status
+**Typed Headers**:
+- Fixed: Overview (🔭), Requirements (📋), Tools (🧰), Usage (⌨️), Warnings (⚠️), Notes (📓), References (📚), etc.
+- Variable: Chapter (📖), Guide (🗺), Step (🧭) - allow custom text after colon
+- Full list: `cmr docs headers list-typed`
+
+**Configuration**:
+```json
+{
+  "validation": {
+    "typed_headers": {
+      "enabled": true,
+      "require_emoji_prefix": true,
+      "enforce_typed_headers": true,
+      "allow_custom_headers": [],
+      "ignored_files": ["CHANGELOG.md", "LICENSE.md"]
+    }
+  }
+}
 ```
 
-### :sparkles: New Features
-
-- Added `cmr repo template` subgroup with 4 commands: `list`, `reset`, `update`, `validate`
-  - Now uses `meta.json` fields: `template` (local name) and `remote_template` (remote URL)
-  - Commands show both local template name and remote template URL when available
-  - Better template discovery using local submodules and organization fallbacks
-  - **`update` command now updates template submodules and runs post-update validation**
-  - **Improved manifest discovery: searches `.chimera-lab/settings.json` and `.chimera-lab/.template/` first**
-  - **Both `repo init` and `template update` automatically update `remote_template` field in meta.json**
-  - **No longer requires manifest.json files - uses meta.json and settings.json configuration**
-- Added `cmr docs list` command to display all documentation files in a repository
-  - Supports table and JSON output formats
-  - Shows file name, path, and size
-  - Respects .gitignore rules and excludes common directories
-- Added `cmr repo status` command to show comprehensive repository status
-  - Shows git repository info, chimera-lab structure, template synchronization status
-  - Displays documentation validation summary with error/warning counts
-  - Lists missing template files and cache file status
-  - Provides suggested actions based on repository state
-  - Use --verbose for detailed breakdown of issues
-- Added `cmr repo deinit` command to remove chimera-lab structure
-  - Removes .chimera-lab/.template (file or submodule)
-  - Removes all files by default (issues.json, milestones.json, labels.json, meta.json, settings.json)
-  - Options: --keep-metadata (preserve meta.json/settings.json), --remove-structure (remove entire directory), --force
-  - Useful for resetting configuration or switching templates
-- Added `--verbose` flag to `cmr docs check` and `cmr docs fix` commands
-  - Shows all markdown files being checked/processed before operation
-  - Helps track progress on large repositories with many documentation files
-  - Works with all options (--dry-run, --strict, --format, etc.)
-- `cmr repo template validate` compares repository files against template and reports differences
-- `cmr repo template list` shows files available in the repository's template
-- `cmr docs` now shows help when run without subcommands (`no_args_is_help=True`)
-
-### :wrench: Changes
-
-- Reduced top-level command groups from 7 to 6 (template moved under repo)
-- Template operations are now repository-contextual instead of organization-wide
-- Updated [CLI_REFERENCE.md](CLI_REFERENCE.md) with v0.3.0 structure
-- Updated `.github/copilot-instructions.md` to reflect new command hierarchy
+## {{version}}

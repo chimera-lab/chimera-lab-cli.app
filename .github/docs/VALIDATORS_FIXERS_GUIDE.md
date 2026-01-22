@@ -18,11 +18,13 @@ Each validator inherits from `BaseValidator` and implements a standard interface
 **Location:** `src/cmrlab/validators/links.py`
 
 Validates links in markdown files:
+
 - Checks that links point to valid files or anchors
 - Optionally requires emoji prefixes (e.g., `:globe_with_meridians: external`)
 - Validates that relative links don't go outside repo
 
 **Usage:**
+
 ```python
 from cmrlab.validators.links import LinkValidator
 validator = LinkValidator(repo_path, config)
@@ -34,12 +36,14 @@ issues = validator.validate()
 **Location:** `src/cmrlab/validators/headers.py`
 
 Validates markdown headers:
+
 - Requires emoji prefixes on H2-H6 (configurable)
 - Checks header hierarchy (no skipped levels)
 - Detects duplicate headers
 - Validates max depth
 
 **Usage:**
+
 ```python
 from cmrlab.validators.headers import HeaderValidator
 validator = HeaderValidator(repo_path, config)
@@ -51,12 +55,14 @@ issues = validator.validate()
 **Location:** `src/cmrlab/validators/toc.py`
 
 Validates Table of Contents:
+
 - Checks TOC presence (if required)
 - Validates TOC completeness (includes all headers)
 - Verifies TOC links point to valid anchors
 - Checks TOC position
 
 **Usage:**
+
 ```python
 from cmrlab.validators.toc import TOCValidator
 validator = TOCValidator(repo_path, config)
@@ -68,12 +74,14 @@ issues = validator.validate()
 **Location:** `src/cmrlab/validators/markdown.py`
 
 Validates markdown formatting:
+
 - MD032: Check blank lines around lists
 - Trailing whitespace on lines
-- List marker consistency (* → - → +)
+- List marker consistency (\* → - → +)
 - Line length (if configured)
 
 **Usage:**
+
 ```python
 from cmrlab.validators.markdown import MarkdownValidator
 validator = MarkdownValidator(repo_path, config)
@@ -85,11 +93,13 @@ issues = validator.validate()
 **Location:** `src/cmrlab/validators/template_files.py`
 
 Validates repository structure:
+
 - Checks for required files (README.md, CONTRIBUTING.md, etc)
 - Validates .chimera-lab directory structure
 - Verifies template consistency
 
 **Usage:**
+
 ```python
 from cmrlab.validators.template_files import TemplateFileValidator
 validator = TemplateFileValidator(repo_path, config)
@@ -105,6 +115,7 @@ Each fixer inherits from `BaseFixer` and implements a standard interface.
 **Location:** `src/cmrlab/utils/fixers/headers.py`
 
 Automatically adds emoji prefixes to headers:
+
 - H2: `:book:` (bookmark)
 - H3: `:memo:` (memo)
 - H4: `:gear:` (gear)
@@ -112,6 +123,7 @@ Automatically adds emoji prefixes to headers:
 - H6: `:small_red_triangle:` (small triangle)
 
 **Usage:**
+
 ```python
 from cmrlab.utils.fixers.headers import HeaderFixer
 fixer = HeaderFixer(repo_path, config)
@@ -123,12 +135,14 @@ fixed_content, count = fixer.fix(content)
 **Location:** `src/cmrlab/utils/fixers/markdown.py`
 
 Fixes markdown formatting issues:
+
 - Adds blank lines around lists (MD032)
 - Removes trailing whitespace
-- Normalizes list markers (* and + → -)
+- Normalizes list markers (\* and + → -)
 - Fixes indentation
 
 **Usage:**
+
 ```python
 from cmrlab.utils.fixers.markdown import MarkdownFixer
 fixer = MarkdownFixer(repo_path, config)
@@ -140,12 +154,14 @@ fixed_content, count = fixer.fix(content)
 **Location:** `src/cmrlab/utils/fixers/toc.py`
 
 Auto-generates Table of Contents:
+
 - Extracts all H2+ headers
 - Generates anchor links (#header-text-here)
 - Places TOC after H1 header
 - Updates or creates TOC section
 
 **Usage:**
+
 ```python
 from cmrlab.utils.fixers.toc import TOCFixer
 fixer = TOCFixer(repo_path, config)
@@ -157,6 +173,7 @@ fixed_content, count = fixer.fix(content)
 **Location:** `src/cmrlab/utils/fixers/links.py`
 
 Placeholder for future link correction (not yet implemented):
+
 - Will normalize link formatting
 - Will fix broken anchor references
 - Will add emoji prefixes
@@ -181,6 +198,7 @@ summary = validator.get_summary()            # Statistics
 ```
 
 Methods:
+
 - `validate_all()`: Returns all issues found
 - `validate_by_type()`: Dict[check_type] → issues
 - `validate_by_file()`: Dict[file_path] → issues
@@ -201,6 +219,33 @@ from cmrlab.utils.fixers import DocsFixerOrchestrator
 orchestrator = DocsFixerOrchestrator(repo_path)
 
 # Fix content in memory
+## :book: Table of Contents
+
+- [Template-Aware Validators & Fixers](#template-aware-validators-fixers)
+  - [Overview](#overview)
+  - [Validators](#validators)
+    - [LinkValidator](#linkvalidator)
+    - [HeaderValidator](#headervalidator)
+    - [TOCValidator](#tocvalidator)
+    - [MarkdownValidator](#markdownvalidator)
+    - [TemplateFileValidator](#templatefilevalidator)
+  - [Fixers](#fixers)
+    - [HeaderFixer](#headerfixer)
+    - [MarkdownFixer](#markdownfixer)
+    - [TOCFixer](#tocfixer)
+    - [LinkFixer](#linkfixer)
+  - [Orchestrators](#orchestrators)
+    - [DocsValidator](#docsvalidator)
+    - [DocsFixerOrchestrator](#docsfixerorchestrator)
+  - [Template-Aware Validation Rules](#template-aware-validation-rules)
+    - [repository.template (Strict)](#repositorytemplate-strict)
+    - [topic.template (Strict + Submodules)](#topictemplate-strict-submodules)
+    - [app.template (Relaxed)](#apptemplate-relaxed)
+  - [Adding New Validators](#adding-new-validators)
+  - [Adding New Fixers](#adding-new-fixers)
+  - [Best Practices](#best-practices)
+  - [Example: Custom Validator](#example-custom-validator)
+
 fixed, results = orchestrator.fix_content(content)
 
 # Fix file with optional dry-run
@@ -301,7 +346,7 @@ class MyValidator(BaseValidator):
         return self.config.validation_rules.my_feature.enabled
 ```
 
-2. **Add to DocsValidator**:
+1. **Add to DocsValidator**:
 
 ```python
 # In validators/docs_validator.py
@@ -313,7 +358,7 @@ self.validators = [
 ]
 ```
 
-3. **Add rules to ValidationRules**:
+1. **Add rules to ValidationRules**:
 
 ```python
 # In types/template_rules.py
@@ -349,7 +394,7 @@ class MyFixer(BaseFixer):
         return self.config.validation_rules.my_feature.enabled
 ```
 
-2. **Add to DocsFixerOrchestrator**:
+1. **Add to DocsFixerOrchestrator**:
 
 ```python
 # In utils/fixers/orchestrator.py
@@ -363,7 +408,8 @@ self.fixers: List[BaseFixer] = [
 
 ### Best Practices
 
-✅ **DO:**
+:check_mark: **DO:**
+
 - Inherit from BaseValidator/BaseFixer for consistency
 - Check `is_enabled()` before processing
 - Use `ValidationIssue` model for consistency
@@ -371,7 +417,8 @@ self.fixers: List[BaseFixer] = [
 - Return clear, actionable messages
 - Test with multiple templates
 
-❌ **DON'T:**
+:cross_mark: **DON'T:**
+
 - Hardcode validation rules
 - Ignore template configuration
 - Skip the is_enabled() check

@@ -12,6 +12,14 @@ author: Test Author
 
 # Test Prompt
 
+## :book: Table of Contents
+
+- [Test Prompt](#test-prompt)
+  - [Context](#context)
+  - [Instructions](#instructions)
+  - [Output Format](#output-format)
+  - [Variables Used](#variables-used)
+
 This is a test prompt template with template variables.
 
 ## Context

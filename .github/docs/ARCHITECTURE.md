@@ -1,17 +1,55 @@
 # CMR Docs Architecture - Template-Aware Validation System
 
-## 📋 Overview
+## :book: Table of Contents
+
+- [CMR Docs Architecture - Template-Aware Validation System](#cmr-docs-architecture---template-aware-validation-system)
+  - [:clipboard: Overview](#clipboard-overview)
+  - [:building\_construction: System Architecture](#building_construction-system-architecture)
+  - [:dart: Template-Aware Rules](#dart-template-aware-rules)
+    - [Template Detection](#template-detection)
+    - [Rule Customization Per Template](#rule-customization-per-template)
+  - [:memo: Validation Pipeline](#memo-validation-pipeline)
+    - [Step 1: Template Detection](#step-1-template-detection)
+    - [Step 2: Initialize Validators](#step-2-initialize-validators)
+    - [Step 3: Run Validation](#step-3-run-validation)
+    - [Step 4: Return Results with Summary](#step-4-return-results-with-summary)
+  - [:wrench: Auto-Fix Pipeline](#wrench-auto-fix-pipeline)
+    - [Step 1: Initialize Fixers](#step-1-initialize-fixers)
+    - [Step 2: Apply Fixes](#step-2-apply-fixes)
+    - [Step 3: Write Changes (with dry-run support)](#step-3-write-changes-with-dry-run-support)
+    - [Step 4: Summary Statistics](#step-4-summary-statistics)
+  - [:open\_file\_folder: File Structure](#open_file_folder-file-structure)
+  - [:arrows\_counterclockwise: Configuration & Persistence](#arrows_counterclockwise-configuration-persistence)
+    - [Storing Rules in meta.json](#storing-rules-in-metajson)
+    - [Loading Rules from meta.json](#loading-rules-from-metajson)
+  - [:test\_tube: Testing Strategy](#test_tube-testing-strategy)
+    - [Test Coverage (5 Comprehensive Tests)](#test-coverage-5-comprehensive-tests)
+    - [Running Tests](#running-tests)
+  - [🚀 Usage Examples](#usage-examples)
+    - [Check Documentation](#check-documentation)
+    - [Auto-Fix Issues](#auto-fix-issues)
+    - [Apply Custom Validation Rules](#apply-custom-validation-rules)
+  - [🔌 Extending the System](#extending-the-system)
+    - [Adding a New Validator](#adding-a-new-validator)
+    - [Adding a New Fixer](#adding-a-new-fixer)
+  - [:bar\_chart: Performance Characteristics](#bar_chart-performance-characteristics)
+  - [🔐 Backward Compatibility](#backward-compatibility)
+  - [:books: Related Documentation](#books-related-documentation)
+  - [✨ Summary](#summary)
+
+## :clipboard: Overview
 
 The refactored `cmr docs` module implements a **template-aware validation and auto-fix system** that adapts to different repository types (app, topic, project, etc.). Instead of a monolithic 1384-line validator, the system uses modular validators, fixers, and orchestrators.
 
 **Key Improvements:**
+
 - 85% code reduction (1384 → 216 lines)
 - Template-aware validation rules
 - Automatic error correction (auto-fix)
 - Extensible design for custom validators/fixers
 - Rule persistence in `.chimera-lab/meta.json`
 
-## 🏗️ System Architecture
+## :building_construction: System Architecture
 
 ```
 ┌────────────────────────────────────────────────────────────┐
@@ -56,16 +94,18 @@ The refactored `cmr docs` module implements a **template-aware validation and au
 └────────────────────────────────────────────────────────────┘
 ```
 
-## 🎯 Template-Aware Rules
+## :dart: Template-Aware Rules
 
 ### Template Detection
 
 **Priority Order:**
+
 1. Check `.chimera-lab/meta.json` for `template` field
-2. Infer from repository name suffix (`.app` → `app.template`)
-3. Default to `repository.template` (strict)
+1. Infer from repository name suffix (`.app` → `app.template`)
+1. Default to `repository.template` (strict)
 
 **Supported Templates:**
+
 - `repository.template` - Strict validation (default)
 - `topic.template` - Strict + submodules section required
 - `app.template` - Relaxed validation
@@ -103,7 +143,7 @@ The refactored `cmr docs` module implements a **template-aware validation and au
 └─────────────────────────────────────────────────────────────┘
 ```
 
-## 📝 Validation Pipeline
+## :memo: Validation Pipeline
 
 ### Step 1: Template Detection
 
@@ -164,7 +204,7 @@ for readme in readmes:
 }
 ```
 
-## 🔧 Auto-Fix Pipeline
+## :wrench: Auto-Fix Pipeline
 
 ### Step 1: Initialize Fixers
 
@@ -220,7 +260,7 @@ else:
 }
 ```
 
-## 📂 File Structure
+## :open_file_folder: File Structure
 
 ```
 src/cmrlab/
@@ -288,7 +328,7 @@ except FrontmatterError as exc:
 - Repository/org collections wrap these documents, compare checksums, and determine whether overrides exist.
 - Sync utilities can now rely on `frontmatter.version` comparisons (`is_newer_than`, `is_compatible_with`) rather than reimplementing semver logic.
 
-## 🔁 Variable Substitution Engine
+## :repeat: Variable Substitution Engine
 
 Variable substitution moved from ad-hoc regex replacements inside `docs` commands to a reusable engine that other modules (templates, generators, etc.) can call.
 
@@ -324,9 +364,10 @@ if result.has_unresolved():
 
 - `cmr docs format apply/preview/validate` call the helper once per file, then reuse the `SubstitutionResult` for logging, backups, and writes.
 - Future commands (templates, scaffolds, doc generators) can import the same helpers to ensure identical parsing, stats, and error messages without duplicating logic.
+
 ```
 
-## 🔄 Configuration & Persistence
+## :arrows_counterclockwise: Configuration & Persistence
 
 ### Storing Rules in meta.json
 
@@ -375,31 +416,36 @@ else:
 return ValidationRules.for_template(template)
 ```
 
-## 🧪 Testing Strategy
+## :test_tube: Testing Strategy
 
 ### Test Coverage (5 Comprehensive Tests)
 
 1. **repository.template** - Strict validation
+
    - Emoji required for headers and links
    - TOC must exist and be complete
    - Markdown spacing rules enforced
 
-2. **topic.template** - Strict + submodules
+1. **topic.template** - Strict + submodules
+
    - All repository.template rules apply
    - Submodules section required
    - Submodules must be listed
 
-3. **app.template** - Relaxed validation
+1. **app.template** - Relaxed validation
+
    - Emoji optional for headers
    - Emoji optional for links
    - TOC not required
    - Markdown spacing optional
 
-4. **Backward Compatibility** - No meta.json
+1. **Backward Compatibility** - No meta.json
+
    - Defaults to repository.template (strict)
    - Works without explicit configuration
 
-5. **Template Inference** - Name-based detection
+1. **Template Inference** - Name-based detection
+
    - `my-app.app` → `app.template`
    - `my-topic.topic` → `topic.template`
    - `my-project` → `repository.template`
@@ -416,7 +462,7 @@ python test_templates.py
 # ✓ TEST 3: app.template - PASSED
 # ✓ TEST 4: Backward Compatibility - PASSED
 # ✓ TEST 5: Template Inference - PASSED
-# 🎉 ALL TESTS PASSED!
+# :tada: ALL TESTS PASSED!
 ```
 
 ## 🚀 Usage Examples
@@ -536,18 +582,12 @@ class DocsFixerOrchestrator:
         )
 ```
 
-## 📊 Performance Characteristics
+## :bar_chart: Performance Characteristics
 
-| Operation | Files | Time | Issues | Auto-Fixes |
-|-----------|-------|------|--------|-----------|
-| check (repository.template) | 47 | 0.8s | 42 | N/A |
-| fix (repository.template) | 47 | 1.2s | N/A | 74 |
-| check (topic.template) | 12 | 0.3s | 8 | N/A |
-| fix (topic.template) | 12 | 0.5s | N/A | 28 |
-| check (app.template) | 95 | 1.5s | 4 | N/A |
-| fix (app.template) | 95 | 2.1s | N/A | 12 |
+| Operation | Files | Time | Issues | Auto-Fixes | |-----------|-------|------|--------|-----------| | check (repository.template) | 47 | 0.8s | 42 | N/A | | fix (repository.template) | 47 | 1.2s | N/A | 74 | | check (topic.template) | 12 | 0.3s | 8 | N/A | | fix (topic.template) | 12 | 0.5s | N/A | 28 | | check (app.template) | 95 | 1.5s | 4 | N/A | | fix (app.template) | 95 | 2.1s | N/A | 12 |
 
 **Optimizations:**
+
 - Early termination if validator disabled
 - Lazy rule loading from meta.json
 - Caching of file content during fix operations
@@ -558,11 +598,11 @@ class DocsFixerOrchestrator:
 The new system maintains **100% backward compatibility**:
 
 1. **Existing repositories without meta.json** → Use strict defaults
-2. **Existing CLI commands** → Work as before with enhanced functionality
-3. **Existing validation logic** → Replicated in new validators
-4. **Existing auto-fix patterns** → Improved with template awareness
+1. **Existing CLI commands** → Work as before with enhanced functionality
+1. **Existing validation logic** → Replicated in new validators
+1. **Existing auto-fix patterns** → Improved with template awareness
 
-## 📚 Related Documentation
+## :books: Related Documentation
 
 - [VALIDATORS_FIXERS_GUIDE.md](VALIDATORS_FIXERS_GUIDE.md) - Complete API reference
 - [VALIDATOR_MIGRATION.md](VALIDATOR_MIGRATION.md) - Migration from old system
@@ -573,11 +613,11 @@ The new system maintains **100% backward compatibility**:
 
 The refactored `cmr docs` system provides:
 
-✅ **Template awareness** - Rules adapt to repository type  
-✅ **Modularity** - Easy to extend with new validators/fixers  
-✅ **Auto-fix** - Automatic error correction with dry-run  
-✅ **Persistence** - Rules stored in `.chimera-lab/meta.json`  
-✅ **Simplicity** - 85% less code than monolithic original  
-✅ **Testability** - Comprehensive test suite with 100% pass rate  
+:check_mark: **Template awareness** - Rules adapt to repository type\
+:check_mark: **Modularity** - Easy to extend with new validators/fixers\
+:check_mark: **Auto-fix** - Automatic error correction with dry-run\
+:check_mark: **Persistence** - Rules stored in `.chimera-lab/meta.json`\
+:check_mark: **Simplicity** - 85% less code than monolithic original\
+:check_mark: **Testability** - Comprehensive test suite with 100% pass rate
 
 This architecture enables teams to enforce documentation standards consistently across repositories while accommodating different repository types and use cases.

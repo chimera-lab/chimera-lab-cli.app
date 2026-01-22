@@ -6,7 +6,7 @@
   - [:book: Table of Contents](#book-table-of-contents)
   - [:book: Table of content](#book-table-of-content)
   - [:book: Table of content](#book-table-of-content)
-  - [:file_folder: Command Structure Patterns](#filefolder-command-structure-patterns)
+  - [:file\_folder: Command Structure Patterns](#file_folder-command-structure-patterns)
     - [Basic Command Group](#basic-command-group)
     - [Required Parameters](#required-parameters)
   - [Naming Conventions](#naming-conventions)
@@ -44,8 +44,8 @@
   - [Type Hints](#type-hints)
     - [Always Use Type Hints](#always-use-type-hints)
     - [Type Ignore Comments](#type-ignore-comments)
-  - [:test_tube: Testing Guidelines](#testtube-testing-guidelines)
-    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+  - [:test\_tube: Testing Guidelines](#test_tube-testing-guidelines)
+    - [:test\_tube: Manual Testing Checklist](#test_tube-manual-testing-checklist)
     - [Test Command Flow](#test-command-flow)
   - [:books: Documentation Requirements](#books-documentation-requirements)
     - [:books: Command Docstrings](#books-command-docstrings)
@@ -75,8 +75,8 @@
   - [CLI Command Patterns](#cli-command-patterns)
   - [:rocket: Pydantic v2 Usage](#rocket-pydantic-v2-usage)
   - [Output Formatting (Rich)](#output-formatting-rich)
-  - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
-  - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+  - [:electric\_plug: GitHub API Integration](#electric_plug-github-api-integration)
+  - [:test\_tube: Manual Testing Checklist](#test_tube-manual-testing-checklist)
 
 ## :book: Table of content
 

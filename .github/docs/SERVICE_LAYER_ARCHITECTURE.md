@@ -1,5 +1,39 @@
 # Service Layer Architecture
 
+## :book: Table of Contents
+
+- [Service Layer Architecture](#service-layer-architecture)
+  - [Overview](#overview)
+  - [Architecture Layers](#architecture-layers)
+  - [Recent Refactoring (2026)](#recent-refactoring-2026)
+    - [Core Abstractions Added](#core-abstractions-added)
+    - [Refactoring Impact](#refactoring-impact)
+  - [Services](#services)
+    - [GitClient (`services/git\_client.py`)](#gitclient-servicesgit_clientpy)
+    - [RepositoryService (`services/repository\_service.py`)](#repositoryservice-servicesrepository_servicepy)
+    - [OrgService (`services/org\_service.py`)](#orgservice-servicesorg_servicepy)
+  - [Typed Models (`types/service\_models.py`)](#typed-models-typesservice_modelspy)
+    - [Template Detection](#template-detection)
+    - [Validation](#validation)
+    - [Git Operations](#git-operations)
+    - [Organization](#organization)
+  - [Rendering Helpers (`utils/rendering.py`)](#rendering-helpers-utilsrenderingpy)
+  - [Benefits](#benefits)
+    - [Testability](#testability)
+    - [Maintainability](#maintainability)
+    - [Type Safety](#type-safety)
+    - [Reusability](#reusability)
+  - [Migration Guide](#migration-guide)
+    - [Before (Old Pattern)](#before-old-pattern)
+    - [After (New Pattern)](#after-new-pattern)
+  - [Code Reduction](#code-reduction)
+  - [Future Enhancements](#future-enhancements)
+  - [Testing Examples](#testing-examples)
+  - [Extension Points](#extension-points)
+    - [Adding a New Service](#adding-a-new-service)
+    - [Example: Adding IssueService](#example-adding-issueservice)
+  - [Conclusion](#conclusion)
+
 ## Overview
 
 The chimera-lab-cli now uses a layered architecture that separates CLI concerns from business logic. This design improves testability, maintainability, and code reuse.
@@ -50,34 +84,40 @@ The architecture was significantly improved through a comprehensive refactoring 
 ### Core Abstractions Added
 
 **`core/github_client.py`** - Unified GitHub API Client
+
 - Centralized authentication and headers
-- Retry logic with exponential backoff  
+- Retry logic with exponential backoff
 - Rate limit handling
 - Eliminates ~60 lines of duplicate token setup
 
 **`core/state_persistence.py`** - Generic Persistence Layer
+
 - Type-safe JSON operations with Pydantic
 - Atomic writes to prevent corruption
 - Generic StatePersistence[T] class
 - Eliminates ~80 lines of duplicate load/save logic
 
 **`core/metadata.py`** - Metadata Operations
+
 - Unified metadata loading with strict/permissive modes
 - Template detection and extraction
 - Consistent error handling
 - Eliminates 3 duplicate implementations
 
 **`core/constants.py`** - Repository Mappings
+
 - Centralized suffix-to-template mappings
 - Single source of truth for naming conventions
 - Template detection utilities
 
 **`core/exceptions.py`** - Enhanced Error Handling
+
 - Structured exceptions with hints
 - ConfigError, GitHubAPIError, ValidationError, etc.
 - Consistent error messages and exit codes
 
 ### Refactoring Impact
+
 - **~240 lines eliminated** from duplicate patterns
 - **25+ files** updated with centralized abstractions
 - **Zero breaking changes** to CLI interface
@@ -91,6 +131,7 @@ The architecture was significantly improved through a comprehensive refactoring 
 **Purpose**: Abstraction for git and gh CLI operations with testable interface.
 
 **Key Methods**:
+
 - `run_git_command(args, cwd, timeout)` → `GitCommandResult`
 - `run_gh_command(args, cwd, timeout)` → `GitCommandResult`
 - `is_git_repository(path)` → `bool`
@@ -101,6 +142,7 @@ The architecture was significantly improved through a comprehensive refactoring 
 - `push(repo_path, remote, branch)` → `GitCommandResult`
 
 **Benefits**:
+
 - Centralized subprocess management
 - Consistent timeout/error handling
 - Mockable for unit tests
@@ -110,6 +152,7 @@ The architecture was significantly improved through a comprehensive refactoring 
 **Purpose**: Encapsulates repository-level operations (template detection, validation, file management).
 
 **Key Methods**:
+
 - `detect_template_from_suffix(name)` → `Optional[str]`
 - `detect_template_from_git(repo_path)` → `TemplateDetectionResult`
 - `detect_template(repo_path)` → `TemplateDetectionResult`
@@ -122,6 +165,7 @@ The architecture was significantly improved through a comprehensive refactoring 
 - `get_available_templates()` → `List[str]`
 
 **Benefits**:
+
 - Business logic separated from CLI
 - Returns typed models instead of `Dict[str, Any]`
 - Dependency injection (GitClient)
@@ -132,6 +176,7 @@ The architecture was significantly improved through a comprehensive refactoring 
 **Purpose**: Organization-level operations (repository listing, filtering, statistics).
 
 **Key Methods**:
+
 - `get_org_path()` → `Optional[str]`
 - `get_all_repos()` → `List[RepoModel]`
 - `get_repos_by_filter(pattern)` → `List[RepoModel]`
@@ -143,6 +188,7 @@ The architecture was significantly improved through a comprehensive refactoring 
 - `sort_repos_by_hierarchy(repos)` → `List[RepoModel]`
 
 **Benefits**:
+
 - Wraps Walker with typed interfaces
 - Provides filtering/sorting operations
 - Testable with mocked Walker
@@ -152,17 +198,21 @@ The architecture was significantly improved through a comprehensive refactoring 
 All service methods return typed models instead of raw dictionaries:
 
 ### Template Detection
+
 - `TemplateDetectionResult` - Template name, detection method, confidence
 
 ### Validation
+
 - `MarkdownStructureReport` - Missing, extra, matching files
 - `FileHeaderReport` - Header validation results
 
 ### Git Operations
+
 - `GitCommandResult` - Command output, return code, timeout status
 - `RepoInitResult` - Repository initialization results
 
 ### Organization
+
 - `OrgStatsResult` - Repository statistics and aggregations
 
 ## Rendering Helpers (`utils/rendering.py`)
@@ -184,24 +234,28 @@ Shared rendering functions for consistent CLI output:
 ## Benefits
 
 ### Testability
+
 - Services use dependency injection
 - Git operations mockable via GitClient
 - No need for real git repositories in tests
 - Example: See `tests/unit/test_*.py`
 
 ### Maintainability
+
 - Clear separation of concerns
 - CLI code focuses on argument parsing and output
 - Business logic centralized in services
 - Easier to locate and fix bugs
 
 ### Type Safety
+
 - Pydantic models validate data
 - IDEs provide better autocomplete
 - Static analysis catches errors early
 - No more `Dict[str, Any]` returns
 
 ### Reusability
+
 - Services can be used outside CLI
 - Shared rendering helpers reduce duplication
 - Common patterns extracted to utilities
@@ -209,6 +263,7 @@ Shared rendering functions for consistent CLI output:
 ## Migration Guide
 
 ### Before (Old Pattern)
+
 ```python
 def validate_markdown_structure(repo_path: Path, template_dir: Path) -> Dict[str, Any]:
     template_md = get_markdown_files(template_dir)
@@ -222,6 +277,7 @@ def validate_markdown_structure(repo_path: Path, template_dir: Path) -> Dict[str
 ```
 
 ### After (New Pattern)
+
 ```python
 service = RepositoryService()
 report = service.validate_markdown_structure(repo_path, template_dir)
@@ -238,10 +294,10 @@ if report.is_valid:
 ## Future Enhancements
 
 1. **Additional Services**: IssueService, MilestoneService, LabelService
-2. **Service Composition**: Services can depend on other services
-3. **Async Support**: Add async methods for parallel operations
-4. **Configuration**: Service configuration via dependency injection
-5. **Plugins**: Allow custom service implementations
+1. **Service Composition**: Services can depend on other services
+1. **Async Support**: Add async methods for parallel operations
+1. **Configuration**: Service configuration via dependency injection
+1. **Plugins**: Allow custom service implementations
 
 ## Testing Examples
 
@@ -262,10 +318,10 @@ assert result.detection_method == "github_api"
 ### Adding a New Service
 
 1. Create service class in `services/`
-2. Define typed models in `types/service_models.py`
-3. Add rendering helpers in `utils/rendering.py`
-4. Update CLI commands to use service
-5. Add unit tests in `tests/unit/`
+1. Define typed models in `types/service_models.py`
+1. Add rendering helpers in `utils/rendering.py`
+1. Update CLI commands to use service
+1. Add unit tests in `tests/unit/`
 
 ### Example: Adding IssueService
 

@@ -8,31 +8,37 @@
   - [:book: Table of content](#book-table-of-content)
   - [:clipboard: Project Overview](#clipboard-project-overview)
   - [Tech Stack](#tech-stack)
-  - [:file_folder: Project Structure](#filefolder-project-structure)
+  - [:file\_folder: Project Structure](#file_folder-project-structure)
   - [Code Conventions](#code-conventions)
-    - [:file_folder: Command Structure](#filefolder-command-structure)
+    - [:file\_folder: Command Structure](#file_folder-command-structure)
     - [Type Hints (Required)](#type-hints-required)
     - [Pydantic Models](#pydantic-models)
-    - [Walker Pattern (Path Discovery)](#walker-pattern-path-discovery)
+    - [Path Discovery Patterns](#path-discovery-patterns)
     - [Rich Output Formatting](#rich-output-formatting)
     - [Error Handling](#error-handling)
-    - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
-  - [:file_folder: Organization Structure](#filefolder-organization-structure)
+    - [:electric\_plug: GitHub Backend Integration](#electric_plug-github-backend-integration)
+      - [Using GitHub Operations](#using-github-operations)
+      - [Backend Selection Logic](#backend-selection-logic)
+      - [Available Backends](#available-backends)
+      - [Checking Backend Status](#checking-backend-status)
+      - [Error Handling](#error-handling)
+      - [Implementation Notes](#implementation-notes)
+  - [:file\_folder: Organization Structure](#file_folder-organization-structure)
   - [Command Groups](#command-groups)
     - [Tier 1: Organization & Repository](#tier-1-organization-repository)
-    - [:books: Tier 2: Documentation & Automation](#books-tier-2-documentation-automation)
-    - [Tier 3: Visualization & Utilities](#tier-3-visualization-utilities)
-  - [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+    - [Tier 2: Unified Documentation](#tier-2-unified-documentation)
+    - [Tier 3: Configuration & Utilities](#tier-3-configuration-utilities)
+  - [:hammer\_and\_wrench: Development Workflow](#hammer_and_wrench-development-workflow)
     - [:gear: Setup](#gear-setup)
     - [Adding New Commands](#adding-new-commands)
-    - [:test_tube: Testing](#testtube-testing)
+    - [:test\_tube: Testing](#test_tube-testing)
   - [:books: AI Agent References](#books-ai-agent-references)
   - [Best Practices](#best-practices)
-    - [:check_mark_button: DO](#do)
-    - [:cross_mark: DON'T](#dont)
+    - [:check\_mark: DO](#check_mark-do)
+    - [:cross\_mark: DON'T](#cross_mark-dont)
   - [Common Patterns](#common-patterns)
     - [Repository Discovery](#repository-discovery)
-    - [:electric_plug: GitHub API Call](#electricplug-github-api-call)
+    - [:electric\_plug: GitHub API Call](#electric_plug-github-api-call)
     - [Rich Table Output](#rich-table-output)
     - [:wrench: Configuration Loading](#wrench-configuration-loading)
   - [:zap: Performance Tips](#zap-performance-tips)
@@ -50,7 +56,7 @@
     - [:file_folder: Command Structure](#filefolder-command-structure)
     - [Type Hints (Required)](#type-hints-required)
     - [Pydantic Models](#pydantic-models)
-    - [Walker Pattern (Path Discovery)](#walker-pattern-path-discovery)
+    - [Path Discovery Patterns](#path-discovery-patterns)
     - [Rich Output Formatting](#rich-output-formatting)
     - [Error Handling](#error-handling)
     - [:electric_plug: GitHub API Integration](#electricplug-github-api-integration)
@@ -85,7 +91,7 @@
   - [Command Structure](#command-structure)
   - [Type Hints (Required)](#type-hints-required)
   - [Pydantic Models](#pydantic-models)
-  - [Walker Pattern (Path Discovery)](#walker-pattern-path-discovery)
+  - [Path Discovery Patterns](#path-discovery-patterns)
   - [Rich Output Formatting](#rich-output-formatting)
   - [Error Handling](#error-handling)
   - [GitHub API Integration](#github-api-integration)
@@ -100,8 +106,8 @@
   - [Testing](#testing)
 - [AI Agent References](#ai-agent-references)
 - [Best Practices](#best-practices)
-  - [✅ DO](#do)
-  - [❌ DON'T](#dont)
+  - [:check_mark: DO](#do)
+  - [:cross_mark: DON'T](#dont)
 - [Common Patterns](#common-patterns)
   - [Repository Discovery](#repository-discovery)
   - [GitHub API Call](#github-api-call)
@@ -122,6 +128,8 @@
 - Apply templates and enforce organizational rules
 - Navigate complex repository hierarchies with submodules
 
+**Development Status**: Pre-release (no versão formal). **No backward compatibility guarantees** - breaking changes allowed during active development. Any backward compatibity should be removed as soon as possible.
+
 ## Tech Stack
 
 - **Python**: 3.8+ (type hints required)
@@ -139,10 +147,9 @@
 src/cmrlab/
 ├── __init__.py          # Package version
 ├── app.py               # Typer app (deprecated, use cli.py)
-├── cli.py               # Main CLI entry point with 7 command groups
+├── cli.py               # Main CLI entry point with 8 command groups
 ├── commands/
 │   ├── __init__.py
-│   ├── agents.py        # Agent management (under docs/)
 │   ├── cache.py         # Cache management (under utils/)
 │   ├── config.py        # Configuration management
 │   ├── docs.py          # Unified documentation (agents, knowledge, prompts, templates subgroups)
@@ -152,9 +159,10 @@ src/cmrlab/
 │   ├── prompts.py       # Prompt templates (under docs/)
 │   ├── repo.py          # Repository operations (includes template subgroup)
 │   ├── submodules.py    # Submodule management
-│   ├── template.py      # Template class (legacy, kept for TemplateService compatibility)
 │   ├── utils.py         # Utilities command group
-│   └── wd.py            # Working directory (under utils/)
+│   ├── wd.py            # Working directory navigation
+│   ├── ls.py            # File listing by documentation status
+│   └── cd.py            # Directory navigation
 └── types/
     ├── __init__.py
     ├── issues.py        # IssueModel
@@ -162,6 +170,65 @@ src/cmrlab/
     ├── labels.py        # LabelModel
     └── repository.py    # RepositoryModel
 ```
+
+## :building_construction: Markdown AST Architecture
+
+**NEW (2026-01-13)**: Centralized AST-based markdown parsing replaces regex patterns.
+
+### Core Components
+
+**MarkdownASTParser** (`src/cmrlab/core/markdown_ast.py`):
+```python
+from cmrlab.core.markdown_ast import MarkdownASTParser
+from cmrlab.core.ast_cache import get_ast_cache
+
+parser = MarkdownASTParser()
+cache = get_ast_cache()  # Singleton
+
+# Parse with caching
+tokens = cache.get_or_parse(file_path, content, parser)
+
+# Extract elements
+headers = parser.extract_headers(tokens)      # List[Header]
+code_blocks = parser.extract_code_blocks(tokens)  # List[CodeBlock]
+links = parser.extract_links(tokens)          # List[Link]
+list_items = parser.extract_list_items(tokens)  # List[ListItem]
+```
+
+**Type-Safe Models** (`src/cmrlab/types/markdown.py`):
+- `Header`: text, level, line, slug, emoji, raw_text
+- `CodeBlock`: language, content, start_line, end_line
+- `Link`: href, text, line, is_external, anchor
+- `ListItem`: content, line, level, ordered, marker
+
+**Benefits**:
+- ~300 lines of regex code removed
+- Headers in code blocks automatically excluded
+- Content-based caching (SHA256) for performance
+- Shared cache across validators (~6x speedup)
+- Type-safe models replace tuples/dicts
+
+**Migrated Validators** (use AST):
+- LinkValidator, HeaderValidator, TOCValidator
+- CodeBlockFormatValidator, StrictSectionValidator
+- HeaderEmojiRulesValidator, SectionContentValidator
+
+**MarkdownFixer** (`src/cmrlab/fixers/markdown_fixer.py`):
+```python
+fixer = MarkdownFixer()
+fixer.fix_missing_language(file_path, default_language="python")
+fixer.fix_header_hierarchy(file_path)
+fixer.regenerate_toc(file_path)
+```
+
+**CLI Integration**:
+```bash
+cmr docs fix --fix-code-blocks --default-language python
+cmr docs fix --fix-headers
+cmr docs fix --regenerate-toc --dry-run
+```
+
+**Complete Documentation**: See [MARKDOWN_AST_ARCHITECTURE.md](../MARKDOWN_AST_ARCHITECTURE.md)
 
 ## Code Conventions
 
@@ -231,22 +298,20 @@ class IssueModel(BaseModel):
 issue = IssueModel.model_validate(github_api_response)
 ```
 
-### Walker Pattern (Path Discovery)
+### Path Discovery Patterns
 
 ```python
-from cmrlab.walker import Walker
 from pathlib import Path
+from cmrlab.core.path_resolver import PathResolver
+from cmrlab.services.org_service import OrgService
 
-## Initialize Walker with organization root
+# Use PathResolver for path operations
+org_path = PathResolver.get_org_path()
+repo_path = PathResolver.get_repo_path()
 
-walker = Walker(Path("/path/to/chimera-lab.org"))
-
-## Discover all repositories
-
-repos = walker.discover_repositories()  # Returns Dict[str, Path]
-
-## Never hardcode paths - always use Walker
-
+# Use OrgService for repository discovery
+org_service = OrgService()
+repos = org_service.get_all_repos()
 ```
 
 ### Rich Output Formatting
@@ -294,30 +359,196 @@ except Exception as e:
     raise typer.Exit(1)
 ```
 
-### :electric_plug: GitHub API Integration
+### :bookmark_tabs: Typed Header Validation (v0.4.0+)
+
+**NEW in v0.4.0**: Centralized typed header validation system enforces consistent H2 header structure.
+
+#### Using Typed Headers
 
 ```python
-import os
-import requests
-from typing import Optional
+from cmrlab.core.typed_headers import (
+    get_typed_header,
+    is_typed_header,
+    match_variable_header,
+    strip_emoji,
+    TYPED_HEADERS
+)
 
-def get_github_headers() -> dict:
-    """Get GitHub API headers with token from environment."""
-    token = os.getenv("CHIMERA_LAB_CLI_GITHUB_API")
-    if not token:
-        raise ValueError("CHIMERA_LAB_CLI_GITHUB_API environment variable not set")
-    return {
-        "Authorization": f"token {token}",
-        "Accept": "application/vnd.github.v3+json"
-    }
+# Check if header is typed
+if is_typed_header("Overview"):
+    header = get_typed_header("Overview")
+    print(f"{header.emoji} {header.name}")  # 🔭 Overview
 
-def fetch_issues(owner: str, repo: str) -> list:
-    """Fetch issues from GitHub API."""
-    url = f"https://api.github.com/repos/{owner}/{repo}/issues"
-    response = requests.get(url, headers=get_github_headers())
-    response.raise_for_status()
-    return response.json()
+# Match variable headers
+var_header = match_variable_header("Step: Configure Environment")
+if var_header:
+    print(f"Matched: {var_header.name}")  # Step
+
+# Strip emoji from header text
+clean_text = strip_emoji("🔭 Overview")  # "Overview"
 ```
+
+#### Validating Headers
+
+```python
+from cmrlab.validators.typed_headers import TypedHeaderValidator
+from pathlib import Path
+
+# Validate headers in repository
+validator = TypedHeaderValidator(repo_root=Path.cwd())
+issues = validator.validate()
+
+for issue in issues:
+    print(f"{issue.file_path}:{issue.line_number} - {issue.message}")
+```
+
+#### Configuration
+
+```json
+{
+  "validation": {
+    "typed_headers": {
+      "enabled": true,
+      "require_emoji_prefix": true,
+      "enforce_typed_headers": true,
+      "allow_custom_headers": [],
+      "ignored_files": ["CHANGELOG.md", "LICENSE.md"]
+    }
+  }
+}
+```
+
+#### CLI Commands
+
+```bash
+# Show configuration
+cmr config headers show
+cmr config headers show --verbose
+
+# Validate headers
+cmr docs headers validate README.md
+cmr docs headers validate README.md --show-valid
+
+# List typed headers
+cmr docs headers list-typed
+```
+
+#### Important Notes
+
+- **Emoji Variation Selectors**: System correctly handles U+FE00-U+FE0F (⌨️, ⚠️)
+- **Fixed Headers**: 28 predefined (Overview, Requirements, Tools, etc.)
+- **Variable Headers**: 3 patterns (Step:, Chapter:, Guide:) allow custom text
+- **H2 Only**: Only H2 headers (`##`) are validated, H1/H3+ ignored
+
+### :electric_plug: GitHub Backend Integration
+
+**New Architecture (v0.3.0+)**: Abstract backend pattern with pluggable implementations.
+
+#### Using GitHub Operations
+
+```python
+from cmrlab.services.github_operations_service import get_github_backend
+from pathlib import Path
+
+# Get appropriate backend (auto-selects gh CLI or API)
+try:
+    backend = get_github_backend(repo_path)
+except RuntimeError as e:
+    console.print(f"[bold red]Error:[/bold red] {e}")
+    raise typer.Exit(1)
+
+# Use backend methods (same interface regardless of implementation)
+issues = backend.list_issues(state="open", labels=["bug"])
+labels = backend.list_labels()
+milestones = backend.list_milestones(state="open")
+
+# Create resources
+issue = backend.create_issue(
+    title="Fix bug",
+    body="Description",
+    labels=["bug", "urgent"],
+    milestone="v1.0"
+)
+```
+
+#### Backend Selection Logic
+
+The system automatically selects the best backend:
+
+1. **Environment Override**: `CHIMERA_LAB_GITHUB_BACKEND=cli|api`
+1. **gh CLI**: If `gh` is installed and authenticated (`gh auth status`)
+1. **API Token**: Falls back to `CHIMERA_LAB_CLI_GITHUB_API` env var
+1. **Error**: Raises `RuntimeError` if neither configured
+
+```python
+# Preferred: Use gh CLI (no token management needed)
+# User runs: gh auth login
+# Commands automatically use GitHubCLIBackend
+
+# Legacy: Use API token (backward compatible)
+export CHIMERA_LAB_CLI_GITHUB_API=ghp_your_token_here
+# Commands automatically use GitHubAPIBackend
+
+# Force specific backend
+export CHIMERA_LAB_GITHUB_BACKEND=api  # or "cli"
+```
+
+#### Available Backends
+
+**GitHubCLIBackend** (Preferred):
+
+- Uses `gh` CLI via subprocess
+- No token management (gh handles authentication)
+- Commands: `gh issue`, `gh label`, `gh api` for milestones
+- User-friendly error messages suggesting `gh auth login`
+- Location: `src/cmrlab/services/backends/github_cli_backend.py`
+
+**GitHubAPIBackend** (Fallback):
+
+- Uses `requests` library with REST API
+- Requires `CHIMERA_LAB_CLI_GITHUB_API` token
+- Full pagination support
+- Backward compatible with existing setups
+- Location: `src/cmrlab/services/backends/github_api_backend.py`
+
+#### Checking Backend Status
+
+```bash
+# See which backend will be used
+cmr config github status
+
+# Verbose output with rate limits and auth details
+cmr config github status --verbose
+```
+
+#### Error Handling
+
+```python
+from cmrlab.services.backends.github_cli_backend import (
+    GitHubCLIError,
+    GitHubCLINotAuthenticatedError
+)
+from cmrlab.services.backends.github_api_backend import GitHubAPIError
+
+try:
+    backend = get_github_backend(repo_path)
+    issues = backend.list_issues()
+except GitHubCLINotAuthenticatedError:
+    console.print("[yellow]Run:[/yellow] gh auth login")
+    raise typer.Exit(1)
+except (GitHubCLIError, GitHubAPIError) as e:
+    console.print(f"[bold red]GitHub error:[/bold red] {e}")
+    raise typer.Exit(1)
+```
+
+#### Implementation Notes
+
+- **Never** hardcode GitHub API URLs or tokens in code
+- **Always** use `get_github_backend()` factory function
+- **Prefer** gh CLI for better UX (no token management)
+- **Maintain** API backend for backward compatibility
+- **Handle** both authentication methods gracefully
+- **Test** with both backends when adding GitHub operations
 
 ## :file_folder: Organization Structure
 
@@ -345,7 +576,7 @@ def fetch_issues(owner: str, repo: str) -> list:
 
 ## Command Groups
 
-> **Current Structure (v0.3.0+)**: The CLI has 6 logical command groups. Template commands moved to `cmr repo template`. See [CLI_REFERENCE.md](../CLI_REFERENCE.md) for complete command reference.
+> **Current Structure (v0.3.0+)**: The CLI has 8 command groups (config, docs, ls, org, repo, submodules, utils, wd). Utils contains cache and graph subcommands. wd and ls are top-level commands. See [CLI_REFERENCE.md](../CLI_REFERENCE.md) for complete command reference.
 
 ### Tier 1: Organization & Repository
 
@@ -374,9 +605,10 @@ def fetch_issues(owner: str, repo: str) -> list:
 ### Tier 3: Configuration & Utilities
 
 - `cmr config *` - Manage configurations
-- `cmr utils cache *` - Cache management (moved from `cmr cache`)
-- `cmr utils wd *` - Working directory navigation (moved from `cmr wd`)
-- `cmr utils graph template` - Template usage statistics (moved from `cmr graph template`)
+- `cmr utils cache *` - Cache management
+- `cmr utils graph template` - Template usage statistics
+- `cmr wd *` - Working directory navigation (top-level, not under utils)
+- `cmr ls` - List files categorized by documentation status
 
 ## :hammer_and_wrench: Development Workflow
 
@@ -404,7 +636,7 @@ cmr --help
 1. **Add to app.py** command group
 1. **Create module** in `src/cmrlab/` if needed
 1. **Add Pydantic models** in `src/cmrlab/types/` for data validation
-1. **Use Walker** for path discovery
+1. **Use OrgService** for repository discovery
 1. **Format with Rich** for output
 1. **Add type hints** to all functions
 1. **Write docstrings** for --help text
@@ -456,9 +688,9 @@ This repository uses AI agents for development coordination:
 
 ## Best Practices
 
-### ✅ DO
+### :check_mark: DO
 
-- Use Walker for all path discovery
+- Use pathlib for path operations
 - Add type hints to all public functions
 - Use Pydantic models for data validation
 - Format output with Rich (no plain print())
@@ -469,7 +701,7 @@ This repository uses AI agents for development coordination:
 - Use environment variables for configuration
 - Cache GitHub API responses when appropriate
 
-### ❌ DON'T
+### :cross_mark: DON'T
 
 - Hardcode organization or repository paths
 - Use plain print() statements (use Rich console)
@@ -486,13 +718,16 @@ This repository uses AI agents for development coordination:
 ### Repository Discovery
 
 ```python
-from cmrlab.walker import Walker
-from pathlib import Path
+from cmrlab.services.org_service import OrgService
 
-walker = Walker(Path.cwd())
-repos = walker.discover_repositories()
-for name, path in repos.items():
-    print(f"{name}: {path}")
+# Discover repositories using OrgService
+org_service = OrgService()
+repos = org_service.get_all_repos()  # Returns List[RepoModel]
+for repo in repos:
+    print(f"{repo.name}: {repo.path}")
+    
+# With filtering
+filtered_repos = org_service.get_repos_by_filter(pattern=".topic")
 ```
 
 ### :electric_plug: GitHub API Call
@@ -548,7 +783,7 @@ def load_settings(repo_path: Path) -> dict:
 <type>: <description>
 
 feat: add new graph templates command
-fix: resolve Walker symlink handling issue
+fix: resolve path discovery handling issue
 docs: update CLI_GUIDELINES with new patterns
 chore: bump version to v0.2.0
 refactor: simplify repo discovery logic

@@ -1,84 +1,40 @@
-______________________________________________________________________
-
-## agent: project-manager description: Analyze GitHub issue using gh cli, determine responsible agent, and provide detailed context
+---
+name: explain-issue
+description: Explain issue context and requirements
+agent: project-manager
+---
 
 # Explain Issue
 
-## :book: Table of Contents
+## 🔭 Overview
 
-- [Explain Issue](#explain-issue)
-  - [:book: Table of Contents](#book-table-of-contents)
-  - [agent: project-manager description: Analyze GitHub issue using gh cli, determine responsible agent, and provide detailed context](#agent-project-manager-description-analyze-github-issue-using-gh-cli-determine-responsible-agent-and-provide-detailed-context)
-  - [:book: Table of content](#book-table-of-content)
-  - [:book: Table of content](#book-table-of-content)
-  - [Objective](#objective)
-  - [Instructions](#instructions)
-  - [Output Format](#output-format)
+Explain issue context and requirements
 
-## :book: Table of content
+**Target Agent**: project-manager
 
-- [Table of content](#table-of-content)
-  - [agent: project-manager
-    description: Analyze GitHub issue using gh cli, determine responsible agent, and provide detailed context](#agent-project-manager-description-analyze-github-issue-using-gh-cli-determine-responsible-agent-and-provide-detailed-context)
-- [Explain Issue](#explain-issue)
-  - [:book: Table of content](#book-table-of-content)
-  - [Objective](#objective)
-  - [Instructions](#instructions)
-  - [Output Format](#output-format)
+## 📝 To-Do List
 
-## :book: Table of content
+Extract and explain issue requirements clearly
 
-- [agent: project-manager
-  description: Analyze GitHub issue using gh cli, determine responsible agent, and provide detailed context](#agent-project-manager-description-analyze-github-issue-using-gh-cli-determine-responsible-agent-and-provide-detailed-context)
-- [Table of content](#table-of-content)
-- [Objective](#objective)
-- [Instructions](#instructions)
-- [Output Format](#output-format)
+## 📋 Requirements
 
-## Objective
+- Issue number known
+- GitHub access configured
 
-Analyze a GitHub issue to understand its requirements and assign it to the appropriate specialized agent.
+## ⚠ Warnings
 
-## Instructions
+- Read full issue body
+- Extract acceptance criteria
+- Identify dependencies
 
-1. **Retrieve Issue Details**
+## 🧭 Step: Analysis
 
-   - Use `gh issue view <issue-number>` to fetch complete issue information
-   - Extract title, description, labels, and comments
-   - Identify issue type (bug, feature, documentation, etc.)
+1. Fetch issue: `gh issue view <number>`
+2. Extract requirements and acceptance criteria
+3. Identify technical dependencies
+4. Clarify scope and limitations
+5. Summarize for implementation
 
-1. **Analyze Requirements**
+## 📓 Notes
 
-   - Parse issue description and identify:
-     - Affected components or modules
-     - Required changes (code, docs, config, etc.)
-     - Priority and urgency indicators
-     - Related files or directories
-
-1. **Determine Responsible Agent**
-
-   - Based on issue content, recommend the most appropriate agent:
-     - `cli-developer` - CLI command implementation, modules, GitHub API integration
-     - `python-architect` - Architecture design, type system, Pydantic models
-     - `technical-writer` - Documentation updates, knowledge base, guides
-     - `repository-manager` - Repository maintenance, Git operations, releases
-     - `project-manager` - Feature planning, milestones, coordination
-     - `prompt-engineer` - Agent/prompt creation or updates
-
-1. **Provide Context**
-
-   - Summarize key requirements for the assigned agent
-   - Highlight specific files or patterns mentioned
-   - Note any dependencies or blockers
-   - Include relevant issue metadata (labels, milestone, etc.)
-
-## Output Format
-
-Provide a clear summary:
-
-- Issue number and title
-- Issue type and priority
-- **Recommended Agent**: [agent-name]
-- **Key Requirements**: Bullet points of what needs to be done
-- **Affected Areas**: Files, directories, or modules involved
-- **Additional Context**: Any important details from comments or description
+Follow agent's operational instructions and knowledge base guidelines when executing this prompt.

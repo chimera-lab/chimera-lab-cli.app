@@ -1,25 +1,38 @@
-______________________________________________________________________
-
-## description: General confirmation to continue execution with recommended action
+---
+name: go
+description: Quick execution of simple tasks
+agent: cli-developer
+---
 
 # Go
 
-## :book: Table of Contents
+## 🔭 Overview
 
-- [Go](#go)
-  - [:book: Table of Contents](#book-table-of-contents)
-  - [description: General confirmation to continue execution with recommended action](#description-general-confirmation-to-continue-execution-with-recommended-action)
-  - [:book: Table of content](#book-table-of-content)
-  - [:book: Table of content](#book-table-of-content)
+Quick execution of simple tasks
 
-## :book: Table of content
+**Target Agent**: cli-developer
 
-- [Table of content](#table-of-content)
-  - [description: General confirmation to continue execution with recommended action](#description-general-confirmation-to-continue-execution-with-recommended-action)
-- [Go](#go)
-  - [:book: Table of content](#book-table-of-content)
+## 📝 To-Do List
 
-## :book: Table of content
+Execute straightforward task immediately
 
-- [description: General confirmation to continue execution with recommended action](#description-general-confirmation-to-continue-execution-with-recommended-action)
-- [Table of content](#table-of-content)
+## 📋 Requirements
+
+- Task simple and clear
+- No planning needed
+
+## ⚠ Warnings
+
+- Only for simple tasks
+- Complex tasks need planning
+
+## 🧭 Step: Quick Execution
+
+1. Verify task is straightforward
+2. Implement directly
+3. Test quickly
+4. Complete
+
+## 📓 Notes
+
+Follow agent's operational instructions and knowledge base guidelines when executing this prompt.

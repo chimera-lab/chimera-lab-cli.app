@@ -15,14 +15,13 @@
   - [:bulb: Examples](#bulb-examples)
     - [Example 1: Simple README](#example-1-simple-readme)
     - [Example 2: Check & Fix](#example-2-check-fix)
-    - [:pencil2: :pencil2: Q: Can I customize emoji mappings?](#pencil2-pencil2-q-can-i-customize-emoji-mappings)
-    - [Q: How do I add a new auto-fix?](#q-how-do-i-add-a-new-auto-fix)
-  - [Integration Points](#integration-points)
-  - [Best Practices](#best-practices)
-  - [:bulb: Output Examples](#bulb-output-examples)
-    - [Success Output](#success-output)
-    - [Dry-Run Output](#dry-run-output)
-  - [Related Commands](#related-commands)
+- [... add more](#add-more)
+- [Your implementation](#your-implementation)
+  - [Then call it in fix():](#then-call-it-in-fix)
+- [Save and report](#save-and-report)
+  - [:books: Check documentation without fixing](#books-check-documentation-without-fixing)
+  - [Initialize repository (uses file filtering)](#initialize-repository-uses-file-filtering)
+  - [List all files in repo (respects filters)](#list-all-files-in-repo-respects-filters)
   - [For More Information](#for-more-information)
 
 ## :book: Table of content
@@ -84,22 +83,22 @@ Content here...
 ### 2. Emoji Headers (50+ keywords)
 
 ```markdown
-## 📋 Title
+## :clipboard: Title
 ## 🚀 Usage
-## 🔧 Configuration
+## :wrench: Configuration
 ```
 
 **Common emojis:**
 
 - 📥 Installation
 - 🚀 Usage
-- ⚙️ Setup
+- :gear: Setup
 - ✨ Features
 - 👥 Contributing
-- 📚 Documentation
+- :books: Documentation
 - 🛠️ Development
-- 🧪 Testing
-- 📁 Structure
+- :test_tube: Testing
+- :file_folder: Structure
 - ✏️ Customization
 
 ### :book: 3. Table of Contents
@@ -142,7 +141,7 @@ More content...
 **After:**
 
 ```markdown
-## 📋 Test Repository
+## :clipboard: Test Repository
 
 <!--(version=0.1.0)-->
 
@@ -150,14 +149,14 @@ More content...
 
 Content...
 
-## 🔧 Configuration
+## :wrench: Configuration
 
 More content...
 ```
 
 ### Example 2: Check & Fix
 
-````bash
+```bash
 ## 1. Preview changes
 $ cd my-repo
 $ cmr docs fix --dry-run
@@ -173,7 +172,7 @@ $ cmr docs fix
 
 ## 3. Verify result
 $ head -10 README.md
-## 📋 My Repository
+## :clipboard: My Repository
 <!--(version=0.1.0)-->
 ## Emoji Mapping Reference
 
@@ -183,12 +182,12 @@ $ head -10 README.md
 |----------|-------|----------|
 | Installation | 📥 | installation, install |
 | Usage | 🚀 | usage, getting started, deployment |
-| Setup | ⚙️ | setup, settings, configuration |
+| Setup | :gear: | setup, settings, configuration |
 | Features | ✨ | features |
 | Development | 🛠️ | development, dev |
-| Testing | 🧪 | testing, tests |
-| Docs | 📚 | documentation, docs, references |
-| Structure | 📁 | structure, directory |
+| Testing | :test_tube: | testing, tests |
+| Docs | :books: | documentation, docs, references |
+| Structure | :file_folder: | structure, directory |
 | About | ℹ️ | about, overview |
 | Contributing | 👥 | contributing, contributors |
 | License | 📜 | license |
@@ -196,22 +195,22 @@ $ head -10 README.md
 
 ## :sparkles: Features
 
-✅ **Non-Destructive**
+:check_mark: **Non-Destructive**
 - Dry-run mode to preview
 - Preserves original content
 - Only formats and structures
 
-✅ **Smart Detection**
+:check_mark: **Smart Detection**
 - Detects duplicate versions
 - Avoids duplicate emojis
 - Respects existing structure
 
-✅ **Repository-Aware**
+:check_mark: **Repository-Aware**
 - Respects .gitignore
 - Excludes git submodules
 - Respects repository boundaries
 
-✅ **Pragmatic**
+:check_mark: **Pragmatic**
 - Easy to add new emojis
 - Easy to add new fixes
 - Well documented
@@ -227,7 +226,7 @@ A: Use git to revert:
 ```bash
 git checkout HEAD -- README.md  # Revert one file
 git checkout HEAD -- .          # Revert all files
-````
+```
 
 ### :pencil2: :pencil2: Q: Can I customize emoji mappings?
 
@@ -235,7 +234,7 @@ A: Yes! Edit `src/cmrlab/docs.py`, function `_add_all_emojis()`:
 
 ```python
 emoji_map = {
-    "my-keyword": "🎯",
+    "my-keyword": ":dart:",
     # ... add more
 }
 ```

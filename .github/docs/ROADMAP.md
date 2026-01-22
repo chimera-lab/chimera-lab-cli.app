@@ -2,7 +2,7 @@
 
 ## :book: Table of Contents
 
-- [:world_map: CLI Command Implementation Roadmap](#worldmap-cli-command-implementation-roadmap)
+- [:world\_map: CLI Command Implementation Roadmap](#world_map-cli-command-implementation-roadmap)
   - [:book: Table of Contents](#book-table-of-contents)
   - [:book: Table of content](#book-table-of-content)
   - [:book: Table of content](#book-table-of-content)
@@ -11,14 +11,14 @@
     - [Priority Distribution](#priority-distribution)
     - [Effort Distribution](#effort-distribution)
   - [Implementation Phases](#implementation-phases)
-    - [Phase 1: Foundation & Infrastructure (Weeks 1-2) :building_construction:](#phase-1-foundation-infrastructure-weeks-1-2)
-    - [Phase 2: Documentation & Templates (Weeks 3-4) :books:](#phase-2-documentation-templates-weeks-3-4)
-    - [Phase 2.5: File Management & Installation (Week 5) :package:](#phase-25-file-management-installation-week-5)
-    - [Phase 3: GitHub Repository Integration (Weeks 6-7) :link:](#phase-3-github-repository-integration-weeks-6-7)
-    - [Phase 4: Graph Visualizations & Organization (Weeks 7-9) :bar_chart:](#phase-4-graph-visualizations-organization-weeks-7-9)
+    - [Phase 1: Foundation & Infrastructure (Weeks 1-2) :building\_construction:](#phase-1-foundation-infrastructure-weeks-1-2-building_construction)
+    - [Phase 2: Documentation & Templates (Weeks 3-4) :books:](#phase-2-documentation-templates-weeks-3-4-books)
+    - [Phase 2.5: File Management & Installation (Week 5) 📦](#phase-25-file-management-installation-week-5)
+    - [Phase 3: GitHub Repository Integration (Weeks 6-7) :link:](#phase-3-github-repository-integration-weeks-6-7-link)
+    - [Phase 4: Graph Visualizations & Organization (Weeks 7-9) :bar\_chart:](#phase-4-graph-visualizations-organization-weeks-7-9-bar_chart)
       - [Graph Visualizations (Related - can parallelize)](#graph-visualizations-related---can-parallelize)
       - [Organization Management](#organization-management)
-    - [:tada: Phase 5: Polish & Release (Week 10) :sparkles:](#tada-phase-5-polish-release-week-10)
+    - [:tada: Phase 5: Polish & Release (Week 10) ✨](#tada-phase-5-polish-release-week-10)
   - [Critical Path Analysis](#critical-path-analysis)
   - [Team Allocation](#team-allocation)
     - [Recommended Team Composition](#recommended-team-composition)
@@ -99,11 +99,11 @@
   - [Priority Distribution](#priority-distribution)
   - [Effort Distribution](#effort-distribution)
 - [Implementation Phases](#implementation-phases)
-  - [Phase 1: Foundation & Infrastructure (Weeks 1-2) 🏗️](#phase-1-foundation-infrastructure-weeks-1-2)
-  - [Phase 2: Documentation & Templates (Weeks 3-4) 📚](#phase-2-documentation-templates-weeks-3-4)
+  - [Phase 1: Foundation & Infrastructure (Weeks 1-2) :building_construction:](#phase-1-foundation-infrastructure-weeks-1-2)
+  - [Phase 2: Documentation & Templates (Weeks 3-4) :books:](#phase-2-documentation-templates-weeks-3-4)
   - [Phase 2.5: File Management & Installation (Week 5) 📦](#phase-25-file-management-installation-week-5)
-  - [Phase 3: GitHub Repository Integration (Weeks 6-7) 🔗](#phase-3-github-repository-integration-weeks-6-7)
-  - [Phase 4: Graph Visualizations & Organization (Weeks 7-9) 📊](#phase-4-graph-visualizations-organization-weeks-7-9)
+  - [Phase 3: GitHub Repository Integration (Weeks 6-7) :link:](#phase-3-github-repository-integration-weeks-6-7)
+  - [Phase 4: Graph Visualizations & Organization (Weeks 7-9) :bar_chart:](#phase-4-graph-visualizations-organization-weeks-7-9)
     - [Graph Visualizations (Related - can parallelize)](#graph-visualizations-related---can-parallelize)
     - [Organization Management](#organization-management)
   - [Phase 5: Polish & Release (Week 10) ✨](#phase-5-polish-release-week-10)
@@ -138,45 +138,27 @@
 
 ### Inventory
 
-| Category | Count | Commands |
-|----------|-------|----------|
-| Documentation | 4 | docs check, docs fix, docs sync, link checker |
-| Templates | 3 | template system design, templates update, issue templates |
-| Repository Operations | 8 | repo init, repo sync, caching, repo issues sync, repo milestones sync, repo labels sync, org sync |
-| Graph Visualizations | 5 | graph terms, graph tree, graph commits, graph network, graph all |
-| Organization Management | 2 | org terms, org guides |
-| Data Validation | 1 | metadata validation |
-| Visual Identity | 1 | CLI branding (logo, colors, banners) |
-| **TOTAL** | **24** | |
+| Category | Count | Commands | |----------|-------|----------| | Documentation | 4 | docs check, docs fix, docs sync, link checker | | Templates | 3 | template system design, templates update, issue templates | | Repository Operations | 8 | repo init, repo sync, caching, repo issues sync, repo milestones sync, repo labels sync, org sync | | Graph Visualizations | 5 | graph terms, graph tree, graph commits, graph network, graph all | | Organization Management | 2 | org terms, org guides | | Data Validation | 1 | metadata validation | | Visual Identity | 1 | CLI branding (logo, colors, banners) | | **TOTAL** | **24** | |
 
 ### Priority Distribution
 
-| Priority | Count | Impact |
-|----------|-------|--------|
-| 🔴 High | 12 | Core functionality, blocking others |
-| 🟡 Medium | 11 | Feature enhancement |
-| 🟢 Low | 2 | Polish, cosmetic |
+| Priority | Count | Impact | |----------|-------|--------| | 🔴 High | 12 | Core functionality, blocking others | | 🟡 Medium | 11 | Feature enhancement | | 🟢 Low | 2 | Polish, cosmetic |
 
 ### Effort Distribution
 
-| Effort | Count | Avg Hours |
-|--------|-------|-----------|
-| Small (S) | 6 | 8-16 |
-| Medium (M) | 14 | 16-32 |
-| Large (L) | 4 | 32-48 |
-| **Total** | **24** | ~480 hours |
+| Effort | Count | Avg Hours | |--------|-------|-----------| | Small (S) | 6 | 8-16 | | Medium (M) | 14 | 16-32 | | Large (L) | 4 | 32-48 | | **Total** | **24** | ~480 hours |
 
 ______________________________________________________________________
 
 ## Implementation Phases
 
-### Phase 1: Foundation & Infrastructure (Weeks 1-2) 🏗️
+### Phase 1: Foundation & Infrastructure (Weeks 1-2) :building_construction:
 
 **Goal**: Establish core validation, caching, and utility infrastructure
 
 **Commands**:
 
-1. **#70: Metadata Validation** ⭐
+1. **#70: Metadata Validation** :star:
 
    - Issue: Validate .chimera-lab metadata files
    - Priority: 🔴 HIGH (foundation for all commands)
@@ -208,7 +190,7 @@ ______________________________________________________________________
      - Optional external link validation
      - Accurate line/column reporting
 
-1. **#66: Repository Caching** ⭐
+1. **#66: Repository Caching** :star:
 
    - Issue: Cache GitHub API responses
    - Priority: 🔴 HIGH (foundation for repo sync)
@@ -232,13 +214,13 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-### Phase 2: Documentation & Templates (Weeks 3-4) 📚
+### Phase 2: Documentation & Templates (Weeks 3-4) :books:
 
 **Goal**: Complete documentation validation and template system
 
 **Commands**:
 
-1. **#67: Docs Check** ⭐
+1. **#67: Docs Check** :star:
 
    - Issue: Validate documentation quality
    - Priority: 🔴 HIGH (critical for quality gate)
@@ -273,7 +255,7 @@ ______________________________________________________________________
      - Fixes common link issues
      - Dry-run preview accurate
 
-1. **#72: Template System Design** ⭐
+1. **#72: Template System Design** :star:
 
    - Issue: Design customizable template system
    - Priority: 🔴 HIGH (foundation for templates/issue-templates)
@@ -338,7 +320,7 @@ ______________________________________________________________________
 
 **New Commands**:
 
-1. **#73: Repo Init** ⭐
+1. **#73: Repo Init** :star:
 
    - Issue: Initialize new repositories from templates
 
@@ -373,7 +355,7 @@ ______________________________________________________________________
      cmr repo init my-tool.app --template app.template
      ```
 
-1. **#74: Repo Sync** ⭐
+1. **#74: Repo Sync** :star:
 
    - Issue: Synchronize files from template to existing repository
 
@@ -489,12 +471,7 @@ ______________________________________________________________________
 
 **Sync Behavior Design**:
 
-| Scenario | Default (--skip-existing) | --overwrite | --interactive |
-|----------|---------------------------|-------------|---------------|
-| File missing | ✅ Add from template | ✅ Add | ✅ Ask to add |
-| File exists, unchanged | ⏭️ Skip | ✅ Overwrite | ✅ Ask to overwrite |
-| File exists, modified | ⏭️ Skip (preserve) | ✅ Overwrite (lose changes) | ✅ Show diff, ask |
-| File in skip_files | ⏭️ Always skip | ⏭️ Always skip | ⏭️ Always skip |
+| Scenario | Default (--skip-existing) | --overwrite | --interactive | |----------|---------------------------|-------------|---------------| | File missing | :check_mark: Add from template | :check_mark: Add | :check_mark: Ask to add | | File exists, unchanged | :next_track_button: Skip | :check_mark: Overwrite | :check_mark: Ask to overwrite | | File exists, modified | :next_track_button: Skip (preserve) | :check_mark: Overwrite (lose changes) | :check_mark: Show diff, ask | | File in skip_files | :next_track_button: Always skip | :next_track_button: Always skip | :next_track_button: Always skip |
 
 **Phase 2.5 Output**:
 
@@ -506,13 +483,13 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-### Phase 3: GitHub Repository Integration (Weeks 6-7) 🔗
+### Phase 3: GitHub Repository Integration (Weeks 6-7) :link:
 
 **Goal**: Enable GitHub API synchronization for issues, milestones, and labels
 
 **Commands**:
 
-1. **#62: Repo Issues Sync** ⭐
+1. **#62: Repo Issues Sync** :star:
 
    - Issue: Sync issues with GitHub
    - Priority: 🔴 HIGH (core feature)
@@ -573,7 +550,7 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-### Phase 4: Graph Visualizations & Organization (Weeks 7-9) 📊
+### Phase 4: Graph Visualizations & Organization (Weeks 7-9) :bar_chart:
 
 **Goal**: Implement graph-based visualization commands and organization management
 
@@ -669,7 +646,7 @@ ______________________________________________________________________
 
 #### Organization Management
 
-6. **#61: Org Terms** (Graph-related)
+1. **#61: Org Terms** (Graph-related)
 
    - Issue: Terminology graph from topics
    - Priority: 🟡 MEDIUM
@@ -686,7 +663,7 @@ ______________________________________________________________________
      - Extracts terms correctly
      - Exports valid formats
 
-1. **#60: Org Guides**
+2. **#60: Org Guides**
 
    - Issue: List documentation repositories
    - Priority: 🟡 MEDIUM
@@ -783,12 +760,7 @@ ______________________________________________________________________
 
 ### Recommended Team Composition
 
-| Role | Count | Focus |
-|------|-------|-------|
-| Python Architect | 1 | Tasks #70, #72, #66 (3 weeks) |
-| CLI Developer | 2 | Tasks #4-6, #8, #10-21 (parallel) |
-| Prompt Engineer | 0.5 | Task #52 (final week) |
-| **Total** | **3.5** | Full-time equivalent |
+| Role | Count | Focus | |------|-------|-------| | Python Architect | 1 | Tasks #70, #72, #66 (3 weeks) | | CLI Developer | 2 | Tasks #4-6, #8, #10-21 (parallel) | | Prompt Engineer | 0.5 | Task #52 (final week) | | **Total** | **3.5** | Full-time equivalent |
 
 ### Parallel Track Example (Full Team)
 
@@ -884,25 +856,11 @@ ______________________________________________________________________
 
 ### By Phase
 
-| Phase | Name | Duration | Effort | Team |
-|-------|------|----------|--------|------|
-| 1 | Foundation | 2 weeks | 50-70h | 1 Architect |
-| 2 | Docs & Templates | 2 weeks | 100-140h | 2 Devs + Architect |
-| 2.5 | File Management | 1 week | 75-105h | 2 Devs |
-| 3 | GitHub Sync | 2 weeks | 65-90h | 2 Devs |
-| 4 | Graphs & Org | 3 weeks | 160-220h | 2 Devs |
-| 5 | Polish | 1 week | 12-16h | All |
-| **Total** | | **11-13 weeks** | **~480h** | **3.5 FTE** |
+| Phase | Name | Duration | Effort | Team | |-------|------|----------|--------|------| | 1 | Foundation | 2 weeks | 50-70h | 1 Architect | | 2 | Docs & Templates | 2 weeks | 100-140h | 2 Devs + Architect | | 2.5 | File Management | 1 week | 75-105h | 2 Devs | | 3 | GitHub Sync | 2 weeks | 65-90h | 2 Devs | | 4 | Graphs & Org | 3 weeks | 160-220h | 2 Devs | | 5 | Polish | 1 week | 12-16h | All | | **Total** | | **11-13 weeks** | **~480h** | **3.5 FTE** |
 
 ### Calendar Estimate (Assuming Dec 24 start)
 
-| Timeline | Phase | Status |
-|----------|-------|--------|
-| Dec 27 - Jan 8 | Phase 1 | Foundation |
-| Jan 9 - Jan 22 | Phase 2 | Docs & Templates |
-| Jan 23 - Feb 5 | Phase 3 | GitHub Integration |
-| Feb 6 - Feb 26 | Phase 4 | Graphs & Visualization |
-| Feb 27 - Mar 5 | Phase 5 | Polish & Release |
+| Timeline | Phase | Status | |----------|-------|--------| | Dec 27 - Jan 8 | Phase 1 | Foundation | | Jan 9 - Jan 22 | Phase 2 | Docs & Templates | | Jan 23 - Feb 5 | Phase 3 | GitHub Integration | | Feb 6 - Feb 26 | Phase 4 | Graphs & Visualization | | Feb 27 - Mar 5 | Phase 5 | Polish & Release |
 
 ______________________________________________________________________
 
@@ -910,25 +868,25 @@ ______________________________________________________________________
 
 ### Quality Gates
 
-- ✅ All commands have `--help` text
-- ✅ 100% type hints on public APIs
-- ✅ ≥70% code coverage (by module)
-- ✅ Zero critical bugs in integration tests
-- ✅ All manual testing checklists passed
+- :check_mark: All commands have `--help` text
+- :check_mark: 100% type hints on public APIs
+- :check_mark: ≥70% code coverage (by module)
+- :check_mark: Zero critical bugs in integration tests
+- :check_mark: All manual testing checklists passed
 
 ### User Experience
 
-- ✅ Commands complete within 2 seconds (cold start)
-- ✅ Error messages actionable and color-coded
-- ✅ Table output fits terminal (max 80 chars)
-- ✅ Dry-run mode accurate for all commands
+- :check_mark: Commands complete within 2 seconds (cold start)
+- :check_mark: Error messages actionable and color-coded
+- :check_mark: Table output fits terminal (max 80 chars)
+- :check_mark: Dry-run mode accurate for all commands
 
 ### :books: Documentation
 
-- ✅ All commands documented in knowledge base
-- ✅ Examples provided for each command
-- ✅ ROADMAP updated with progress
-- ✅ Release notes prepared
+- :check_mark: All commands documented in knowledge base
+- :check_mark: Examples provided for each command
+- :check_mark: ROADMAP updated with progress
+- :check_mark: Release notes prepared
 
 ______________________________________________________________________
 
@@ -936,12 +894,7 @@ ______________________________________________________________________
 
 ### High-Risk Areas
 
-| Risk | Mitigation | Owner |
-|------|-----------|-------|
-| GitHub API rate limits | Cache strategy in Task #66 | @python-architect |
-| Large graph performance | Optimization in Task #76 | @cli-developer |
-| Link validation speed | Async/threading in Task #69 | @cli-developer |
-| Template complexity | Clear schema in Task #72 | @python-architect |
+| Risk | Mitigation | Owner | |------|-----------|-------| | GitHub API rate limits | Cache strategy in Task #66 | @python-architect | | Large graph performance | Optimization in Task #76 | @cli-developer | | Link validation speed | Async/threading in Task #69 | @cli-developer | | Template complexity | Clear schema in Task #72 | @python-architect |
 
 ### Fallback Plans
 
@@ -955,7 +908,7 @@ ______________________________________________________________________
 
 ### Immediate (This Week)
 
-1. ✅ Review and approve roadmap
+1. :check_mark: Review and approve roadmap
 1. Team capacity planning
 1. Create implementation tickets (GitHub Issues)
 1. Set up CI/CD for automated testing
@@ -978,6 +931,6 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-**Status**: 📝 In Planning\
+**Status**: :memo: In Planning\
 **Last Updated**: Dec 24, 2025\
 **Next Review**: After Phase 1 completion

@@ -2,7 +2,7 @@
 
 ## :book: Table of Contents
 
-- [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+- [:hammer\_and\_wrench: Development Workflow](#hammer_and_wrench-development-workflow)
   - [:book: Table of Contents](#book-table-of-contents)
   - [:book: Table of content](#book-table-of-content)
   - [:book: Table of content](#book-table-of-content)
@@ -10,10 +10,10 @@
   - [:gear: Initial Setup](#gear-initial-setup)
     - [1. Clone Repository with Submodules](#1-clone-repository-with-submodules)
     - [2. Create Virtual Environment](#2-create-virtual-environment)
-    - [:inbox_tray: 3. Install in Editable Mode](#inboxtray-3-install-in-editable-mode)
-    - [:inbox_tray: 4. Install Development Dependencies (Optional)](#inboxtray-4-install-development-dependencies-optional)
-  - [:file_folder: Project Structure](#filefolder-project-structure)
-  - [:hammer_and_wrench: Development Workflow](#hammerandwrench-development-workflow)
+    - [:inbox\_tray: 3. Install in Editable Mode](#inbox_tray-3-install-in-editable-mode)
+    - [:inbox\_tray: 4. Install Development Dependencies (Optional)](#inbox_tray-4-install-development-dependencies-optional)
+  - [:file\_folder: Project Structure](#file_folder-project-structure)
+  - [:hammer\_and\_wrench: Development Workflow](#hammer_and_wrench-development-workflow)
     - [1. Create Feature Branch](#1-create-feature-branch)
     - [2. Implement Changes](#2-implement-changes)
       - [Adding a New Command](#adding-a-new-command)
@@ -31,17 +31,17 @@
     - [Enable Verbose Output](#enable-verbose-output)
     - [Python Debugger](#python-debugger)
     - [Rich Inspect](#rich-inspect)
-  - [:test_tube: Testing](#testtube-testing)
-    - [:test_tube: Manual Testing](#testtube-manual-testing)
-    - [:test_tube: Unit Testing (Future)](#testtube-unit-testing-future)
-  - [:test_tube: Testing Framework and Guidelines](#testtube-testing-framework-and-guidelines)
+  - [:test\_tube: Testing](#test_tube-testing)
+    - [:test\_tube: Manual Testing](#test_tube-manual-testing)
+    - [:test\_tube: Unit Testing (Future)](#test_tube-unit-testing-future)
+  - [:test\_tube: Testing Framework and Guidelines](#test_tube-testing-framework-and-guidelines)
     - [:gear: Pytest Setup](#gear-pytest-setup)
     - [Test Layout and Fixtures](#test-layout-and-fixtures)
-    - [:test_tube: CLI Command Testing (Typer)](#testtube-cli-command-testing-typer)
-    - [:test_tube: Golden Output Tests (Rich)](#testtube-golden-output-tests-rich)
+    - [:test\_tube: CLI Command Testing (Typer)](#test_tube-cli-command-testing-typer)
+    - [:test\_tube: Golden Output Tests (Rich)](#test_tube-golden-output-tests-rich)
     - [Coverage Targets](#coverage-targets)
     - [Requests Mocking](#requests-mocking)
-    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+    - [:test\_tube: Manual Testing Checklist](#test_tube-manual-testing-checklist)
     - [CI Suggestions (Optional)](#ci-suggestions-optional)
   - [:tada: Release Process](#tada-release-process)
     - [:pushpin: 1. Update Version](#pushpin-1-update-version)
@@ -54,7 +54,7 @@
     - [Command Not Found](#command-not-found)
     - [:warning: Virtual Environment Issues](#warning-virtual-environment-issues)
     - [:warning: Type Checking Issues](#warning-type-checking-issues)
-  - [:busts_in_silhouette: Contributing Guidelines](#bustsinsilhouette-contributing-guidelines)
+  - [:busts\_in\_silhouette: Contributing Guidelines](#busts_in_silhouette-contributing-guidelines)
   - [:books: Resources](#books-resources)
 
 ## :book: Table of content
@@ -325,7 +325,7 @@ newfeature = NewFeature(
 )
 ```
 
-2. **Register in `app.py`**:
+1. **Register in `app.py`**:
 
 ```python
 from cmrlab.newfeature import newfeature
@@ -338,7 +338,7 @@ class ChimeraLab(Typer):
         self.add_typer(newfeature)  # Add new command group
 ```
 
-3. **Test the command**:
+1. **Test the command**:
 
 ```bash
 cmr newfeature --help
@@ -365,7 +365,7 @@ class NewCollection(BaseModel):
     items: List[NewModel] = []
 ```
 
-2. **Use in command**:
+1. **Use in command**:
 
 ```python
 from cmrlab.types.newtype import NewModel, NewCollection
@@ -523,13 +523,13 @@ mkdir -p test-org/.chimera-lab
 echo '{"items": []}' > test-org/.chimera-lab/issues.json
 ```
 
-2. Set environment variable:
+1. Set environment variable:
 
 ```bash
 export CHIMERA_LAB_CLI_ORG_PATH=/path/to/test-org
 ```
 
-3. Test commands:
+1. Test commands:
 
 ```bash
 cmr cwd org

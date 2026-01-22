@@ -1,9 +1,9 @@
 # :recycle: Variable Substitution Guide
 
-## :bookmark_tabs: Table of Contents
+## :book: Table of Contents
 
 - [:recycle: Variable Substitution Guide](#recycle-variable-substitution-guide)
-  - [:bookmark_tabs: Table of Contents](#bookmark_tabs-table-of-contents)
+  - [:bookmark\_tabs: Table of Contents](#bookmark_tabs-table-of-contents)
   - [:sparkles: Overview](#sparkles-overview)
   - [:key: Variable Syntax](#key-variable-syntax)
     - [Scopes](#scopes)
@@ -11,14 +11,14 @@
   - [:gear: Building VariableContext](#gear-building-variablecontext)
     - [Config Sources](#config-sources)
     - [Delimiter Settings](#delimiter-settings)
-  - [:hammer_and_wrench: Helper Functions](#hammer_and_wrench-helper-functions)
-    - [substitute_text](#substitute_text)
-    - [substitute_text_with_changes](#substitute_text_with_changes)
-    - [preview_substitution](#preview_substitution)
-    - [validate_text](#validate_text)
-  - [:triangular_ruler: CLI Workflow](#triangular_ruler-cli-workflow)
-  - [:warning: Error Handling & Validation](#warning-error-handling--validation)
-  - [:mag_right: Troubleshooting Tips](#mag_right-troubleshooting-tips)
+  - [:hammer\_and\_wrench: Helper Functions](#hammer_and_wrench-helper-functions)
+    - [substitute\_text](#substitute_text)
+    - [substitute\_text\_with\_changes](#substitute_text_with_changes)
+    - [preview\_substitution](#preview_substitution)
+    - [validate\_text](#validate_text)
+  - [:triangular\_ruler: CLI Workflow](#triangular_ruler-cli-workflow)
+  - [:warning: Error Handling & Validation](#warning-error-handling-validation)
+  - [:mag\_right: Troubleshooting Tips](#mag_right-troubleshooting-tips)
   - [:books: Reference Models](#books-reference-models)
 
 ## :sparkles: Overview
@@ -33,12 +33,7 @@ The variable substitution engine replaces `{scope.path}` placeholders with value
 
 ### Scopes
 
-| Syntax | Description | Fallback Behavior |
-| --- | --- | --- |
-| `{org.org_name}` | Values from `OrgConfig` | None (org data only) |
-| `{repo.description}` | Repo overrides with automatic org fallback | Falls back to org if repo field missing |
-| `{this-repo.template}` | Repo-only data | No fallback (strict) |
-| `{env.CHIMERA_LAB_CLI_ORG_PATH}` | Environment variables | None |
+| Syntax | Description | Fallback Behavior | | --- | --- | --- | | `{org.org_name}` | Values from `OrgConfig` | None (org data only) | | `{repo.description}` | Repo overrides with automatic org fallback | Falls back to org if repo field missing | | `{this-repo.template}` | Repo-only data | No fallback (strict) | | `{env.CHIMERA_LAB_CLI_ORG_PATH}` | Environment variables | None |
 
 ### Formatting and Defaults
 
@@ -146,14 +141,14 @@ if not validation.valid:
 ## :triangular_ruler: CLI Workflow
 
 1. Load configs: `OrgConfig` + optional `RepoConfig` from `.chimera-lab/config/`.
-2. Build `VariableContext` and honor delimiter overrides from docs defaults.
-3. Read each candidate file (READMEs, `.github` docs, templates, etc.).
-4. Call the appropriate helper:
+1. Build `VariableContext` and honor delimiter overrides from docs defaults.
+1. Read each candidate file (READMEs, `.github` docs, templates, etc.).
+1. Call the appropriate helper:
    - `preview_substitution` for `cmr docs format preview` (dry-run).
    - `substitute_text_with_changes` for apply flows (write and log diffs).
    - `validate_text` for lint-only operations.
-5. Abort writes if `result.has_unresolved()` or `result.has_errors()` returns `True` unless the user passes an explicit `--allow-unresolved` override (follow CLI guidelines when adding such flags).
-6. Summarize counts using `result.variables_found`, `variables_resolved`, and `variables_unresolved` so output stays consistent across commands.
+1. Abort writes if `result.has_unresolved()` or `result.has_errors()` returns `True` unless the user passes an explicit `--allow-unresolved` override (follow CLI guidelines when adding such flags).
+1. Summarize counts using `result.variables_found`, `variables_resolved`, and `variables_unresolved` so output stays consistent across commands.
 
 Future command groups (templates, scaffolds, repo init) should import the same helpers rather than reimplementing substitution logic. This ensures they benefit from format handling, per-variable stats, and shared error messaging.
 

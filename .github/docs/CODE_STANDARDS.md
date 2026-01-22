@@ -2,7 +2,7 @@
 
 ## :book: Table of Contents
 
-- [:test_tube: Code Standards & Testing Guidelines](#testtube-code-standards-testing-guidelines)
+- [:test\_tube: Code Standards & Testing Guidelines](#test_tube-code-standards-testing-guidelines)
   - [:book: Table of Contents](#book-table-of-contents)
   - [:book: Table of content](#book-table-of-content)
   - [:book: Table of content](#book-table-of-content)
@@ -18,22 +18,22 @@
   - [Pydantic v2 Models](#pydantic-v2-models)
     - [Model Definition](#model-definition)
     - [:rocket: Validation & Usage](#rocket-validation-usage)
-  - [:test_tube: Testing Framework & Guidelines](#testtube-testing-framework-guidelines)
+  - [:test\_tube: Testing Framework & Guidelines](#test_tube-testing-framework-guidelines)
     - [:gear: Setup](#gear-setup)
-    - [:file_folder: Project Structure](#filefolder-project-structure)
+    - [:file\_folder: Project Structure](#file_folder-project-structure)
     - [Test Fixtures](#test-fixtures)
-    - [:test_tube: Unit Tests](#testtube-unit-tests)
-    - [:test_tube: CLI Command Tests](#testtube-cli-command-tests)
-    - [:electric_plug: GitHub API Mocking](#electricplug-github-api-mocking)
+    - [:test\_tube: Unit Tests](#test_tube-unit-tests)
+    - [:test\_tube: CLI Command Tests](#test_tube-cli-command-tests)
+    - [:electric\_plug: GitHub API Mocking](#electric_plug-github-api-mocking)
     - [Coverage Targets](#coverage-targets)
-    - [:test_tube: Manual Testing Checklist](#testtube-manual-testing-checklist)
+    - [:test\_tube: Manual Testing Checklist](#test_tube-manual-testing-checklist)
   - [:wrench: CI/CD Configuration](#wrench-cicd-configuration)
     - [GitHub Actions](#github-actions)
     - [Pre-commit Hooks](#pre-commit-hooks)
   - [Code Review Checklist](#code-review-checklist)
   - [Best Practices Summary](#best-practices-summary)
-    - [:check_mark_button: DO](#do)
-    - [:cross_mark: DON'T](#dont)
+    - [:check\_mark: DO](#check_mark-do)
+    - [:cross\_mark: DON'T](#cross_mark-dont)
   - [:books: References](#books-references)
 
 ## :book: Table of content
@@ -100,8 +100,8 @@
   - [Pre-commit Hooks](#pre-commit-hooks)
 - [Code Review Checklist](#code-review-checklist)
 - [Best Practices Summary](#best-practices-summary)
-  - [✅ DO](#do)
-  - [❌ DON'T](#dont)
+  - [:check_mark: DO](#do)
+  - [:cross_mark: DON'T](#dont)
 - [References](#references)
 
 ## Python Code Standards
@@ -232,14 +232,7 @@ Environment Variables:
 
 ### Naming Conventions
 
-| Entity | Style | Example |
-|--------|-------|---------|
-| Modules | `snake_case` | `repo.py`, `walker.py` |
-| Classes | `PascalCase` | `IssueModel`, `GitHubClient` |
-| Functions | `snake_case` | `get_repo_path()`, `fetch_issues()` |
-| Constants | `UPPER_SNAKE_CASE` | `MAX_RETRIES`, `CACHE_TTL` |
-| Private | Prefix `_` | `_internal_method()` |
-| Protected | Prefix `_` | `_helper_function()` |
+| Entity | Style | Example | |--------|-------|---------| | Modules | `snake_case` | `repo.py`, `walker.py` | | Classes | `PascalCase` | `IssueModel`, `GitHubClient` | | Functions | `snake_case` | `get_repo_path()`, `fetch_issues()` | | Constants | `UPPER_SNAKE_CASE` | `MAX_RETRIES`, `CACHE_TTL` | | Private | Prefix `_` | `_internal_method()` | | Protected | Prefix `_` | `_helper_function()` |
 
 **Command names**:
 
@@ -510,12 +503,7 @@ def test_fetch_issues(requests_mock, github_token):
 
 ### Coverage Targets
 
-| Module | Target | Notes |
-|--------|--------|-------|
-| Core logic (walker, docs) | ≥85% | Critical functionality |
-| Commands | ≥70% | Integration tested via CLI runner |
-| Types | ≥90% | Pydantic models should validate data |
-| Utilities | ≥75% | Helper functions |
+| Module | Target | Notes | |--------|--------|-------| | Core logic (walker, docs) | ≥85% | Critical functionality | | Commands | ≥70% | Integration tested via CLI runner | | Types | ≥90% | Pydantic models should validate data | | Utilities | ≥75% | Helper functions |
 
 **Coverage report**:
 
@@ -677,10 +665,118 @@ Before submitting pull request:
 - [ ] **Manual Testing**: Checklist completed
 - [ ] **Documentation**: Knowledge base updated
 - [ ] **Commit**: Message follows convention (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`)
+- [ ] **Markdown**: Follows markdown standards (see below)
+
+## :page_facing_up: Markdown Standards
+
+### Ordered List Numbering
+
+**Rule**: All ordered lists must use sequential numbering (1, 2, 3...) or lazy numbering (1, 1, 1...).
+
+**Valid Examples**:
+
+```markdown
+## Sequential numbering (preferred)
+1. First item
+2. Second item
+3. Third item
+
+## Lazy numbering (allowed)
+1. First item
+1. Second item
+1. Third item
+```
+
+**Invalid Examples**:
+
+```markdown
+## ❌ Non-sequential
+1. First item
+3. Second item (should be 2)
+2. Third item (should be 3)
+
+## ❌ Not starting at 1
+2. First item (should be 1)
+3. Second item (should be 2)
+```
+
+**Auto-fix**: `cmr docs fix` automatically renumbers lists to sequential format.
+
+**Validator**: `OrderedListValidator` (in `src/cmrlab/validators/ordered_lists.py`)
+
+**Configuration**:
+
+```python
+# In ValidationRules
+ordered_lists:
+  enabled: true
+  enforce_sequential: false  # Allow both sequential and lazy
+  auto_fix_enabled: true
+```
+
+### Code Block Language Specification
+
+**Rule**: All code blocks must specify a language identifier.
+
+**Valid Examples**:
+
+```markdown
+## Python code
+```python
+def hello():
+    print("world")
+```
+
+## Shell script
+```bash
+echo "hello"
+ls -la
+```
+
+## JSON data
+```json
+{
+  "key": "value"
+}
+```
+```
+
+**Invalid Example**:
+
+```markdown
+## ❌ Missing language
+```
+print("hello")
+```
+```
+
+**Auto-fix**: `cmr docs fix` attempts to detect language using `pygments` and adds it automatically when confident.
+
+**Validator**: `CodeBlockFormatValidator` (in `src/cmrlab/validators/code_block_format.py`)
+
+**Configuration**:
+
+```python
+# In ValidationRules
+code_block_format:
+  enabled: true
+  require_language: true
+  detect_language: true  # Use pygments for detection
+  auto_fix_enabled: true
+```
+
+**Detection Examples**:
+
+- Detects Python from syntax patterns (def, class, import)
+- Detects JavaScript from syntax (function, const, let)
+- Detects JSON from structure ({}, [])
+- Detects Bash from commands (echo, cd, ls)
+
+**Note**: Detection is conservative - only adds language when confidence is high. Ambiguous cases are reported but not auto-fixed.
 
 ## Best Practices Summary
 
-### ✅ DO
+### :check_mark: DO
 
 - Use type hints on all public APIs
 - Write comprehensive docstrings
@@ -693,7 +789,7 @@ Before submitting pull request:
 - Use environment variables for config
 - Cache expensive operations
 
-### ❌ DON'T
+### :cross_mark: DON'T
 
 - Skip type hints or use `Any` carelessly
 - Use plain `print()` for output

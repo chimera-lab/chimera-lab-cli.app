@@ -1,5 +1,34 @@
 # Validator System Migration Guide
 
+## :book: Table of Contents
+
+- [Validator System Migration Guide](#validator-system-migration-guide)
+  - [Overview](#overview)
+  - [What Changed](#what-changed)
+    - [Old System (docs.py - 1384 lines)](#old-system-docspy---1384-lines)
+    - [New System (Modular Architecture)](#new-system-modular-architecture)
+  - [For Users](#for-users)
+  - [For Developers](#for-developers)
+    - [Old Code (:cross\_mark: Deprecated)](#old-code-cross_mark-deprecated)
+    - [New Code (:check\_mark: Recommended)](#new-code-check_mark-recommended)
+  - [Understanding the New System](#understanding-the-new-system)
+    - [How It Works](#how-it-works)
+    - [Example: Validate Test Repository](#example-validate-test-repository)
+  - [Template-Aware Rules](#template-aware-rules)
+    - [repository.template (Default - STRICT)](#repositorytemplate-default---strict)
+    - [topic.template (STRICT + Submodules)](#topictemplate-strict-submodules)
+    - [app.template (RELAXED)](#apptemplate-relaxed)
+    - [Custom Rules](#custom-rules)
+  - [Migration Checklist](#migration-checklist)
+    - [To Complete Migration](#to-complete-migration)
+  - [Troubleshooting](#troubleshooting)
+    - [Q: I'm getting more issues than before](#q-im-getting-more-issues-than-before)
+    - [Q: How do I add custom validation?](#q-how-do-i-add-custom-validation)
+    - [Q: Can I disable emoji requirements?](#q-can-i-disable-emoji-requirements)
+    - [Q: Will old validation still work?](#q-will-old-validation-still-work)
+  - [Key Files](#key-files)
+  - [Summary](#summary)
+
 ## Overview
 
 The old `cmr docs` module (1384 lines) was refactored into a modular, template-aware system with separate validators and fixers.
@@ -21,11 +50,12 @@ docs.py (MONOLITHIC)
 ```
 
 **Problems:**
-- ❌ 85% code duplication
-- ❌ Universal validation (ignores templates)
-- ❌ No auto-fix capability
-- ❌ Hard to extend with new validators
-- ❌ No dry-run support
+
+- :cross_mark: 85% code duplication
+- :cross_mark: Universal validation (ignores templates)
+- :cross_mark: No auto-fix capability
+- :cross_mark: Hard to extend with new validators
+- :cross_mark: No dry-run support
 
 ### New System (Modular Architecture)
 
@@ -50,12 +80,13 @@ core/template_config.py (TEMPLATE DETECTION)
 ```
 
 **Benefits:**
-- ✅ 85% code reduction (1384 → 216 lines)
-- ✅ Template-aware validation
-- ✅ Auto-fix with dry-run support
-- ✅ Easy to extend (ABC pattern)
-- ✅ Persistent rules (meta.json)
-- ✅ Better separation of concerns
+
+- :check_mark: 85% code reduction (1384 → 216 lines)
+- :check_mark: Template-aware validation
+- :check_mark: Auto-fix with dry-run support
+- :check_mark: Easy to extend (ABC pattern)
+- :check_mark: Persistent rules (meta.json)
+- :check_mark: Better separation of concerns
 
 ## For Users
 
@@ -76,16 +107,16 @@ cmr docs apply-validation [path]
 
 If you were using the old validation directly:
 
-### Old Code (❌ Deprecated)
+### Old Code (:cross_mark: Deprecated)
 
 ```python
 from cmrlab.docs import Docs
 
 checker = Docs()
-issues = checker._check_links(repo_path)  # ❌ Private method
+issues = checker._check_links(repo_path)  # :cross_mark: Private method
 ```
 
-### New Code (✅ Recommended)
+### New Code (:check_mark: Recommended)
 
 ```python
 from cmrlab.validators.docs_validator import DocsValidator
@@ -100,24 +131,28 @@ link_issues = validator.validate_by_type()['LINK']  # Filter by type
 ### How It Works
 
 1. **TemplateConfig** detects the repository template
+
    ```python
    config = TemplateConfig(repo_path)
    print(config.template_name)  # "app.template"
    ```
 
-2. **ValidationRules** loads template-specific rules
+1. **ValidationRules** loads template-specific rules
+
    ```python
    rules = config.validation_rules
    print(rules.headers.require_emoji_prefix)  # False for app.template
    ```
 
-3. **DocsValidator** orchestrates 5 validators
+1. **DocsValidator** orchestrates 5 validators
+
    ```python
    validator = DocsValidator(repo_path)
    issues = validator.validate_all()  # Run all validators
    ```
 
-4. **DocsFixerOrchestrator** applies auto-fixes
+1. **DocsFixerOrchestrator** applies auto-fixes
+
    ```python
    orchestrator = DocsFixerOrchestrator(repo_path)
    fixed, results = orchestrator.fix_content(content)
@@ -154,7 +189,7 @@ The system automatically detects your template and applies appropriate rules:
 ### repository.template (Default - STRICT)
 
 - Headers **must** have emoji prefixes
-- Links **must** have emoji prefixes  
+- Links **must** have emoji prefixes
 - Table of Contents **required**
 - All markdown checks enabled
 
@@ -251,11 +286,13 @@ class MyValidator(BaseValidator):
 **A:** Yes! Either:
 
 1. **Per-repository** (in `.chimera-lab/meta.json`):
+
    ```json
    { "validation": { "headers": { "require_emoji_prefix": false } } }
    ```
 
-2. **Per-template** (for all repos using template):
+1. **Per-template** (for all repos using template):
+
    - Update `ValidationRules.for_<template>()` in types/template_rules.py
 
 ### Q: Will old validation still work?
@@ -263,30 +300,23 @@ class MyValidator(BaseValidator):
 **A:** The old methods are removed, but the new system is fully compatible:
 
 ```python
-# OLD (❌ doesn't work)
+# OLD (:cross_mark: doesn't work)
 from cmrlab.docs import Docs
 Docs()._check_links()
 
-# NEW (✅ works)
+# NEW (:check_mark: works)
 from cmrlab.validators.docs_validator import DocsValidator
 DocsValidator(repo_path).validate_by_type()['LINK']
 ```
 
 ## Key Files
 
-| File | Purpose |
-|------|---------|
-| `src/cmrlab/validators/docs_validator.py` | Orchestrates all validators |
-| `src/cmrlab/validators/{links,headers,toc,markdown,template_files}.py` | Individual validators |
-| `src/cmrlab/utils/fixers/orchestrator.py` | Coordinates all fixers |
-| `src/cmrlab/utils/fixers/{headers,markdown,toc,links}.py` | Individual fixers |
-| `src/cmrlab/core/template_config.py` | Template detection & rule loading |
-| `src/cmrlab/types/template_rules.py` | Validation rule models |
-| `src/cmrlab/commands/docs.py` | CLI commands (check, fix, apply-validation) |
+| File | Purpose | |------|---------| | `src/cmrlab/validators/docs_validator.py` | Orchestrates all validators | | `src/cmrlab/validators/{links,headers,toc,markdown,template_files}.py` | Individual validators | | `src/cmrlab/utils/fixers/orchestrator.py` | Coordinates all fixers | | `src/cmrlab/utils/fixers/{headers,markdown,toc,links}.py` | Individual fixers | | `src/cmrlab/core/template_config.py` | Template detection & rule loading | | `src/cmrlab/types/template_rules.py` | Validation rule models | | `src/cmrlab/commands/docs.py` | CLI commands (check, fix, apply-validation) |
 
 ## Summary
 
 The new system is:
+
 - **Better** - 85% less code, template-aware, auto-fixes
 - **Compatible** - Backward compatible with existing repos
 - **Extensible** - Easy to add new validators/fixers

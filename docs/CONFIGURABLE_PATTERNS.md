@@ -1,5 +1,39 @@
 # Configurable File Patterns
 
+## :book: Table of Contents
+
+- [Configurable File Patterns](#configurable-file-patterns)
+  - [Overview](#overview)
+  - [Default Patterns](#default-patterns)
+    - [Documentation Patterns (`doc\_patterns`)](#documentation-patterns-doc_patterns)
+    - [GitHub Patterns (`github\_patterns`)](#github-patterns-github_patterns)
+    - [Agent Patterns (`agent\_patterns`)](#agent-patterns-agent_patterns)
+    - [Prompt Patterns (`prompt\_patterns`)](#prompt-patterns-prompt_patterns)
+    - [Knowledge Patterns (`knowledge\_patterns`)](#knowledge-patterns-knowledge_patterns)
+    - [Docs Default Pattern (`docs\_default\_pattern`)](#docs-default-pattern-docs_default_pattern)
+  - [Customizing Patterns](#customizing-patterns)
+    - [1. Add patterns to your `.chimera-lab/settings.json`](#1-add-patterns-to-your-chimera-labsettingsjson)
+    - [2. Only override what you need](#2-only-override-what-you-need)
+  - [Use Cases](#use-cases)
+    - [Include Additional File Types](#include-additional-file-types)
+    - [Change Documentation Directory](#change-documentation-directory)
+    - [Custom Agent File Extension](#custom-agent-file-extension)
+    - [Restrict to Specific Directories](#restrict-to-specific-directories)
+  - [Pattern Syntax](#pattern-syntax)
+  - [Validation](#validation)
+  - [Implementation Details](#implementation-details)
+    - [Pattern Loading Priority](#pattern-loading-priority)
+    - [Module: `cmrlab.utils.patterns`](#module-cmrlabutilspatterns)
+  - [Examples](#examples)
+    - [Organization-Level Defaults](#organization-level-defaults)
+    - [Repository-Level Override](#repository-level-override)
+  - [Testing Custom Patterns](#testing-custom-patterns)
+  - [Troubleshooting](#troubleshooting)
+    - [Patterns not being applied](#patterns-not-being-applied)
+    - [No files found](#no-files-found)
+    - [Falls back to defaults](#falls-back-to-defaults)
+  - [See Also](#see-also)
+
 ## Overview
 
 The chimera-lab CLI now supports configurable file patterns through `.chimera-lab/settings.json`. This allows you to customize which files are discovered and processed by different commands, without modifying the code.
@@ -9,6 +43,7 @@ The chimera-lab CLI now supports configurable file patterns through `.chimera-la
 When no custom patterns are configured, the CLI uses these defaults:
 
 ### Documentation Patterns (`doc_patterns`)
+
 Used by: `cmr repo template list`, `cmr repo template update`, `cmr repo template reset`
 
 ```json
@@ -29,6 +64,7 @@ Used by: `cmr repo template list`, `cmr repo template update`, `cmr repo templat
 ```
 
 ### GitHub Patterns (`github_patterns`)
+
 Used by: `cmr repo template *` commands when `--include-github` flag is used
 
 ```json
@@ -42,6 +78,7 @@ Used by: `cmr repo template *` commands when `--include-github` flag is used
 ```
 
 ### Agent Patterns (`agent_patterns`)
+
 Used by: `cmr docs agents list`, `cmr docs agents install`, `cmr docs agents update`
 
 ```json
@@ -55,6 +92,7 @@ Used by: `cmr docs agents list`, `cmr docs agents install`, `cmr docs agents upd
 ```
 
 ### Prompt Patterns (`prompt_patterns`)
+
 Used by: `cmr docs prompts list`, `cmr docs prompts install`, `cmr docs prompts update`
 
 ```json
@@ -68,6 +106,7 @@ Used by: `cmr docs prompts list`, `cmr docs prompts install`, `cmr docs prompts 
 ```
 
 ### Knowledge Patterns (`knowledge_patterns`)
+
 Used by: `cmr docs knowledge list`, `cmr docs knowledge install`, `cmr docs knowledge update`
 
 ```json
@@ -81,6 +120,7 @@ Used by: `cmr docs knowledge list`, `cmr docs knowledge install`, `cmr docs know
 ```
 
 ### Docs Default Pattern (`docs_default_pattern`)
+
 Used by: `cmr docs fix`, `cmr docs check` (when no `--pattern` specified)
 
 ```json
@@ -130,6 +170,7 @@ You don't need to specify all patterns. The CLI will use defaults for any patter
 ```
 
 In this example:
+
 - `agent_patterns` will use your custom `["*.agent", "*.md"]`
 - All other patterns (`doc_patterns`, `prompt_patterns`, etc.) will use their defaults
 
@@ -212,6 +253,7 @@ Patterns use Python's `glob` syntax:
 ## Validation
 
 Patterns must be:
+
 - **Strings** (for single pattern like `docs_default_pattern`)
 - **Arrays of strings** (for multiple patterns like `doc_patterns`)
 
@@ -222,13 +264,14 @@ Invalid patterns are silently ignored and defaults are used.
 ### Pattern Loading Priority
 
 1. Load from `.chimera-lab/settings.json` if exists
-2. Merge with defaults (custom patterns override defaults)
-3. Validate pattern format
-4. Fall back to defaults for invalid or missing patterns
+1. Merge with defaults (custom patterns override defaults)
+1. Validate pattern format
+1. Fall back to defaults for invalid or missing patterns
 
 ### Module: `cmrlab.utils.patterns`
 
 Key functions:
+
 - `load_patterns_from_settings(repo_path)` - Load all patterns with defaults
 - `get_doc_patterns(repo_path, include_github)` - Get doc patterns
 - `get_agent_patterns(repo_path)` - Get agent patterns
@@ -294,20 +337,21 @@ cmr docs fix --pattern "documentation/*.md"
 ### Patterns not being applied
 
 1. Check JSON syntax in `.chimera-lab/settings.json`
-2. Ensure patterns are under `"patterns"` key
-3. Verify pattern format (string or array of strings)
-4. Test pattern matching with `ls` command
+1. Ensure patterns are under `"patterns"` key
+1. Verify pattern format (string or array of strings)
+1. Test pattern matching with `ls` command
 
 ### No files found
 
 1. Verify files exist in expected locations
-2. Test glob pattern: `ls -1 <pattern>`
-3. Check if pattern matches directory structure
-4. Try with absolute path pattern
+1. Test glob pattern: `ls -1 <pattern>`
+1. Check if pattern matches directory structure
+1. Try with absolute path pattern
 
 ### Falls back to defaults
 
 This happens when:
+
 - `.chimera-lab/settings.json` doesn't exist
 - JSON is invalid
 - Pattern format is invalid (not string/array of strings)

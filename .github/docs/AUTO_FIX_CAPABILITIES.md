@@ -9,60 +9,60 @@
   - [:pushpin: 1. Version Tags](#pushpin-1-version-tags)
     - [O que faz](#o-que-faz)
     - [Formato](#formato)
-    - [Características](#caractersticas)
-    - [Exemplo de utilização](#exemplo-de-utilizao)
+    - [Características](#características)
+    - [Exemplo de utilização](#exemplo-de-utilização)
   - [2. Emoji Headers - Mapa Completo](#2-emoji-headers---mapa-completo)
-    - [:inbox_tray: Instalação](#instalao)
-    - [:rocket: Uso & Deployment](#uso-deployment)
-    - [:gear: Configuração](#configurao)
-    - [:sparkles: Funcionalidades](#funcionalidades)
-    - [:busts_in_silhouette: Comunidade](#comunidade)
-    - [:open_book: Documentação](#documentao)
-    - [:file_folder: Estrutura](#estrutura)
-    - [:pencil: Customização](#customizao)
-    - [:hammer_and_wrench: Desenvolvimento](#desenvolvimento)
-    - [:test_tube: Testes](#testes)
-    - [:scroll: Licença](#licena)
-    - [:clapping_hands: Créditos](#crditos)
-    - [:clipboard: Resumo](#resumo)
-    - [:memo: Mudanças](#mudanas)
-    - [:building_construction: Arquitetura](#arquitetura)
-    - [:electric_plug: API](#api)
-    - [:file_cabinet: Base de Dados](#base-de-dados)
-    - [:locked_with_key: Autenticação](#autenticao)
-    - [:locked: Segurança](#segurana)
-    - [:magnifying_glass_tilted_left: Resolução de Problemas](#resoluo-de-problemas)
-    - [:question: :red_question_mark: FAQ](#question-faq)
-    - [:warning: Problemas](#problemas)
-    - [:bar_chart: Status](#status)
-    - [:world_map: Roadmap](#roadmap)
-    - [:white_check_mark: :check_mark_button: Todo](#whitecheckmark-todo)
-    - [:party_popper: Release](#release)
-    - [:zap: :high_voltage: Performance](#zap-performance)
-    - [:package: Dependências](#dependncias)
-    - [:graduation_cap: Tutoriais](#tutoriais)
-    - [:light_bulb: Exemplos](#exemplos)
+    - [📥 Instalação](#instalação)
+    - [🚀 Uso & Deployment](#uso-deployment)
+    - [:gear: Configuração](#gear-configuração)
+    - [✨ Funcionalidades](#funcionalidades)
+    - [👥 Comunidade](#comunidade)
+    - [:book: Documentação](#book-documentação)
+    - [:file\_folder: Estrutura](#file_folder-estrutura)
+    - [✏️ Customização](#customização)
+    - [🛠️ Desenvolvimento](#desenvolvimento)
+    - [:test\_tube: Testes](#test_tube-testes)
+    - [📜 Licença](#licença)
+    - [👏 Créditos](#créditos)
+    - [:clipboard: Resumo](#clipboard-resumo)
+    - [:memo: Mudanças](#memo-mudanças)
+    - [:building\_construction: Arquitetura](#building_construction-arquitetura)
+    - [🔌 API](#api)
+    - [🗄️ Base de Dados](#base-de-dados)
+    - [🔐 Autenticação](#autenticação)
+    - [🔒 Segurança](#segurança)
+    - [:mag: Resolução de Problemas](#mag-resolução-de-problemas)
+    - [:question: ❓ FAQ](#question-faq)
+    - [:warning: Problemas](#warning-problemas)
+    - [:bar\_chart: Status](#bar_chart-status)
+    - [🗺️ Roadmap](#roadmap)
+    - [:white\_check\_mark: :check\_mark: Todo](#white_check_mark-check_mark-todo)
+    - [:tada: Release](#tada-release)
+    - [:zap: :zap: Performance](#zap-zap-performance)
+    - [📦 Dependências](#dependências)
+    - [🎓 Tutoriais](#tutoriais)
+    - [:bulb: Exemplos](#bulb-exemplos)
   - [:book: 3. Table of Contents](#book-3-table-of-contents)
     - [O que faz](#o-que-faz)
-    - [Características](#caractersticas)
+    - [Características](#características)
     - [Exemplo](#exemplo)
   - [4. Markdown Spacing](#4-markdown-spacing)
     - [O que faz](#o-que-faz)
     - [Regras aplicadas](#regras-aplicadas)
     - [Antes](#antes)
     - [Depois](#depois)
-  - [5. Fluxo de Execução](#5-fluxo-de-execuo)
-  - [6. Exemplos Práticos](#6-exemplos-prticos)
-    - [Exemplo 1: Repositório Novo](#exemplo-1-repositrio-novo)
-    - [Exemplo 2: Repositório Existente](#exemplo-2-repositrio-existente)
+  - [5. Fluxo de Execução](#5-fluxo-de-execução)
+  - [6. Exemplos Práticos](#6-exemplos-práticos)
+    - [Exemplo 1: Repositório Novo](#exemplo-1-repositório-novo)
+    - [Exemplo 2: Repositório Existente](#exemplo-2-repositório-existente)
     - [Exemplo 3: Com Submodules](#exemplo-3-com-submodules)
-  - [7. Operações Não Destrutivas](#7-operaes-no-destrutivas)
+  - [7. Operações Não Destrutivas](#7-operações-não-destrutivas)
     - [Dry-Run Mode](#dry-run-mode)
-    - [Aplicar Mudanças](#aplicar-mudanas)
-  - [8. Integração com File Filter](#8-integrao-com-file-filter)
+    - [Aplicar Mudanças](#aplicar-mudanças)
+  - [8. Integração com File Filter](#8-integração-com-file-filter)
   - [9. Estendibilidade](#9-estendibilidade)
     - [Adicionar novo emoji](#adicionar-novo-emoji)
-    - [Criar nova função de fix](#criar-nova-funo-de-fix)
+    - [Criar nova função de fix](#criar-nova-função-de-fix)
   - [Resumo](#resumo)
 
 ## :book: Table of content
@@ -200,13 +200,13 @@ How to use...
 ## 🚢 Deployment
 ```
 
-### ⚙️ Configuração
+### :gear: Configuração
 
 **Keywords**: `setup`, `configuration`, `configure`, `settings`
 
 ```markdown
-## :gear: ⚙️ Setup
-## 🔧 Configuration
+## :gear: :gear: Setup
+## :wrench: Configuration
 ```
 
 ### ✨ Funcionalidades
@@ -225,21 +225,21 @@ How to use...
 ## 👥 Contributing
 ```
 
-### 📖 Documentação
+### :book: Documentação
 
 **Keywords**: `table of content`, `documentation`, `docs`, `references`, `resources`, `guide`, `tutorial`
 
 ```markdown
-## 📚 Documentation
-## 📚 References
+## :books: Documentation
+## :books: References
 ```
 
-### 📁 Estrutura
+### :file_folder: Estrutura
 
 **Keywords**: `structure`, `directory`, `project structure`
 
 ```markdown
-## 📁 Repository Structure
+## :file_folder: Repository Structure
 ```
 
 ### ✏️ Customização
@@ -258,12 +258,12 @@ How to use...
 ## 🛠️ Development
 ```
 
-### 🧪 Testes
+### :test_tube: Testes
 
 **Keywords**: `testing`, `tests`
 
 ```markdown
-## 🧪 Testing
+## :test_tube: Testing
 ```
 
 ### 📜 Licença
@@ -282,30 +282,30 @@ How to use...
 ## 👏 Credits
 ```
 
-### 📋 Resumo
+### :clipboard: Resumo
 
 **Keywords**: `overview`, `about`, `prerequisites`, `requirements`
 
 ```markdown
-## 📋 Overview
+## :clipboard: Overview
 ## :information_source: ℹ️ About
 ```
 
-### 📝 Mudanças
+### :memo: Mudanças
 
 **Keywords**: `changelog`, `version`
 
 ```markdown
-## 📝 Changelog
+## :memo: Changelog
 ## 📌 Version
 ```
 
-### 🏗️ Arquitetura
+### :building_construction: Arquitetura
 
 **Keywords**: `architecture`
 
 ```markdown
-## 🏗️ Architecture
+## :building_construction: Architecture
 ```
 
 ### 🔌 API
@@ -340,12 +340,12 @@ How to use...
 ## 🔒 Security
 ```
 
-### 🔍 Resolução de Problemas
+### :mag: Resolução de Problemas
 
 **Keywords**: `troubleshooting`
 
 ```markdown
-## 🔍 Troubleshooting
+## :mag: Troubleshooting
 ```
 
 ### :question: ❓ FAQ
@@ -356,20 +356,20 @@ How to use...
 ## :question: ❓ FAQ
 ```
 
-### ⚠️ Problemas
+### :warning: Problemas
 
 **Keywords**: `issues`
 
 ```markdown
-## :warning: ⚠️ Known Issues
+## :warning: :warning: Known Issues
 ```
 
-### 📊 Status
+### :bar_chart: Status
 
 **Keywords**: `status`
 
 ```markdown
-## 📊 Project Status
+## :bar_chart: Project Status
 ```
 
 ### 🗺️ Roadmap
@@ -380,28 +380,28 @@ How to use...
 ## 🗺️ Roadmap
 ```
 
-### :white_check_mark: ✅ Todo
+### :white_check_mark: :check_mark: Todo
 
 **Keywords**: `todo`
 
 ```markdown
-## :white_check_mark: ✅ Todo
+## :white_check_mark: :check_mark: Todo
 ```
 
-### 🎉 Release
+### :tada: Release
 
 **Keywords**: `release`
 
 ```markdown
-## 🎉 Release Notes
+## :tada: Release Notes
 ```
 
-### :zap: ⚡ Performance
+### :zap: :zap: Performance
 
 **Keywords**: `performance`
 
 ```markdown
-## :zap: ⚡ Performance
+## :zap: :zap: Performance
 ```
 
 ### 📦 Dependências
@@ -420,12 +420,12 @@ How to use...
 ## 🎓 Tutorial
 ```
 
-### 💡 Exemplos
+### :bulb: Exemplos
 
 **Keywords**: `examples`
 
 ```markdown
-## 💡 Examples
+## :bulb: Examples
 ```
 
 ______________________________________________________________________
@@ -446,16 +446,16 @@ Gera automaticamente uma TOC baseada nos headers do documento.
 ### Exemplo
 
 ```markdown
-## 📋 My Project
+## :clipboard: My Project
 
 ## :book: Table of content
 
-- [📖 Installation](#installation)
+- [:book: Installation](#installation)
 - [🚀 Usage](#usage)
   - [Quick Start](#quick-start)
   - [Advanced](#advanced)
 
-## 📖 Installation
+## :book: Installation
 ...
 ```
 
@@ -616,7 +616,7 @@ Para adicionar novos auto-fixes:
 ```python
 emoji_map = {
     # ... existing mappings ...
-    "my-keyword": "🎯",  # Add new mapping
+    "my-keyword": ":dart:",  # Add new mapping
 }
 ```
 
@@ -643,13 +643,6 @@ ______________________________________________________________________
 
 ## Resumo
 
-| Feature | Status | Keywords | Automático |
-|---------|--------|----------|-----------|
-| Version Tags | ✅ Ativo | N/A | Sempre |
-| Emoji Headers | ✅ Ativo | 50+ keywords | Por keyword |
-| Table of Contents | ✅ Ativo | H1-H6 headers | Sempre |
-| Markdown Spacing | ✅ Ativo | Headers | Sempre |
-| Relative Links | ✅ Ativo | Links | Se danificadas |
-| Missing README | ✅ Ativo | N/A | Se não existir |
+| Feature | Status | Keywords | Automático | |---------|--------|----------|-----------| | Version Tags | :check_mark: Ativo | N/A | Sempre | | Emoji Headers | :check_mark: Ativo | 50+ keywords | Por keyword | | Table of Contents | :check_mark: Ativo | H1-H6 headers | Sempre | | Markdown Spacing | :check_mark: Ativo | Headers | Sempre | | Relative Links | :check_mark: Ativo | Links | Se danificadas | | Missing README | :check_mark: Ativo | N/A | Se não existir |
 
-**Resultado Final**: Documentação profissional, consistente e bem-formatada! 📚✨
+**Resultado Final**: Documentação profissional, consistente e bem-formatada! :books:✨

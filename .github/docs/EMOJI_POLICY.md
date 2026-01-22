@@ -1,13 +1,33 @@
 # Emoji Shortcode Policy
 
+## :book: Table of Contents
+
+- [Emoji Shortcode Policy](#emoji-shortcode-policy)
+  - [Overview](#overview)
+  - [Format](#format)
+  - [How It Works](#how-it-works)
+  - [Utility Functions](#utility-functions)
+    - [`normalize\_shortcodes\_to\_emoji(text: str) -> str`](#normalize_shortcodes_to_emojitext-str---str)
+    - [`normalize\_text\_to\_shortcodes(text: str) -> str`](#normalize_text_to_shortcodestext-str---str)
+    - [`shortcode\_to\_emoji(shortcode: str) -> Optional[str]`](#shortcode_to_emojishortcode-str---optionalstr)
+    - [`emoji\_to\_shortcode(emoji\_char: str) -> Optional[str]`](#emoji_to_shortcodeemoji_char-str---optionalstr)
+  - [Common Emojis](#common-emojis)
+  - [Best Practices](#best-practices)
+    - [DO ✔️](#do)
+    - [DON'T :cross\_mark:](#dont-cross_mark)
+  - [Rich Markup Integration](#rich-markup-integration)
+  - [Testing](#testing)
+  - [Related Files](#related-files)
+  - [References](#references)
+
 ## Overview
 
 The chimera-lab-cli uses **emoji shortcodes** exclusively in source code to ensure:
 
 1. **Consistency**: All emojis are in standardized shortcode format
-2. **Maintainability**: Shortcodes are readable in plain text
-3. **Portability**: Works across different terminals and encodings
-4. **Conversion**: Automatic conversion to native emojis for display
+1. **Maintainability**: Shortcodes are readable in plain text
+1. **Portability**: Works across different terminals and encodings
+1. **Conversion**: Automatic conversion to native emojis for display
 
 ## Format
 
@@ -20,7 +40,7 @@ table.add_row("Item", ":check_mark: created")
 
 # ✗ WRONG: Native emoji characters
 console.print("[bold green]✓ Success[/bold green]")
-table.add_row("Item", "✅ created")
+table.add_row("Item", ":check_mark: created")
 ```
 
 ## How It Works
@@ -28,8 +48,8 @@ table.add_row("Item", "✅ created")
 The CLI uses the `emoji` library (already in dependencies) with a custom console wrapper:
 
 1. **Write shortcodes**: Developers write `:check_mark:`, `:books:`, etc.
-2. **Automatic conversion**: `ConsoleWithEmojiSupport` class converts to native emojis
-3. **Display**: Rich console prints native emojis for terminal rendering
+1. **Automatic conversion**: `ConsoleWithEmojiSupport` class converts to native emojis
+1. **Display**: Rich console prints native emojis for terminal rendering
 
 ```python
 from cmrlab.utils.console import console
@@ -46,7 +66,9 @@ console.print(":check_mark: Done")
 Located in `src/cmrlab/utils/emoji.py`:
 
 ### `normalize_shortcodes_to_emoji(text: str) -> str`
+
 Converts emoji shortcodes to native characters:
+
 ```python
 from cmrlab.utils.emoji import normalize_shortcodes_to_emoji
 
@@ -56,7 +78,9 @@ result = normalize_shortcodes_to_emoji(text)
 ```
 
 ### `normalize_text_to_shortcodes(text: str) -> str`
+
 Converts native emojis to shortcodes (rarely needed):
+
 ```python
 from cmrlab.utils.emoji import normalize_text_to_shortcodes
 
@@ -66,16 +90,20 @@ result = normalize_text_to_shortcodes(text)
 ```
 
 ### `shortcode_to_emoji(shortcode: str) -> Optional[str]`
+
 Converts a single shortcode:
+
 ```python
 from cmrlab.utils.emoji import shortcode_to_emoji
 
 emoji_char = shortcode_to_emoji(":books:")
-# Result: "📚"
+# Result: ":books:"
 ```
 
 ### `emoji_to_shortcode(emoji_char: str) -> Optional[str]`
+
 Converts a single emoji (rarely needed):
+
 ```python
 from cmrlab.utils.emoji import emoji_to_shortcode
 
@@ -85,19 +113,7 @@ shortcode = emoji_to_shortcode("✓")
 
 ## Common Emojis
 
-| Shortcode | Emoji | Use Case |
-|-----------|-------|----------|
-| `:check_mark:` | ✔️ | Success, completed task |
-| `:cross_mark:` | ❌ | Error, failed task |
-| `:books:` | 📚 | Documentation, knowledge |
-| `:hammer_and_wrench:` | 🔨 | Development, building |
-| `:electric_plug:` | 🔌 | Integration, API |
-| `:test_tube:` | 🧪 | Testing |
-| `:inbox_tray:` | 📥 | Installation, input |
-| `:warning:` | ⚠️ | Warning message |
-| `:information:` | ℹ️ | Info message |
-| `:gear:` | ⚙️ | Settings, configuration |
-| `:rocket:` | 🚀 | Launch, deployment |
+| Shortcode | Emoji | Use Case | |-----------|-------|----------| | `:check_mark:` | ✔️ | Success, completed task | | `:cross_mark:` | :cross_mark: | Error, failed task | | `:books:` | :books: | Documentation, knowledge | | `:hammer_and_wrench:` | 🔨 | Development, building | | `:electric_plug:` | 🔌 | Integration, API | | `:test_tube:` | :test_tube: | Testing | | `:inbox_tray:` | 📥 | Installation, input | | `:warning:` | :warning: | Warning message | | `:information:` | ℹ️ | Info message | | `:gear:` | :gear: | Settings, configuration | | `:rocket:` | 🚀 | Launch, deployment |
 
 ## Best Practices
 
@@ -108,7 +124,7 @@ shortcode = emoji_to_shortcode("✓")
 - Use `ConsoleWithEmojiSupport` (already the default `console` object)
 - Test emoji rendering on different terminals
 
-### DON'T ❌
+### DON'T :cross_mark:
 
 - Insert native emoji characters in code
 - Use HTML emoji codes (like `&#x2713;`)
@@ -141,7 +157,7 @@ pip install -e .
 # Run a command that uses emojis
 cmr repo init --name test.repo --type project
 
-# Verify output shows native emojis (✔️, 📚, etc.)
+# Verify output shows native emojis (✔️, :books:, etc.)
 ```
 
 ## Related Files

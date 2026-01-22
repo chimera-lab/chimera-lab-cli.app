@@ -4,26 +4,26 @@
 
 - [Chimera-lab - Chimera-LAB CLI](#chimera-lab---chimera-lab-cli)
   - [:book: Table of Contents](#book-table-of-contents)
-  - [:books: :book: Table of content](#book-table-of-content)
-  - [:books: :book: Table of content](#book-table-of-content)
+  - [:books: :book: Table of content](#books-book-table-of-content)
+  - [:books: :book: Table of content](#books-book-table-of-content)
   - [:loudspeaker: Introduction](#loudspeaker-introduction)
     - [:clipboard: Requirements](#clipboard-requirements)
-    - [:triangular_ruler: Technologies](#triangularruler-technologies)
+    - [:triangular\_ruler: Technologies](#triangular_ruler-technologies)
     - [:toolbox: Tools](#toolbox-tools)
-    - [:inbox_tray: :inbox_tray: Installation](#inboxtray-installation)
-  - [:clipboard: :telescope: Overview](#telescope-overview)
-  - [:wrench: :wrench: Configuration](#wrench-configuration)
+    - [📥 :inbox\_tray: Installation](#inbox_tray-installation)
+  - [:clipboard: :telescope: Overview](#clipboard-telescope-overview)
+  - [:wrench: :wrench: Configuration](#wrench-wrench-configuration)
     - [:wrench: Environment](#wrench-environment)
-      - [:wrench: CHIMERA_LAB_CLI_ORG_PATH](#wrench-chimeralabcliorgpath)
-      - [:wrench: CHIMERA_LAB_CLI_GITHUB_API](#wrench-chimeralabcligithubapi)
+      - [:wrench: CHIMERA\_LAB\_CLI\_ORG\_PATH](#wrench-chimera_lab_cli_org_path)
+      - [:wrench: GitHub Authentication (v0.3.0+)](#wrench-github-authentication-v030)
     - [:wrench: Files](#wrench-files)
-      - [:wrench: ${ORGANIZATION_PATH}/.chimera-lab/settings.json](#wrench-organizationpathchimera-labsettingsjson)
-      - [:wrench: ${ORGANIZATION_PATH}/.chimera-lab/meta.json](#wrench-organizationpathchimera-labmetajson)
-      - [:wrench: ${REPOSITORY_PATH}/.chimera-lab/meta.json](#wrench-repositorypathchimera-labmetajson)
+      - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/settings.json](#wrench-organization_pathchimera-labsettingsjson)
+      - [:wrench: ${ORGANIZATION\_PATH}/.chimera-lab/meta.json](#wrench-organization_pathchimera-labmetajson)
+      - [:wrench: ${REPOSITORY\_PATH}/.chimera-lab/meta.json](#wrench-repository_pathchimera-labmetajson)
   - [:robot: AI Agents](#robot-ai-agents)
     - [:robot: Available Agents](#robot-available-agents)
     - [:robot: Knowledge Base](#robot-knowledge-base)
-  - [:rocket: :keyboard: Usage](#keyboard-usage)
+  - [🚀 :keyboard: Usage](#keyboard-usage)
     - [:keyboard: Commands](#keyboard-commands)
       - [:keyboard: org](#keyboard-org)
         - [:keyboard: org list](#keyboard-org-list)
@@ -74,10 +74,10 @@
   - [:paperclip: Appendix](#paperclip-appendix)
     - [:notebook: Notes](#notebook-notes)
     - [:books: References](#books-references)
-    - [:busts_in_silhouette: :busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
-    - [:clapping_hands: :medal_military: Credits](#medalmilitary-credits)
+    - [👥 :busts\_in\_silhouette: Contributing](#busts_in_silhouette-contributing)
+    - [👏 :medal\_military: Credits](#medal_military-credits)
 
-## 📚 :book: Table of content
+## :books: :book: Table of content
 
 - [Table of content](#table-of-content)
 - [Chimera-lab - Chimera-LAB CLI](#chimera-lab---chimera-lab-cli)
@@ -153,7 +153,7 @@
     - [:busts_in_silhouette: :busts_in_silhouette: Contributing](#bustsinsilhouette-contributing)
     - [:clapping_hands: :medal_military: Credits](#medalmilitary-credits)
 
-## 📚 :book: Table of content
+## :books: :book: Table of content
 
 - [Table of content](#table-of-content)
 - [:loudspeaker: Introduction](#loudspeaker-introduction)
@@ -161,8 +161,8 @@
   - [:triangular_ruler: Technologies](#triangularruler-technologies)
   - [:toolbox: Tools](#toolbox-tools)
   - [📥 :inbox_tray: Installation](#inboxtray-installation)
-- [📋 :telescope: Overview](#telescope-overview)
-- [🔧 :wrench: Configuration](#wrench-configuration)
+- [:clipboard: :telescope: Overview](#telescope-overview)
+- [:wrench: :wrench: Configuration](#wrench-configuration)
   - [:wrench: Environment](#wrench-environment)
     - [:wrench: CHIMERA_LAB_CLI_ORG_PATH](#wrench-chimeralabcliorgpath)
     - [:wrench: CHIMERA_LAB_CLI_GITHUB_API](#wrench-chimeralabcligithubapi)
@@ -293,7 +293,7 @@ pip install -e .
 cmr --help
 ```
 
-## 📋 :telescope: Overview
+## :clipboard: :telescope: Overview
 
 The goal is to simplify technical knowledge management, keeping projects structured, adaptable, and under control.\
 This is particularly useful in large organizations with multiple teams, but also scales well for personal learning projects.
@@ -314,7 +314,7 @@ This is particularly useful in large organizations with multiple teams, but also
   - Monitors documentation updates
   - Monitors submodules
 
-## 🔧 :wrench: Configuration
+## :wrench: :wrench: Configuration
 
 Configuration centralizes and standardizes project paths, templates, and rules to ensure consistency across repositories.
 
@@ -324,9 +324,71 @@ Configuration centralizes and standardizes project paths, templates, and rules t
 
 Defines the default path for the Chimera-LAB super-repository root directory, enabling centralized management of templates, projects, and submodules.
 
-#### :wrench: CHIMERA_LAB_CLI_GITHUB_API
+#### :wrench: GitHub Authentication (v0.3.0+)
 
-Defines the default path for the Chimera-LAB super-repository root directory, enabling centralized management of templates, projects, and submodules.
+**Preferred Method: gh CLI** (Recommended)
+
+The CLI now uses GitHub CLI (`gh`) for better user experience:
+
+```bash
+# Install gh CLI (if not already installed)
+# See: https://cli.github.com/
+
+# Authenticate (once)
+gh auth login
+
+# Verify authentication
+cmr config github status
+
+# All GitHub operations now work automatically!
+cmr repo issues push
+cmr repo labels pull
+cmr repo milestones sync
+```
+
+**Why gh CLI?**
+
+- No token management needed (gh handles authentication)
+- Better security (credentials managed by gh)
+- Automatic token refresh
+- Works with 2FA and SSO
+- User-friendly authentication flow
+
+**Legacy Method: API Token** (Backward Compatible)
+
+For environments where gh CLI is not available:
+
+```bash
+# Generate token at: https://github.com/settings/tokens
+# Required scopes: repo, read:org, admin:public_key
+
+export CHIMERA_LAB_CLI_GITHUB_API=ghp_your_token_here
+```
+
+**Backend Selection:**
+
+The CLI automatically selects the best backend:
+
+1. Check `CHIMERA_LAB_GITHUB_BACKEND` env var (force specific backend)
+1. Use `gh` CLI if installed and authenticated
+1. Fall back to `CHIMERA_LAB_CLI_GITHUB_API` token
+1. Error if neither configured
+
+```bash
+# Force specific backend (optional)
+export CHIMERA_LAB_GITHUB_BACKEND=cli  # Force gh CLI
+export CHIMERA_LAB_GITHUB_BACKEND=api  # Force REST API
+
+# Check backend status
+cmr config github status         # Quick status
+cmr config github status -v      # Detailed (with rate limits)
+```
+
+**Migration Note:**
+
+- Existing setups with `CHIMERA_LAB_CLI_GITHUB_API` continue to work
+- No immediate action required
+- We recommend migrating to `gh auth login` for better UX
 
 ### :wrench: Files
 
@@ -601,7 +663,7 @@ cmr cd website.laravel_app
 
 ```sh
 
-## Creates a new repository with the laravel_app.template as template. 
+## Creates a new repository with the laravel_app.template as template.
 
 ## Default lables and milestones will be added to the repository
 
