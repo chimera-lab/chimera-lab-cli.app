@@ -7,12 +7,14 @@ for easy addition of new validators.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Pattern
+import re
 
 from cmrlab.core.file_filter import get_markdown_files
-
+from cmrlab.core.file_processor import UnifiedFileProcessor
 from cmrlab.core.template_config import TemplateConfig
 from cmrlab.types.validation import ValidationIssue
+from cmrlab.utils.emoji import normalize_text_to_shortcodes
 
 
 class BaseValidator(ABC):
@@ -51,7 +53,25 @@ class BaseValidator(ABC):
         self.repo_path = repo_path.resolve()
         self.config = config
         self._markdown_files: Optional[List[Path]] = None
-        self._file_cache: Dict[Path, str] = {}
+        
+        # Use shared file processor for caching
+        self._file_processor = UnifiedFileProcessor(repo_path, config)
+    
+    @property
+    def name(self) -> str:
+        """Get validator name for reporting.
+        
+        Override this property to provide a custom name.
+        Default implementation returns the class name without 'Validator' suffix.
+        
+        Returns:
+            Validator name (e.g., 'Link', 'Header', 'TOC')
+        """
+        class_name = self.__class__.__name__
+        # Remove 'Validator' suffix if present
+        if class_name.endswith('Validator'):
+            return class_name[:-9]
+        return class_name
     
     @abstractmethod
     def validate(self) -> List[ValidationIssue]:
@@ -116,28 +136,84 @@ class BaseValidator(ABC):
             return str(file_path.resolve())
     
     def read_file(self, file_path: Path, raise_on_error: bool = False) -> str:
-        """Safely read file contents.
+        """Read file content with advanced caching and emoji normalization.
         
-        Helper method that reads file with proper error handling.
+        All Unicode emojis are automatically converted to shortcode format
+        (e.g., 📖 → :book:) before validation. This ensures consistent
+        emoji handling across all validators.
         
         Args:
             file_path: Path to file to read
             raise_on_error: If True, propagate exceptions for caller handling
         
         Returns:
-            File contents as string, or empty string if file cannot be read
+            File content as string with emojis normalized to shortcodes,
+            or empty string if file cannot be read
         """
-        if file_path in self._file_cache:
-            return self._file_cache[file_path]
-
         try:
-            content = file_path.read_text(encoding="utf-8")
-            self._file_cache[file_path] = content
-            return content
+            content = self._file_processor.get_cached_content(file_path)
+            # Convert all Unicode emojis to shortcodes before validation
+            return normalize_text_to_shortcodes(content)
         except Exception:
             if raise_on_error:
                 raise
             return ""
+    
+    def compile_pattern(self, pattern: str, flags: int = 0) -> Pattern[str]:
+        """Compile regex pattern with caching.
+        
+        Args:
+            pattern: Regex pattern string
+            flags: Optional regex flags
+            
+        Returns:
+            Compiled regex pattern
+        """
+        return self._file_processor.compile_pattern(pattern, flags)
+    
+    def has_headers(self, file_path: Path) -> bool:
+        """Check if file contains headers (early exit optimization).
+        
+        Args:
+            file_path: Path to markdown file
+            
+        Returns:
+            True if file contains markdown headers
+        """
+        return self._file_processor.has_headers(file_path)
+    
+    def has_links(self, file_path: Path) -> bool:
+        """Check if file contains links (early exit optimization).
+        
+        Args:
+            file_path: Path to markdown file
+            
+        Returns:
+            True if file contains markdown links
+        """
+        return self._file_processor.has_links(file_path)
+    
+    def has_emojis(self, file_path: Path) -> bool:
+        """Check if file contains emojis (early exit optimization).
+        
+        Args:
+            file_path: Path to markdown file
+            
+        Returns:
+            True if file contains emoji characters
+        """
+        return self._file_processor.has_emojis(file_path)
+    
+    def is_empty_or_minimal(self, file_path: Path) -> bool:
+        """Check if file is empty or minimal (early exit optimization).
+        
+        Args:
+            file_path: Path to markdown file
+            
+        Returns:
+            True if file has minimal content
+        """
+        return self._file_processor.is_empty_or_minimal(file_path)
     
     def __repr__(self) -> str:
         """String representation for debugging.

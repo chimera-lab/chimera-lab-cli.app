@@ -8,10 +8,19 @@ from pathlib import Path
 from typing import List, Set, Tuple
 
 from cmrlab.validators.base import BaseValidator, ValidationIssue
+from cmrlab.core.markdown_ast import MarkdownASTParser
+from cmrlab.core.ast_cache import get_ast_cache
+from cmrlab.types.markdown import Header
 
 
 class TOCValidator(BaseValidator):
     """Validates Table of Contents in markdown files."""
+    
+    def __init__(self, *args, **kwargs):
+        """Initialize validator with AST parser and cache."""
+        super().__init__(*args, **kwargs)
+        self._parser = MarkdownASTParser()
+        self._cache = get_ast_cache()
 
     def validate(self) -> List[ValidationIssue]:
         """
@@ -76,10 +85,30 @@ class TOCValidator(BaseValidator):
                 )
             return issues
 
-        # Extract headers
-        headers = self._extract_headers(lines)
+        # Extract headers using AST parser with caching
+        tokens = self._cache.get_or_parse(md_file, content, self._parser)
+        headers = self._parser.extract_headers(tokens)
 
-        # Extract TOC entries
+        # Check if TOC is synchronized with actual headers
+        # This is the primary check - TOC must match generated version exactly
+        if self.config.validation_rules.toc.check_sync:
+            sync_issue = self._check_toc_sync(
+                md_file, lines, toc_start, toc_end, headers
+            )
+            if sync_issue:
+                # TOC is out of sync - this is the main issue to report
+                issues.append(sync_issue)
+                return issues  # No need for other checks if TOC needs regeneration
+
+        # Validate TOC format (only if sync check passed or is disabled)
+        if self.config.validation_rules.toc.check_format:
+            issues.extend(
+                self._validate_toc_format(
+                    md_file, lines, toc_start, toc_end
+                )
+            )
+
+        # Extract TOC entries (only if sync check passed or is disabled)
         toc_entries = self._extract_toc_entries(
             lines[toc_start:toc_end]
         )
@@ -101,6 +130,174 @@ class TOCValidator(BaseValidator):
             )
 
         return issues
+
+    def _check_toc_sync(
+        self,
+        md_file: Path,
+        lines: List[str],
+        toc_start: int,
+        toc_end: int,
+        headers: List[Header]
+    ) -> ValidationIssue:
+        """Check if current TOC matches what would be generated.
+        
+        The TOC is auto-generated and should not be manually modified.
+        If there's any difference between current and expected TOC,
+        report that it needs regeneration.
+        
+        Args:
+            md_file: Path to markdown file
+            lines: All file lines
+            toc_start: TOC start line
+            toc_end: TOC end line
+            headers: Extracted Header objects from AST
+            
+        Returns:
+            ValidationIssue if TOC is out of sync, None otherwise
+        """
+        # Extract current TOC
+        current_toc = lines[toc_start:toc_end]
+        
+        # Generate expected TOC
+        expected_toc = self._generate_expected_toc(headers)
+        
+        # Compare
+        if current_toc != expected_toc:
+            # Use ERROR severity in strict mode, WARNING otherwise
+            severity = "ERROR" if self.config.validation_rules.toc.strict_mode else "WARNING"
+            return ValidationIssue(
+                severity=severity,
+                check_type="toc.out_of_sync",
+                file_path=self._relpath(md_file),
+                line_number=toc_start + 1,
+                message=(
+                    "Table of Contents is out of sync with document headers. "
+                    "TOC must be auto-generated - run 'cmr docs fix' to regenerate."
+                ),
+                fixable=True,
+            )
+        
+        return None
+    
+    def _validate_toc_format(
+        self,
+        md_file: Path,
+        lines: List[str],
+        toc_start: int,
+        toc_end: int
+    ) -> List[ValidationIssue]:
+        """Validate TOC follows strict format rules.
+        
+        Checks:
+        - Section header matches configured format
+        - Blank line after header (if required)
+        - Markdown list format with proper indentation
+        - Link format: `- [Header Text](#anchor)`
+        - No trailing whitespace
+        
+        Args:
+            md_file: Path to markdown file
+            lines: All file lines
+            toc_start: TOC start line
+            toc_end: TOC end line
+            
+        Returns:
+            List of format validation issues
+        """
+        issues = []
+        
+        # Check header format
+        header_line = lines[toc_start].strip()
+        expected_header = self.config.validation_rules.toc.header_format
+        
+        if header_line != expected_header:
+            severity = "ERROR" if self.config.validation_rules.toc.strict_mode else "WARNING"
+            issues.append(ValidationIssue(
+                severity=severity,
+                check_type="toc.invalid_header",
+                file_path=self._relpath(md_file),
+                line_number=toc_start + 1,
+                message=f"TOC header must be '{expected_header}', found '{header_line}'",
+                fixable=True,
+            ))
+        
+        # Check blank line after header (if required)
+        if self.config.validation_rules.toc.require_blank_line_after_header:
+            if toc_start + 1 < len(lines) and lines[toc_start + 1].strip() != "":
+                severity = "ERROR" if self.config.validation_rules.toc.strict_mode else "WARNING"
+                issues.append(ValidationIssue(
+                    severity=severity,
+                    check_type="toc.missing_blank_line",
+                    file_path=self._relpath(md_file),
+                    line_number=toc_start + 2,
+                    message="TOC header must be followed by blank line",
+                    fixable=True,
+                ))
+        
+        # Validate link format in TOC entries
+        for i in range(toc_start + 2, toc_end):
+            line = lines[i]
+            if not line.strip():
+                continue
+            
+            # Check list marker and link format
+            # Pattern: optional spaces + "- " + "[text](./#anchor)" or "[text](#anchor)"
+            if not re.match(r'^(\s*)- \[.+\]\((\./)?#.+\)$', line):
+                severity = "ERROR" if self.config.validation_rules.toc.strict_mode else "WARNING"
+                issues.append(ValidationIssue(
+                    severity=severity,
+                    check_type="toc.invalid_link_format",
+                    file_path=self._relpath(md_file),
+                    line_number=i + 1,
+                    message=f"Invalid TOC link format: {line.strip()}",
+                    fixable=True,
+                ))
+        
+        return issues
+    
+    def _generate_expected_toc(
+        self, headers: List[Header]
+    ) -> List[str]:
+        """Generate expected TOC lines from headers.
+        
+        Uses same logic as MarkdownFixer to ensure consistency.
+        
+        Args:
+            headers: List of Header objects from AST
+            
+        Returns:
+            List of expected TOC lines
+        """
+        if not headers:
+            return []
+        
+        # Start with TOC header section
+        toc_lines = [
+            "## :book: Table of Contents",
+            "",
+        ]
+        
+        # Generate TOC entries - include ALL header levels (H1-H6)
+        for header in headers:
+            # Create indented list item with link
+            # H1 = no indent, H2 = 2 spaces, H3 = 4 spaces, etc.
+            indent = "  " * (header.level - 1)
+            
+            # Format link text with escaped underscores (e.g., ":file_folder:" -> ":file\_folder:")
+            link_text = header.text.replace("_", r"\_")
+            
+            # Build anchor with emoji prefix and ./ for MarkdownLint
+            # e.g., ":book: Table of Contents" -> "./#book-table-of-contents"
+            if header.emoji:
+                emoji_slug = header.emoji.strip(':').replace('_', '_')  # Keep underscores
+                anchor = f"./#{emoji_slug}-{header.slug}"
+            else:
+                anchor = f"./#{header.slug}"
+            
+            toc_lines.append(f"{indent}- [{link_text}]({anchor})")
+        
+        toc_lines.append("")
+        return toc_lines
 
     def _find_toc_section(
         self, lines: List[str]
@@ -141,50 +338,6 @@ class TOCValidator(BaseValidator):
                 break
 
         return (start, end)
-
-    def _find_code_block_ranges(self, lines: List[str]) -> List[Tuple[int, int]]:
-        """Find code block ranges (between ``` or ~~~ delimiters).
-        
-        Args:
-            lines: Markdown file lines
-            
-        Returns:
-            List of (start_line, end_line) tuples for code blocks (1-indexed)
-        """
-        code_ranges = []
-        in_code = False
-        code_start = -1
-        
-        for line_num, line in enumerate(lines, start=1):
-            stripped = line.strip()
-            # Check for code block delimiter (``` or ~~~)
-            if stripped.startswith("```") or stripped.startswith("~~~"):
-                if not in_code:
-                    # Start of code block
-                    in_code = True
-                    code_start = line_num
-                else:
-                    # End of code block
-                    code_ranges.append((code_start, line_num))
-                    in_code = False
-                    code_start = -1
-        
-        return code_ranges
-    
-    def _is_in_code_block(self, line_num: int, code_ranges: List[Tuple[int, int]]) -> bool:
-        """Check if line number is within any code block range.
-        
-        Args:
-            line_num: Line number to check (1-indexed)
-            code_ranges: List of (start, end) tuples for code blocks
-            
-        Returns:
-            True if line is within a code block
-        """
-        for start, end in code_ranges:
-            if start < line_num < end:  # Exclude delimiter lines
-                return True
-        return False
 
     def _extract_headers(
         self, lines: List[str]
@@ -266,7 +419,7 @@ class TOCValidator(BaseValidator):
     def _check_completeness(
         self,
         md_file: Path,
-        headers: List[Tuple[int, int, str, str]],
+        headers: List[Header],
         toc_entries: List[Tuple[int, str, str]],
         toc_start: int,
     ) -> List[ValidationIssue]:
@@ -275,7 +428,7 @@ class TOCValidator(BaseValidator):
 
         Args:
             md_file: Path to markdown file
-            headers: List of header tuples
+            headers: List of Header objects from AST
             toc_entries: List of TOC entry tuples
             toc_start: Line number where TOC starts
 
@@ -284,28 +437,36 @@ class TOCValidator(BaseValidator):
         """
         issues = []
 
-        # Get TOC anchors
-        toc_anchors = {
-            link.lstrip("#") for _, _, link in toc_entries
-        }
+        # Get TOC anchors (strip ./ prefix and # from links)
+        toc_anchors = set()
+        for _, _, link in toc_entries:
+            anchor = link.lstrip("./").lstrip("#")
+            toc_anchors.add(anchor)
 
         # Check each header (skip h1 and TOC itself)
-        for line_num, level, text, anchor in headers:
-            if level == 1:
+        for header in headers:
+            if header.level == 1:
                 continue
-            if line_num <= toc_start:
+            if header.line <= toc_start:
                 continue
 
-            if anchor not in toc_anchors:
+            # Build expected anchor with emoji prefix (matching TOC format)
+            if header.emoji:
+                emoji_slug = header.emoji.strip(':').replace('_', '_')
+                expected_anchor = f"{emoji_slug}-{header.slug}"
+            else:
+                expected_anchor = header.slug
+
+            if expected_anchor not in toc_anchors:
                 issues.append(
                     ValidationIssue(
                     severity="WARNING",
                     check_type="toc.incomplete",
                     file_path=self._relpath(md_file),
-                    line_number=line_num,
+                    line_number=header.line,
                     message=(
-                            f"Header not in TOC: {text} "
-                            f"(expected anchor: #{anchor})"
+                            f"Header not in TOC: {header.text} "
+                            f"(expected anchor: #{expected_anchor})"
                         ),
                     fixable=False,
                 )
@@ -317,7 +478,7 @@ class TOCValidator(BaseValidator):
         self,
         md_file: Path,
         toc_entries: List[Tuple[int, str, str]],
-        headers: List[Tuple[int, int, str, str]],
+        headers: List[Header],
         toc_start: int,
     ) -> List[ValidationIssue]:
         """
@@ -326,7 +487,7 @@ class TOCValidator(BaseValidator):
         Args:
             md_file: Path to markdown file
             toc_entries: List of TOC entry tuples
-            headers: List of header tuples
+            headers: List of Header objects from AST
             toc_start: Line number where TOC starts
 
         Returns:
@@ -334,10 +495,14 @@ class TOCValidator(BaseValidator):
         """
         issues = []
 
-        # Build anchor map
-        header_anchors: Set[str] = {
-            anchor for _, _, _, anchor in headers
-        }
+        # Build anchor map from headers with emoji prefix
+        header_anchors: Set[str] = set()
+        for header in headers:
+            if header.emoji:
+                emoji_slug = header.emoji.strip(':').replace('_', '_')
+                header_anchors.add(f"{emoji_slug}-{header.slug}")
+            else:
+                header_anchors.add(header.slug)
 
         # Check each TOC entry
         for i, (_, text, link) in enumerate(toc_entries):
@@ -345,11 +510,11 @@ class TOCValidator(BaseValidator):
             if link.startswith("http"):
                 continue
 
-            # Extract anchor
+            # Extract anchor (strip ./ prefix and #)
             if "#" not in link:
                 continue
 
-            anchor = link.split("#")[-1]
+            anchor = link.lstrip("./").lstrip("#").split("#")[-1]
 
             if anchor not in header_anchors:
                 issues.append(

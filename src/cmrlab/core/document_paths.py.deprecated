@@ -1,0 +1,120 @@
+"""Document path resolution utilities.
+
+Provides unified path discovery for organization and repository documents
+(agents, prompts, knowledge). Replaces duplicated find_org_root() and
+get_X_dir() functions from commands modules.
+"""
+
+from pathlib import Path
+from typing import Optional
+
+
+class DocumentPathResolver:
+    """Resolves paths for organization and repository document directories.
+    
+    Handles discovery of:
+    - Organization root (.chimera-lab/ with config/)
+    - Repository root (git root)
+    - Organization document directories (.chimera-lab/agents, etc.)
+    - Repository document directories (.github/agents, docs/knowledge, etc.)
+    """
+    
+    @staticmethod
+    def find_org_root(start_path: Optional[Path] = None) -> Optional[Path]:
+        """Find organization root by looking for .chimera-lab/config directory.
+        
+        Searches upward from start_path (defaults to cwd).
+        
+        Args:
+            start_path: Starting directory for search (defaults to Path.cwd())
+            
+        Returns:
+            Organization root path or None if not found
+        """
+        current = start_path or Path.cwd()
+        
+        # Check current directory and all parents
+        for parent in [current] + list(current.parents):
+            chimera_lab_dir = parent / ".chimera-lab"
+            if chimera_lab_dir.exists() and chimera_lab_dir.is_dir():
+                # Organization level has config subdirectory
+                config_dir = chimera_lab_dir / "config"
+                if config_dir.exists() and config_dir.is_dir():
+                    return parent
+        
+        return None
+    
+    @staticmethod
+    def find_repo_root(start_path: Optional[Path] = None) -> Optional[Path]:
+        """Find repository root by looking for .git directory.
+        
+        Searches upward from start_path (defaults to cwd).
+        
+        Args:
+            start_path: Starting directory for search (defaults to Path.cwd())
+            
+        Returns:
+            Repository root path or None if not found
+        """
+        current = start_path or Path.cwd()
+        
+        # Check current directory and all parents
+        for parent in [current] + list(current.parents):
+            git_dir = parent / ".git"
+            if git_dir.exists():
+                return parent
+        
+        return None
+
+    @staticmethod
+    def get_org_dir(subdir: str, start_path: Optional[Path] = None) -> Optional[Path]:
+        """Get organization document directory.
+        
+        Args:
+            subdir: Subdirectory path under .chimera-lab (e.g., "agents", "prompts")
+            start_path: Starting directory for org root search
+            
+        Returns:
+            Path to org directory or None if not found
+            
+        Example:
+            >>> DocumentPathResolver.get_org_dir("agents")
+            Path("/org/root/.chimera-lab/agents")
+        """
+        org_root = DocumentPathResolver.find_org_root(start_path)
+        if not org_root:
+            return None
+        
+        target_dir = org_root / ".chimera-lab" / subdir
+        return target_dir if target_dir.exists() else None
+    
+    @staticmethod
+    def get_repo_dir(
+        subdir: str,
+        create: bool = False,
+        start_path: Optional[Path] = None
+    ) -> Optional[Path]:
+        """Get repository document directory.
+        
+        Args:
+            subdir: Subdirectory path under repo root (e.g., ".github/agents", "docs/knowledge")
+            create: Create directory if it doesn't exist
+            start_path: Starting directory for repo root search
+            
+        Returns:
+            Path to repo directory or None if not found and create=False
+            
+        Example:
+            >>> DocumentPathResolver.get_repo_dir(".github/agents", create=True)
+            Path("/repo/root/.github/agents")
+        """
+        repo_root = DocumentPathResolver.find_repo_root(start_path)
+        if not repo_root:
+            return None
+        
+        target_dir = repo_root / subdir
+        
+        if create and not target_dir.exists():
+            target_dir.mkdir(parents=True, exist_ok=True)
+        
+        return target_dir if target_dir.exists() or create else None

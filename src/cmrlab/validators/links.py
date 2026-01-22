@@ -8,11 +8,12 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 from cmrlab.validators.base import BaseValidator
 from cmrlab.types.validation import ValidationIssue
+from cmrlab.core.markdown_ast import MarkdownASTParser
+from cmrlab.core.ast_cache import get_ast_cache
 
 
 class LinkValidator(BaseValidator):
@@ -41,6 +42,8 @@ class LinkValidator(BaseValidator):
         super().__init__(repo_path, config)
         self.check_external = check_external
         self.rules = config.validation_rules.links
+        self._parser = MarkdownASTParser()
+        self._cache = get_ast_cache()
     
     def is_enabled(self) -> bool:
         """Check if link validation should run.
@@ -74,13 +77,24 @@ class LinkValidator(BaseValidator):
         issues: List[ValidationIssue] = []
         
         for md_file in self.get_markdown_files():
+            # Early exit: skip if file is empty or minimal
+            if self.is_empty_or_minimal(md_file):
+                continue
+            
+            # Early exit: skip files without links
+            if not self.has_links(md_file):
+                continue
+            
             content = self.read_file(md_file)
             if not content:
                 continue
             
-            tokens = self._parse_markdown(content)
-            headers = self._extract_headers(tokens)
-            header_slugs = {self._slugify(text): text for text, _ in headers}
+            # Use cached parsing for performance
+            tokens = self._cache.get_or_parse(md_file, content, self._parser)
+            
+            # Extract headers using centralized parser
+            headers = self._parser.extract_headers(tokens)
+            header_slugs = {h.slug: h.text for h in headers}
             
             # Check each link token
             for token in tokens:
@@ -216,9 +230,9 @@ class LinkValidator(BaseValidator):
                 # File exists, check anchor
                 target_content = self.read_file(target)
                 if target_content:
-                    target_tokens = self._parse_markdown(target_content)
-                    target_headers = self._extract_headers(target_tokens)
-                    target_slugs = {self._slugify(text): text for text, _ in target_headers}
+                    target_tokens = self._cache.get_or_parse(target, target_content, self._parser)
+                    target_headers = self._parser.extract_headers(target_tokens)
+                    target_slugs = {h.slug: h.text for h in target_headers}
                     
                     slug = anchor_part[1:]
                     if slug not in target_slugs:
@@ -245,6 +259,11 @@ class LinkValidator(BaseValidator):
         """
         # External links
         if href.startswith("http://") or href.startswith("https://"):
+            # Term/glossary link (heuristic: has anchor fragment like #repository)
+            # Check this FIRST before checking repository links
+            if "#" in href and ("template.topic" in href or "chimera-lab" in href):
+                return self.rules.emoji_prefixes.get("term", ":mag:")
+            
             # Check if it's a GitHub link
             if "github.com/" in href:
                 # Org repository link
@@ -252,10 +271,6 @@ class LinkValidator(BaseValidator):
                     return self.rules.emoji_prefixes.get("org_repo", ":open_file_folder:")
                 # Other repository
                 return self.rules.emoji_prefixes.get("other_repo", ":file_folder:")
-            
-            # Term/glossary link (heuristic: has #repository or similar)
-            if "template.topic" in href or "#" in href:
-                return self.rules.emoji_prefixes.get("term", ":mag:")
             
             # General external link
             return self.rules.emoji_prefixes.get("external", ":globe_with_meridians:")
@@ -274,25 +289,6 @@ class LinkValidator(BaseValidator):
         """
         emoji_match = re.match(r"(:[^:]+:)", text.strip())
         return emoji_match.group(1) if emoji_match else ""
-    
-    @staticmethod
-    def _parse_markdown(content: str) -> List[Token]:
-        """Parse markdown content into tokens."""
-        md = MarkdownIt()
-        return md.parse(content)
-    
-    @staticmethod
-    def _extract_headers(tokens: List[Token]) -> List[Tuple[str, int]]:
-        """Extract headers from markdown tokens."""
-        headers: List[Tuple[str, int]] = []
-        for idx, token in enumerate(tokens):
-            if token.type == "heading_open" and token.tag.startswith("h"):
-                level = int(token.tag[1])
-                text = ""
-                if idx + 1 < len(tokens) and tokens[idx + 1].type == "inline":
-                    text = tokens[idx + 1].content
-                headers.append((text, level))
-        return headers
     
     @staticmethod
     def _link_label(tokens: List[Token], link_open_index: int) -> str:
@@ -314,11 +310,24 @@ class LinkValidator(BaseValidator):
         return re.sub(r"[\s]+", "-", slug)
     
     @staticmethod
-    def _check_external_link(url: str) -> bool:
-        """Check if external link is reachable."""
-        try:
-            import requests
-            resp = requests.head(url, timeout=5, allow_redirects=True)
-            return resp.status_code < 400
-        except Exception:
-            return False
+    def _build_unique_slugs(headers: List[Tuple[str, int]]) -> Dict[str, str]:
+        """Build unique slugs for headers, adding suffixes for duplicates.
+        
+        GitHub/markdown processors add -1, -2, etc. to duplicate slugs.
+        This matches that behavior for anchor validation.
+        
+        Args:
+            headers: List of (header_text, level) tuples
+            
+        Returns:
+            Dict mapping unique slug to original header text
+        """
+        slug_counts: Dict[str, int] = {}
+        header_slugs: Dict[str, str] = {}
+        
+        for text, _ in headers:
+            base_slug = LinkValidator._slugify(text)
+            
+            # Track how many times we've seen this slug
+            if base_slug in slug_counts:
+                s

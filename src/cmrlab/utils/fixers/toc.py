@@ -6,8 +6,12 @@ files based on headers found in the document.
 
 import re
 from typing import Tuple, List
+from pathlib import Path
 
 from cmrlab.utils.fixers.base import BaseFixer
+from cmrlab.core.markdown_ast import MarkdownASTParser
+from cmrlab.core.ast_cache import get_ast_cache
+from cmrlab.types.markdown import Header
 
 
 class TOCFixer(BaseFixer):
@@ -15,10 +19,17 @@ class TOCFixer(BaseFixer):
     
     Generates a TOC from all headers found in the document,
     respecting template-specific rules for position and format.
+    Uses AST parser to correctly identify headers and exclude code blocks.
     """
     
+    def __init__(self, *args, **kwargs):
+        """Initialize fixer with AST parser."""
+        super().__init__(*args, **kwargs)
+        self._parser = MarkdownASTParser()
+        self._cache = get_ast_cache()
+    
     def fix(self, content: str) -> Tuple[str, int]:
-        """Generate or update Table of Contents.
+        """Generate or update Table of Contents using AST parser.
         
         Args:
             content: Original markdown content
@@ -29,18 +40,19 @@ class TOCFixer(BaseFixer):
         if not self.is_enabled():
             return content, 0
         
-        lines = content.split("\n")
-        
-        # Extract all headers
-        headers = self._extract_headers(lines)
+        # Use AST parser to extract headers (automatically excludes code blocks)
+        file_path = Path(self.file_path) if hasattr(self, 'file_path') else Path('temp.md')
+        tokens = self._cache.get_or_parse(file_path, content, self._parser)
+        headers = self._parser.extract_headers(tokens)
         
         if not headers:
             return content, 0
         
-        # Generate TOC
-        toc_lines = self._generate_toc(headers)
+        # Generate TOC from AST headers
+        toc_lines = self._generate_toc_from_ast(headers)
         
         # Find and replace or insert TOC
+        lines = content.split("\n")
         lines, was_changed = self._update_toc(lines, toc_lines)
         
         fixed_content = "\n".join(lines)
@@ -134,17 +146,18 @@ class TOCFixer(BaseFixer):
                 return True
         return False
 
-    def _extract_headers(self, lines: List[str]) -> List[Tuple[int, str, str]]:
+    def _extract_headers(self, lines: List[str]) -> List[Tuple[int, str, str, str]]:
         """Extract headers from markdown, excluding those in YAML frontmatter and code blocks.
         
         Args:
             lines: Markdown file lines
             
         Returns:
-            List of (level, text, anchor) tuples
+            List of (level, text, emoji, anchor) tuples where emoji is the emoji shortcode or empty string
         """
         headers = []
         header_pattern = re.compile(r"^#{1,6}\s+(.+)$")
+        emoji_pattern = re.compile(r"^:([a-z0-9_+-]+):\s+(.+)$")
         yaml_ranges = self._find_yaml_frontmatter_ranges(lines)
         code_ranges = self._find_code_block_ranges(lines)
         
@@ -162,33 +175,30 @@ class TOCFixer(BaseFixer):
                 # Count # symbols for level
                 level = len(line.strip()) - len(line.strip().lstrip("#"))
                 text = match.group(1).strip()
-                anchor = self._generate_anchor(text)
-                headers.append((level, text, anchor))
+                
+                # Extract emoji if present
+                emoji = ""
+                raw_text = text
+                emoji_match = emoji_pattern.match(text)
+                if emoji_match:
+                    emoji = emoji_match.group(1)  # e.g., "book"
+                    raw_text = emoji_match.group(2)  # Text without emoji
+                
+                anchor = self._generate_anchor(raw_text)
+                headers.append((level, text, emoji, anchor))
         
         return headers
     
-    def _generate_anchor(self, text: str) -> str:
-        """Generate GitHub-style anchor from header text.
+    def _generate_toc_from_ast(self, headers: List[Header]) -> List[str]:
+        """Generate TOC lines from AST-parsed headers.
+        
+        Includes ALL header levels (H1-H6).
+        Uses configured header format from template rules.
+        Format: - [text](./#emoji-anchor) for headers with emoji
+                - [text](./#anchor) for headers without emoji
         
         Args:
-            text: Header text
-            
-        Returns:
-            Anchor string (lowercase, hyphenated)
-        """
-        # Convert emoji shortcodes to text tokens (e.g., :book: -> book)
-        anchor = re.sub(r":([a-z0-9_+-]+):", r"\1", text)
-        # Remove special chars but keep underscores and hyphens
-        anchor = re.sub(r"[^\w\s-]", "", anchor)
-        anchor = anchor.lower().strip()
-        anchor = re.sub(r"[\s]+", "-", anchor)
-        return anchor
-    
-    def _generate_toc(self, headers: List[Tuple[int, str, str]]) -> List[str]:
-        """Generate TOC lines from headers.
-        
-        Args:
-            headers: List of (level, text, anchor) tuples
+            headers: List of Header objects from AST parser
             
         Returns:
             List of TOC lines
@@ -196,16 +206,99 @@ class TOCFixer(BaseFixer):
         if not headers:
             return []
         
+        # Get header format from config
+        toc_rules = self.config.validation_rules.toc
+        header_format = getattr(toc_rules, 'header_format', "## :book: Table of Contents")
+        
         toc_lines = [
-            "## :book: Table of Contents",
+            header_format,
             "",
         ]
         
-        for level, text, anchor in headers:
-            display_text = text.replace("_", "\\_")
-            # Calculate indent (2 spaces per level)
+        # Include ALL header levels (no filtering)
+        for header in headers:
+            # Escape underscores in display text
+            display_text = header.text.replace("_", r"\_")
+            
+            # Calculate indent (2 spaces per level, relative to first header)
+            indent = "  " * (header.level - headers[0].level)
+            
+            # Build anchor with emoji prefix and ./ for MarkdownLint
+            if header.emoji:
+                emoji_slug = header.emoji.strip(':').replace('_', '_')
+                full_anchor = f"./#{emoji_slug}-{header.slug}"
+            else:
+                full_anchor = f"./#{header.slug}"
+            
+            toc_lines.append(f"{indent}- [{display_text}]({full_anchor})")
+        
+        toc_lines.append("")
+        return toc_lines
+    
+    def _generate_anchor(self, text: str) -> str:
+        """Generate GitHub-style anchor from header text (without emoji).
+        
+        Args:
+            text: Header text without emoji prefix
+            
+        Returns:
+            Anchor string (lowercase, hyphenated)
+        """
+        # Remove special chars but keep underscores and hyphens
+        anchor = re.sub(r"[^\w\s-]", "", text)
+        anchor = anchor.lower().strip()
+        anchor = re.sub(r"[\s]+", "-", anchor)
+        # Remove template variables {{...}} but keep content
+        anchor = re.sub(r"\{\{([^}]+)\}\}", r"\1", anchor)
+        # Remove remaining special characters
+        anchor = re.sub(r"[^a-z0-9-]", "", anchor)
+        return anchor
+    
+    def _generate_toc(self, headers: List[Tuple[int, str, str, str]]) -> List[str]:
+        """Generate TOC lines from headers with emoji in anchors and ./ prefix.
+        
+        Uses configured header format from template rules.
+        Format: - [text](./#emoji-anchor) for headers with emoji
+                - [text](./#anchor) for headers without emoji
+        
+        Only includes headers up to level 3 (H1, H2, H3).
+        
+        Args:
+            headers: List of (level, text, emoji, anchor) tuples
+            
+        Returns:
+            List of TOC lines
+        """
+        if not headers:
+            return []
+        
+        # Get header format from config (default to standard format)
+        toc_rules = self.config.validation_rules.toc
+        header_format = getattr(toc_rules, 'header_format', "## :book: Table of Contents")
+        
+        toc_lines = [
+            header_format,
+            "",
+        ]
+        
+        for level, text, emoji, anchor in headers:
+            # Skip headers beyond level 3 (only include H1, H2, H3)
+            if level > 3:
+                continue
+            
+            # Escape underscores in display text
+            display_text = text.replace("_", r"\_")
+            
+            # Calculate indent (2 spaces per level, relative to first header)
             indent = "  " * (level - headers[0][0])
-            toc_lines.append(f"{indent}- [{display_text}](#{anchor})")
+            
+            # Build anchor with emoji prefix and ./ for MarkdownLint
+            if emoji:
+                full_anchor = f"./#{emoji}-{anchor}"
+            else:
+                full_anchor = f"./#{anchor}"
+            
+            toc_lines.append(f"{indent}- [{display_text}]({full_anchor})")
         
         toc_lines.append("")
         return toc_lines
