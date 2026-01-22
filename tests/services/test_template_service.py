@@ -157,27 +157,27 @@ class TestDiscover:
         return TemplateService()
 
     def test_discover_local_template(self, service: TemplateService, tmp_path: Path):
-        """Test discovering local .github/.template."""
+        """Test discovering local .chimera-lab/.template."""
         # Create local template structure
-        local_template = tmp_path / ".github" / ".template"
+        local_template = tmp_path / ".chimera-lab" / ".template"
         local_template.mkdir(parents=True)
-        manifest = local_template / "manifest.json"
-        manifest.write_text('{"name": "local"}')
         
-        with patch("cmrlab.services.template_service.Walker.get_repo_path", return_value=str(tmp_path)):
-            root, manifest_path = service.discover()
+        # Create meta.json with template reference
+        chimera_lab = tmp_path / ".chimera-lab"
+        chimera_lab.mkdir(exist_ok=True)
+        meta_file = chimera_lab / "meta.json"
+        meta_file.write_text('{"template": "test.template"}')
         
-        assert root == local_template
-        assert manifest_path == manifest
+        result = service.discover_template_dir(tmp_path)
+        
+        assert result == local_template
 
     def test_discover_no_template(self, service: TemplateService, tmp_path: Path):
         """Test when no template is found."""
-        with patch("cmrlab.services.template_service.Walker.get_repo_path", return_value=str(tmp_path)):
-            with patch("cmrlab.services.template_service.Walker.get_org_path", return_value=None):
-                root, manifest_path = service.discover()
+        # No meta.json file
+        result = service.discover_template_dir(tmp_path)
         
-        assert root is None
-        assert manifest_path is None
+        assert result is None
 
 
 class TestApply:

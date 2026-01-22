@@ -93,8 +93,8 @@ def test_extract_headers_nonexistent_file():
 def test_get_available_templates_returns_dot_template_when_empty(monkeypatch: pytest.MonkeyPatch) -> None:
     """When discovery fails, the minimal .template sentinel should be returned."""
 
-    monkeypatch.setattr("cmrlab.services.repository_service.Walker.get_repos", lambda: [])
-    monkeypatch.setattr("cmrlab.services.repository_service.Walker.get_org_path", lambda: "")
+    monkeypatch.setattr("cmrlab.services.repository_service.PathResolver.get_repos", lambda: [])
+    monkeypatch.setattr("cmrlab.services.repository_service.PathResolver.get_org_path", lambda: "")
 
     service = RepositoryService()
     templates = service.get_available_templates()
@@ -114,7 +114,7 @@ def test_get_available_templates_deduplicates(monkeypatch: pytest.MonkeyPatch) -
     repo_app.is_template = True
 
     monkeypatch.setattr(
-        "cmrlab.services.repository_service.Walker.get_repos",
+        "cmrlab.services.repository_service.PathResolver.get_repos",
         lambda: [repo_topic, repo_app, repo_topic],
     )
 

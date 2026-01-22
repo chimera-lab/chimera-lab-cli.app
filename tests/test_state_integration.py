@@ -47,18 +47,13 @@ def test_issue_state_lifecycle_transitions_and_status_helpers() -> None:
 
 
 def test_issue_state_collection_operations() -> None:
-    """Collections should manage IDs, lookups, pending sync, and timestamps."""
+    """Collections should manage IDs, lookups, and pending sync."""
 
     collection = IssueStateCollection()
 
     assert collection.get_next_local_id() == 1
     issue = IssueState(local_id=collection.get_next_local_id(), title="Docs audit")
-    collection.issues.append(issue)
-
-    # Touch updates timestamp
-    previous_timestamp = collection.updated_at
-    collection.touch()
-    assert collection.updated_at != previous_timestamp
+    collection.local.append(issue)
 
     # Lifecycle interactions reflected in helpers
     issue.mark_created(100)
@@ -85,7 +80,7 @@ def test_milestone_completion_and_collection_helpers() -> None:
     )
     assert milestone.completion_percentage() == pytest.approx(60.0)
 
-    collection = MilestoneStateCollection(milestones=[milestone])
+    collection = MilestoneStateCollection(local=[milestone])
     assert collection.get_next_local_id() == 2
 
     milestone.mark_updated()
@@ -99,7 +94,7 @@ def test_label_state_validation_and_lookup() -> None:
     label = LabelState(local_id=1, name="priority:high", color="ABCDEF")
     assert label.color == "abcdef"
 
-    collection = LabelStateCollection(labels=[label])
+    collection = LabelStateCollection(local=[label])
     assert collection.get_by_name("priority:high") is label
     assert collection.filter_by_status(StateStatus.PLANNED)[0] is label
 

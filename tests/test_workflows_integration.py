@@ -46,8 +46,7 @@ def test_issue_sync_workflow_creates_refreshes_and_imports(
     existing.assignees = ["octocat"]
     existing.sync.github_updated_at = "2024-01-01T00:00:00Z"
 
-    collection = IssueStateCollection(issues=[planned, existing])
-    initial_timestamp = collection.updated_at
+    collection = IssueStateCollection(local=[planned, existing])
 
     remote_items = [
         {
@@ -124,8 +123,6 @@ def test_issue_sync_workflow_creates_refreshes_and_imports(
     assert imported.status == StateStatus.SYNCED
     assert imported.local_id == 3
 
-    assert collection.updated_at != initial_timestamp
-
 
 def test_label_sync_workflow_creates_updates_and_imports(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -141,7 +138,7 @@ def test_label_sync_workflow_creates_updates_and_imports(
     )
     updated.sync.github_updated_at = "2025-01-05T00:00:00Z"
 
-    collection = LabelStateCollection(labels=[planned, updated])
+    collection = LabelStateCollection(local=[planned, updated])
 
     remote_labels = [
         {
@@ -206,7 +203,7 @@ def test_label_sync_workflow_creates_updates_and_imports(
     assert updated.status == StateStatus.SYNCED
     assert updated.github_id == 300
 
-    imported = next((label for label in collection.labels if label.github_id == 400), None)
+    imported = next((label for label in collection.local if label.github_id == 400), None)
     assert imported is not None
     assert imported.name == "status:blocked"
     assert imported.status == StateStatus.SYNCED
@@ -227,7 +224,7 @@ def test_issue_sync_records_conflicts_when_remote_is_newer(
     conflicting.labels = ["core"]
     conflicting.sync.github_updated_at = "2025-01-01T00:00:00Z"
 
-    collection = IssueStateCollection(issues=[conflicting])
+    collection = IssueStateCollection(local=[conflicting])
 
     remote_items = [
         {

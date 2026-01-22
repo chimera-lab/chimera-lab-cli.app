@@ -1,6 +1,6 @@
 """Unit tests for OrgService.
 
-Demonstrates testability with mocked Walker.
+Demonstrates testability with mocked PathResolver.
 """
 
 from unittest.mock import patch
@@ -34,7 +34,7 @@ def test_org_service_get_all_repos():
         ),
     ]
     
-    with patch('cmrlab.services.org_service.Walker.get_repos', return_value=mock_repos):
+    with patch('cmrlab.services.org_service.PathResolver.get_repos', return_value=mock_repos):
         repos = service.get_all_repos()
         
         assert len(repos) == 2
@@ -67,7 +67,7 @@ def test_org_service_get_topic_repos():
         ),
     ]
     
-    with patch('cmrlab.services.org_service.Walker.get_repos', return_value=mock_repos):
+    with patch('cmrlab.services.org_service.PathResolver.get_repos', return_value=mock_repos):
         topic_repos = service.get_topic_repos()
         
         assert len(topic_repos) == 1
@@ -99,7 +99,7 @@ def test_org_service_get_template_repos():
         ),
     ]
     
-    with patch('cmrlab.services.org_service.Walker.get_repos', return_value=mock_repos):
+    with patch('cmrlab.services.org_service.PathResolver.get_repos', return_value=mock_repos):
         template_repos = service.get_template_repos()
         
         assert len(template_repos) == 1
@@ -141,7 +141,7 @@ def test_org_service_get_org_stats():
         ),
     ]
     
-    with patch('cmrlab.services.org_service.Walker.get_repos', return_value=mock_repos):
+    with patch('cmrlab.services.org_service.PathResolver.get_repos', return_value=mock_repos):
         stats = service.get_org_stats()
         
         assert stats.total_repos == 3
