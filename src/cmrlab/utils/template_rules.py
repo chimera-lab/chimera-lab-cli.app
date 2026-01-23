@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from cmrlab.core.template_config import TemplateConfig
+from cmrlab.core.metadata import save_repo_metadata
 from cmrlab.types.template_rules import ValidationRules
 
 
@@ -53,12 +54,9 @@ def add_validation_to_meta(
     # Update meta.json
     meta["validation"] = new_validation
     
-    # Write back if not dry-run
+    # Write back using centralized function
     if not dry_run:
-        meta_path.write_text(
-            json.dumps(meta, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8"
-        )
+        save_repo_metadata(repo_path, meta)
     
     return True
 

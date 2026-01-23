@@ -768,3 +768,15 @@ def get_repo_meta_path(repo_root: Path) -> Path:
         Path to meta.json
     """
     return repo_root / CHIMERA_LAB_DIR / META_FILENAME
+
+
+def get_org_meta_path(org_root: Path) -> Path:
+    """Get path to organization meta/data file.
+    
+    Args:
+        org_root: Organization root directory
+        
+    Returns:
+        Path to meta.json
+    """
+    return org_root / CHIMERA_LAB_DIR / META_FILENAME
