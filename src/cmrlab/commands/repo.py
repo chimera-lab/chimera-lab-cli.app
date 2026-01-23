@@ -229,6 +229,10 @@ def create_chimera_lab_structure(
     # Export to dict with smart filtering
     meta_dict = meta.model_dump(mode="json", exclude_none=False)
     
+    # Add remote_template if template is defined
+    if template and ".template" in template:
+        meta_dict["remote_template"] = f"https://github.com/chimera-lab/{template}"
+    
     # Clean up empty structures for minimal JSON
     def filter_for_minimal_json(d, parent_key=None):
         """Keep only essential fields, remove empty nested structures."""
@@ -258,6 +262,9 @@ def create_chimera_lab_structure(
                     result[k] = v  # Keep even if empty
                 elif v:  # Only keep non-empty lists elsewhere
                     result[k] = v
+            # Keep specific fields even if empty string (name, template, type)
+            elif k in ['name', 'template', 'type'] and parent_key == 'repo':
+                result[k] = v  # Keep even if empty
             # Include everything else (including None, strings, etc)
             else:
                 result[k] = v
@@ -265,10 +272,9 @@ def create_chimera_lab_structure(
     
     meta_dict = filter_for_minimal_json(meta_dict)
     
-    meta_json = json.dumps(meta_dict, indent=2, ensure_ascii=False)
-    
+    # Save metadata using centralized function
+    save_repo_metadata(repo_path, meta_dict)
     meta_path = get_chimera_lab_file(repo_path, "meta.json")
-    meta_path.write_text(meta_json + "\n")
     console.print(f"[green]:check_mark:[/green] Created {meta_path.relative_to(repo_path)}")
     
     if template:
@@ -278,19 +284,14 @@ def create_chimera_lab_structure(
     
     # Create minimal settings.json (empty by default)
     settings = SettingsModel.create_default()
-    settings_dict = settings.to_dict_smart()
     
-    # Only create settings.json if there are non-default values
-    if settings_dict:
-        settings_json = json.dumps(settings_dict, indent=2, ensure_ascii=False)
-        settings_path = get_chimera_lab_file(repo_path, "settings.json")
-        settings_path.write_text(settings_json + "\n")
-        console.print(f"[green]:check_mark:[/green] Created {settings_path.relative_to(repo_path)}")
-    else:
-        # Create empty settings.json for consistency
-        settings_path = get_chimera_lab_file(repo_path, "settings.json")
-        settings_path.write_text("{}\n")
-        console.print(f"[green]:check_mark:[/green] Created {settings_path.relative_to(repo_path)} (empty)")
+    # Save settings using centralized service
+    from cmrlab.services.settings_service import SettingsService
+    SettingsService.save_settings(repo_path, settings)
+    
+    settings_path = get_chimera_lab_file(repo_path, "settings.json")
+    console.print(f"[green]:check_mark:[/green] Created {settings_path.relative_to(repo_path)}")
+
     
     console.print(f"\n[dim]ℹ Organization defaults will be resolved from:[/dim]")
     console.print(f"[dim]  • Issues: groups referenced in meta.json[/dim]")
@@ -4832,11 +4833,9 @@ def install(
         meta.repo.template = template_name
         meta.remote_template = remote_url
         
-        # Save updated metadata
-        meta_path = chimera_lab_dir / "meta.json"
+        # Save updated metadata using centralized function
         meta_dict = meta.to_dict_smart()
-        meta_json = json.dumps(meta_dict, indent=2, ensure_ascii=False)
-        meta_path.write_text(meta_json + "\n")
+        save_repo_metadata(repo_path, meta_dict)
         
         console.print(f"\n[bold green]:check_mark: Template installed:[/bold green]")
         console.print(f"  Template: [cyan]{template_name}[/cyan]")
