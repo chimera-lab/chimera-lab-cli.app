@@ -124,7 +124,7 @@ Future automation (sync jobs, dashboards, CI checks) should consume these collec
 
 ## :warning: Troubleshooting
 
-- **Directory not found:** Run `cmr config org init` to generate `.chimera-lab/config/org.json`, then re-run the command from inside a repo so Walker can locate roots.
+- **Directory not found:** Run `cmr config org init` to generate `.chimera-lab/settings.json`, then re-run the command from inside a repo so Walker can locate roots.
 - **Missing frontmatter:** All agent/prompt files must start with `---` YAML metadata. Use an existing org template as reference.
 - **Version mismatches:** Use semantic versions; non-numeric parts trigger validation errors and block updates.
 - **Dependency loops:** `AgentCollection.validate_dependencies()` flags missing or circular references. Install dependencies in the order reported by the CLI.

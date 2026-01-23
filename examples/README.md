@@ -33,7 +33,7 @@ Cada grupo contém uma lista de definições que podem ser referenciadas por rep
 
 ### Repository Config (`hierarchical-repo-config.json`)
 
-Armazenado em cada repositório em `.chimera-lab/config/hierarchical.json`:
+Armazenado em cada repositório em `.chimera-lab/meta.json`:
 
 ```json
 {

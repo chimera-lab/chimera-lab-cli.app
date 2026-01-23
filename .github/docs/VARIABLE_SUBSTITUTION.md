@@ -140,7 +140,7 @@ if not validation.valid:
 
 ## :triangular_ruler: CLI Workflow
 
-1. Load configs: `OrgConfig` + optional `RepoConfig` from `.chimera-lab/config/`.
+1. Load configs: `OrgConfig` + optional `RepoConfig` from `.chimera-lab/settings.json` and `.chimera-lab/meta.json`.
 1. Build `VariableContext` and honor delimiter overrides from docs defaults.
 1. Read each candidate file (READMEs, `.github` docs, templates, etc.).
 1. Call the appropriate helper:

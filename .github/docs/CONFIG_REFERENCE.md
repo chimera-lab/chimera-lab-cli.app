@@ -1,6 +1,6 @@
 # :gear: Configuration Reference
 
-Comprehensive guide to the chimera-lab CLI configuration system. Use this when authoring `.chimera-lab/config/*.json`, wiring new commands into the cascade, or troubleshooting effective values inside templates and documentation tooling.
+Comprehensive guide to the chimera-lab CLI configuration system. Use this when authoring `.chimera-lab/settings.json` and `.chimera-lab/meta.json`, wiring new commands into the cascade, or troubleshooting effective values inside templates and documentation tooling.
 
 ## :book: Table of Contents
 
@@ -32,10 +32,10 @@ Comprehensive guide to the chimera-lab CLI configuration system. Use this when a
 
 ## :small_blue_diamond: Configuration Layers
 
-1. **OrgConfig** (`.chimera-lab/config/org.json`)
+1. **OrgConfig** (`.chimera-lab/settings.json`)
    - Required for every organization root.
    - Declares identity metadata plus default settings for all repositories.
-1. **RepoConfig** (`{repo}/.chimera-lab/config/repo.json`)
+1. **RepoConfig** (`{repo}/.chimera-lab/settings.json`)
    - Optional override layer for a specific repository.
    - Only include the fields that differ from the org defaults.
 1. **EffectiveConfig** (in-memory)
@@ -44,7 +44,7 @@ Comprehensive guide to the chimera-lab CLI configuration system. Use this when a
 
 ## :file_folder: File Locations
 
-| Layer | Path | Notes | | --- | --- | --- | | Org | `{org_root}/.chimera-lab/config/org.json` | Set once per organization. Use `cmr config org init` to scaffold. | | Repo | `{repo_root}/.chimera-lab/config/repo.json` | Optional; `cmr config repo init` creates a template. | | Templates root | `{org_root}/{template_root}` | `template_root` comes from OrgConfig; defaults to `template.topic`. |
+| Layer | Path | Notes | | --- | --- | --- | | Org | `{org_root}/.chimera-lab/settings.json` | Set once per organization. Use `cmr config org init` to scaffold. | | Repo | `{repo_root}/.chimera-lab/settings.json` | Optional; `cmr config repo init` creates a template. | | Templates root | `{org_root}/{template_root}` | `template_root` comes from OrgConfig; defaults to `template.topic`. |
 
 ## :toolbox: OrgConfig Schema
 
@@ -155,7 +155,7 @@ Use `config.get_nested("docs.auto_format")` to fetch nested properties dynamical
 
 ## :mag_right: Troubleshooting Tips
 
-- Missing file errors usually mean `.chimera-lab/config` is absent—rerun the init commands.
+- Missing file errors usually mean `.chimera-lab/settings.json` or `.chimera-lab/meta.json` is absent—rerun the init commands.
 - If overrides appear ignored, verify the JSON field names match the schema (e.g., `auto_sync`, not `autosync`).
 - Use `VariableContext.from_configs(org, repo)` to inspect flattened values for substitution; it reads from the same config models documented above.
 - When CLI output references `DocumentStatus` or template detection, it relies on these config defaults—double-check `agents`, `prompts`, and `docs` blocks first.

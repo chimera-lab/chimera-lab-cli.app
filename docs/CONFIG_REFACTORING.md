@@ -107,7 +107,7 @@ cmr org config init \
   --slogan "Building innovative tools"
 ```
 
-- Cria `.chimera-lab/config/org.json`
+- Cria `.chimera-lab/settings.json`
 - Inicializa com defaults completos
 - Suporta `--force` para sobrescrever
 
@@ -143,7 +143,7 @@ cmr repo config init \
   --description "CLI tool"
 ```
 
-- Cria `.chimera-lab/config/repo.json`
+- Cria `.chimera-lab/settings.json`
 - Detecta org config se disponível
 - Mostra herança de defaults
 
@@ -175,7 +175,7 @@ cmr repo config validate --no-check-org # Standalone
 ### Config da Organização
 
 ```
-{org}/.chimera-lab/config/org.json
+{org}/.chimera-lab/settings.json
 ```
 
 ```json
@@ -201,7 +201,7 @@ cmr repo config validate --no-check-org # Standalone
 ### Config do Repositório
 
 ```
-{repo}/.chimera-lab/config/repo.json
+{repo}/.chimera-lab/settings.json
 ```
 
 ```json

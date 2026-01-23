@@ -872,14 +872,12 @@ def process(data: Dict[str, Any]) -> List[str]:
 ### ✗ Don't Hardcode Paths
 
 ```python
-
-## Bad
-
+# Bad
 config = "/home/user/.chimera-lab/config.json"
 
-## Good
-
-config = Path(Walker.get_org_path()) / ".chimera-lab" / "config.json"
+# Good
+from cmrlab.types.config import get_org_config_path
+config = get_org_config_path()  # Returns .chimera-lab/settings.json
 ```
 
 ## Review Checklist

@@ -13,7 +13,7 @@ This document describes the architecture of chimera-lab-cli, focusing on the ref
 Centralized path resolution for organization and repository directories. Eliminates duplicated find_org_root() and find_repo_root() functions across command modules.
 
 **Key Methods**:
-- `find_org_root(start_path=None) -> Optional[Path]` - Searches upward for `.chimera-lab/config` or `CHIMERA_LAB_CLI_ORG_PATH`
+- `find_org_root(start_path=None) -> Optional[Path]` - Searches upward for `.chimera-lab/` (with settings.json or meta.json) or `CHIMERA_LAB_CLI_ORG_PATH`
 - `find_repo_root(start_path=None) -> Optional[Path]` - Searches upward for `.git` directory
 - `get_org_dir(subdir: str) -> Path` - Returns org-level directory (e.g., "agents", "prompts", "knowledge")
 - `get_repo_dir(subdir: str, create: bool = False) -> Path` - Returns repo-level `.github/{subdir}` directory
@@ -139,7 +139,7 @@ def list_documents(format: str = "table"):
 User runs: cmr docs agents list
     ↓
 DocumentPathResolver.find_org_root()
-    → Searches cwd and parents for .chimera-lab/config
+    → Searches cwd and parents for .chimera-lab/ (with settings.json or meta.json)
     → Falls back to CHIMERA_LAB_CLI_ORG_PATH env var
     → Returns Path or None
     ↓
