@@ -34,13 +34,18 @@ class KnowledgeService:
         self.repo_root = repo_root or self._find_repo_root()
     
     def _find_org_root(self) -> Optional[Path]:
-        """Find organization root by searching for .chimera-lab/config/ directory."""
+        """Find organization root by searching for .chimera-lab/ directory with settings.json or meta.json."""
         current = Path.cwd()
         for parent in [current] + list(current.parents):
             chimera_lab_dir = parent / ".chimera-lab"
             if chimera_lab_dir.exists() and chimera_lab_dir.is_dir():
-                config_dir = chimera_lab_dir / "config"
-                if config_dir.exists():
+                # Check for settings.json or meta.json (organization indicators)
+                settings_file = chimera_lab_dir / "settings.json"
+                meta_file = chimera_lab_dir / "meta.json"
+                if settings_file.exists() or meta_file.exists():
+                    return parent
+                # Also check for .org suffix (backward compatibility)
+                if parent.name.endswith(".org"):
                     return parent
         return None
     

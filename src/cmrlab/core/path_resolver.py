@@ -235,8 +235,7 @@ class PathResolver:
         """Find organization root by looking for .org directory with .chimera-lab/.
         
         Iterates upward from current directory until a directory ending with
-        '.org' containing .chimera-lab/ is found. Also supports new standard
-        with .chimera-lab/config/ directory. Falls back to environment variable.
+        '.org' containing .chimera-lab/ is found. Falls back to environment variable.
         Results are cached for performance.
         
         Args:
@@ -337,7 +336,7 @@ class PathResolver:
         
         Searches for the root organization directory by looking for:
         1. Directory ending with '.org' that contains .chimera-lab/
-        2. Directory containing .chimera-lab/config/ (new standard)
+        2. Directory containing .chimera-lab/ with settings.json or meta.json
         3. Falls back to CHIMERA_LAB_CLI_ORG_PATH environment variable
         
         Note: This is a non-caching variant. Prefer get_org_path() for
@@ -365,11 +364,14 @@ class PathResolver:
             
             # Check if directory has .chimera-lab/
             if chimera_lab_dir.exists():
-                # New standard: Check for config directory
-                if (chimera_lab_dir / "config").exists():
+                # Check for settings.json or meta.json (organization indicators)
+                settings_file = chimera_lab_dir / "settings.json"
+                meta_file = chimera_lab_dir / "meta.json"
+                
+                if settings_file.exists() or meta_file.exists():
                     return current
                 
-                # Check for .org suffix
+                # Also check for .org suffix (backward compatibility)
                 if current.name.endswith(".org"):
                     return current
             

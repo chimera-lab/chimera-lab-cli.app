@@ -33,9 +33,10 @@ class ConfigService:
     """Service layer for configuration management."""
     
     def find_org_root(self, start_path: Optional[Path] = None) -> Optional[Path]:
-        """Find organization root by looking for .chimera-lab/config/ directory.
+        """Find organization root by looking for .chimera-lab/ directory.
         
         Searches upward from start path (or current directory).
+        Organization is identified by having .chimera-lab/settings.json or meta.json.
         
         Args:
             start_path: Starting path for search (defaults to cwd)
@@ -48,9 +49,10 @@ class ConfigService:
         for parent in [current] + list(current.parents):
             chimera_lab_dir = parent / ".chimera-lab"
             if chimera_lab_dir.exists() and chimera_lab_dir.is_dir():
-                # Check if it has config directory (org level)
-                config_dir = chimera_lab_dir / "config"
-                if config_dir.exists():
+                # Check if it has settings.json or meta.json (org level)
+                settings_file = chimera_lab_dir / "settings.json"
+                meta_file = chimera_lab_dir / "meta.json"
+                if settings_file.exists() or meta_file.exists():
                     return parent
         
         return None
