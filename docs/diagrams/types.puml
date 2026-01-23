@@ -1,0 +1,397 @@
+@startuml chimera-lab-cli Types (Pydantic Models)
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title chimera-lab-cli - Data Models Layer (Pydantic)
+
+note as N_Overview
+  **All Pydantic Models**
+  - ConfigDict(extra='ignore')
+  - Field validators
+  - Type-safe data validation
+  - Used across all layers
+end note
+
+' ============================================================================
+' METADATA & SETTINGS
+' ============================================================================
+
+package "types.metadata" #LightCoral {
+  class ConsolidatedMetadata {
+    + repo: RepoMetadata
+    + org: Optional[OrgMetadata]
+    + validation: ValidationMetadata
+    + template: Optional[str] <<property>>
+    + remote_template: Optional[str] <<property>>
+    --
+    + to_dict() -> Dict[str, Any]
+    + model_dump_for_json() -> Dict[str, Any]
+    --
+    <<ConfigDict(extra="ignore")>>
+  }
+  
+  class RepoMetadata {
+    + description: Optional[str]
+    + tags: List[str]
+    + template: Optional[str]
+    + remote_template: Optional[str]
+    + parent: Optional[str]
+    + groups: GroupCollection
+  }
+  
+  class OrgMetadata {
+    + name: str
+    + default_template: Optional[str]
+  }
+  
+  class ValidationMetadata {
+    + last_validated: Optional[datetime]
+    + validation_version: str
+    + issues: List[str]
+    + warnings: List[str]
+  }
+  
+  class GroupCollection {
+    + labels: List[str]
+    + milestones: List[str]
+    + issues: List[str]
+  }
+  
+  ConsolidatedMetadata --> RepoMetadata
+  ConsolidatedMetadata --> OrgMetadata
+  ConsolidatedMetadata --> ValidationMetadata
+  RepoMetadata --> GroupCollection
+}
+
+package "types.settings" #LightCoral {
+  class SettingsModel {
+    + custom_variables: Dict[str, Any]
+    + skip_files: List[str]
+    + patterns: PatternsConfig
+    --
+    {static} load_and_clean(repo_path: Path) -> SettingsModel
+    + to_dict_smart() -> Dict[str, Any]
+    --
+    <<ConfigDict(extra="ignore")>>
+  }
+  
+  class PatternsConfig {
+    + enabled_validators: List[str]
+    + disabled_validators: List[str]
+    + custom_rules: Dict[str, Any]
+  }
+  
+  SettingsModel --> PatternsConfig
+}
+
+' ============================================================================
+' CONFIGURATION
+' ============================================================================
+
+package "types.config" #LightCoral {
+  class BaseConfig {
+    + version: str
+    + created_at: datetime
+    + updated_at: datetime
+  }
+  
+  class OrgConfig {
+    + organization_name: str
+    + defaults: OrgDefaults
+    --
+    <<ConfigDict(extra="ignore")>>
+  }
+  
+  class RepoConfig {
+    + repository_name: str
+    + overrides: RepoOverrides
+    --
+    <<ConfigDict(extra="ignore")>>
+  }
+  
+  class EffectiveConfig {
+    + org_config: OrgConfig
+    + repo_config: RepoConfig
+    --
+    + get_issues_defaults() -> IssuesDefaults
+    + get_labels_defaults() -> LabelsDefaults
+    + get_milestones_defaults() -> MilestonesDefaults
+    --
+    "Merged configuration (repo overrides org)"
+  }
+  
+  class OrgDefaults {
+    + repo_init: RepoInitDefaults
+    + issues: IssuesDefaults
+    + milestones: MilestonesDefaults
+    + labels: LabelsDefaults
+    + docs: DocsDefaults
+    + agents: AgentsDefaults
+    + prompts: PromptsDefaults
+    + knowledge: KnowledgeDefaults
+  }
+  
+  OrgConfig --|> BaseConfig
+  RepoConfig --|> BaseConfig
+  OrgConfig --> OrgDefaults
+  EffectiveConfig --> OrgConfig
+  EffectiveConfig --> RepoConfig
+}
+
+' ============================================================================
+' GITHUB ENTITIES
+' ============================================================================
+
+package "types.github + types.state" #LightCoral {
+  class LocalIssueModel {
+    + id: int
+    + title: str
+    + body: Optional[str]
+    + labels: List[str]
+    + milestone: Optional[str]
+    + github_number: Optional[int]
+  }
+  
+  class LabelModel {
+    + name: str
+    + color: str
+    + description: Optional[str]
+  }
+  
+  class MilestoneModel {
+    + title: str
+    + state: str
+    + description: Optional[str]
+    + due_on: Optional[datetime]
+    + number: Optional[int]
+  }
+  
+  enum StateStatus {
+    PLANNED
+    SYNCED
+    MODIFIED
+    CONFLICT
+  }
+  
+  class BaseState {
+    + status: StateStatus
+    + sync_metadata: SyncMetadata
+    + local_id: Optional[int]
+    + github_id: Optional[int]
+    --
+    + is_synced: bool <<property>>
+    + has_conflicts: bool <<property>>
+  }
+  
+  class IssueState {
+    + data: LocalIssueModel
+  }
+  
+  class MilestoneState {
+    + data: MilestoneModel
+  }
+  
+  class LabelState {
+    + data: LabelModel
+  }
+  
+  class IssueStateCollection {
+    + items: List[IssueState]
+    + synced_count: int <<property>>
+    + conflict_count: int <<property>>
+  }
+  
+  IssueState --|> BaseState
+  MilestoneState --|> BaseState
+  LabelState --|> BaseState
+  IssueStateCollection --> IssueState
+  BaseState --> StateStatus
+}
+
+' ============================================================================
+' AGENTS & DOCUMENTS
+' ============================================================================
+
+package "types.agents" #LightCoral {
+  enum DocumentType {
+    AGENT
+    PROMPT
+    KNOWLEDGE
+  }
+  
+  class BaseDocument {
+    + name: str
+    + path: Path
+    + frontmatter: Frontmatter
+    + content: str
+    + status: DocumentStatus
+    --
+    + validate_structure() -> List[str]
+    + extract_dependencies() -> List[str]
+  }
+  
+  class AgentDocument {
+    + type: Literal[AGENT]
+    + capabilities: List[str]
+    + tools: List[str]
+  }
+  
+  class PromptDocument {
+    + type: Literal[PROMPT]
+    + variables: Dict[str, Any]
+    + examples: List[str]
+  }
+  
+  class KnowledgeDocument {
+    + type: Literal[KNOWLEDGE]
+    + topics: List[str]
+  }
+  
+  AgentDocument --|> BaseDocument
+  PromptDocument --|> BaseDocument
+  KnowledgeDocument --|> BaseDocument
+  BaseDocument --> DocumentType
+}
+
+' ============================================================================
+' VARIABLES & TEMPLATE RULES
+' ============================================================================
+
+package "types.variables" #LightCoral {
+  enum VariableScope {
+    GLOBAL
+    LOCAL
+    TEMPLATE
+  }
+  
+  class Variable {
+    + name: str
+    + value: Any
+    + scope: VariableScope
+    + format: VariableFormat
+    + required: bool
+    + default: Optional[Any]
+    --
+    + validate_value() -> bool
+  }
+  
+  class VariableContext {
+    + variables: Dict[str, Variable]
+    + scope_hierarchy: List[VariableScope]
+    --
+    + resolve(name) -> Optional[Any]
+    + merge(other) -> VariableContext
+  }
+  
+  class SubstitutionResult {
+    + original: str
+    + substituted: str
+    + variables_used: List[str]
+    + warnings: List[str]
+    + success: bool <<property>>
+  }
+  
+  Variable --> VariableScope
+  VariableContext --> Variable
+}
+
+package "types.template_rules" #LightCoral {
+  class ValidationRules {
+    + markdown: MarkdownRules
+    + template_files: TemplateFileRules
+    + submodules: SubmoduleRules
+    + strict_sections: StrictSectionRules
+    + emoji_format: EmojiFormatRules
+  }
+  
+  class MarkdownRules {
+    + headers: HeaderRules
+    + links: LinkRules
+    + toc: TOCRules
+  }
+  
+  class HeaderRules {
+    + enforce_hierarchy: bool
+    + require_h1: bool
+    + max_level: int
+  }
+  
+  ValidationRules *-- MarkdownRules
+  MarkdownRules *-- HeaderRules
+}
+
+' ============================================================================
+' MARKDOWN & SERVICE MODELS
+' ============================================================================
+
+package "types.markdown" #LightCoral {
+  class Header <<dataclass>> {
+    + text: str
+    + level: int
+    + line: int
+    + slug: str
+    + emoji: Optional[str]
+  }
+  
+  class CodeBlock <<dataclass>> {
+    + language: Optional[str]
+    + content: str
+    + start_line: int
+    + end_line: int
+  }
+  
+  class Link <<dataclass>> {
+    + href: str
+    + text: str
+    + line: int
+    + is_external: bool
+    + anchor: Optional[str]
+  }
+}
+
+package "types.service_models" #LightCoral {
+  class TemplateDetectionResult {
+    + detected: bool
+    + template_name: Optional[str]
+    + remote_url: Optional[str]
+    + source: str
+    + confidence: float
+  }
+  
+  class OrgStatsResult {
+    + total_repos: int
+    + by_suffix: Dict[str, int]
+    + by_template: Dict[str, int]
+    + planned_repos: int
+  }
+  
+  class SubmoduleInfo {
+    + name: str
+    + path: Path
+    + url: str
+    + branch: Optional[str]
+    + commit: Optional[str]
+  }
+}
+
+legend right
+  **Types Summary**
+  
+  **Namespaces**: 11
+  **Classes**: 100+
+  
+  **Key Features**:
+  - Pydantic v2 validation
+  - ConfigDict(extra='ignore')
+  - Hierarchical config
+  - State management
+  - Document models
+  
+  **See Also**:
+  - index.puml (overview)
+  - core.puml (infrastructure)
+  - services.puml (business logic)
+endlegend
+
+@enduml

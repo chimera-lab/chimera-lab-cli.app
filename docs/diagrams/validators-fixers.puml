@@ -1,0 +1,371 @@
+@startuml chimera-lab-cli Validators and Fixers
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title chimera-lab-cli - Validation & Fixing Layer
+
+note as N_Overview
+  **Validation & Fixing**
+  - 17 validators (BaseValidator hierarchy)
+  - AST-based validation
+  - TypedHeaderValidator (v0.4.0+)
+  - MarkdownFixer (4 fix methods)
+  - Integrated with cmr docs check/fix
+end note
+
+' ============================================================================
+' BASE VALIDATOR
+' ============================================================================
+
+abstract class BaseValidator {
+  # repo_root: Path
+  # _parser: MarkdownASTParser
+  # _cache: ASTCache
+  --
+  + __init__(repo_root: Path)
+  + {abstract} validate() -> List[ValidationIssue]
+  # get_markdown_files() -> List[Path]
+  # _is_file_excluded(file_path: Path) -> bool
+  --
+  Abstract base with AST integration
+}
+
+note right of BaseValidator
+  **Key Features**:
+  - AST integration (MarkdownASTParser)
+  - Content-based caching
+  - File exclusion logic
+  - Consistent validation interface
+  
+  **Subclasses**: 17 validators
+end note
+
+' ============================================================================
+' MARKDOWN STRUCTURE VALIDATORS
+' ============================================================================
+
+package "Markdown Structure\n(AST-based)" #LightGray {
+  class LinkValidator {
+    + validate() -> List[ValidationIssue]
+    - _check_internal_links(file_path, headers_map)
+    - _check_external_links(file_path, links)
+    --
+    Validates: broken links, anchors
+    Uses: extract_links, extract_headers
+  }
+  
+  class HeaderValidator {
+    + validate() -> List[ValidationIssue]
+    - _check_hierarchy(file_path, headers)
+    --
+    Validates: header hierarchy (H1→H2, no skip levels)
+    Uses: extract_headers
+  }
+  
+  class TOCValidator {
+    + validate() -> List[ValidationIssue]
+    - _generate_expected_toc(headers)
+    - _compare_toc(file_path, expected, actual)
+    --
+    Validates: TOC sync with headers
+    Uses: extract_headers
+  }
+  
+  class CodeBlockFormatValidator {
+    + validate() -> List[ValidationIssue]
+    --
+    Validates: code block language specifiers
+    Uses: extract_code_blocks
+  }
+  
+  class StrictSectionValidator {
+    + validate() -> List[ValidationIssue]
+    - _check_required_sections(file_path)
+    --
+    Validates: required H2 sections
+    Uses: extract_headers
+  }
+  
+  BaseValidator <|-- LinkValidator
+  BaseValidator <|-- HeaderValidator
+  BaseValidator <|-- TOCValidator
+  BaseValidator <|-- CodeBlockFormatValidator
+  BaseValidator <|-- StrictSectionValidator
+}
+
+' ============================================================================
+' EMOJI & TYPED HEADERS VALIDATORS (v0.4.0+)
+' ============================================================================
+
+package "Emoji & Typed Headers\n(v0.4.0+)" #LightGray {
+  class TypedHeaderValidator {
+    - _typed_headers: TypedHeadersRegistry
+    --
+    + validate() -> List[ValidationIssue]
+    - _validate_header(header, file_path)
+    - _match_typed_header(text)
+    --
+    Validates: 31 typed headers enforcement
+    Fixed: 28 headers (Overview, Requirements, etc.)
+    Variable: 3 patterns (Step:, Chapter:, Guide:)
+  }
+  
+  class EmojiFormatValidator {
+    + validate() -> List[ValidationIssue]
+    - _check_emoji_format(file_path, content)
+    --
+    Validates: shortcode format (not native emojis)
+    Detects: native emojis in headers
+    Suggests: shortcode replacements (:emoji:)
+  }
+  
+  class EmojiPrefixValidator {
+    + validate() -> List[ValidationIssue]
+    --
+    Validates: emoji prefix in headers
+  }
+  
+  class HeaderEmojiRulesValidator {
+    + validate() -> List[ValidationIssue]
+    --
+    Validates: header emoji rules (legacy)
+    Note: Being replaced by TypedHeaderValidator
+  }
+  
+  BaseValidator <|-- TypedHeaderValidator
+  BaseValidator <|-- EmojiFormatValidator
+  BaseValidator <|-- EmojiPrefixValidator
+  BaseValidator <|-- HeaderEmojiRulesValidator
+  
+  note right of TypedHeaderValidator
+    **31 Typed Headers**:
+    
+    **Fixed (28)**:
+    Overview, Requirements, Tools, Usage,
+    Installation, Configuration, References,
+    Notes, Warnings, Structure, Technologies,
+    Terminology, To-Do List, Common Problems,
+    Contributing, Credits, Customization,
+    Files, Introduction, License, Material,
+    Appendix, Components, Setup
+    
+    **Variable (3)**:
+    Step: (custom text)
+    Chapter: (custom text)
+    Guide: (custom text)
+  end note
+}
+
+' ============================================================================
+' OTHER VALIDATORS
+' ============================================================================
+
+package "Lists & Files" #LightGray {
+  class OrderedListValidator {
+    + validate() -> List[ValidationIssue]
+    --
+    Validates: list numbering (sequential)
+    Uses: extract_list_items
+  }
+  
+  class TemplateFileValidator {
+    + validate() -> List[ValidationIssue]
+    --
+    Validates: template file synchronization
+  }
+  
+  class SubmodulesValidator {
+    + validate() -> List[ValidationIssue]
+    --
+    Validates: submodule status
+  }
+  
+  BaseValidator <|-- OrderedListValidator
+  BaseValidator <|-- TemplateFileValidator
+  BaseValidator <|-- SubmodulesValidator
+}
+
+package "Section Content" #LightGray {
+  abstract class SectionContentValidator {
+    # get_expected_sections() -> List[str]
+    + validate() -> List[ValidationIssue]
+    --
+    Abstract base for section validators
+  }
+  
+  class TestSectionValidator {
+    # get_expected_sections() -> List[str]
+    --
+    Validates: test sections
+  }
+  
+  BaseValidator <|-- SectionContentValidator
+  SectionContentValidator <|-- TestSectionValidator
+}
+
+package "Metadata & Integration" #LightGray {
+  class MetadataValidator {
+    - repo_path: Path
+    --
+    + validate() -> List[ValidationIssue]
+    + validate_meta_json(file_path)
+    + validate_groups_json(file_path)
+    --
+    NOT BaseValidator (different API)
+    Validates: .chimera-lab/meta.json, groups.json
+  }
+  
+  class DocsValidator {
+    - repo_root: Path
+    - validators: List[BaseValidator]
+    --
+    + __init__(repo_root, enabled_validators)
+    + validate() -> ValidationResult
+    + get_available_validators() -> List[str]
+    --
+    Coordinator (NOT BaseValidator)
+    Runs multiple validators
+  }
+  
+  class MarkdownLintValidator {
+    + validate() -> List[ValidationIssue]
+    --
+    External linter wrapper
+  }
+  
+  BaseValidator <|-- MarkdownLintValidator
+}
+
+' ============================================================================
+' MARKDOWN FIXER
+' ============================================================================
+
+package "Fixers" #LightGray {
+  class FixResult {
+    + success: bool
+    + message: str
+    + changes_made: int
+    + file_path: Path
+  }
+  
+  class MarkdownFixer {
+    - _parser: MarkdownASTParser
+    - _cache: ASTCache
+    --
+    + fix_missing_language(file_path, default_language, dry_run) -> FixResult
+    + fix_header_hierarchy(file_path, dry_run) -> FixResult
+    + regenerate_toc(file_path, toc_title, dry_run) -> FixResult
+    + fix_all(file_path, dry_run) -> List[FixResult]
+    --
+    Uses AST for all operations
+  }
+  
+  MarkdownFixer --> FixResult
+  
+  note right of MarkdownFixer
+    **Automatic Fixes**:
+    
+    1. **Missing Languages**:
+       ``` → ```python
+       Default language configurable
+    
+    2. **Header Hierarchy**:
+       H1 → H3 becomes H1 → H2 → H3
+       Maintains proper levels
+    
+    3. **TOC Regeneration**:
+       Generates from headers
+       Uses slugs for anchors
+       Respects max_depth
+    
+    4. **Integrated with CLI**:
+       cmr docs fix --fix-code-blocks
+       cmr docs fix --fix-headers
+       cmr docs fix --regenerate-toc
+       cmr docs fix --dry-run (preview)
+  end note
+}
+
+' ============================================================================
+' CLI INTEGRATION
+' ============================================================================
+
+note as N_CLI
+  **CLI Commands**
+  
+  **Validation**:
+  cmr docs check README.md
+  cmr docs check README.md --verbose
+  cmr docs check README.md --validators TypedHeaderValidator,LinkValidator
+  
+  **Fixing**:
+  cmr docs fix README.md --fix-code-blocks --default-language python
+  cmr docs fix README.md --fix-headers
+  cmr docs fix README.md --regenerate-toc
+  cmr docs fix README.md --dry-run  # Preview changes
+  
+  **Typed Headers (v0.4.0+)**:
+  cmr docs headers validate file.md
+  cmr docs headers validate file.md --show-valid
+  cmr docs headers list-typed
+  
+  **Configuration**:
+  .chimera-lab/settings.json:
+  {
+    "validation": {
+      "enabled_validators": ["TypedHeaderValidator", "LinkValidator"],
+      "disabled_validators": ["header_emoji_rules"],
+      "headers": {
+        "enforce_typed_headers": true,
+        "require_emoji_prefix": true
+      }
+    }
+  }
+end note
+
+' ============================================================================
+' VALIDATION FLOW
+' ============================================================================
+
+note as N_Flow
+  **Validation Flow**
+  
+  1. DocsValidator instantiated with enabled_validators
+  2. For each file:
+     a. MarkdownASTParser.parse(content)
+     b. ASTCache stores/retrieves tokens
+     c. Each validator calls extract_* methods
+     d. Validators check rules
+     e. ValidationIssues collected
+  3. Results aggregated and displayed
+  
+  **Performance**:
+  - First run: ~100ms per file (parse + validate)
+  - Cached run: ~5ms per file (~95% speedup)
+  - Multiple validators share cached AST
+end note
+
+legend right
+  **Validators & Fixers Summary**
+  
+  **Validators**: 17
+  - BaseValidator hierarchy: 15
+  - Standalone: 2 (MetadataValidator, DocsValidator)
+  
+  **Fixers**: 1
+  - MarkdownFixer (4 fix methods)
+  
+  **Key Features**:
+  - AST-based validation (~6x faster with cache)
+  - TypedHeaderValidator (31 headers, v0.4.0+)
+  - Configurable validator selection
+  - Dry-run mode for safe fixes
+  
+  **See Also**:
+  - index.puml (overview)
+  - core.puml (MarkdownASTParser, ASTCache)
+  - commands.puml (cmr docs check/fix)
+endlegend
+
+@enduml

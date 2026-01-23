@@ -1,0 +1,298 @@
+@startuml chimera-lab-cli Core Infrastructure
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title chimera-lab-cli - Core Infrastructure Layer
+
+note as N_Overview
+  **Core Utilities**
+  - AST-based markdown parsing
+  - Path discovery with caching
+  - Typed headers registry (31 headers)
+  - Metadata helpers
+  - Cache management
+end note
+
+' ============================================================================
+' PATH RESOLUTION
+' ============================================================================
+
+package "core.path" #LightYellow {
+  class PathResolver <<static>> {
+    - {static} _org_path_cache: Optional[Path]
+    - {static} dir: str = ".chimera-lab/"
+    - {static} env: str = "CHIMERA_LAB_CLI_ORG_PATH"
+    --
+    + {static} clear_cache(): None
+    + {static} get_repos(): List[RepoModel]
+    + {static} get_repo_path(level: int = 1): Optional[Path]
+    + {static} find_repo_root(start_path: Optional[Path]): Optional[Path]
+    + {static} get_org_dir(subdir: str, start_path: Optional[Path]): Optional[Path]
+    + {static} get_repo_dir(subdir: str, create: bool): Optional[Path]
+    + {static} get_org_path(level: int = 1): Optional[Path]
+    + {static} require_org_path(): Path
+    + {static} require_repo_path(): Path
+    + {static} find_org_root(start_path: Optional[Path]): Optional[Path]
+    --
+    11 static methods for path discovery
+  }
+  
+  note right of PathResolver
+    **Caching Strategy**:
+    - Caches org_path after first discovery
+    - Traverses up directory tree
+    - Looks for .chimera-lab/ marker
+    - Respects CHIMERA_LAB_CLI_ORG_PATH env
+  end note
+}
+
+' ============================================================================
+' MARKDOWN AST PARSING
+' ============================================================================
+
+package "core.markdown" #LightYellow {
+  class MarkdownASTParser {
+    - md: MarkdownIt
+    - _emoji_pattern: re.Pattern
+    - _slug_counter: Dict[str, int]
+    --
+    + parse(content: str): List[Token]
+    + extract_headers(tokens: List[Token]): List[Header]
+    + extract_code_blocks(tokens: List[Token]): List[CodeBlock]
+    + extract_links(tokens: List[Token]): List[Link]
+    + extract_list_items(tokens: List[Token]): List[ListItem]
+    + get_line_mapping(tokens: List[Token]): Dict[int, Token]
+    - _extract_emoji(text: str): Tuple[Optional[str], Optional[str]]
+    - _generate_slug(text: str): str
+    - {static} _extract_link_text(tokens: List[Token], link_open_index: int): str
+    --
+    9 methods for AST parsing
+  }
+  
+  class ASTCache {
+    - _cache: Dict[str, Tuple[str, List[Token]]]
+    - _hits: int
+    - _misses: int
+    --
+    + get_or_parse(file_path: Path, content: str, parser: Optional[MarkdownASTParser]): List[Token]
+    + invalidate(file_path: Optional[Path]): None
+    + get_stats(): Dict[str, int]
+    + reset_stats(): None
+    - {static} _hash_content(content: str): str
+    --
+    Content-based caching (SHA256)
+  }
+  
+  class GlobalCache <<singleton>> {
+    {static} _instance: Optional[ASTCache]
+    --
+    {static} get_instance(): ASTCache
+  }
+  
+  note right of MarkdownASTParser
+    **Key Features**:
+    - Uses markdown-it-py
+    - CommonMark compliant
+    - Excludes code blocks from validation
+    - Emoji shortcode detection (:emoji:)
+    - Automatic slug generation
+    - Line number tracking
+  end note
+  
+  note right of ASTCache
+    **Performance**:
+    - ~95% speedup for cached files
+    - Content-based hashing
+    - Shared across validators
+    - ~6x faster with cache
+  end note
+  
+  GlobalCache --> ASTCache
+  MarkdownASTParser ..> ASTCache
+}
+
+' ============================================================================
+' TYPED HEADERS REGISTRY
+' ============================================================================
+
+package "core.headers" #LightYellow {
+  enum ContentType {
+    FIXED
+    VARIABLE
+  }
+  
+  class TypedHeader {
+    + name: str
+    + emoji: str
+    + shortcode: str
+    + content_type: ContentType
+    + description: Optional[str]
+  }
+  
+  class TypedHeadersRegistry <<static>> {
+    {static} TYPED_HEADERS: Dict[str, TypedHeader]
+    --
+    **31 Typed Headers (v0.4.0+)**:
+    
+    **Fixed Headers (28)**:
+    - Overview (:telescope:)
+    - Requirements (:clipboard:)
+    - Tools (:toolbox:)
+    - Usage (:keyboard:)
+    - Installation (:inbox_tray:)
+    - Configuration (:wrench:)
+    - References (:books:)
+    - Notes (:notebook:)
+    - Warnings (:warning:)
+    - ... (19 more)
+    
+    **Variable Headers (3)**:
+    - Step: (:compass:)
+    - Chapter: (:book:)
+    - Guide: (:world_map:)
+  }
+  
+  class HeaderFunctions <<functions>> {
+    {static} strip_emoji(text: str) -> str
+    {static} get_typed_header(name: str) -> Optional[TypedHeader]
+    {static} is_typed_header(text: str) -> bool
+    {static} match_variable_header(text: str) -> Optional[TypedHeader]
+    {static} get_all_headers() -> List[TypedHeader]
+    {static} get_headers_by_type(content_type: ContentType) -> List[TypedHeader]
+  }
+  
+  TypedHeader --> ContentType
+  TypedHeadersRegistry --> TypedHeader
+  HeaderFunctions ..> TypedHeadersRegistry
+  
+  note right of TypedHeadersRegistry
+    **Emoji Policy (v0.4.0+)**:
+    - Only shortcodes allowed in H2 headers
+    - Native emojis prohibited
+    - EmojiFormatValidator enforces
+    - TypedHeaderValidator checks structure
+    - ConsoleWithEmojiSupport converts at display
+  end note
+}
+
+' ============================================================================
+' METADATA HELPERS
+' ============================================================================
+
+package "core.metadata" #LightYellow {
+  class MetadataCore <<functions>> {
+    {static} load_repo_metadata(repo_path: Path) -> Optional[ConsolidatedMetadata]
+    {static} save_repo_metadata(repo_path: Path, metadata: ConsolidatedMetadata) -> None
+    {static} get_template_from_metadata(repo_path: Path) -> Optional[str]
+    {static} get_chimera_lab_file(repo_path: Path, filename: str) -> Path
+    --
+    Helper functions for .chimera-lab/meta.json
+  }
+  
+  note right of MetadataCore
+    **File Location**:
+    .chimera-lab/meta.json
+    
+    **Contains**:
+    - Template reference
+    - Remote template URL
+    - Repository metadata
+    - Groups (labels, milestones, issues)
+  end note
+}
+
+' ============================================================================
+' CACHE MANAGEMENT
+' ============================================================================
+
+package "core.cache" #LightYellow {
+  class CacheManager {
+    - _cache: Dict[str, Any]
+    --
+    + get(key: str) -> Optional[Any]
+    + set(key: str, value: Any, ttl: Optional[int]) -> None
+    + invalidate(key: str) -> None
+    + clear_all() -> None
+    --
+    General-purpose cache
+  }
+  
+  note right of CacheManager
+    **Use Cases**:
+    - Template discovery results
+    - Organization repository lists
+    - Configuration objects
+    - Expensive operations
+  end note
+}
+
+' ============================================================================
+' USAGE PATTERNS
+' ============================================================================
+
+note as N_Patterns
+  **Common Usage Patterns**
+  
+  **1. Path Discovery**:
+  ```python
+  org_path = PathResolver.get_org_path()
+  repo_path = PathResolver.find_repo_root()
+  ```
+  
+  **2. AST Parsing**:
+  ```python
+  parser = MarkdownASTParser()
+  cache = get_ast_cache()
+  tokens = cache.get_or_parse(file_path, content, parser)
+  headers = parser.extract_headers(tokens)
+  ```
+  
+  **3. Typed Headers**:
+  ```python
+  from core.typed_headers import get_typed_header
+  header = get_typed_header("Overview")
+  print(f"{header.emoji} {header.name}")  # 🔭 Overview
+  ```
+  
+  **4. Metadata**:
+  ```python
+  from core.metadata import load_repo_metadata
+  metadata = load_repo_metadata(repo_path)
+  template = metadata.template
+  ```
+end note
+
+' ============================================================================
+' RELATIONSHIPS
+' ============================================================================
+
+MarkdownASTParser ..> Header : creates
+MarkdownASTParser ..> CodeBlock : creates
+MarkdownASTParser ..> Link : creates
+MarkdownASTParser ..> ListItem : creates
+PathResolver ..> RepoModel : returns
+MetadataCore ..> ConsolidatedMetadata : loads/saves
+
+legend right
+  **Core Infrastructure Summary**
+  
+  **Namespaces**: 5
+  **Classes**: 7
+  **Functions**: 20+
+  
+  **Key Features**:
+  - AST-based parsing (replaces ~300 lines regex)
+  - Content-based caching (~6x speedup)
+  - 31 typed headers (v0.4.0+)
+  - Path discovery with cache
+  - Metadata helpers
+  
+  **See Also**:
+  - index.puml (overview)
+  - types.puml (data models)
+  - services.puml (business logic)
+  - validators-fixers.puml (validation)
+endlegend
+
+@enduml

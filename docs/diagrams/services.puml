@@ -1,0 +1,380 @@
+@startuml chimera-lab-cli Services Layer
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title chimera-lab-cli - Services Layer (Business Logic)
+
+note as N_Overview
+  **Service Layer**
+  - Encapsulates business logic
+  - Backend abstraction (GitHub)
+  - Configuration hierarchy handling
+  - Template synchronization
+  - Document management
+end note
+
+' ============================================================================
+' CONFIGURATION SERVICES
+' ============================================================================
+
+package "services.config" #LightGreen {
+  class ConfigService {
+    + find_org_root(start_path: Optional[Path]) -> Optional[Path]
+    + find_repo_root(start_path: Optional[Path]) -> Optional[Path]
+    + load_org_config(org_root: Path) -> OrgConfig
+    + save_org_config(org_root: Path, config: OrgConfig) -> Path
+    + load_repo_config(repo_root: Path) -> RepoConfig
+    + save_repo_config(repo_root: Path, config: RepoConfig) -> Path
+    + validate_org_config(config: OrgConfig) -> None
+    + validate_repo_config(config: RepoConfig) -> None
+    + get_effective_config(repo_root: Path, org_root: Path) -> EffectiveConfig
+    --
+    9 methods for hierarchical config resolution
+  }
+  
+  class SettingsService <<static>> {
+    {static} load_settings_raw(repo_path: Path) -> Dict[str, Any]
+    {static} load_settings_strict(repo_path: Path, clean: bool) -> SettingsModel
+    {static} _clean_settings_file(repo_path: Path, clean_settings: SettingsModel) -> None
+    {static} save_settings(repo_path: Path, settings: SettingsModel) -> None
+    {static} get_custom_variables(repo_path: Path) -> Dict[str, Any]
+    {static} get_skip_files(repo_path: Path) -> List[str]
+    {static} get_patterns_config(repo_path: Path) -> Dict[str, Any]
+    --
+    7 static methods for .chimera-lab/settings.json
+  }
+  
+  class MetadataService {
+    - repo_path: Path
+    --
+    + load_metadata() -> ConsolidatedMetadata
+    + save_metadata(metadata: ConsolidatedMetadata) -> None
+    + get_issues() -> IssueStateCollection
+    + save_issues(issues: IssueStateCollection) -> None
+    + get_labels() -> LabelStateCollection
+    + save_labels(labels: LabelStateCollection) -> None
+    + get_milestones() -> MilestoneStateCollection
+    + save_milestones(milestones: MilestoneStateCollection) -> None
+    + get_org_root_path() -> Optional[Path]
+    + load_org_labels() -> Optional[LabelStateCollection]
+    + resolve_label_groups(group_names: list[str]) -> LabelStateCollection
+    + get_effective_labels() -> LabelStateCollection
+    --
+    19 methods for metadata.json/groups.json
+  }
+  
+  note right of ConfigService
+    **Hierarchy**:
+    org config (defaults)
+      ↓
+    repo config (overrides)
+      ↓
+    effective config (merged)
+  end note
+}
+
+' ============================================================================
+' TEMPLATE SERVICE
+' ============================================================================
+
+package "services.template" #LightGreen {
+  class TemplateService {
+    - _git_client: GitClient
+    --
+    + load_manifest(manifest_path: Path) -> TemplateManifest
+    + resolve_manifest(manifest_path: Path) -> TemplateManifest
+    + discover_template_dir(start_path: Optional[Path]) -> Optional[Path]
+    + get_template_config(repo_path: Path) -> Dict[str, Any]
+    + _ensure_template_submodule(repo_path: Path, meta: Dict) -> None
+    + apply(template_dir: Path, target_dir: Path, manifest: TemplateManifest, dry_run: bool) -> TemplateResult
+    {static} _substitute(content: str, variables: Dict[str, str]) -> str
+    --
+    7 methods for template operations
+  }
+  
+  note right of TemplateService
+    **Template Discovery**:
+    1. Check meta.json (template field)
+    2. Look for .template/ submodule
+    3. Check org defaults
+    4. Detect from repo name suffix
+    
+    **Variable Substitution**:
+    - ${VAR_NAME} format
+    - Custom variables from settings.json
+    - Metadata-based variables
+  end note
+}
+
+' ============================================================================
+' GITHUB SERVICES
+' ============================================================================
+
+package "services.github" #LightGreen {
+  abstract class GitHubOperationsService {
+    # repo_path: Path
+    # owner: str
+    # repo: str
+    --
+    + {abstract} create_issue(...) -> Dict
+    + {abstract} list_issues(...) -> List[Dict]
+    + {abstract} update_issue(...) -> Dict
+    + {abstract} create_label(...) -> Dict
+    + {abstract} list_labels() -> List[Dict]
+    + {abstract} create_milestone(...) -> Dict
+    + {abstract} list_milestones(...) -> List[Dict]
+    + get_repo_info() -> Dict[str, str]
+    --
+    ABC with 11 abstract methods
+  }
+  
+  package "backends" {
+    class GitHubCLIBackend {
+      + create_issue(...) -> Dict
+      + list_issues(...) -> List[Dict]
+      + list_labels() -> List[Dict]
+      + list_milestones(...) -> List[Dict]
+      - _run_gh_command(args: List[str]) -> str
+      --
+      Uses: gh CLI subprocess calls
+      No token management needed
+    }
+    
+    class GitHubAPIBackend {
+      - token: str
+      - base_url: str
+      --
+      + create_issue(...) -> Dict
+      + list_issues(...) -> List[Dict]
+      + list_labels() -> List[Dict]
+      + list_milestones(...) -> List[Dict]
+      - _make_request(method, endpoint, **kwargs) -> Dict
+      - _get_headers() -> Dict[str, str]
+      --
+      Uses: requests + REST API
+      Requires: CHIMERA_LAB_CLI_GITHUB_API token
+    }
+    
+    GitHubOperationsService <|-- GitHubCLIBackend
+    GitHubOperationsService <|-- GitHubAPIBackend
+  }
+  
+  class IssueService {
+    - github_operations: GitHubOperationsService
+    --
+    + load_issues(repo_path: Optional[Path]) -> IssueStateCollection
+    + save_issues(collection: IssueStateCollection) -> None
+    + plan_issue(...) -> IssueCollection
+    + create_issues_on_github(...) -> SyncResult
+    + sync_issues_from_github(...) -> SyncResult
+    + update_issue(...) -> LocalIssueModel
+    --
+    12 methods for issues.json sync
+  }
+  
+  class LabelService {
+    - github_operations: GitHubOperationsService
+    --
+    + load_labels(repo_path: Optional[Path]) -> LabelStateCollection
+    + save_labels(collection: LabelStateCollection) -> None
+    + plan_label(...) -> LabelStateCollection
+    + create_labels_on_github(...) -> SyncResult
+    + sync_labels_from_github(...) -> SyncResult
+    --
+    12 methods for labels.json sync
+  }
+  
+  class MilestoneService {
+    - github_operations: GitHubOperationsService
+    --
+    + load_milestones(repo_path: Optional[Path]) -> MilestoneStateCollection
+    + save_milestones(collection: MilestoneStateCollection) -> None
+    + plan_milestone(...) -> MilestoneStateCollection
+    + create_milestones_on_github(...) -> SyncResult
+    + sync_milestones_from_github(...) -> SyncResult
+    --
+    12 methods for milestones.json sync
+  }
+  
+  IssueService --> GitHubOperationsService
+  LabelService --> GitHubOperationsService
+  MilestoneService --> GitHubOperationsService
+  
+  note right of GitHubCLIBackend
+    **Backend Selection (v0.3.0+)**:
+    1. CHIMERA_LAB_GITHUB_BACKEND env
+    2. gh CLI if authenticated
+    3. API token fallback
+    4. RuntimeError if none
+    
+    **Factory**: get_github_backend(repo_path)
+  end note
+}
+
+' ============================================================================
+' REPOSITORY SERVICES
+' ============================================================================
+
+package "services.repository" #LightGreen {
+  class OrgService {
+    + get_org_path() -> Optional[str]
+    + get_all_repos() -> List[RepoModel]
+    + get_repos_by_filter(pattern: Optional[str]) -> List[RepoModel]
+    + get_topic_repos() -> List[RepoModel]
+    + get_repos_by_template(template: str) -> List[RepoModel]
+    + get_template_repos() -> List[RepoModel]
+    + get_org_stats() -> OrgStatsResult
+    + sort_repos_by_hierarchy(repos: List[RepoModel]) -> List[RepoModel]
+    --
+    10 methods for organization-level operations
+  }
+  
+  class RepositoryService {
+    - _git_client: GitClient
+    --
+    + detect_template_from_suffix(repo_name: str) -> Optional[str]
+    + detect_template_from_git(repo_path: Path) -> TemplateDetectionResult
+    + detect_template(repo_path: Path) -> TemplateDetectionResult
+    + load_template_reference(repo_path: Path) -> Optional[str]
+    + save_template_reference(repo_path: Path, ...) -> None
+    + get_markdown_files(directory: Path) -> Set[Path]
+    + validate_markdown_structure(file_path: Path, ...) -> List[str]
+    --
+    11 methods for repository operations
+  }
+  
+  class GitClient {
+    - default_timeout: int
+    --
+    + run_git_command(args: List[str], cwd: Path, ...) -> str
+    + run_gh_command(args: List[str], cwd: Path, ...) -> str
+    + get_config(key: str, repo_path: Path, ...) -> Optional[str]
+    + set_config(key: str, value: str, ...) -> bool
+    + is_git_repository(path: Path) -> bool
+    + get_remote_url(repo_path: Path, ...) -> Optional[str]
+    + extract_owner_repo(remote_url: str) -> Optional[Tuple[str, str]]
+    + add_submodule(repo_path: Path, ...) -> bool
+    + update_submodule(repo_path: Path, ...) -> bool
+    + commit(repo_path: Path, message: str, ...) -> bool
+    + push(repo_path: Path, ...) -> bool
+    --
+    15 methods for Git/GitHub CLI operations
+  }
+  
+  note right of OrgService
+    **Repository Discovery**:
+    - Uses PathResolver
+    - Filters by suffix (.topic, .app, etc.)
+    - Filters by template
+    - Hierarchical sorting
+  end note
+}
+
+' ============================================================================
+' DOCUMENT SERVICES
+' ============================================================================
+
+package "services.documents" #LightGreen {
+  class KnowledgeService {
+    - org_root: Optional[Path]
+    - repo_root: Optional[Path]
+    --
+    + discover_agents(...) -> Dict[str, AgentDocument]
+    + get_agent_status(...) -> AgentStatus
+    + install_agent(...) -> InstallResult
+    + update_agent(...) -> UpdateResult
+    + discover_prompts(...) -> Dict[str, PromptDocument]
+    + install_prompt(...) -> InstallResult
+    + discover_knowledge(...) -> Dict[str, KnowledgeDocument]
+    + install_knowledge(...) -> InstallResult
+    --
+    14 methods for agents/prompts/knowledge
+  }
+  
+  class GroupResolutionService {
+    - org_root: Optional[Path]
+    --
+    + resolve_label_groups(group_names: List[str]) -> List[LabelState]
+    + resolve_milestone_groups(group_names: List[str]) -> List[MilestoneState]
+    + resolve_issue_groups(group_names: List[str]) -> List[LocalIssueModel]
+    + load_settings_overrides(repo_path: Path) -> Dict[str, Any]
+    --
+    7 methods for group resolution
+  }
+  
+  class SubmoduleService {
+    - git_client: GitClient
+    --
+    + list_submodules(repo_path: Path) -> List[Path]
+    + update_submodule(repo_path: Path, ...) -> SubmoduleUpdateResult
+    + commit_submodule(repo_path: Path, ...) -> SubmoduleCommitResult
+    + get_submodule_status(repo_path: Path, ...) -> SubmoduleInfo
+    + sync_submodule(repo_path: Path, ...) -> SubmoduleSyncResult
+    --
+    5 methods for submodule operations
+  }
+  
+  note right of KnowledgeService
+    **Document Types**:
+    - Agents (.agent.md)
+    - Prompts (.prompt.md)
+    - Knowledge (.knowledge.md)
+    
+    **Locations**:
+    - Org: .github/agents/, .github/prompts/
+    - Repo: .github/agents/, .github/prompts/
+  end note
+}
+
+' ============================================================================
+' SERVICE REGISTRY (DI)
+' ============================================================================
+
+package "services.registry" #LightGreen {
+  class ServiceRegistry {
+    - _instances: Dict
+    --
+    + get_config_service() -> ConfigService
+    + get_org_service(...) -> OrgService
+    + get_repository_service(repo_path: Path) -> RepositoryService
+    + get_knowledge_service() -> KnowledgeService
+    + get_issue_service() -> IssueService
+    + get_milestone_service() -> MilestoneService
+    + get_label_service() -> LabelService
+    + reset() -> None
+    --
+    Singleton registry for DI
+  }
+  
+  note right of ServiceRegistry
+    **Dependency Injection**:
+    - Singleton pattern
+    - Lazy initialization
+    - Service composition
+    - Testability
+  end note
+}
+
+legend right
+  **Services Summary**
+  
+  **Namespaces**: 6
+  **Services**: 15+
+  **Methods**: 100+
+  
+  **Key Patterns**:
+  - Backend abstraction (GitHub)
+  - Configuration hierarchy
+  - Template synchronization
+  - Dependency injection
+  - Service composition
+  
+  **See Also**:
+  - index.puml (overview)
+  - types.puml (data models)
+  - core.puml (infrastructure)
+  - commands.puml (CLI layer)
+endlegend
+
+@enduml

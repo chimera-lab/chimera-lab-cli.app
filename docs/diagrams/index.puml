@@ -1,0 +1,172 @@
+@startuml chimera-lab-cli Architecture Index
+!theme plain
+skinparam packageStyle rectangle
+
+title chimera-lab-cli - Architecture Overview (Index)
+
+' ============================================================================
+' HIGH-LEVEL ARCHITECTURE LAYERS
+' ============================================================================
+
+package "CLI Layer\n(Typer)" as cli #LightBlue {
+  [commands.repo\n20+ commands]
+  [commands.config\n9 commands]
+  [commands.docs\n24+ commands]
+  [commands.org\n4 commands]
+  [commands.utils\n4 commands]
+}
+
+package "Services Layer\n(Business Logic)" as services #LightGreen {
+  [services.config\n3 services]
+  [services.template\n1 service]
+  [services.github\n4 services + backends]
+  [services.repository\n3 services]
+  [services.documents\n3 services]
+}
+
+package "Core Infrastructure\n(Utilities)" as core #LightYellow {
+  [core.path\nPathResolver]
+  [core.markdown\nAST Parser]
+  [core.headers\n31 Typed Headers]
+  [core.metadata\nHelpers]
+  [core.cache\nCaching]
+}
+
+package "Data Models\n(Pydantic)" as types #LightCoral {
+  [types.metadata\n9 classes]
+  [types.config\n15+ classes]
+  [types.github\n20+ classes]
+  [types.agents\n27 classes]
+  [types.variables\n10 classes]
+  [types.template_rules\n11 classes]
+}
+
+package "Validation & Fixing" as validators #LightGray {
+  [validators\n17 validators]
+  [fixers\nMarkdownFixer]
+}
+
+' ============================================================================
+' DEPENDENCIES (TOP-DOWN)
+' ============================================================================
+
+cli --> services : orchestrates
+services --> core : uses utilities
+services --> types : validates data
+core --> types : operates on models
+validators --> core : uses AST parser
+validators --> types : validates models
+fixers --> core : uses AST parser
+
+' ============================================================================
+' KEY PATTERNS
+' ============================================================================
+
+note right of cli
+  **Entry Points**
+  - cmr repo (template, issues, labels)
+  - cmr config (org, repo, github)
+  - cmr docs (check, fix, agents)
+  - cmr org (list, tree)
+end note
+
+note right of services
+  **Patterns**
+  - Backend abstraction (GitHub)
+  - Dependency injection (ServiceRegistry)
+  - Configuration hierarchy
+  - Template synchronization
+end note
+
+note right of core
+  **Key Components**
+  - AST-based markdown parsing
+  - Content-hash caching
+  - Path discovery with cache
+  - 31 typed headers registry
+end note
+
+note right of types
+  **Data Validation**
+  - Pydantic v2 models
+  - ConfigDict(extra='ignore')
+  - Field validators
+  - Model composition
+end note
+
+' ============================================================================
+' DETAILED DIAGRAMS AVAILABLE
+' ============================================================================
+
+note bottom of cli
+  See: **commands.puml**
+  - RepoCommands (20+ commands)
+  - ConfigCommands (9 commands)
+  - DocsCommands (24+ commands)
+  - OrgCommands (4 commands)
+  - Utils, Wd, Submodules
+end note
+
+note bottom of services
+  See: **services.puml**
+  - Config (ConfigService, SettingsService, MetadataService)
+  - Template (TemplateService)
+  - GitHub (IssueService, LabelService, MilestoneService)
+  - Repository (OrgService, RepositoryService, GitClient)
+  - Documents (KnowledgeService, GroupResolutionService)
+  - Backends (GitHubCLIBackend, GitHubAPIBackend)
+end note
+
+note bottom of core
+  See: **core.puml**
+  - PathResolver (11 static methods)
+  - MarkdownASTParser (9 methods)
+  - ASTCache (content-hash caching)
+  - TypedHeadersRegistry (31 headers)
+  - MetadataCore (helper functions)
+end note
+
+note bottom of types
+  See: **types.puml**
+  - types.metadata (9 classes)
+  - types.config (15+ classes)
+  - types.github + types.state (20+ classes)
+  - types.agents (27 classes)
+  - types.variables (10 classes)
+  - types.template_rules (11 classes)
+  - types.service_models (10 classes)
+end note
+
+note bottom of validators
+  See: **validators-fixers.puml**
+  - 17 validators (BaseValidator hierarchy)
+  - MarkdownFixer (4 fix methods)
+  - AST integration
+  - TypedHeaderValidator (v0.4.0+)
+end note
+
+' ============================================================================
+' STATISTICS
+' ============================================================================
+
+legend right
+  **Architecture Statistics**
+  
+  **Namespaces**: 28
+  **Classes**: 150+
+  **Methods**: 200+
+  **Commands**: 60+
+  **Validators**: 17
+  
+  **Key Features**:
+  - AST-based markdown parsing
+  - Pluggable GitHub backends
+  - Hierarchical configuration
+  - Template synchronization
+  - 31 typed headers (v0.4.0+)
+  
+  **Generated**: 2026-01-22
+  **Version**: v0.4.0
+endlegend
+
+@enduml

@@ -1,0 +1,360 @@
+@startuml chimera-lab-cli Commands Layer
+!theme plain
+skinparam packageStyle rectangle
+
+title chimera-lab-cli - CLI Layer (Typer Commands)
+
+note as N_Overview
+  **CLI Layer (Typer)**
+  - Thin orchestration layer
+  - Delegates to services
+  - Rich formatted output
+  - 60+ commands across 8 groups
+end note
+
+' ============================================================================
+' REPO COMMANDS (20+ commands)
+' ============================================================================
+
+package "commands.repo" #LightBlue {
+  class RepoCommands <<typer>> {
+    ..Repository Lifecycle..
+    @command init(path, template, github_repo, keep_metadata, var)
+    @command deinit(path, keep_metadata, force)
+    @command status(path, verbose)
+    
+    ..Template Management..
+    @command template_list()
+    @command template_validate()
+    @command template_reset(overwrite, pattern)
+    @command template_update(manifest, var, no_dry_run)
+    
+    ..GitHub Issues..
+    @command issues_list(state, labels, milestone, repo_path)
+    @command issues_create(title, body, labels, milestone)
+    @command issues_sync(repo_path, dry_run, conflict_resolution)
+    @command issues_plan(title, body, labels, milestone)
+    
+    ..GitHub Labels..
+    @command labels_list(repo_path)
+    @command labels_create(name, color, description)
+    @command labels_sync(repo_path, dry_run)
+    @command labels_plan(name, color, description)
+    
+    ..GitHub Milestones..
+    @command milestones_list(state, repo_path)
+    @command milestones_create(title, description, due_on, state)
+    @command milestones_sync(repo_path, dry_run)
+    @command milestones_plan(title, description, due_on)
+    --
+    20+ commands
+  }
+  
+  note right of RepoCommands
+    **Services Used**:
+    - TemplateService
+    - MetadataService
+    - RepositoryService
+    - IssueService
+    - LabelService
+    - MilestoneService
+    
+    **Examples**:
+    cmr repo init --template repository.template
+    cmr repo template list
+    cmr repo issues sync --dry-run
+    cmr repo labels plan --name bug
+  end note
+}
+
+' ============================================================================
+' CONFIG COMMANDS (9 commands)
+' ============================================================================
+
+package "commands.config" #LightBlue {
+  class ConfigCommands <<typer>> {
+    ..Organization Config..
+    @command org_init()
+    @command org_show()
+    @command org_set(key, value)
+    
+    ..Repository Config..
+    @command repo_init()
+    @command repo_show()
+    @command repo_set(key, value)
+    
+    ..GitHub Backend Status..
+    @command github_status(verbose)
+    
+    ..Typed Headers (v0.4.0+)..
+    @command headers_show(verbose)
+    --
+    9 commands
+  }
+  
+  note right of ConfigCommands
+    **Services Used**:
+    - ConfigService
+    - SettingsService
+    
+    **Examples**:
+    cmr config org show
+    cmr config repo set validation.enabled true
+    cmr config github status --verbose
+    cmr config headers show
+  end note
+}
+
+' ============================================================================
+' DOCS COMMANDS (24+ commands)
+' ============================================================================
+
+package "commands.docs" #LightBlue {
+  class DocsCommands <<typer>> {
+    ..Documentation Operations..
+    @command list(path, format)
+    @command check(file, verbose, fix_type, validators)
+    @command fix(file, fix_code_blocks, fix_headers, regenerate_toc, dry_run)
+    
+    ..Agents Management (5 commands)..
+    @command agents_list()
+    @command agents_show(name)
+    @command agents_install(name, overwrite)
+    @command agents_update(name, force)
+    @command agents_validate()
+    
+    ..Knowledge Base (4 commands)..
+    @command knowledge_list()
+    @command knowledge_show(name)
+    @command knowledge_install(name, overwrite)
+    @command knowledge_update(name, force)
+    
+    ..Prompts (4 commands)..
+    @command prompts_list()
+    @command prompts_show(name)
+    @command prompts_install(name, overwrite)
+    @command prompts_update(name, force)
+    
+    ..Templates - Variable Substitution (4 commands)..
+    @command templates_format(file, var)
+    @command templates_preview(file, var)
+    @command templates_validate(file)
+    @command templates_apply_rules(file, dry_run)
+    
+    ..Typed Headers (2 commands - v0.4.0+)..
+    @command headers_validate(file, show_valid)
+    @command headers_list_typed()
+    --
+    24+ commands
+  }
+  
+  note right of DocsCommands
+    **Services Used**:
+    - KnowledgeService
+    - BaseValidator (17 validators)
+    - MarkdownFixer
+    
+    **Examples**:
+    cmr docs list --format json
+    cmr docs check README.md --verbose
+    cmr docs fix --fix-code-blocks
+    cmr docs agents list
+    cmr docs headers validate file.md
+  end note
+}
+
+' ============================================================================
+' ORG COMMANDS (4 commands)
+' ============================================================================
+
+package "commands.org" #LightBlue {
+  class OrgCommands <<typer>> {
+    @command list(output_format: table|json|tree|graphml)
+    @command topic()
+    @command tree()
+    @command stats()
+    --
+    4 commands
+  }
+  
+  note right of OrgCommands
+    **Services Used**:
+    - OrgService
+    - PathResolver
+    
+    **Examples**:
+    cmr org list --output-format tree
+    cmr org topic
+    cmr org tree
+    cmr org stats
+  end note
+}
+
+' ============================================================================
+' UTILS COMMANDS (4 commands)
+' ============================================================================
+
+package "commands.utils" #LightBlue {
+  class UtilsCommands <<typer>> {
+    ..Cache Management..
+    @command cache_stats()
+    @command cache_invalidate()
+    @command cache_clear(cache_name)
+    
+    ..Graph Analytics..
+    @command graph_template()
+    --
+    4 commands
+  }
+  
+  note right of UtilsCommands
+    **Services Used**:
+    - CacheManager
+    - OrgService
+    
+    **Examples**:
+    cmr utils cache stats
+    cmr utils cache invalidate
+    cmr utils graph template
+  end note
+}
+
+' ============================================================================
+' WD & SUBMODULES COMMANDS
+' ============================================================================
+
+package "commands.wd" #LightBlue {
+  class WdCommands <<typer>> {
+    @command wd(target: Optional[str])
+    @command wd_org()
+    @command wd_repo()
+    --
+    3 commands
+  }
+  
+  note right of WdCommands
+    **Services Used**:
+    - PathResolver
+    
+    **Examples**:
+    cmr wd
+    cmr wd org
+    cmr wd repo
+  end note
+}
+
+package "commands.submodules" #LightBlue {
+  class SubmodulesCommands <<typer>> {
+    @command list(repo_path)
+    @command update(repo_path, submodule_path)
+    @command sync(repo_path, submodule_path, auto_commit, auto_push)
+    @command status(repo_path, submodule_path)
+    --
+    4 commands
+  }
+  
+  note right of SubmodulesCommands
+    **Services Used**:
+    - SubmoduleService
+    - GitClient
+    
+    **Examples**:
+    cmr submodules list
+    cmr submodules update .template
+    cmr submodules sync .template --auto-commit
+  end note
+}
+
+' ============================================================================
+' MAIN CLI APP
+' ============================================================================
+
+class CLI <<typer.app>> {
+  + add_typer(repo, name="repo")
+  + add_typer(config, name="config")
+  + add_typer(docs, name="docs")
+  + add_typer(org, name="org")
+  + add_typer(utils, name="utils")
+  + add_typer(wd, name="wd")
+  + add_typer(submodules, name="submodules")
+  + add_typer(ls, name="ls")
+  --
+  Main CLI with 8 command groups
+}
+
+CLI --> RepoCommands
+CLI --> ConfigCommands
+CLI --> DocsCommands
+CLI --> OrgCommands
+CLI --> UtilsCommands
+CLI --> WdCommands
+CLI --> SubmodulesCommands
+
+' ============================================================================
+' COMMAND PATTERNS
+' ============================================================================
+
+note as N_Patterns
+  **Command Patterns**
+  
+  **1. Thin Orchestration**:
+  - Commands delegate to services
+  - Minimal business logic
+  - Focus on argument parsing
+  
+  **2. Rich Output**:
+  - console.print() for messages
+  - Rich tables for lists
+  - Syntax highlighting for code
+  - Emoji shortcodes
+  
+  **3. Error Handling**:
+  - Try-except blocks
+  - User-friendly error messages
+  - Exit code 1 on errors
+  
+  **4. Arguments/Options**:
+  - typer.Argument() for required
+  - typer.Option() for optional
+  - Help text for all parameters
+  
+  **Example Structure**:
+  ```python
+  @app.command()
+  def command(
+      arg: str = typer.Argument(..., help="..."),
+      option: bool = typer.Option(False, "--opt")
+  ):
+      try:
+          service = get_service()
+          result = service.operation(arg)
+          console.print(f"[green]Success[/green]")
+      except Exception as e:
+          console.print(f"[red]Error:[/red] {e}")
+          raise typer.Exit(1)
+  ```
+end note
+
+legend right
+  **Commands Summary**
+  
+  **Command Groups**: 8
+  **Total Commands**: 60+
+  
+  **Command Groups**:
+  - repo: 20+ commands
+  - docs: 24+ commands
+  - config: 9 commands
+  - org: 4 commands
+  - utils: 4 commands
+  - wd: 3 commands
+  - submodules: 4 commands
+  - ls: 1 command
+  
+  **See Also**:
+  - index.puml (overview)
+  - services.puml (business logic)
+  - types.puml (data models)
+endlegend
+
+@enduml
