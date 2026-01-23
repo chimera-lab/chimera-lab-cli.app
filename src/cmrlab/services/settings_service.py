@@ -101,6 +101,27 @@ class SettingsService:
                 settings_file.unlink()
     
     @staticmethod
+    def save_settings(repo_path: Path, settings: SettingsModel) -> None:
+        """Save settings.json to repository.
+        
+        Args:
+            repo_path: Repository root path
+            settings: SettingsModel instance to save
+        """
+        settings_file = repo_path / ".chimera-lab" / "settings.json"
+        settings_file.parent.mkdir(parents=True, exist_ok=True)
+        
+        # Use to_dict_smart() if available, otherwise model_dump
+        if hasattr(settings, 'to_dict_smart'):
+            data = settings.to_dict_smart()
+        else:
+            data = settings.model_dump(exclude_none=True, exclude_defaults=True)
+        
+        with settings_file.open("w") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+    
+    @staticmethod
     def get_custom_variables(repo_path: Path) -> Dict[str, Any]:
         """Get custom variables with strict loading.
         
