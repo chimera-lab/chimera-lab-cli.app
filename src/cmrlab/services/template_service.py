@@ -146,10 +146,18 @@ class TemplateService:
         # Try to get template info from meta.json
         try:
             meta = load_repo_metadata(repo_root, strict=False)
-            if not meta or not meta.get("template"):
+            if not meta:
                 return None
-                
-            template_name = meta.get("template")
+            
+            # Get template from repo section
+            template_name = None
+            if isinstance(meta, dict):
+                repo_section = meta.get("repo", {})
+                if isinstance(repo_section, dict):
+                    template_name = repo_section.get("template")
+            
+            if not template_name or template_name == "null":
+                return None
             
             # Ensure template submodule is present (add if missing but exists on GitHub)
             self._ensure_template_submodule(repo_root, meta)
