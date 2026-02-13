@@ -229,6 +229,48 @@ class PathResolver:
             target_dir.mkdir(parents=True, exist_ok=True)
         
         return target_dir if target_dir.exists() or create else None
+    
+    @staticmethod
+    def get_org_skills_dir(start_path: Optional[Path] = None) -> Optional[Path]:
+        """Get organization skills directory.
+        
+        Convenience method for getting org-level skills directory at
+        {org_root}/.chimera-lab/skills/
+        
+        Args:
+            start_path: Starting directory for org root search
+            
+        Returns:
+            Path to org skills directory or None if not found
+            
+        Example:
+            >>> PathResolver.get_org_skills_dir()
+            Path("/org/root/.chimera-lab/skills")
+        """
+        return PathResolver.get_org_dir("skills", start_path)
+    
+    @staticmethod
+    def get_repo_skills_dir(
+        create: bool = False,
+        start_path: Optional[Path] = None
+    ) -> Optional[Path]:
+        """Get repository skills directory.
+        
+        Convenience method for getting repo-level skills directory at
+        {repo_root}/.github/skills/
+        
+        Args:
+            create: Create directory if it doesn't exist
+            start_path: Starting directory for repo root search
+            
+        Returns:
+            Path to repo skills directory or None if not found and create=False
+            
+        Example:
+            >>> PathResolver.get_repo_skills_dir(create=True)
+            Path("/repo/root/.github/skills")
+        """
+        return PathResolver.get_repo_dir(".github/skills", create=create, start_path=start_path)
 
     @classmethod
     def get_org_path(cls, level: int = 1) -> Optional[Path]:

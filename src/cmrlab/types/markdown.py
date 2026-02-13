@@ -4,8 +4,9 @@ Provides typed representations of markdown elements extracted from AST parsing.
 These models replace tuples and dicts for better type safety and clarity.
 """
 
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import List, Optional
 
 
 @dataclass
@@ -87,3 +88,79 @@ class ListItem:
     level: int
     ordered: bool
     marker: str
+
+
+@dataclass
+class TableRow:
+    """Represents a single row in a table.
+    
+    Attributes:
+        cells: List of cell contents
+        line: Line number (1-indexed)
+        is_separator: True if this is the separator row (| --- | --- |)
+    """
+    cells: List[str]
+    line: int
+    is_separator: bool = False
+    
+    @property
+    def column_count(self) -> int:
+        """Number of columns in this row."""
+        return len(self.cells)
+
+
+@dataclass
+class Table:
+    """Represents a GFM table.
+    
+    Attributes:
+        rows: All rows including header and separator
+        start_line: Line number where table starts (1-indexed)
+        end_line: Line number where table ends (1-indexed)
+        column_count: Expected number of columns (from header row)
+        alignments: Column alignments ('left', 'center', 'right', None)
+    """
+    rows: List[TableRow]
+    start_line: int
+    end_line: int
+    column_count: int
+    alignments: List[Optional[str]] = field(default_factory=list)
+    
+    @property
+    def header_row(self) -> Optional[TableRow]:
+        """Get header row (first row)."""
+        return self.rows[0] if self.rows else None
+    
+    @property
+    def separator_row(self) -> Optional[TableRow]:
+        """Get separator row (second row)."""
+        return self.rows[1] if len(self.rows) > 1 else None
+    
+    @property
+    def data_rows(self) -> List[TableRow]:
+        """Get data rows (after separator)."""
+        return self.rows[2:] if len(self.rows) > 2 else []
+
+
+@dataclass
+class ParsedDocument:
+    """Pre-parsed document with all AST elements.
+    
+    This is the primary interface for rules - parse once, access many times.
+    
+    Attributes:
+        file_path: Path to the source file
+        content: Raw file content (for fixes)
+        headers: All headers in document order
+        links: All links in document order
+        code_blocks: All fenced code blocks
+        list_items: All list items with nesting
+        tables: All GFM tables
+    """
+    file_path: Path
+    content: str
+    headers: List['Header'] = field(default_factory=list)
+    links: List['Link'] = field(default_factory=list)
+    code_blocks: List['CodeBlock'] = field(default_factory=list)
+    list_items: List['ListItem'] = field(default_factory=list)
+    tables: List['Table'] = field(default_factory=list)

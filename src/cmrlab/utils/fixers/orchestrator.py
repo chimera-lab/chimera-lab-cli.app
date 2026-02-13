@@ -63,15 +63,17 @@ class DocsFixerOrchestrator:
     Performance improvement expected: 30-50% over fixer-centric approach.
     """
     
-    def __init__(self, repo_path: Path):
+    def __init__(self, repo_path: Path, emoji_format: str = "shortcode"):
         """Initialize file-centric orchestrator.
         
         Args:
             repo_path: Path to repository root
+            emoji_format: Emoji output format ('shortcode' or 'unicode')
         """
         self.repo_path = repo_path
         self.config = TemplateConfig(repo_path)
         self.timings: Dict[str, float] = {}
+        self.emoji_format = emoji_format
         
         # File-Centric Processing Components
         self.file_processor = UnifiedFileProcessor(repo_path)
@@ -181,7 +183,9 @@ class DocsFixerOrchestrator:
             )
         
         # Convert all Unicode emojis to shortcodes before processing
-        original_content = normalize_text_to_shortcodes(original_content)
+        # (skip if user wants unicode output)
+        if self.emoji_format == "shortcode":
+            original_content = normalize_text_to_shortcodes(original_content)
         
         # Early exit for empty or minimal files
         if not original_content or self.file_processor.is_empty_or_minimal(file_path):
@@ -194,18 +198,35 @@ class DocsFixerOrchestrator:
         # Apply all content-based fixers
         fixed_content, results = self.fix_content(original_content)
         
-        # Count total fixes
-        total_fixes = sum(r.fixed_count for r in results)
+        # Convert shortcodes to unicode if requested
+        if self.emoji_format == "unicode":
+            # Use custom mapping from EmojiFormatFixer for chimera-lab specific shortcodes
+            from cmrlab.utils.fixers.emoji_format import EmojiFormatFixer
+            shortcode_to_emoji = {v: k for k, v in EmojiFormatFixer.EMOJI_TO_SHORTCODE.items()}
+            for shortcode, emoji_char in shortcode_to_emoji.items():
+                fixed_content = fixed_content.replace(shortcode, emoji_char)
+            
+            # Also try emoji library for any remaining standard shortcodes
+            from cmrlab.utils.emoji import normalize_shortcodes_to_emoji
+            fixed_content = normalize_shortcodes_to_emoji(fixed_content)
+        
+        # Check if content actually changed
+        content_changed = fixed_content != original_content
+        
+        # Only count fixes if content was actually modified
+        # This prevents reporting "fixes" when no validation errors exist
+        total_fixes = sum(r.fixed_count for r in results) if content_changed else 0
         
         # Write to file if changes and not dry-run
-        if total_fixes > 0 and not dry_run and fixed_content != original_content:
+        if content_changed and not dry_run:
             file_path.write_text(fixed_content, encoding="utf-8")
             # Invalidate cache after modification
             self.file_processor.invalidate_cache(file_path)
         
         # Apply file-based markdown linting fixes (pymarkdownlnt)
         # This runs AFTER content-based fixers to clean up formatting
-        if not dry_run and self.file_fixer.is_enabled():
+        # Only run if content was actually changed by previous fixers
+        if content_changed and not dry_run and self.file_fixer.is_enabled():
             try:
                 start = time.perf_counter()
                 lint_fixes = self.file_fixer.fix_file(file_path)

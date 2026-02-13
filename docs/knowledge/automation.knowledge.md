@@ -1,35 +1,37 @@
 ---
 name: automation
-description: Rules, templates, and automation features
+description: Automation rules and template application patterns
 ---
 
-# Automation Knowledge
+# :file_folder: Automation Knowledge
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Template-based documentation, validation rules, and automated workflows for repository management.
+- [:file\_folder: Automation Knowledge](./#file_folder-automation-knowledge)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:telescope: Overview](./#telescope-overview)
+  - [:triangular\_ruler: Technologies](./#triangular_ruler-technologies)
+    - [:triangular\_ruler: Template Inheritance](./#triangular_ruler-template-inheritance)
+    - [:triangular\_ruler: Template Updates](./#triangular_ruler-template-updates)
+  - [:world\_map: Guides](./#world_map-guides)
+    - [:world\_map: Labels](./#world_map-labels)
+    - [:world\_map: Milestones](./#world_map-milestones)
+  - [:books: References](./#books-references)
 
-## 📐 Structure
+## :telescope: Overview
 
-Templates in repository.template/. Validators in src/cmrlab/validators/. Automation via cmr docs commands.
+This document describes automation rules, templates, and features available in chimera-lab repositories.
 
-## 🛠 Technologies
+## :triangular_ruler: Technologies
 
-- Template variables
-- Markdown AST validation
-- TypedHeaderValidator
-- Configuration cascade (template→org→repo)
+### :triangular_ruler: `cmr`
 
-## ⌨️ Usage
+The CMR CLI (`cmr`) automates chimera-lab repositories managing documentation validation, milestones, issues, labels, and git operations for submodules and templates. It unifies discovery, GitHub resources, and template workflows.
 
-cmr docs check for validation. cmr docs fix for automated fixes. cmr repo template for template operations.
+## :world_map: Guides
 
-## 📚 References
+## :books: References
 
-- MARKDOWN_AST_ARCHITECTURE.md - validation
-- Template system
-- Validators in src/cmrlab/validators/
-
-## 📓 Notes
-
-This knowledge base provides quick reference for AI agents. For comprehensive details, see documentation files referenced above.
+- [:page_facing_up: ../../DEVELOPMENT.md](../../DEVELOPMENT.md)
+- [:page_facing_up: ../../README.md](../../README.md)
+- [:page_facing_up: knowledge/cmr.knowledge.md](knowledge/organization.knowledge.md)

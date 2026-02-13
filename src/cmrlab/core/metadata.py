@@ -141,6 +141,11 @@ def get_template_from_metadata(repo_path: Path) -> Optional[str]:
     if not metadata:
         return None
     
+    # Check for template in repo.template first (standard location)
+    if "repo" in metadata and "template" in metadata["repo"]:
+        return metadata["repo"]["template"]
+    
+    # Fallback to top-level template field
     return metadata.get("template")
 
 def get_repo_config_from_metadata(repo_path: Path) -> Dict[str, Any]:

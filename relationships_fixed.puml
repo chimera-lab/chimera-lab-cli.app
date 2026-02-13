@@ -1,0 +1,98 @@
+@startuml
+title Document Relationships
+
+!define AGENT_COLOR #E3F2FD
+!define PROMPT_COLOR #E0F7FA
+!define KNOWLEDGE_COLOR #E8F5E9
+!define DOC_COLOR #FFF3E0
+
+skinparam component {
+  BorderColor #666666
+  FontName Arial
+  FontSize 11
+}
+
+skinparam arrow {
+  Color #757575
+}
+
+package "Agents" <<Rectangle>> {
+  component "cli-developer" as cli_developer AGENT_COLOR
+  component "project-manager" as project_manager AGENT_COLOR
+  component "prompt-engineer" as prompt_engineer AGENT_COLOR
+  component "python-architect" as python_architect AGENT_COLOR
+  component "repository-manager" as repository_manager AGENT_COLOR
+  component "technical-writer" as technical_writer AGENT_COLOR
+}
+
+package "Prompts" <<Rectangle>> {
+  component "close-task" as close_task PROMPT_COLOR
+  component "code-review" as code_review PROMPT_COLOR
+  component "commit" as commit PROMPT_COLOR
+  component "explain-issue" as explain_issue PROMPT_COLOR
+  component "fix-context" as fix_context PROMPT_COLOR
+  component "fix-docs" as fix_docs PROMPT_COLOR
+  component "go" as go PROMPT_COLOR
+  component "plan-execution" as plan_execution PROMPT_COLOR
+  component "plan-milestone" as plan_milestone PROMPT_COLOR
+  component "recover-task" as recover_task PROMPT_COLOR
+  component "test-prompt" as test_prompt PROMPT_COLOR
+  component "update-team" as update_team PROMPT_COLOR
+  component "work" as work PROMPT_COLOR
+}
+
+package "Knowledge" <<Rectangle>> {
+  component "automation" as automation KNOWLEDGE_COLOR
+  component "cmr" as cmr KNOWLEDGE_COLOR
+  component "deployment" as deployment KNOWLEDGE_COLOR
+  component "repository" as repository KNOWLEDGE_COLOR
+}
+
+package "Documentation" <<Rectangle>> {
+  component "AGENTS_AND_PROMPTS" as AGENTS_AND_PROMPTS DOC_COLOR
+  component "ARCHITECTURE" as ARCHITECTURE DOC_COLOR
+  component "AUTO_FIX_CAPABILITIES" as AUTO_FIX_CAPABILITIES DOC_COLOR
+  component "CLI_GUIDELINES" as CLI_GUIDELINES DOC_COLOR
+  component "CODE_STANDARDS" as CODE_STANDARDS DOC_COLOR
+  component "CONFIGURABLE_PATTERNS" as CONFIGURABLE_PATTERNS DOC_COLOR
+  component "CONFIG_REFACTORING" as CONFIG_REFACTORING DOC_COLOR
+  component "CONFIG_REFERENCE" as CONFIG_REFERENCE DOC_COLOR
+  component "DEVELOPMENT" as DEVELOPMENT DOC_COLOR
+  component "DOCUMENT_RULES" as DOCUMENT_RULES DOC_COLOR
+  component "EMOJI_POLICY" as EMOJI_POLICY DOC_COLOR
+  component "FILE_FILTERING" as FILE_FILTERING DOC_COLOR
+  component "GITHUB_BACKEND_MIGRATION" as GITHUB_BACKEND_MIGRATION DOC_COLOR
+  component "HEADER_VALIDATION_REDESIGN" as HEADER_VALIDATION_REDESIGN DOC_COLOR
+  component "HIERARCHICAL_CONFIG" as HIERARCHICAL_CONFIG DOC_COLOR
+  component "METADATA_VALIDATION" as METADATA_VALIDATION DOC_COLOR
+  component "ORGANIZATION" as ORGANIZATION DOC_COLOR
+  component "ORGANIZATION_RULES" as ORGANIZATION_RULES DOC_COLOR
+  component "ORGANIZATION_STRUCTURE" as ORGANIZATION_STRUCTURE DOC_COLOR
+  component "QUICK_REFERENCE" as QUICK_REFERENCE DOC_COLOR
+  component "README" as README DOC_COLOR
+  component "REFACTORING" as REFACTORING DOC_COLOR
+  component "ROADMAP" as ROADMAP DOC_COLOR
+  component "SERVICE_LAYER_ARCHITECTURE" as SERVICE_LAYER_ARCHITECTURE DOC_COLOR
+  component "STRUCTURE" as STRUCTURE DOC_COLOR
+  component "UTILS_NESTED_STRUCTURE" as UTILS_NESTED_STRUCTURE DOC_COLOR
+  component "VALIDATOR_MIGRATION" as VALIDATOR_MIGRATION DOC_COLOR
+  component "VALIDATOR_REFACTORING_SPEC" as VALIDATOR_REFACTORING_SPEC DOC_COLOR
+  component "VARIABLE_SUBSTITUTION" as VARIABLE_SUBSTITUTION DOC_COLOR
+  component "git-workflow" as git_workflow DOC_COLOR
+}
+
+' Relationships
+close_task --> project_manager : uses
+commit --> repository_manager : uses
+deployment --> automation : references
+explain_issue --> project_manager : uses
+fix_context --> cli_developer : uses
+fix_docs --> technical_writer : uses
+go --> cli_developer : uses
+plan_execution --> project_manager : uses
+plan_milestone --> project_manager : uses
+recover_task --> project_manager : uses
+update_team --> project_manager : uses
+work --> cli_developer : uses
+
+@enduml

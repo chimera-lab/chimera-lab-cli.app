@@ -41,20 +41,25 @@ class TypedHeader(BaseModel):
         emoji: Native emoji character (shortcode auto-derived using emoji.demojize())
         content_type: "Fixed" for exact match, "Variable" for pattern match
         description: Human-readable description of header purpose
+        shortcode_override: Optional explicit shortcode override (e.g., "dart" instead of "bullseye")
     """
     
     name: str = Field(..., description="Header name")
     emoji: str = Field(..., description="Native emoji character")
     content_type: ContentType = Field(..., description="Content matching type")
     description: str = Field(..., description="Header purpose description")
+    shortcode_override: Optional[str] = Field(None, description="Explicit shortcode override")
     
     @property
     def shortcode(self) -> str:
         """Get GitHub emoji shortcode for this header.
         
         Returns:
-            Shortcode like ':book:', ':telescope:'
+            Shortcode like ':book:', ':telescope:', ':dart:'
         """
+        # Use explicit shortcode if provided, otherwise auto-derive
+        if self.shortcode_override:
+            return self.shortcode_override
         return emoji.demojize(self.emoji)
 
 
@@ -155,6 +160,13 @@ TYPED_HEADERS: Dict[str, TypedHeader] = {
         emoji="🔗",        content_type=ContentType.FIXED,
         description="Related topics and cross-references"
     ),
+    "Skills": TypedHeader(
+        name="Skills",
+        emoji="🎯",
+        content_type=ContentType.FIXED,
+        description="Agent skills and capabilities",
+        shortcode_override=":dart:"
+    ),
     "Software": TypedHeader(
         name="Software",
         emoji="⚙️",        content_type=ContentType.FIXED,
@@ -182,8 +194,10 @@ TYPED_HEADERS: Dict[str, TypedHeader] = {
     ),
     "Table Of Contents": TypedHeader(
         name="Table Of Contents",
-        emoji="📖",        content_type=ContentType.FIXED,
-        description="Document navigation section"
+        emoji="📖",
+        content_type=ContentType.FIXED,
+        description="Document navigation section",
+        shortcode_override=":book:"
     ),
     "Technologies": TypedHeader(
         name="Technologies",

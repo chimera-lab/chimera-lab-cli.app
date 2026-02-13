@@ -23,6 +23,12 @@ Documentation specialist for chimera-lab-cli ensuring clear, accurate, and consi
 - ✅ Synchronized with code
 - ✅ Follows standards consistently
 
+## 🎯 Skills
+
+**Documentation Generation**:
+
+- [doc-generator](.github/skills/doc-generator/SKILL.md) - Generate standardized documentation using chimera-lab templates
+
 ## 📚 References
 
 **Core Knowledge** (`.github/knowledge/`):

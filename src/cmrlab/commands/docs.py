@@ -15,12 +15,12 @@ from fnmatch import fnmatch
 
 import typer
 
-from cmrlab.validators.docs_validator import DocsValidator
-from cmrlab.utils.fixers import DocsFixerOrchestrator
-from cmrlab.fixers.markdown_fixer import MarkdownFixer
 from cmrlab.utils.template_rules import add_validation_to_meta
 from cmrlab.core.file_filter import get_markdown_files, get_markdown_files_with_patterns
 from cmrlab.utils.console import console
+from cmrlab.core.template_config import TemplateConfig
+from cmrlab.core.document_processor import DocumentProcessor
+from cmrlab.core.rule_factory import create_all_rules, create_rules_by_category, list_available_rules
 from cmrlab.utils.patterns import get_docs_default_pattern
 from cmrlab.types.variables import VariableContext
 from cmrlab.types.config import (
@@ -91,65 +91,28 @@ def _format_message_with_emoji_shorthands(message: str) -> str:
     Converts references to emojis in messages to show both the emoji
     and its shorthand without colons, e.g., "✅[check_mark]"
     
+    Uses centralized emoji conversion from cmrlab.utils.emoji module.
+    
     Args:
         message: Original message text
         
     Returns:
         Formatted message with emoji shorthands
     """
-    # Common emoji mappings used in validators
-    emoji_to_shorthand = {
-        # Status indicators
-        "✅": "check_mark",
-        "❌": "cross_mark", 
-        "⚠️": "warning",
-        "ℹ️": "information_source",
-        "✓": "check",
-        "✗": "x",
-        
-        # Documentation
-        "📝": "memo",
-        "📋": "clipboard",
-        "📖": "book",
-        "📚": "books",
-        "📜": "scroll",
-        
-        # Navigation
-        "🔗": "link",
-        "→": "arrow_right",
-        "←": "arrow_left",
-        "↑": "arrow_up",
-        "↓": "arrow_down",
-        
-        # Actions
-        "🔍": "mag",
-        "✏️": "pencil2",
-        "🚀": "rocket",
-        "⚡": "zap",
-        "🎯": "dart",
-        
-        # Files and Storage
-        "📁": "file_folder",
-        "💾": "floppy_disk",
-        "🗄️": "file_cabinet",
-        
-        # Monitoring
-        "⏱️": "stopwatch",
-        "📊": "bar_chart",
-        "🐛": "bug",
-        "⏩": "fast_forward",
-        
-        # People and Communication
-        "👥": "busts_in_silhouette",
-        "🆘": "sos",
-        
-        # Numbers
-        "1️⃣": "one",
-        "2️⃣": "two",
-        "3️⃣": "three",
-        "4️⃣": "four",
-        "5️⃣": "five",
-    }
+    import emoji as emoji_lib
+    from cmrlab.utils.emoji import emoji_to_shortcode
+    
+    # Build emoji to shorthand mapping dynamically
+    emoji_to_shorthand = {}
+    
+    # Extract all emojis from the message
+    for char_data in emoji_lib.emoji_list(message):
+        emoji_char = char_data['emoji']
+        shortcode = emoji_to_shortcode(emoji_char)
+        if shortcode:
+            # Remove colons for display (e.g., :dart: -> dart)
+            shorthand = shortcode.strip(':')
+            emoji_to_shorthand[emoji_char] = shorthand
     
     # Replace emoji shortcodes like :check_mark: with emoji[shorthand]
     # Pattern: :shortcode: → emoji\\[shortcode]
@@ -259,15 +222,17 @@ def docs_main(ctx: typer.Context) -> None:
 from cmrlab.commands.agents import app as agents_app, _validate_agents
 from cmrlab.commands.prompts import app as prompts_app, _validate_prompts
 from cmrlab.commands.knowledge import app as knowledge_app, _validate_knowledge
+from cmrlab.commands.skills import app as skills_app
 
 # Create headers subgroup for header validation commands
 headers_app = typer.Typer(help="Header validation commands")
 
 # Add subgroups to docs
 docs.add_typer(agents_app, name="agents")
+docs.add_typer(headers_app, name="headers")
 docs.add_typer(knowledge_app, name="knowledge")
 docs.add_typer(prompts_app, name="prompts")
-docs.add_typer(headers_app, name="headers")
+docs.add_typer(skills_app, name="skills")
 
 # templates_app will be added at the end of this file after it's defined
 
@@ -303,6 +268,10 @@ def list_docs(
         False, "--repo-only",
         help="Show only repository files (agents/prompts/knowledge)"
     ),
+    ignore_new: bool = typer.Option(
+        False, "--ignore-new",
+        help="Suppress list of new files not from template"
+    ),
 ) -> None:
     """List documentation files by category.
     
@@ -313,12 +282,15 @@ def list_docs(
     - prompts: Prompt templates (*.prompt.md)
     - knowledge: Knowledge base files (*.knowledge.md)
     
+    Shows new files (not from template) by default unless --ignore-new is used.
+    
     Examples:
-      cmr docs list                    # List all categories
+      cmr docs list                    # List all categories + new files
       cmr docs list -c agents          # List only agents
       cmr docs list -c docs --verbose  # List docs with details
       cmr docs list --org-only         # Show only org defaults
       cmr docs list -f json            # Output as JSON
+      cmr docs list --ignore-new       # Suppress new files list
     """
     try:
         from pathlib import Path
@@ -347,8 +319,8 @@ def list_docs(
         
         # Get org and repo roots for agents/prompts/knowledge
         try:
-            org_root = PathResolver.find_org_root()
-            repo_root = PathResolver.find_repo_root()
+            org_root = PathResolver.get_org_path()
+            repo_root = PathResolver.get_repo_path()
         except Exception:
             org_root = None
             repo_root = repo_path
@@ -439,6 +411,69 @@ def list_docs(
                 "emoji": "📚"
             }
         
+        # === NEW FILES (NOT FROM TEMPLATE) ===
+        if not ignore_new and category == "all":
+            # Try to get template files to compare
+            new_files = []
+            try:
+                from cmrlab.core.metadata import get_template_from_metadata
+                from cmrlab.utils.patterns import get_doc_patterns
+                
+                # Check if repository has template
+                template_name = get_template_from_metadata(repo_path)
+                if template_name:
+                    # Find template directory
+                    template_dir = None
+                    
+                    # Try local template submodule first
+                    local_template = repo_path / ".template" / template_name
+                    if local_template.exists():
+                        template_dir = local_template
+                    elif org_root:
+                        # Try org root / template.topic / template_name (standard location)
+                        org_template = org_root / "template.topic" / template_name
+                        if org_template.exists():
+                            template_dir = org_template
+                        else:
+                            # Fallback to org root / template_name
+                            org_template = org_root / template_name
+                            if org_template.exists():
+                                template_dir = org_template
+                    
+                    if template_dir:
+                        # Get template files
+                        template_files_set = set()
+                        patterns = get_doc_patterns(repo_path, include_github=True)
+                        for pattern in patterns:
+                            for item in template_dir.glob(pattern):
+                                if item.is_file():
+                                    rel = item.relative_to(template_dir)
+                                    template_files_set.add(rel)
+                        
+                        # Get all markdown files in repo
+                        all_md_files = get_markdown_files(repo_path)
+                        
+                        # Find files not in template
+                        for f in all_md_files:
+                            try:
+                                rel_path = f.relative_to(repo_path)
+                                if rel_path not in template_files_set:
+                                    new_files.append(f)
+                            except ValueError:
+                                continue
+                        
+                        new_files.sort()
+            except Exception:
+                # If template comparison fails, skip new files section
+                pass
+            
+            if new_files:
+                results["new"] = {
+                    "title": "New Files (Not From Template)",
+                    "files": new_files,
+                    "emoji": "🆕"
+                }
+        
         # === OUTPUT ===
         if format == "json":
             json_data = {}
@@ -506,165 +541,29 @@ def list_docs(
         raise typer.Exit(1)
 
 
-@docs.command()
-def headers(
-    format: str = typer.Option(
-        "table",
-        "--format",
-        help="Output format: table (default) or json"
-    ),
-) -> None:
-    """List all typed headers recognized by chimera-lab CLI.
-    
-    Shows the standard headers defined in the organization's RULES.md
-    with their mandatory emoji prefixes. These headers have special meaning
-    and validation rules in chimera-lab documentation.
-    
-    Header types:
-    - Fixed content: Must match exactly (e.g., "Overview", "References")
-    - Variable content: Flexible text allowed (e.g., "Guide: X", "Step: Y")
-    """
-    try:
-        from rich.table import Table
-        import json
-        from cmrlab.validators.header_emoji_rules import HeaderEmojiRulesValidator
-        
-        # Get typed headers from validator
-        typed_headers = HeaderEmojiRulesValidator.TYPED_HEADERS
-        
-        # Convert to list of dicts for display
-        header_list = []
-        for header_name, (emoji, is_variable) in sorted(typed_headers.items()):
-            header_list.append({
-                "name": header_name.title(),
-                "emoji": emoji,
-                "content_type": "Variable" if is_variable else "Fixed",
-                "description": _get_header_description(header_name, is_variable)
-            })
-        
-        if format == "json":
-            console.print(json.dumps(header_list, indent=2))
-        else:
-            # Output as table
-            table = Table(title="Chimera-lab Typed Headers")
-            table.add_column("Header Name", style="cyan", no_wrap=False)
-            table.add_column("Emoji", style="white", width=8, justify="center")
-            table.add_column("Shortcode", style="yellow", width=28, no_wrap=True)
-            table.add_column("Content", style="magenta", width=10)
-            table.add_column("Description", style="white", no_wrap=False)
-            
-            for header in header_list:
-                # Show both rendered emoji and escaped shortcode
-                emoji_rendered = header['emoji']  # Let Rich convert this
-                emoji_shortcode = header['emoji'].replace(':', '\\:')  # Escaped for display
-                table.add_row(
-                    header["name"],
-                    emoji_rendered,
-                    emoji_shortcode,
-                    header["content_type"],
-                    header["description"]
-                )
-            
-            console.print(table)
-            console.print(f"\n[bold]Total:[/bold] {len(header_list)} typed headers")
-            
-            # Summary stats
-            fixed_count = sum(1 for h in header_list if h["content_type"] == "Fixed")
-            variable_count = sum(1 for h in header_list if h["content_type"] == "Variable")
-            console.print(f"  [cyan]Fixed content:[/cyan] {fixed_count}")
-            console.print(f"  [magenta]Variable content:[/magenta] {variable_count}")
-    
-    except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}")
-        raise typer.Exit(1)
-
-
-def _get_header_description(header_name: str, is_variable: bool) -> str:
-    """Get description for a typed header.
-    
-    Args:
-        header_name: Header name (lowercase)
-        is_variable: Whether content is variable
-        
-    Returns:
-        Description string
-    """
-    descriptions = {
-        'table of contents': "Document navigation section",
-        'appendix': "Supplementary material",
-        'chapter': "Major document section (e.g., 'Chapter: Introduction')",
-        'common problems': "Known issues and solutions",
-        'components': "System components description",
-        'configuration': "Configuration options and settings",
-        'contributing': "Contribution guidelines",
-        'credits': "Contributors and acknowledgments",
-        'customization': "Customization options",
-        'files': "File listings and descriptions",
-        'guide': "Step-by-step guides (e.g., 'Guide: Setup')",
-        'step': "Individual step in guide/chapter",
-        'installation': "Installation instructions",
-        'introduction': "Introductory content",
-        'material': "Materials and resources",
-        'notes': "Additional notes and remarks",
-        'overview': "High-level overview",
-        'references': "External references and links",
-        'requirements': "Prerequisites and requirements",
-        'see also': "Related topics and cross-references",
-        'software': "Software dependencies",
-        'structure': "Structural information",
-        'sources': "Source materials and citations",
-        'submodule': "Git submodule information",
-        'technologies': "Technologies used",
-        'terminology': "Terms and definitions",
-        'to-do list': "Planned tasks and future work",
-        'tools': "Tools and utilities",
-        'usage': "Usage instructions and examples",
-        'license': "License information",
-        'warnings': "Important warnings and cautions",
-    }
-    return descriptions.get(header_name, "Standard header type")
-
-
 # ============================================================================
 # Quality Control Commands (check, validate, fix)
 # ============================================================================
 
 @docs.command()
+
+
 def validate(
     path: str = typer.Argument(
         ".",
-        help="Path to repository or file to validate"
+        help="Path to repository or file to check"
     ),
-    only: Optional[str] = typer.Option(
+    rules: Optional[List[str]] = typer.Option(
         None,
-        "--only",
-        help="Validate only specific category: all, docs, agents, prompts, knowledge"
+        "--rule",
+        "-r",
+        help="Specific rules to run (can be used multiple times). Use 'list' to see available rules."
     ),
-    categories: Optional[str] = typer.Option(
+    category: Optional[List[str]] = typer.Option(
         None,
-        "--categories",
-        help="Comma-separated categories to validate (e.g., 'docs,agents')"
-    ),
-    strict: bool = typer.Option(
-        False,
-        "--strict",
-        help="Exit with error if any warnings found"
-    ),
-    format: str = typer.Option(
-        "table",
-        "--format",
-        help="Output format: table (default), summary, or detailed"
-    ),
-    verbose: bool = typer.Option(
-        False,
-        "--verbose",
-        "-v",
-        help="Show files being checked"
-    ),
-    profile: bool = typer.Option(
-        False,
-        "--profile",
-        help="Enable detailed performance profiling"
+        "--category",
+        "-c",
+        help="Rule categories to run: headers, links, lists, code, toc, formatting, all"
     ),
     pattern: Optional[List[str]] = typer.Option(
         None,
@@ -676,36 +575,46 @@ def validate(
         "--ignore",
         help="Glob pattern for files to ignore (can be used multiple times)"
     ),
+    verbose: bool = typer.Option(
+        False,
+        "--verbose",
+        "-v",
+        help="Show detailed output"
+    ),
 ) -> None:
-    """Validate documentation files with flexible category selection.
+    """Check documentation with new single-pass architecture.
     
-    By default, validates ALL documentation (docs + agents + prompts + knowledge).
-    Use --only or --categories to validate specific categories.
+    Uses the new DocumentProcessor with unified rule system:
+    - Single file read per document
+    - Streaming output (issues reported as found)
+    - 8 comprehensive rules covering all validation aspects
     
     Examples:
-        cmr docs validate                    # All categories
-        cmr docs validate --only docs        # Only normal docs
-        cmr docs validate --only agents      # Only agents
-        cmr docs validate --categories docs,agents  # Specific categories
+        cmr docs validate                              # All rules, all files
+        cmr docs validate --rule header-emoji-prefix   # Specific rule
+        cmr docs validate --category headers           # Headers category
+        cmr docs validate --pattern "*.md"             # Specific files
+        cmr docs validate README.md                    # Single file
+        cmr docs validate list                         # Show available rules
     
-    Categories:
-        all       - All documentation (default)
-        docs      - Normal documentation (excludes agents/prompts/knowledge)
-        agents    - Agent documents (.github/agents/)
-        prompts   - Prompt templates (.github/prompts/)
-        knowledge - Knowledge base (docs/knowledge/)
-    
-    Validates:
-    - Link integrity and emoji prefixes
-    - Header hierarchy and emoji prefixes
-    - Table of Contents completeness
-    - Markdown formatting (MD032, trailing whitespace)
-    - Repository structure (.chimera-lab, required files)
-    
-    Template is auto-detected from .chimera-lab/meta.json.
+    Available categories:
+        headers    - Header validation (emoji, hierarchy)
+        links      - Link format validation
+        lists      - List numbering validation
+        code       - Code block language detection
+        toc        - Table of Contents generation
+        tables     - GFM table structure validation
+        formatting - Markdown formatting (mdformat, pymarkdownlnt)
+        all        - All rules (default)
     """
     try:
-        from cmrlab.utils.patterns import get_agent_patterns, get_prompt_patterns, get_knowledge_patterns
+        # Handle special case: list available rules
+        if path == "list":
+            console.print("\n[bold]Available Rules:[/bold]\n")
+            for rule_id, rule_category, description in list_available_rules():
+                console.print(f"  [cyan]{rule_id:<30}[/cyan] [{rule_category}] {description}")
+            console.print("\n[dim]Use: cmr docs validate --rule <rule_id> or --category <category>[/dim]\n")
+            return
         
         resolved_path = Path(path).resolve()
         
@@ -713,357 +622,106 @@ def validate(
             console.print(f"[bold red]Error:[/bold red] Path not found: {path}")
             raise typer.Exit(1)
         
-        # Parse category selection
-        if only and categories:
-            console.print(f"[bold red]Error:[/bold red] Cannot use both --only and --categories")
-            raise typer.Exit(1)
+        # Determine repository root
+        is_single_file = resolved_path.is_file()
+        repo_path = resolved_path.parent if is_single_file else resolved_path
         
-        # Determine which categories to validate
-        selected_categories = set()
-        if only:
-            if only == "all":
-                selected_categories = {"docs", "agents", "prompts", "knowledge"}
-            elif only in ["docs", "agents", "prompts", "knowledge"]:
-                selected_categories = {only}
-            else:
-                console.print(f"[bold red]Error:[/bold red] Invalid category '{only}'. Use: all, docs, agents, prompts, knowledge")
-                raise typer.Exit(1)
-        elif categories:
-            for cat in categories.split(","):
-                cat = cat.strip()
-                if cat not in ["docs", "agents", "prompts", "knowledge"]:
-                    console.print(f"[bold red]Error:[/bold red] Invalid category '{cat}'. Use: docs, agents, prompts, knowledge")
-                    raise typer.Exit(1)
-                selected_categories.add(cat)
-        else:
-            # Default: validate all
-            selected_categories = {"docs", "agents", "prompts", "knowledge"}
+        # Load template config
+        config = TemplateConfig(repo_path)
         
-        # Find repository root and determine if validating single file
-        single_file = None
-        if resolved_path.is_file():
-            single_file = resolved_path
-            repo_path = resolved_path.parent
-            current = repo_path
-            while current.parent != current:
-                if (current / ".chimera-lab").exists():
-                    repo_path = current
-                    break
-                current = current.parent
+        # Create rules based on selection
+        if rules:
+            # Specific rules requested
+            from cmrlab.core.rule_factory import create_rules_by_name
+            rule_set = set(rules)
+            selected_rules = create_rules_by_name(config, rule_set)
+            rule_desc = f"{len(selected_rules)} selected rule(s)"
+        elif category:
+            # Category filter
+            categories = set(cat.strip() for cat in category)
+            selected_rules = create_rules_by_category(config, categories)
+            rule_desc = f"category: {', '.join(sorted(categories))}"
         else:
-            repo_path = resolved_path
-            current = resolved_path
-            while current.parent != current:
-                if (current / ".chimera-lab").exists():
-                    repo_path = current
-                    break
-                current = current.parent
+            # All rules
+            selected_rules = create_all_rules(config)
+            rule_desc = "all rules"
         
         # Print header
-        category_names = ", ".join(sorted(selected_categories))
-        console.print(f"\n📋 [bold]Documentation Validation[/bold]")
-        console.print(f"   Categories: [cyan]{category_names}[/cyan]")
-        if single_file:
-            console.print(f"   File: {_relpath(single_file)}\n")
+        console.print(f"\n🔍 [bold]Documentation Check[/bold] (single-pass)")
+        console.print(f"   Path: {_relpath(resolved_path)}")
+        console.print(f"   Rules: {rule_desc} ({len(selected_rules)} enabled)")
+        
+        # Create processor
+        processor = DocumentProcessor(selected_rules)
+        
+        # Get files to process
+        if is_single_file:
+            files_to_check = [resolved_path]
+        elif pattern or ignore:
+            files_to_check = get_markdown_files_with_patterns(
+                repo_path,
+                include_patterns=pattern,
+                ignore_patterns=ignore
+            )
         else:
-            console.print(f"   Repository: {_relpath(repo_path)}\n")
+            files_to_check = get_markdown_files(repo_path)
         
-        # Run validator once
-        validator = DocsValidator(repo_path)
-        if profile:
-            validator.enable_profiling()
+        if not files_to_check:
+            console.print("[yellow]No markdown files found[/yellow]")
+            return
         
-        # If validating single file, validate only that file
-        if single_file:
-            all_issues = validator.validate_file(single_file)
-        else:
-            all_issues = validator.validate_all()
+        console.print(f"   Files: {len(files_to_check)} markdown file(s)\n")
         
-        # Collect files by category
-        category_files = {}
-        total_errors = 0
-        total_warnings = 0
+        # Process files
+        total_issues = 0
+        files_with_issues = 0
         
-        # If validating a single file, only show that category
-        if single_file:
-            # Determine which category the file belongs to
-            single_file_str = str(single_file.resolve())
+        for file_path in files_to_check:
+            file_issues = []
             
-            # Filter issues for single file
-            file_issues = [i for i in all_issues if i.file_path and str(Path(i.file_path).resolve()) == single_file_str]
-            errors = sum(1 for i in file_issues if str(i.severity) == "ValidationSeverity.ERROR")
-            warnings = sum(1 for i in file_issues if str(i.severity) == "ValidationSeverity.WARNING")
-            total_errors += errors
-            total_warnings += warnings
-            
-            # Determine category based on file path
-            if ".github/agents" in single_file_str or single_file_str.endswith(".agent.md"):
-                category_name = "🤖 Agent"
-            elif ".github/prompts" in single_file_str or single_file_str.endswith(".prompt.md"):
-                category_name = "💬 Prompt"
-            elif "docs/knowledge" in single_file_str or single_file_str.endswith(".knowledge.md"):
-                category_name = "📚 Knowledge"
-            else:
-                category_name = "📝 Documentation"
-            
-            if verbose or format == "table":
-                console.print(f"{category_name} (1 file)")
-                if errors > 0:
-                    console.print(f"   [red]✗ {errors} error(s), {warnings} warning(s)[/red]")
-                else:
-                    console.print(f"   [green]✓ {warnings} warning(s)[/green]")
-                console.print()
-            
-            category_files[category_name] = [single_file]
-        else:
-            # Process all categories normally
-            # 1. Normal docs
-            if "docs" in selected_categories:
-                auto_ignore = [
-                    ".github/agents/**",
-                    ".github/prompts/**",
-                    "docs/knowledge/**"
-                ]
-                combined_ignore = list(auto_ignore)
-                if ignore:
-                    combined_ignore.extend(ignore)
+            # Process file (streaming output)
+            for issue, was_fixed in processor.process_file(file_path, mode='validate'):
+                file_issues.append(issue)
+                total_issues += 1
                 
-                if resolved_path.is_file() and resolved_path.suffix == ".md":
-                    docs_files = [resolved_path]
-                else:
-                    docs_files = get_markdown_files_with_patterns(
-                        repo_path,
-                        include_patterns=pattern,
-                        ignore_patterns=combined_ignore
+                # Print issue immediately (streaming)
+                if verbose:
+                    rel_path = file_path.relative_to(repo_path)
+                    severity_color = {
+                        'ERROR': 'red',
+                        'WARNING': 'yellow',
+                        'INFO': 'blue'
+                    }.get(issue.severity.value, 'white')
+                    console.print(
+                        f"[{severity_color}]{issue.severity.value}[/{severity_color}] "
+                        f"[dim]{rel_path}:{issue.line}[/dim] {issue.message}"
                     )
-                
-                category_files["docs"] = docs_files
-                
-                # Filter and count
-                docs_file_paths = {str(f.resolve()) for f in docs_files}
-                docs_issues = [i for i in all_issues if i.file_path and str(Path(i.file_path).resolve()) in docs_file_paths]
-                errors = sum(1 for i in docs_issues if str(i.severity) == "ValidationSeverity.ERROR")
-                warnings = sum(1 for i in docs_issues if str(i.severity) == "ValidationSeverity.WARNING")
-                total_errors += errors
-                total_warnings += warnings
-                
-                if verbose or format == "table":
-                    console.print(f"📝 [bold]Normal Documentation[/bold] ({len(docs_files)} files)")
-                    if errors > 0:
-                        console.print(f"   [red]✗ {errors} error(s), {warnings} warning(s)[/red]")
-                    else:
-                        console.print(f"   [green]✓ {warnings} warning(s)[/green]")
-                    console.print()
             
-            # 2. Agents
-            if "agents" in selected_categories:
-                agent_patterns = get_agent_patterns(repo_path)
-                if agent_patterns:
-                    first_pattern = agent_patterns[0]
-                    if not first_pattern.startswith("**"):
-                        base_dir = os.path.dirname(first_pattern.rstrip("*"))
-                        agents_dir = repo_path / base_dir.rstrip("/") if base_dir else repo_path / ".github" / "agents"
-                    else:
-                        agents_dir = repo_path / ".github" / "agents"
-                else:
-                    agents_dir = repo_path / ".github" / "agents"
-                
-                if agents_dir.exists():
-                    agent_files = list(agents_dir.rglob("*.md"))
-                    category_files["agents"] = agent_files
-                    
-                    agent_file_paths = {str(f.resolve()) for f in agent_files}
-                    agent_issues = [i for i in all_issues if i.file_path and str(Path(i.file_path).resolve()) in agent_file_paths]
-                    errors = sum(1 for i in agent_issues if str(i.severity) == "ValidationSeverity.ERROR")
-                    warnings = sum(1 for i in agent_issues if str(i.severity) == "ValidationSeverity.WARNING")
-                    total_errors += errors
-                    total_warnings += warnings
-                    
-                    if verbose or format == "table":
-                        console.print(f"🤖 [bold]Agents[/bold] ({len(agent_files)} files)")
-                        if errors > 0:
-                            console.print(f"   [red]✗ {errors} error(s), {warnings} warning(s)[/red]")
-                        else:
-                            console.print(f"   [green]✓ {warnings} warning(s)[/green]")
-                        console.print()
-                elif verbose or format == "table":
-                    console.print(f"🤖 [bold]Agents[/bold] [dim](no directory found)[/dim]\n")
-            
-            # 3. Prompts
-            if "prompts" in selected_categories:
-                prompt_patterns = get_prompt_patterns(repo_path)
-                if prompt_patterns:
-                    first_pattern = prompt_patterns[0]
-                    if not first_pattern.startswith("**"):
-                        base_dir = os.path.dirname(first_pattern.rstrip("*"))
-                        prompts_dir = repo_path / base_dir.rstrip("/") if base_dir else repo_path / ".github" / "prompts"
-                    else:
-                        prompts_dir = repo_path / ".github" / "prompts"
-                else:
-                    prompts_dir = repo_path / ".github" / "prompts"
-                
-                if prompts_dir.exists():
-                    prompt_files = list(prompts_dir.rglob("*.md"))
-                    category_files["prompts"] = prompt_files
-                    
-                    prompt_file_paths = {str(f.resolve()) for f in prompt_files}
-                    prompt_issues = [i for i in all_issues if i.file_path and str(Path(i.file_path).resolve()) in prompt_file_paths]
-                    errors = sum(1 for i in prompt_issues if str(i.severity) == "ValidationSeverity.ERROR")
-                    warnings = sum(1 for i in prompt_issues if str(i.severity) == "ValidationSeverity.WARNING")
-                    total_errors += errors
-                    total_warnings += warnings
-                    
-                    if verbose or format == "table":
-                        console.print(f"💬 [bold]Prompts[/bold] ({len(prompt_files)} files)")
-                        if errors > 0:
-                            console.print(f"   [red]✗ {errors} error(s), {warnings} warning(s)[/red]")
-                        else:
-                            console.print(f"   [green]✓ {warnings} warning(s)[/green]")
-                        console.print()
-                elif verbose or format == "table":
-                    console.print(f"💬 [bold]Prompts[/bold] [dim](no directory found)[/dim]\n")
-            
-            # 4. Knowledge
-            if "knowledge" in selected_categories:
-                knowledge_patterns = get_knowledge_patterns(repo_path)
-                if knowledge_patterns:
-                    first_pattern = knowledge_patterns[0]
-                    if not first_pattern.startswith("**"):
-                        base_dir = os.path.dirname(first_pattern.rstrip("*"))
-                        knowledge_dir = repo_path / base_dir.rstrip("/") if base_dir else repo_path / "docs" / "knowledge"
-                    else:
-                        knowledge_dir = repo_path / "docs" / "knowledge"
-                else:
-                    knowledge_dir = repo_path / "docs" / "knowledge"
-                
-                if not knowledge_dir.exists():
-                    knowledge_dir = repo_path / ".github" / "knowledge"
-                
-                if knowledge_dir.exists():
-                    knowledge_files = list(knowledge_dir.rglob("*.md"))
-                    category_files["knowledge"] = knowledge_files
-                    
-                    knowledge_file_paths = {str(f.resolve()) for f in knowledge_files}
-                    knowledge_issues = [i for i in all_issues if i.file_path and str(Path(i.file_path).resolve()) in knowledge_file_paths]
-                    errors = sum(1 for i in knowledge_issues if str(i.severity) == "ValidationSeverity.ERROR")
-                    warnings = sum(1 for i in knowledge_issues if str(i.severity) == "ValidationSeverity.WARNING")
-                    total_errors += errors
-                    total_warnings += warnings
-                    
-                    if verbose or format == "table":
-                        console.print(f"📚 [bold]Knowledge[/bold] ({len(knowledge_files)} files)")
-                        if errors > 0:
-                            console.print(f"   [red]✗ {errors} error(s), {warnings} warning(s)[/red]")
-                        else:
-                            console.print(f"   [green]✓ {warnings} warning(s)[/green]")
-                        console.print()
-                elif verbose or format == "table":
-                    console.print(f"📚 [bold]Knowledge[/bold] [dim](no directory found)[/dim]\n")
+            if file_issues:
+                files_with_issues += 1
+                if not verbose:
+                    # Summary per file
+                    rel_path = file_path.relative_to(repo_path)
+                    console.print(f"✗ [cyan]{rel_path}[/cyan] - {len(file_issues)} issue(s)")
         
-        # Collect all target files
-        all_target_files = []
-        for files in category_files.values():
-            all_target_files.extend(files)
+        # Print summary
+        console.print(f"\n[bold]Summary:[/bold]")
+        console.print(f"  Files checked: {len(files_to_check)}")
+        console.print(f"  Files with issues: {files_with_issues}")
+        console.print(f"  Total issues: {total_issues}")
         
-        # Print detailed issues if requested
-        if format == "table" and all_target_files:
-            target_file_paths = {str(f.resolve()) for f in all_target_files}
-            target_relative_paths = {str(f.relative_to(repo_path)) for f in all_target_files}
-            
-            filtered_issues = []
-            for issue in all_issues:
-                if not issue.file_path:
-                    continue
-                issue_path_abs = str(Path(issue.file_path).resolve())
-                issue_path_rel = issue.file_path
-                
-                if (issue_path_abs in target_file_paths or issue_path_rel in target_relative_paths):
-                    filtered_issues.append(issue)
-            
-            if filtered_issues:
-                from rich.table import Table
-                from collections import defaultdict
-                
-                issues_by_file = defaultdict(list)
-                for issue in filtered_issues:
-                    if not issue.file_path:
-                        file_key = "Unknown"
-                    else:
-                        try:
-                            issue_path = Path(issue.file_path)
-                            if issue_path.is_absolute():
-                                file_key = str(issue_path.relative_to(repo_path))
-                            else:
-                                file_key = str(issue_path)
-                        except (ValueError, OSError):
-                            file_key = str(issue.file_path)
-                    
-                    issues_by_file[file_key].append(issue)
-                
-                for file_key, file_issues in issues_by_file.items():
-                    if file_key == "Unknown":
-                        display_path = "Unknown"
-                    else:
-                        file_path = repo_path / file_key
-                        display_path = str(_relpath(file_path))
-                    
-                    table = Table(title=f"[bold red]Issues in[/bold red] [cyan]{display_path}[/cyan]")
-                    table.add_column("Line", style="yellow", justify="right", min_width=6)
-                    table.add_column("Validator", style="cyan", min_width=15)
-                    table.add_column("Severity", style="magenta", min_width=8)
-                    table.add_column("Message", min_width=40)
-                    table.add_column("Auto Fix", style="green", justify="center", min_width=8)
-                    
-                    sorted_issues = sorted(file_issues, key=lambda x: x.line_number or 0)
-                    
-                    for issue in sorted_issues:
-                        line_str = str(issue.line_number) if issue.line_number else "-"
-                        validator_name = issue.validator or issue.check_type or "Unknown"
-                        clean_severity = str(issue.severity).replace("ValidationSeverity.", "")
-                        
-                        severity_style = {
-                            "ERROR": "bold red",
-                            "WARNING": "yellow", 
-                            "INFO": "blue"
-                        }.get(clean_severity, "white")
-                        
-                        fix_indicator = "✓" if issue.fixable else "✗"
-                        fix_style = "green" if issue.fixable else "dim"
-                        formatted_message = _format_message_with_emoji_shorthands(issue.message)
-                        
-                        table.add_row(
-                            line_str,
-                            validator_name,
-                            f"[{severity_style}]{clean_severity}[/{severity_style}]",
-                            formatted_message,
-                            f"[{fix_style}]{fix_indicator}[/{fix_style}]"
-                        )
-                    
-                    console.print(table)
-                    console.print()
-        
-        # Final summary
-        total_files = len(all_target_files)
-        console.print(f"[bold]Summary:[/bold] {total_files} file(s), {total_errors} error(s), {total_warnings} warning(s)")
-        
-        if profile:
-            console.print()
-            validator.print_performance_summary()
-        
-        # Exit code
-        if total_errors > 0:
-            console.print("\n[bold red]❌ Validation failed[/bold red]")
-            raise typer.Exit(1)
-        elif total_warnings > 0 and strict:
-            console.print("\n[bold yellow]⚠️ Validation failed (strict mode)[/bold yellow]")
+        if total_issues > 0:
+            console.print(f"\n[yellow]Run 'cmr docs fix' to fix issues automatically[/yellow]")
             raise typer.Exit(1)
         else:
-            console.print("\n[bold green]✅ Validation passed[/bold green]")
+            console.print(f"\n[green]✅ All checks passed[/green]")
     
     except typer.Exit:
         raise
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
+        import traceback
+        traceback.print_exc()
         raise typer.Exit(1)
 
 
@@ -1071,65 +729,67 @@ def validate(
 def fix(
     path: str = typer.Argument(
         ".",
-        help="Path to repository to fix"
+        help="Path to repository or file to fix"
     ),
-    dry_run: bool = typer.Option(
-        False,
-        "--dry-run",
-        help="Show what would be fixed without making changes"
+    rules: Optional[List[str]] = typer.Option(
+        None,
+        "--rule",
+        "-r",
+        help="Specific rules to run (can be used multiple times)"
+    ),
+    category: Optional[List[str]] = typer.Option(
+        None,
+        "--category",
+        "-c",
+        help="Rule categories to run: headers, links, lists, code, toc, formatting, all"
     ),
     pattern: Optional[List[str]] = typer.Option(
         None,
         "--pattern",
-        help="Glob pattern for files to fix (can be used multiple times, default: from settings.json or **/*.md)"
+        help="Glob pattern for files to fix (can be used multiple times)"
     ),
     ignore: Optional[List[str]] = typer.Option(
         None,
         "--ignore",
         help="Glob pattern for files to ignore (can be used multiple times)"
     ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Show what would be fixed without making changes"
+    ),
     verbose: bool = typer.Option(
         False,
         "--verbose",
         "-v",
-        help="Show files being processed"
-    ),
-    fix_code_blocks: bool = typer.Option(
-        False,
-        "--fix-code-blocks",
-        help="Add missing language specifiers to code blocks"
-    ),
-    fix_headers: bool = typer.Option(
-        False,
-        "--fix-headers",
-        help="Fix header hierarchy (skip levels)"
-    ),
-    regenerate_toc: bool = typer.Option(
-        False,
-        "--regenerate-toc",
-        help="Regenerate Table of Contents from headers"
-    ),
-    default_language: str = typer.Option(
-        "text",
-        "--default-language",
-        help="Default language for code blocks (when --fix-code-blocks)"
+        help="Show detailed output"
     ),
 ) -> None:
-    """Fix common documentation issues (auto-correction).
+    """Apply automatic fixes to documentation (single-pass).
     
-    Automatically corrects:
-    - Missing emoji prefixes on headers and links (default behavior)
-    - Trailing whitespace (default behavior)
-    - Inconsistent list markers (default behavior)
-    - Table of Contents (default behavior if enabled)
+    Uses the new DocumentProcessor for efficient fixing:
+    - Single file read + write per document
+    - Batch operations for mdformat and pymarkdownlnt
+    - Streaming progress output
     
-    AST-based fixers (optional):
-    - --fix-code-blocks: Add language specifiers to code blocks
-    - --fix-headers: Fix header hierarchy skip levels
-    - --regenerate-toc: Regenerate TOC from document headers
+    Examples:
+        cmr docs fix                              # Fix all issues
+        cmr docs fix --rule toc-generation        # Only update TOCs
+        cmr docs fix --category formatting        # Only formatting fixes
+        cmr docs fix --dry-run                    # Preview changes
+        cmr docs fix README.md                    # Fix single file
     
-    Use --dry-run to preview changes without applying them.
-    Uses configurable patterns from settings.json for file discovery.
+    Auto-fixable rules:
+        header-emoji-prefix     - Add emoji prefixes to headers
+        link-format             - Add emoji prefixes to links
+        ordered-list-numbering  - Fix list numbering (1, 2, 3)
+        code-block-language     - Add language to code blocks
+        toc-generation          - Generate/update Table of Contents
+        mdformat                - Standard markdown formatting
+        pymarkdownlnt           - Fix 18+ markdown lint issues
+    
+    Not auto-fixable:
+        header-hierarchy        - Header level skips (requires manual fix)
     """
     try:
         resolved_path = Path(path).resolve()
@@ -1138,221 +798,113 @@ def fix(
             console.print(f"[bold red]Error:[/bold red] Path not found: {path}")
             raise typer.Exit(1)
         
-        # Determine if we're fixing a single file or directory
+        # Determine repository root
         is_single_file = resolved_path.is_file()
         repo_path = resolved_path.parent if is_single_file else resolved_path
         
-        # Display pattern info
-        if is_single_file:
-            pattern_str = resolved_path.name
-        elif pattern:
-            pattern_str = ", ".join(pattern)
+        # Load template config
+        config = TemplateConfig(repo_path)
+        
+        # Create rules based on selection
+        if rules:
+            from cmrlab.core.rule_factory import create_rules_by_name
+            rule_set = set(rules)
+            selected_rules = create_rules_by_name(config, rule_set)
+            rule_desc = f"{len(selected_rules)} selected rule(s)"
+        elif category:
+            categories = set(cat.strip() for cat in category)
+            selected_rules = create_rules_by_category(config, categories)
+            rule_desc = f"category: {', '.join(sorted(categories))}"
         else:
-            # Use configurable pattern if not specified
-            default_pattern = get_docs_default_pattern(repo_path)
-            pattern_str = default_pattern
+            selected_rules = create_all_rules(config)
+            rule_desc = "all rules"
         
         # Print header
-        console.print(
-            f"\n🔧 [bold]Auto-Fix Documentation[/bold] - "
-            f"{'[bold yellow]DRY-RUN[/bold yellow]' if dry_run else '[green]APPLY[/green]'}"
-        )
+        mode_label = "[bold yellow]DRY-RUN[/bold yellow]" if dry_run else "[green]APPLY[/green]"
+        console.print(f"\n🔧 [bold]Documentation Fix[/bold] - {mode_label}")
         console.print(f"   Path: {_relpath(resolved_path)}")
-        console.print(f"   Pattern: {pattern_str}")
+        console.print(f"   Rules: {rule_desc} ({len(selected_rules)} enabled)")
         
-        # Initialize fixer orchestrator
-        orchestrator = DocsFixerOrchestrator(repo_path)
+        # Create processor
+        processor = DocumentProcessor(selected_rules)
         
-        # Initialize AST-based fixer if needed
-        ast_fixer = None
-        use_ast_fixers = fix_code_blocks or fix_headers or regenerate_toc
-        if use_ast_fixers:
-            ast_fixer = MarkdownFixer()
-        
-        # Handle single file case
+        # Get files to process
         if is_single_file:
-            if not resolved_path.suffix == ".md":
-                console.print(f"[bold yellow]Warning:[/bold yellow] Not a markdown file: {path}")
-                raise typer.Exit(0)
-            
-            if verbose:
-                _print_file_list([resolved_path], repo_path, "File to process")
-            
-            # Process single file
-            summary = orchestrator.fix_file(resolved_path, dry_run=dry_run)
-            summaries = [summary] if summary else []
+            files_to_fix = [resolved_path]
+        elif pattern or ignore:
+            files_to_fix = get_markdown_files_with_patterns(
+                repo_path,
+                include_patterns=pattern,
+                ignore_patterns=ignore
+            )
         else:
-            # Directory case - handle patterns
-            if verbose:
-                if pattern or ignore:
-                    md_files = get_markdown_files_with_patterns(
-                        repo_path,
-                        include_patterns=pattern,
-                        ignore_patterns=ignore
-                    )
-                else:
-                    md_files = get_markdown_files(repo_path)
-                _print_file_list(md_files, repo_path, "Files to process")
-            
-            # Fix all markdown files (orchestrator expects single pattern string or None)
-            # Convert pattern list to single pattern if needed for orchestrator compatibility
-            if pattern and len(pattern) == 1:
-                pattern_for_orchestrator = pattern[0]
-            else:
-                # For multiple patterns, use default and filter later
-                pattern_for_orchestrator = None if not pattern else "**/*.md"
-            
-            # Get filtered files if patterns/ignore specified
-            if pattern or ignore:
-                filtered_files = get_markdown_files_with_patterns(
-                    repo_path,
-                    include_patterns=pattern,
-                    ignore_patterns=ignore
-                )
-                # Process only filtered files
-                summaries = []
-                for file_path in filtered_files:
-                    summary = orchestrator.fix_file(file_path, dry_run=dry_run)
-                    summaries.append(summary)
-            else:
-                # Fix all markdown files using orchestrator's default pattern
-                summaries = orchestrator.fix_directory(
-                    repo_path,
-                    pattern=pattern_for_orchestrator,
-                    dry_run=dry_run,
-                    recursive=True,
-                )
+            files_to_fix = get_markdown_files(repo_path)
         
-        if not summaries:
-            console.print("[yellow]No markdown files found matching pattern[/yellow]")
+        if not files_to_fix:
+            console.print("[yellow]No markdown files found[/yellow]")
             return
         
-        # Apply AST-based fixers if requested
-        if use_ast_fixers:
-            console.print(f"\n[bold]Applying AST-based fixes...[/bold]")
-            
-            # Get list of files to process
-            if is_single_file:
-                files_to_fix = [resolved_path]
-            elif pattern or ignore:
-                files_to_fix = get_markdown_files_with_patterns(
-                    repo_path,
-                    include_patterns=pattern,
-                    ignore_patterns=ignore
-                )
-            else:
-                files_to_fix = get_markdown_files(repo_path)
-            
-            ast_results = []
-            for file_path in files_to_fix:
-                file_results = []
-                
-                if fix_code_blocks:
-                    result = ast_fixer.fix_missing_language(
-                        file_path,
-                        default_language=default_language,
-                        dry_run=dry_run
-                    )
-                    file_results.append(("Code Blocks", result))
-                
-                if fix_headers:
-                    result = ast_fixer.fix_header_hierarchy(
-                        file_path,
-                        dry_run=dry_run
-                    )
-                    file_results.append(("Headers", result))
-                
-                if regenerate_toc:
-                    result = ast_fixer.regenerate_toc(
-                        file_path,
-                        dry_run=dry_run
-                    )
-                    file_results.append(("TOC", result))
-                
-                # Print results for this file
-                any_changes = any(r[1].changes_made > 0 for r in file_results)
-                if any_changes:
-                    console.print(
-                        f":check_mark: [cyan]{file_path.relative_to(repo_path)}[/cyan]"
-                    )
-                    for fix_type, result in file_results:
-                        if result.changes_made > 0:
-                            console.print(f"  - {fix_type}: {result.message}")
-                
-                ast_results.append((file_path, file_results))
+        console.print(f"   Files: {len(files_to_fix)} markdown file(s)\n")
         
-        # Print results per file
+        # Process files
+        mode = 'validate' if dry_run else 'fix'
+        total_issues = 0
+        total_fixed = 0
         files_with_fixes = 0
-        for summary in summaries:
-            if summary.total_fixes > 0:
-                files_with_fixes += 1
-                status = ":check_mark:" if not summary.has_errors() else ":cross_mark:"
-                console.print(
-                    f"{status} [cyan]{summary.file_path.relative_to(repo_path)}[/cyan] "
-                    f"- {summary.total_fixes} fix(es)"
-                )
+        
+        for file_path in files_to_fix:
+            file_issues = []
+            file_fixes = 0
+            
+            # Process file
+            for issue, was_fixed in processor.process_file(file_path, mode=mode):
+                file_issues.append((issue, was_fixed))
+                total_issues += 1
+                if was_fixed:
+                    file_fixes += 1
+                    total_fixed += 1
                 
-                for result in summary.results:
-                    if result.fixed_count > 0:
-                        console.print(
-                            f"  - {result.fixer_name}: {result.fixed_count}"
-                        )
-                    if result.error:
-                        console.print(f"  - [bold red]Error:[/bold red] {result.error}")
+                # Print immediately (streaming)
+                if verbose or (was_fixed and not dry_run):
+                    rel_path = file_path.relative_to(repo_path)
+                    status = "✓ FIXED" if was_fixed else "✗ FOUND"
+                    color = "green" if was_fixed else "yellow"
+                    console.print(
+                        f"[{color}]{status}[/{color}] "
+                        f"[dim]{rel_path}:{issue.line}[/dim] {issue.message}"
+                    )
+            
+            if file_fixes > 0:
+                files_with_fixes += 1
+                if not verbose and not dry_run:
+                    rel_path = file_path.relative_to(repo_path)
+                    console.print(f"✓ [cyan]{rel_path}[/cyan] - {file_fixes} fix(es) applied")
+            elif file_issues and not verbose and dry_run:
+                rel_path = file_path.relative_to(repo_path)
+                console.print(f"✗ [cyan]{rel_path}[/cyan] - {len(file_issues)} issue(s) found")
         
         # Print summary
-        summary_stats = orchestrator.get_summary(summaries)
         console.print(f"\n[bold]Summary:[/bold]")
-        console.print(f"  Files processed: {summary_stats['total_files']}")
-        console.print(f"  Files with fixes: {summary_stats['files_with_fixes']}")
-        console.print(f"  Total fixes: {summary_stats['total_fixes']}")
-
-        if orchestrator.timings:
-            top_fixers = sorted(
-                orchestrator.timings.items(),
-                key=lambda x: x[1],
-                reverse=True
-            )[:3]
-            total_time = sum(orchestrator.timings.values())
-            console.print(
-                "[dim]Timings (s): "
-                + ", ".join(f"{name}={t:.3f}" for name, t in top_fixers)
-                + f" | total={total_time:.3f}[/dim]"
-            )
+        console.print(f"  Files processed: {len(files_to_fix)}")
+        console.print(f"  Files with fixes: {files_with_fixes}")
+        console.print(f"  Issues found: {total_issues}")
+        console.print(f"  Fixes applied: {total_fixed}")
         
-        if summary_stats['fixes_by_fixer']:
-            console.print(f"  Fixes by fixer:")
-            for fixer_name, count in summary_stats['fixes_by_fixer'].items():
-                console.print(f"    - {fixer_name}: {count}")
-        
-        # Show directory statistics after summary
-        if verbose and summaries:
-            # Get list of processed files from summaries
-            processed_files = [s.file_path for s in summaries]
-            _print_directory_stats(processed_files, repo_path)
-        
-        # Final status
-        if summary_stats['total_fixes'] > 0:
-            if dry_run:
-                console.print(
-                    f"\n[bold green]✅ Preview complete[/bold green] - "
-                    f"{summary_stats['total_fixes']} fix(es) would be applied"
-                )
-                console.print(
-                    "[yellow]Run without --dry-run to apply fixes[/yellow]"
-                )
-            else:
-                console.print(
-                    f"\n[bold green]✅ Fixes applied[/bold green] - "
-                    f"{summary_stats['total_fixes']} correction(s) made"
-                )
+        if dry_run and total_issues > 0:
+            console.print(f"\n[yellow]Run without --dry-run to apply fixes[/yellow]")
+        elif total_fixed > 0:
+            console.print(f"\n[green]✅ {total_fixed} fix(es) applied successfully[/green]")
+        elif total_issues == 0:
+            console.print(f"\n[green]✅ No issues found[/green]")
         else:
-            console.print("[green]✅ No fixes needed[/green]")
+            console.print(f"\n[yellow]⚠️  {total_issues} issue(s) cannot be auto-fixed[/yellow]")
     
     except typer.Exit:
         raise
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
+        import traceback
+        traceback.print_exc()
         raise typer.Exit(1)
 
 
@@ -1616,7 +1168,7 @@ def list_typed() -> None:
             table.add_row(
                 name,
                 shortcode_text,
-                header.shortcode,  # Com : para ser renderizado (e.g., ":telescope:")
+                header.shortcode,  # With : to be rendered (e.g., ":telescope:")
                 f"[{type_color}]{type_str}[/{type_color}]",
                 header.description
             )

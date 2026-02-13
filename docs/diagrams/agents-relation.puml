@@ -1,0 +1,81 @@
+@startuml
+title Document Relationships
+
+' Primary and Secondary Color Scheme with High Contrast
+!define AGENT_COLOR #BBDEFB
+!define PROMPT_COLOR #E1BEE7
+!define SKILL_COLOR #FFE0B2
+!define KNOWLEDGE_COLOR #C8E6C9
+!define DOC_COLOR #FFCDD2
+
+!define AGENT_ARROW #1976D2
+!define PROMPT_ARROW #7B1FA2
+!define SKILL_ARROW #F57C00
+!define KNOWLEDGE_ARROW #388E3C
+!define DOC_ARROW #D32F2F
+
+skinparam component {
+  BorderColor #424242
+  FontName Arial
+  FontSize 11
+}
+
+skinparam package {
+  BackgroundColor<<agents>> #BBDEFB
+  BackgroundColor<<prompts>> #E1BEE7
+  BackgroundColor<<skills>> #FFE0B2
+  BackgroundColor<<knowledge>> #C8E6C9
+  BackgroundColor<<docs>> #FFCDD2
+  BorderColor #616161
+  FontStyle bold
+}
+
+package "Agents" <<agents>> {
+  component "project-manager" as project_manager AGENT_COLOR
+}
+
+package "Prompts" <<prompts>> {
+  component "close-task" as close_task PROMPT_COLOR
+  component "explain-issue" as explain_issue PROMPT_COLOR
+  component "plan-execution" as plan_execution PROMPT_COLOR
+  component "plan-milestone" as plan_milestone PROMPT_COLOR
+  component "recover-task" as recover_task PROMPT_COLOR
+  component "update-team" as update_team PROMPT_COLOR
+}
+
+package "Knowledge" <<knowledge>> {
+  component "automation" as automation KNOWLEDGE_COLOR
+  component "commands" as commands KNOWLEDGE_COLOR
+  component "organization" as organization KNOWLEDGE_COLOR
+  component "repository" as repository KNOWLEDGE_COLOR
+  component "system" as system KNOWLEDGE_COLOR
+}
+
+package "Documentation" <<docs>> {
+  component "ARCHITECTURE" as ARCHITECTURE DOC_COLOR
+  component "CLI_GUIDELINES" as CLI_GUIDELINES DOC_COLOR
+  component "DEVELOPMENT" as DEVELOPMENT DOC_COLOR
+  component "ORGANIZATION_STRUCTURE" as ORGANIZATION_STRUCTURE DOC_COLOR
+}
+
+' Relationships
+automation -[KNOWLEDGE_ARROW]-> DEVELOPMENT
+automation -[KNOWLEDGE_ARROW]-> organization
+close_task -[PROMPT_ARROW]-> project_manager
+explain_issue -[PROMPT_ARROW]-> project_manager
+plan_execution -[PROMPT_ARROW]-> project_manager
+plan_milestone -[PROMPT_ARROW]-> project_manager
+project_manager -[AGENT_ARROW]-> ARCHITECTURE
+project_manager -[AGENT_ARROW]-> CLI_GUIDELINES
+project_manager -[AGENT_ARROW]-> DEVELOPMENT
+project_manager -[AGENT_ARROW]-> ORGANIZATION_STRUCTURE
+project_manager -[AGENT_ARROW]-> automation
+project_manager -[AGENT_ARROW]-> commands
+project_manager -[AGENT_ARROW]-> organization
+project_manager -[AGENT_ARROW]-> repository
+project_manager -[AGENT_ARROW]-> system
+recover_task -[PROMPT_ARROW]-> project_manager
+repository -[KNOWLEDGE_ARROW]-> DEVELOPMENT
+update_team -[PROMPT_ARROW]-> project_manager
+
+@enduml

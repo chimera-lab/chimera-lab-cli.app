@@ -12,6 +12,7 @@ from cmrlab.services.git_client import GitClient
 from cmrlab.services.repository_service import RepositoryService
 from cmrlab.services.template_service import TemplateService
 from cmrlab.services.github_operations_service import get_github_backend
+from cmrlab.core.path_resolver import PathResolver
 from cmrlab.core.metadata import load_repo_metadata, get_template_from_metadata, save_repo_metadata
 from cmrlab.utils.console import (
     require_org_path,
@@ -3869,44 +3870,15 @@ class Repo(Typer):
             console.print(f"\n[bold cyan]📝 Documentation Status[/bold cyan]")
             
             try:
-                from cmrlab.validators.docs_validator import DocsValidator
                 from cmrlab.core.file_filter import get_markdown_files
                 
                 # Get markdown files count
                 md_files = get_markdown_files(repo_path)
                 console.print(f"  Markdown files: [cyan]{len(md_files)}[/cyan]")
-                
-                # Run validation
-                validator = DocsValidator(repo_path)
-                summary = validator.get_summary()
-                
-                total_issues = summary.get('total', 0)
-                errors = summary.get('errors', 0)
-                warnings = summary.get('warnings', 0)
-                
-                if total_issues == 0:
-                    console.print("  Validation: [green]✓ All checks passed[/green]")
-                elif errors > 0:
-                    console.print(f"  Validation: [red]✗ {errors} error(s), {warnings} warning(s)[/red]")
-                    if verbose:
-                        issues = validator.validate_all()
-                        error_issues = [i for i in issues if i.severity == "ERROR"][:5]
-                        for issue in error_issues:
-                            console.print(f"    [red]✗[/red] {issue.file_path}: {issue.message}")
-                        if errors > 5:
-                            console.print(f"    [dim]... and {errors - 5} more errors[/dim]")
-                else:
-                    console.print(f"  Validation: [yellow]⚠ {warnings} warning(s)[/yellow]")
-                    if verbose:
-                        issues = validator.validate_all()
-                        warning_issues = [i for i in issues if i.severity == "WARNING"][:5]
-                        for issue in warning_issues:
-                            console.print(f"    [yellow]⚠[/yellow] {issue.file_path}: {issue.message}")
-                        if warnings > 5:
-                            console.print(f"    [dim]... and {warnings - 5} more warnings[/dim]")
+                console.print("  [dim]Run 'cmr docs validate' for detailed validation[/dim]")
                             
             except Exception as e:
-                console.print(f"  Validation: [red]✗ Error running validation: {e}[/red]")
+                console.print(f"  Status: [red]✗ Error: {e}[/red]")
             
             # 5. Data Storage Status
             meta_path = chimera_lab_dir / "meta.json"
@@ -5029,14 +5001,24 @@ def reset(
         cmr repo template reset --pattern "README.md"
     """
     try:
-        target_path = path_option or path
-        resolved_path = Path(target_path).resolve()
+        # Use PathResolver to find repo root if not explicitly provided
+        if path_option or path != ".":
+            # User provided an explicit path
+            target_path = path_option or path
+            resolved_path = Path(target_path).resolve()
 
-        if not resolved_path.exists():
-            console.print(f"[bold red]Error:[/bold red] Path not found: {target_path}")
-            raise typer.Exit(1)
+            if not resolved_path.exists():
+                console.print(f"[bold red]Error:[/bold red] Path not found: {target_path}")
+                raise typer.Exit(1)
 
-        repo_path = resolved_path if resolved_path.is_dir() else resolved_path.parent
+            repo_path = resolved_path if resolved_path.is_dir() else resolved_path.parent
+        else:
+            # No explicit path, use PathResolver to find repo root
+            repo_path = PathResolver.get_repo_path()
+            if not repo_path:
+                console.print("[bold red]Error:[/bold red] Not in a repository")
+                console.print("[dim]Run this command from within a repository or use --path to specify one[/dim]")
+                raise typer.Exit(1)
 
         # Check if repository has template
         has_template, template_name_from_meta = _has_template(repo_path)

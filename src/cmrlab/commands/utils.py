@@ -6,6 +6,7 @@ import typer
 
 from cmrlab.commands.cache import app as cache_app
 from cmrlab.commands.graph import graph as graph_app
+from cmrlab.commands.metric import metric as metric_app
 
 
 class Utils(typer.Typer):
@@ -20,6 +21,7 @@ class Utils(typer.Typer):
 
         # Register utility command groups
         self.add_typer(cache_app, name="cache")
+        self.add_typer(metric_app, name="metric")
         self.add_typer(graph_app, name="graph")
 
 

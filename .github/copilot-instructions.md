@@ -153,7 +153,8 @@ src/cmrlab/
 │   ├── cache.py         # Cache management (under utils/)
 │   ├── config.py        # Configuration management
 │   ├── docs.py          # Unified documentation (agents, knowledge, prompts, templates subgroups)
-│   ├── graph.py         # Graph analytics (under utils/)
+│   ├── graph.py         # Visual graph generation (under utils/)
+│   ├── metric.py        # Statistical metrics (under utils/)
 │   ├── knowledge.py     # Knowledge base (under docs/)
 │   ├── org.py           # Organization operations (includes tree)
 │   ├── prompts.py       # Prompt templates (under docs/)
@@ -576,7 +577,7 @@ except (GitHubCLIError, GitHubAPIError) as e:
 
 ## Command Groups
 
-> **Current Structure (v0.3.0+)**: The CLI has 8 command groups (config, docs, ls, org, repo, submodules, utils, wd). Utils contains cache and graph subcommands. wd and ls are top-level commands. See [CLI_REFERENCE.md](../CLI_REFERENCE.md) for complete command reference.
+> **Current Structure (v0.3.0+)**: The CLI has 8 command groups (config, docs, ls, org, repo, submodules, utils, wd). Utils contains cache, metric, and graph subcommands with three-level nesting: `cmr utils {generation} {object} {type}`. wd and ls are top-level commands. See [CLI_REFERENCE.md](../CLI_REFERENCE.md) for complete command reference.
 
 ### Tier 1: Organization & Repository
 
@@ -606,7 +607,14 @@ except (GitHubCLIError, GitHubAPIError) as e:
 
 - `cmr config *` - Manage configurations
 - `cmr utils cache *` - Cache management
-- `cmr utils graph template` - Template usage statistics
+- `cmr utils metric {object} {type}` - Statistical metrics and counts
+  - Objects: template, repo, docs, agents
+  - Types vary per object (count, distribution, overview, levels, templates, coverage, list)
+- `cmr utils graph {object} {type}` - Visual graph generation
+  - Objects: template, repo, docs, agents
+  - Types vary per object (relation, hierarchy, structure)
+  - Formats: tree, dot, png, svg
+  - Agent filter: `cmr utils graph agents relation [agent]` - optional agent filter shows only relationships involving specific agent
 - `cmr wd *` - Working directory navigation (top-level, not under utils)
 - `cmr ls` - List files categorized by documentation status
 

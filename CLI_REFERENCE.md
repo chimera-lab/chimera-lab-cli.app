@@ -139,10 +139,30 @@ ______________________________________________________________________
 
 ### Utilities Commands
 
+Three-level utility commands for metrics and graphs:
+
+**Cache Management:**
 - `cmr utils cache stats` - Display cache statistics
 - `cmr utils cache invalidate` - Invalidate all caches
 - `cmr utils cache clear` - Clear specific cache entries
-- `cmr utils graph template` - Show template usage statistics
+
+**Metric Commands** (Statistical counts and distributions):
+- `cmr utils metric template count` - Basic template usage counts
+- `cmr utils metric template distribution` - Template distribution statistics
+- `cmr utils metric repo overview` - Repository overview metrics
+- `cmr utils metric repo levels` - Distribution by hierarchy level
+- `cmr utils metric repo templates` - Distribution by template type
+- `cmr utils metric docs overview` - Documentation overview counts
+- `cmr utils metric docs coverage` - Files by directory
+- `cmr utils metric agents overview` - Agent file overview
+- `cmr utils metric agents list` - List all agent files
+
+**Graph Commands** (Visual graph generation):
+- `cmr utils graph template relation` - Template→repository relationships
+- `cmr utils graph repo hierarchy` - Repository parent-child hierarchy
+- `cmr utils graph docs structure` - Documentation directory structure
+- `cmr utils graph agents structure` - Agent file organization
+- `cmr utils graph agents relation [agent]` - Agent/prompt/skill/knowledge/doc relationships (PlantUML, optional agent filter)
 
 ### Working Directory & Listing Commands
 
@@ -235,7 +255,48 @@ cmr docs list --format json
 cmr docs list --format json | jq length
 ```
 
-- `cmr utils graph template` - Show template usage statistics
+**Metrics Examples:**
+```bash
+# Show template count metrics
+cmr utils metric template count
+
+# Show template distribution
+cmr utils metric template distribution --output json
+
+# Show repository overview
+cmr utils metric repo overview
+
+# Show distribution by levels with details
+cmr utils metric repo levels
+
+# Show docs coverage by directory
+cmr utils metric docs coverage
+```
+
+**Graph Examples:**
+```bash
+# Generate template relation graph (tree view)
+cmr utils graph template relation --output tree
+
+# Generate DOT format graph
+cmr utils graph template relation --output dot > template.dot
+
+# Generate PNG image
+cmr utils graph template relation --output png --file template.png
+
+# Show repository hierarchy
+cmr utils graph repo hierarchy --output tree
+
+# Generate docs structure graph
+cmr utils graph docs structure --output svg --file docs.svg
+
+# Generate agent/prompt/knowledge/doc relationships (PlantUML)
+cmr utils graph agents relation > relationships.puml
+
+# Filter by specific agent
+cmr utils graph agents relation writer > writer-relationships.puml
+cmr utils graph agents relation technical-writer -o docs/diagrams/technical-writer.puml
+```
 
 ### Configuration & Submodules
 

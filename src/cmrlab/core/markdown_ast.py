@@ -19,7 +19,7 @@ from typing import Dict, List, Optional, Tuple
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from cmrlab.types.markdown import Header, CodeBlock, Link, ListItem
+from cmrlab.types.markdown import Header, CodeBlock, Link, ListItem, Table, TableRow, ParsedDocument
 
 
 class MarkdownASTParser:
@@ -228,6 +228,137 @@ class MarkdownASTParser:
                 ))
         
         return items
+    
+    def extract_tables(self, content: str) -> List[Table]:
+        """Extract GFM tables from raw content.
+        
+        Uses regex-based extraction since markdown-it-py requires plugin
+        for table support. Returns typed Table objects.
+        
+        Args:
+            content: Raw markdown content
+            
+        Returns:
+            List of Table objects with rows and metadata
+        """
+        tables: List[Table] = []
+        lines = content.split('\n')
+        
+        # Pattern to match table rows
+        table_row_pattern = re.compile(r'^\s*\|.*\|\s*$')
+        separator_pattern = re.compile(r'^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$')
+        
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            
+            # Check if line looks like a table row
+            if table_row_pattern.match(line):
+                table_start = i
+                table_rows: List[TableRow] = []
+                
+                # Collect all consecutive table rows
+                while i < len(lines) and table_row_pattern.match(lines[i]):
+                    row_line = lines[i]
+                    row_line_num = i + 1  # 1-indexed
+                    
+                    # Parse cells (remove outer pipes and split)
+                    stripped = row_line.strip()
+                    if stripped.startswith('|'):
+                        stripped = stripped[1:]
+                    if stripped.endswith('|'):
+                        stripped = stripped[:-1]
+                    cells = [cell.strip() for cell in stripped.split('|')]
+                    
+                    # Check if separator row
+                    is_sep = bool(separator_pattern.match(row_line))
+                    
+                    table_rows.append(TableRow(
+                        cells=cells,
+                        line=row_line_num,
+                        is_separator=is_sep
+                    ))
+                    i += 1
+                
+                # Validate minimum table structure (header + separator)
+                if len(table_rows) >= 2:
+                    # Get column count from header
+                    column_count = len(table_rows[0].cells)
+                    
+                    # Parse alignments from separator if present
+                    alignments: List[Optional[str]] = []
+                    if table_rows[1].is_separator:
+                        for cell in table_rows[1].cells:
+                            cell = cell.strip()
+                            if cell.startswith(':') and cell.endswith(':'):
+                                alignments.append('center')
+                            elif cell.endswith(':'):
+                                alignments.append('right')
+                            elif cell.startswith(':'):
+                                alignments.append('left')
+                            else:
+                                alignments.append(None)
+                    
+                    tables.append(Table(
+                        rows=table_rows,
+                        start_line=table_start + 1,
+                        end_line=i,  # i is now past the last row
+                        column_count=column_count,
+                        alignments=alignments
+                    ))
+            else:
+                i += 1
+        
+        return tables
+    
+    def parse_file(self, file_path: Path) -> ParsedDocument:
+        """Parse a file and return a complete ParsedDocument.
+        
+        This is the primary entry point for the AST-based rule system.
+        Parses the file once and extracts all elements.
+        
+        Args:
+            file_path: Path to markdown file
+            
+        Returns:
+            ParsedDocument with all extracted elements
+        """
+        content = file_path.read_text()
+        tokens = self.parse(content)
+        
+        return ParsedDocument(
+            file_path=file_path,
+            content=content,
+            headers=self.extract_headers(tokens),
+            links=self.extract_links(tokens),
+            code_blocks=self.extract_code_blocks(tokens),
+            list_items=self.extract_list_items(tokens),
+            tables=self.extract_tables(content),
+        )
+    
+    def parse_content(self, content: str, file_path: Optional[Path] = None) -> ParsedDocument:
+        """Parse content string and return a complete ParsedDocument.
+        
+        Useful for testing or when content is already in memory.
+        
+        Args:
+            content: Markdown content as string
+            file_path: Optional path for context (defaults to placeholder)
+            
+        Returns:
+            ParsedDocument with all extracted elements
+        """
+        tokens = self.parse(content)
+        
+        return ParsedDocument(
+            file_path=file_path or Path("<string>"),
+            content=content,
+            headers=self.extract_headers(tokens),
+            links=self.extract_links(tokens),
+            code_blocks=self.extract_code_blocks(tokens),
+            list_items=self.extract_list_items(tokens),
+            tables=self.extract_tables(content),
+        )
     
     def get_line_mapping(self, tokens: List[Token]) -> Dict[int, Token]:
         """Create mapping from line numbers to tokens.

@@ -22,6 +22,8 @@ class HeaderRules(BaseModel):
                         Empty list means any emoji is allowed
         max_depth: Maximum header level allowed (1-6)
         require_single_h1: Whether only one H1 header is allowed
+        enforce_typed_headers: Require H2 headers to match typed registry
+        allow_custom_headers: Allow custom headers not in registry
     """
     enabled: bool = True
     require_emoji_prefix: bool = True
@@ -31,6 +33,8 @@ class HeaderRules(BaseModel):
     approved_emojis: List[str] = Field(default_factory=list)
     max_depth: int = 6
     require_single_h1: bool = True
+    enforce_typed_headers: bool = True
+    allow_custom_headers: bool = False
     
     model_config = ConfigDict(extra="ignore")
 

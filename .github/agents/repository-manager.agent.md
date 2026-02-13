@@ -23,6 +23,12 @@ Git and repository specialist for chimera-lab-cli handling version control, rele
 - ✅ Synchronized with code
 - ✅ Follows standards consistently
 
+## 🎯 Skills
+
+**CI/CD Operations**:
+
+- [github-actions-debug](.github/skills/github-actions-debug/SKILL.md) - Debug failing GitHub Actions workflows
+
 ## 📚 References
 
 **Core Knowledge** (`.github/knowledge/`):
