@@ -13,7 +13,7 @@ description: Update architecture diagram with agents, prompts, and knowledge
   - [:world_map: Guides](./#world_map-guides)
     - [:compass: Resources Discovery](./#compass-resources-discovery)
     - [:compass: Read Content](./#compass-read-content)
-      - [:world_map: Process Agents](./#world_map-process-agents)
+      - [:compass: Process Agents](./#compass-process-agents)
       - [:compass: Process Prompts](./#compass-process-prompts)
       - [:compass: Process Knowledge](./#compass-process-knowledge)
     - [:compass: Update Diagram](./#compass-update-diagram)

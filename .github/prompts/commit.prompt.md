@@ -12,7 +12,7 @@ description: Execute git operations with SSH setup and submodule sync
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:world_map: Guides](./#world_map-guides)
     - [:compass: SSH Setup](./#compass-ssh-setup)
-      - [:world_map: Verify SSH Access](./#world_map-verify-ssh-access)
+      - [:compass: Verify SSH Access](./#compass-verify-ssh-access)
       - [:compass: Setup SSH Key](./#compass-setup-ssh-key)
     - [:compass: Git Operations](./#compass-git-operations)
       - [:compass: Check Changes](./#compass-check-changes)

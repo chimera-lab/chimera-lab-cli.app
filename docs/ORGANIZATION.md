@@ -108,5 +108,5 @@ The CMR CLI (`cmr`) automates chimera-lab repositories managing documentation va
 ## :books: References
 
 - [:page_facing_up: STRUCTURE.md](STRUCTURE.md)
-- [:page_facing_up: ../README.md](../README.md)
+- [:page_facing_up: ../../README.md](../../README.md)
 - [:page_facing_up: knowledge/cmr.knowledge.md](knowledge/cmr.knowledge.md)

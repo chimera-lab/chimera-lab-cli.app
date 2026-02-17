@@ -17,7 +17,7 @@ description: Plan and structure a milestone with MVP and tasks
     - [:compass: Issue Prioritization](./#compass-issue-prioritization)
       - [:compass: Identify Issues](./#compass-identify-issues)
       - [:compass: Order Dependencies](./#compass-order-dependencies)
-    - [:world_map: Decomposition](./#world_map-decomposition)
+    - [:compass: Decomposition](./#compass-decomposition)
     - [:compass: Output](./#compass-output)
 
 ## :world_map: Guides
