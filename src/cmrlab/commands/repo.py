@@ -5318,22 +5318,34 @@ def validate(
         new_files: List[Path] = []
         if list_new_files or list_new_files_pattern:
             import fnmatch
+            import subprocess
             template_files_set = set(str(f) for f in template_files)
 
-            # Find submodule paths to exclude (directories with .git file/dir that aren't repo root)
-            submodule_paths: List[Path] = []
-            for git_marker in repo_path.rglob(".git"):
-                if git_marker.parent != repo_path:
-                    submodule_paths.append(git_marker.parent)
+            # Find submodule paths using git (most reliable method)
+            submodule_paths: List[str] = []
+            try:
+                result = subprocess.run(
+                    ["git", "submodule", "status", "--recursive"],
+                    cwd=repo_path,
+                    capture_output=True,
+                    text=True
+                )
+                if result.returncode == 0:
+                    for line in result.stdout.strip().split('\n'):
+                        if line.strip():
+                            # Format: " <hash> <path> (<branch>)" or "-<hash> <path>"
+                            parts = line.strip().split()
+                            if len(parts) >= 2:
+                                submodule_paths.append(parts[1])
+            except Exception:
+                pass  # Git not available or not a git repo
 
-            def is_inside_submodule(file_path: Path) -> bool:
-                """Check if file is inside any submodule."""
+            def is_inside_submodule(rel_path: Path) -> bool:
+                """Check if relative path is inside any submodule."""
+                rel_str = str(rel_path)
                 for submodule in submodule_paths:
-                    try:
-                        file_path.relative_to(submodule)
+                    if rel_str.startswith(submodule + '/') or rel_str == submodule:
                         return True
-                    except ValueError:
-                        continue
                 return False
 
             # Collect repo files with same filtering as template
@@ -5357,7 +5369,7 @@ def validate(
                     continue
 
                 # Skip files inside submodules
-                if is_inside_submodule(item):
+                if is_inside_submodule(rel_path):
                     continue
 
                 # Skip if file exists in template

@@ -106,6 +106,9 @@ def is_excluded_by_pattern(file_path: Path, exclude_patterns: Set[str]) -> bool:
 def is_excluded_by_gitignore(file_path: Path, repo_path: Path) -> bool:
     """Check if a file is excluded by .gitignore using git check-ignore.
     
+    WARNING: This function is slow when called repeatedly. For bulk operations,
+    use batch_check_gitignore() instead.
+    
     Uses 'git check-ignore' which properly interprets .gitignore rules.
     Falls back to simple pattern matching if git command fails.
     
@@ -133,6 +136,69 @@ def is_excluded_by_gitignore(file_path: Path, repo_path: Path) -> bool:
     except (subprocess.TimeoutExpired, FileNotFoundError, ValueError):
         # If git command fails, fall back to basic .gitignore parsing
         return _simple_gitignore_check(file_path, repo_path)
+
+
+def batch_check_gitignore(file_paths: List[Path], repo_path: Path) -> Set[Path]:
+    """Batch check which files are excluded by .gitignore.
+    
+    Much faster than calling is_excluded_by_gitignore() for each file individually.
+    Uses stdin to pass all files to git check-ignore in one call.
+    
+    Args:
+        file_paths: List of Paths to check
+        repo_path: Repository root path
+        
+    Returns:
+        Set of Paths that ARE ignored (should be excluded)
+    """
+    if not file_paths:
+        return set()
+    
+    ignored_paths: Set[Path] = set()
+    
+    try:
+        # Build list of relative paths
+        rel_paths = []
+        path_map = {}  # Map relative string back to original Path
+        
+        for file_path in file_paths:
+            try:
+                rel = file_path.relative_to(repo_path)
+                rel_str = str(rel)
+                rel_paths.append(rel_str)
+                path_map[rel_str] = file_path
+            except ValueError:
+                continue
+        
+        if not rel_paths:
+            return set()
+        
+        # Use git check-ignore with stdin for batch processing
+        # --stdin reads paths from stdin (one per line)
+        # No -q so we get the list of ignored files back
+        result = subprocess.run(
+            ["git", "check-ignore", "--stdin"],
+            cwd=repo_path,
+            input="\n".join(rel_paths),
+            capture_output=True,
+            text=True,
+            timeout=30  # Longer timeout for batch
+        )
+        
+        # Parse output - each line is an ignored file path
+        for line in result.stdout.strip().split("\n"):
+            line = line.strip()
+            if line and line in path_map:
+                ignored_paths.add(path_map[line])
+                
+    except (subprocess.TimeoutExpired, FileNotFoundError) as e:
+        logger.debug(f"git check-ignore batch failed: {e}, falling back to simple check")
+        # Fallback to simple check for all files
+        for file_path in file_paths:
+            if _simple_gitignore_check(file_path, repo_path):
+                ignored_paths.add(file_path)
+    
+    return ignored_paths
 
 
 def _simple_gitignore_check(file_path: Path, repo_path: Path) -> bool:
@@ -264,6 +330,9 @@ def get_repo_files(
 ) -> List[Path]:
     """Get list of files in repository, excluding ignored/excluded paths.
     
+    Uses os.walk for efficiency - skips entire directory trees that match
+    exclude patterns (avoiding expensive traversal of .venv, node_modules, etc.).
+    
     Args:
         repo_path: Repository root path
         file_filter: Optional custom filter function (e.g., lambda p: p.suffix == ".md")
@@ -284,37 +353,47 @@ def get_repo_files(
         custom_excludes = DEFAULT_EXCLUDE_PATTERNS | {"node_modules"}
         files = get_repo_files(repo_path, exclude_patterns=custom_excludes)
     """
+    import os
+    
     if exclude_patterns is None:
         exclude_patterns = DEFAULT_EXCLUDE_PATTERNS.copy()
     
     repo_path = repo_path.resolve()
-    files = []
     
-    for file_path in repo_path.rglob("*"):
-        if not file_path.is_file():
-            continue
+    # Get submodule paths once (for efficient lookup)
+    submodule_paths = _get_submodule_paths(repo_path)
+    submodule_strs = {str(p) for p in submodule_paths}
+    
+    candidates = []
+    
+    # Use os.walk for efficiency - we can skip directories entirely
+    for dirpath, dirnames, filenames in os.walk(repo_path):
+        current_dir = Path(dirpath)
         
-        # Check if within repository
-        if not is_path_in_repo(file_path, repo_path):
-            continue
+        # Skip excluded directories by modifying dirnames in-place
+        # This prevents os.walk from descending into them
+        dirnames[:] = [
+            d for d in dirnames 
+            if d not in exclude_patterns
+            and str(current_dir / d) not in submodule_strs
+        ]
         
-        # Check if in submodule (external repository)
-        if is_in_submodule(file_path, repo_path):
-            continue
-        
-        # Check exclude patterns
-        if is_excluded_by_pattern(file_path, exclude_patterns):
-            continue
-        
-        # Check .gitignore
-        if use_gitignore and is_excluded_by_gitignore(file_path, repo_path):
-            continue
-        
-        # Apply custom filter
-        if file_filter and not file_filter(file_path):
-            continue
-        
-        files.append(file_path)
+        # Process files in current directory
+        for filename in filenames:
+            file_path = current_dir / filename
+            
+            # Apply custom filter early (fast check)
+            if file_filter and not file_filter(file_path):
+                continue
+            
+            candidates.append(file_path)
+    
+    # Batch check .gitignore (one subprocess call for all candidates)
+    if use_gitignore and candidates:
+        ignored_files = batch_check_gitignore(candidates, repo_path)
+        files = [f for f in candidates if f not in ignored_files]
+    else:
+        files = candidates
     
     return sorted(files)
 
