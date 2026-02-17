@@ -5551,16 +5551,29 @@ def update(
         # Delete files with interactive mode support
         deleted_count = 0
         skipped_count = 0
+        auto_deleted_count = 0
         
         for rel_path in files_to_delete:
             rel_path_str = str(rel_path)
             dst_file = dest_root / rel_path
             
-            # Check if this file is in always_delete (skip confirmation)
+            # Check if this file is in always_delete (auto-delete, no prompt)
             force_delete = _match_delete_pattern(rel_path_str, always_delete_set)
             
-            # Interactive mode: ask for each file (unless in always_delete)
-            if use_interactive_delete and not force_delete and not yes:
+            if force_delete:
+                # Auto-delete: matched --delete-path or always_delete config
+                try:
+                    if dst_file.exists():
+                        dst_file.unlink()
+                        console.print(f"[red]Deleted (auto):[/red] {rel_path}")
+                        auto_deleted_count += 1
+                except Exception as e:
+                    errors += 1
+                    console.print(f"[red]ERROR deleting[/red] {rel_path}: {e}")
+                continue
+            
+            # Interactive mode: ask for each file (only for files not handled by options)
+            if use_interactive_delete and not yes:
                 console.print(f"\n[yellow]Delete:[/yellow] {rel_path}")
                 confirm = typer.confirm("Delete this file?", default=False)
                 if not confirm:
@@ -5581,7 +5594,10 @@ def update(
         console.print(f"\n[bold]Applied:[/bold]")
         console.print(f"  [green]+ Added:[/green] {len(files_to_add)} file(s)")
         console.print(f"  [cyan]~ Updated:[/cyan] {len(files_to_update)} file(s)")
-        console.print(f"  [red]- Deleted:[/red] {deleted_count} file(s)")
+        total_deleted = deleted_count + auto_deleted_count
+        console.print(f"  [red]- Deleted:[/red] {total_deleted} file(s)")
+        if auto_deleted_count > 0:
+            console.print(f"    [dim](auto: {auto_deleted_count})[/dim]")
         if skipped_count > 0:
             console.print(f"  [dim]= Skipped deletes:[/dim] {skipped_count} file(s)")
 
