@@ -24,8 +24,6 @@ from cmrlab.utils.console import (
     ensure_chimera_lab_dir,
     get_chimera_lab_file,
 )
-from cmrlab.types.validation import LabelModel, MilestoneModel
-from cmrlab.types.issues import LocalIssueModel
 from cmrlab.types.state import (
     IssueState,
     IssueStateCollection,

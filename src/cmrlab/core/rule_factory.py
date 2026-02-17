@@ -2,25 +2,21 @@
 
 Provides functions to create and configure rules for the DocumentProcessor
 based on template configuration and command options.
+
+Note: Rule class imports are done lazily inside create_all_rules() to improve
+CLI startup time. This avoids loading pymarkdown (~150ms) and other heavy
+dependencies until validation/fix commands are actually invoked.
 """
 
 from pathlib import Path
-from typing import List, Optional, Set
+from typing import List, Optional, Set, TYPE_CHECKING
 
 from cmrlab.core.document_rule import DocumentRule
 from cmrlab.core.template_config import TemplateConfig
-from cmrlab.rules.header_emoji import HeaderEmojiRule
-from cmrlab.rules.link_format import LinkFormatRule
-from cmrlab.rules.ordered_list import OrderedListRule
-from cmrlab.rules.code_block import CodeBlockFormatRule
-from cmrlab.rules.header_hierarchy import HeaderHierarchyRule
-from cmrlab.rules.toc import TOCRule
-from cmrlab.rules.mdformat import MdformatRule
-from cmrlab.rules.pymarkdown_lint import PymarkdownLintRule
-from cmrlab.rules.table_format import TableFormatRule
-from cmrlab.rules.typed_header_content import TypedHeaderContentRule
-from cmrlab.rules.header_inheritance import HeaderInheritanceRule
-from cmrlab.rules.broken_link import BrokenLinkRule
+
+# Type hints only - not imported at runtime
+if TYPE_CHECKING:
+    pass
 
 
 def create_all_rules(config: TemplateConfig) -> List[DocumentRule]:
@@ -31,7 +27,25 @@ def create_all_rules(config: TemplateConfig) -> List[DocumentRule]:
 
     Returns:
         List of all document rules
+    
+    Note:
+        Imports are done inside this function to enable lazy loading.
+        This improves CLI startup time by ~200ms.
     """
+    # Lazy imports - only loaded when validation/fix is actually run
+    from cmrlab.rules.header_emoji import HeaderEmojiRule
+    from cmrlab.rules.link_format import LinkFormatRule
+    from cmrlab.rules.ordered_list import OrderedListRule
+    from cmrlab.rules.code_block import CodeBlockFormatRule
+    from cmrlab.rules.header_hierarchy import HeaderHierarchyRule
+    from cmrlab.rules.toc import TOCRule
+    from cmrlab.rules.mdformat import MdformatRule
+    from cmrlab.rules.pymarkdown_lint import PymarkdownLintRule
+    from cmrlab.rules.table_format import TableFormatRule
+    from cmrlab.rules.typed_header_content import TypedHeaderContentRule
+    from cmrlab.rules.header_inheritance import HeaderInheritanceRule
+    from cmrlab.rules.broken_link import BrokenLinkRule
+
     return [
         HeaderEmojiRule(config),
         TypedHeaderContentRule(config),

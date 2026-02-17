@@ -1,7 +1,8 @@
 from typer import Typer
 from typing import Any
 
-# Import command groups from commands package
+# Import command groups - Typer requires these at registration time
+# Heavy imports within command modules are lazy-loaded when commands run
 from cmrlab.commands.repo import repo
 from cmrlab.commands.docs import docs
 from cmrlab.commands.org import org
@@ -10,6 +11,7 @@ from cmrlab.commands.config import app as config_app
 from cmrlab.commands.utils import utils
 from cmrlab.commands.wd import wd
 from cmrlab.commands.ls import ls
+
 
 """Env variable name with the fallback path"""
 config = "./.chimera-lab/settings.json"
@@ -28,7 +30,8 @@ class ChimeraLab(Typer):
         kwargs.setdefault("invoke_without_command", True)
 
         super().__init__(*args, **kwargs)
-        # Core command groups (8 main groups - wd and ls promoted to top level)
+        
+        # Register command groups
         self.add_typer(org, name="org")
         self.add_typer(repo, name="repo")
         self.add_typer(docs, name="docs")
