@@ -2,99 +2,123 @@
 
 ## :book: Table of Contents
 
-- [:file\_folder: Repository Structure](./#file_folder-repository-structure)
+- [:file_folder: Repository Structure](./#file_folder-repository-structure)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:telescope: Overview](./#telescope-overview)
-  - [:building\_construction: Structure](./#building_construction-structure)
-    - [:building\_construction: Root Level](./#building_construction-root-level)
-    - [:building\_construction: `.chimera-lab/` Directory](./#building_construction-chimera-lab-directory)
-    - [:building\_construction: `.github/` Directory](./#building_construction-github-directory)
-    - [:building\_construction: Documentation Hierarchy](./#building_construction-documentation-hierarchy)
-    - [:building\_construction: Configuration Hierarchy](./#building_construction-configuration-hierarchy)
+  - [:building_construction: Structure](./#building_construction-structure)
+    - [:building_construction: Root Level](./#building_construction-root-level)
+    - [:building_construction: Source Code (`src/cmrlab/`)](./#building_construction-source-code-srccmrlab)
+    - [:building_construction: Commands (`commands/`)](./#building_construction-commands-commands)
+    - [:building_construction: Services (`services/`)](./#building_construction-services-services)
+    - [:building_construction: Types (`types/`)](./#building_construction-types-types)
+    - [:building_construction: Core (`core/`)](./#building_construction-core-core)
+    - [:building_construction: Documentation (`docs/`)](./#building_construction-documentation-docs)
   - [:books: References](./#books-references)
 
 ## :telescope: Overview
 
-This document describes the detailed structure and organization of repository files and directories.
+This document describes the detailed structure of the chimera-lab-cli codebase, including source modules, command groups, services, and configuration files.
 
 ## :building_construction: Structure
 
 ### :building_construction: Root Level
 
 ```text
-repository/
-├── .chimera-lab/           # Repository metadata and configuration
-├── .github/                # GitHub-specific files
-├── docs/                   # Additional documentation (project-specific)
-├── src/                    # Source code (if applicable)
-├── tests/                  # Test files (if applicable)
-├── README.md               # Main documentation
+chimera-lab-cli.app/
+├── .chimera-lab/           # Repository metadata and settings
+├── .github/                # Agents, prompts, skills, workflows
+├── docs/                   # Technical documentation
+├── src/cmrlab/             # Main Python package
+├── tests/                  # Test suite
+├── pyproject.toml          # Build configuration
+├── README.md               # Project overview
 ├── CHANGELOG.md            # Version history
-├── CONTRIBUTING.md         # Contribution guidelines
-├── CODE_OF_CONDUCT.md      # Community guidelines
-├── SECURITY.md             # Security policy
-└── LICENSE                 # License terms
+├── CLI_REFERENCE.md        # Complete command reference
+└── LICENSE                 # MIT License
 ```
 
-### :building_construction: `.chimera-lab/` Directory
-
-Configuration and metadata:
+### :building_construction: Source Code (`src/cmrlab/`)
 
 ```text
-.chimera-lab/
-├── meta.json               # Repository metadata
-│   ├── description         # Short description
-│   ├── tags                # Category tags
-│   ├── template            # Template name
-│   └── remote_template     # Template repository info
-└── settings.json           # Configuration
-    ├── custom_variables    # Template variables
-    └── validation_rules    # Documentation rules
+src/cmrlab/
+├── __init__.py             # Package version
+├── cli.py                  # Main CLI entry point (Typer app)
+├── commands/               # Command implementations
+├── services/               # Business logic layer
+├── types/                  # Pydantic models
+├── core/                   # Core utilities (AST, config, paths)
+├── validators/             # Documentation validators
+├── fixers/                 # Auto-fix implementations
+└── utils/                  # Shared utilities (console, formatting)
 ```
 
-### :building_construction: `.github/` Directory
+### :building_construction: Commands (`commands/`)
 
-GitHub workflows and documentation:
+| Module          | Command Group    | Purpose                                    |
+| --------------- | ---------------- | ------------------------------------------ |
+| `config.py`     | `cmr config`     | Configuration management, GitHub status    |
+| `docs.py`       | `cmr docs`       | Documentation validation, fixing, listing  |
+| `org.py`        | `cmr org`        | Organization listing, tree views           |
+| `repo.py`       | `cmr repo`       | Repository operations, template management |
+| `submodules.py` | `cmr submodules` | Submodule operations                       |
+| `utils.py`      | `cmr utils`      | Metrics, graphs, cache utilities           |
+| `wd.py`         | `cmr wd`         | Working directory navigation               |
+| `ls.py`         | `cmr ls`         | File listing by documentation status       |
+
+### :building_construction: Services (`services/`)
 
 ```text
-.github/
-├── agents/                 # AI agent definitions
-│   ├── *.agent.md          # Agent files
-│   └── README.md           # Agents overview
-├── knowledge/              # Knowledge base documents
-│   ├── *.knowledge.md      # Knowledge files
-│   └── README.md           # Knowledge overview
-├── docs/                   # Detailed documentation
-│   ├── ARCHITECTURE.md     # Technical architecture
-│   ├── DEVELOPMENT.md      # Development workflow
-│   ├── ORGANIZATION.md     # Organization structure
-│   └── STRUCTURE.md        # This file
-├── prompts/                # Prompt templates
-│   └── *.prompt.md         # Prompt files
-└── workflows/              # GitHub Actions (if applicable)
-    └── *.yml               # Workflow definitions
+services/
+├── org_service.py              # Organization/repository discovery
+├── settings_service.py         # Settings management (.chimera-lab/)
+├── template_service.py         # Template operations
+├── github_operations_service.py # GitHub backend factory
+└── backends/
+    ├── base.py                 # Abstract backend interface
+    ├── github_api_backend.py   # REST API implementation
+    └── github_cli_backend.py   # gh CLI implementation
 ```
 
-### :building_construction: Documentation Hierarchy
+### :building_construction: Types (`types/`)
 
 ```text
-README.md (entry point)
-├── .github/knowledge/*.knowledge.md (concepts)
-└── .github/docs/*.md (detailed guides)
-    ├── ARCHITECTURE.md
-    ├── DEVELOPMENT.md
-    └── ORGANIZATION.md
+types/
+├── issues.py           # IssueModel
+├── milestones.py       # MilestoneModel
+├── labels.py           # LabelModel
+├── repository.py       # RepositoryModel
+├── settings.py         # SettingsModel
+└── markdown.py         # Header, CodeBlock, Link, ListItem
 ```
 
-### :building_construction: Configuration Hierarchy
+### :building_construction: Core (`core/`)
 
 ```text
-.chimera-lab/meta.json (metadata)
-└── .chimera-lab/settings.json (configuration)
-    └── custom_variables (template overrides)
+core/
+├── markdown_ast.py     # AST-based markdown parser
+├── ast_cache.py        # Content-based AST caching
+├── path_resolver.py    # Path discovery utilities
+├── typed_headers.py    # Header type definitions
+└── config_loader.py    # Configuration loading
+```
+
+### :building_construction: Documentation (`docs/`)
+
+```text
+docs/
+├── ARCHITECTURE.md     # Technical architecture
+├── ORGANIZATION.md     # Organization structure
+├── ROADMAP.md          # Development roadmap
+├── STRUCTURE.md        # This file
+├── knowledge/          # Knowledge base files
+│   ├── automation.knowledge.md
+│   ├── cmr.knowledge.md
+│   ├── repository.knowledge.md
+│   └── validating.knowledge.md
+└── diagrams/           # Architecture diagrams
 ```
 
 ## :books: References
 
-- [:page_facing_up: ORGANIZATION.md](ORGANIZATION.md)
-- [:page_facing_up: ../../README.md](../../README.md)
+- [:page_facing_up: ARCHITECTURE.md](ARCHITECTURE.md) - Technical architecture details
+- [:page_facing_up: README.md](../README.md) - Project overview

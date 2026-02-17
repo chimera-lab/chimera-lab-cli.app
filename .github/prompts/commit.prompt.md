@@ -1,42 +1,68 @@
 ---
 name: commit
-description: Git commit and push operations with submodule sync
 agent: repository-manager
+description: Execute git operations with SSH setup and submodule sync
 ---
 
-# Commit
+# :file_folder: Git Commit
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Git commit and push operations with submodule sync
+- [:file_folder: Git Commit](./#file_folder-git-commit)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: SSH Setup](./#compass-ssh-setup)
+      - [:world_map: Verify SSH Access](./#world_map-verify-ssh-access)
+      - [:compass: Setup SSH Key](./#compass-setup-ssh-key)
+    - [:compass: Git Operations](./#compass-git-operations)
+      - [:compass: Check Changes](./#compass-check-changes)
+      - [:compass: Sync Remote](./#compass-sync-remote)
+      - [:compass: Commit Changes](./#compass-commit-changes)
+      - [:compass: Push](./#compass-push)
+    - [:compass: Output](./#compass-output)
 
-**Target Agent**: repository-manager
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: SSH Setup
 
-Execute git operations with proper submodule handling
+#### :world_map: Verify SSH Access
 
-## 📋 Requirements
+- Test: `ssh -T git@github.com`
+- If fails, setup SSH key
 
-- SSH access configured
-- Git repository initialized
-- Changes ready to commit
+#### :compass: Setup SSH Key
 
-## ⚠ Warnings
+- Eval agent: `eval "$(ssh-agent -s)"`
+- Add key: `ssh-add ~/.ssh/*github.com`
 
-- Always verify SSH key is loaded
-- Check submodule status before operations
-- Use conventional commit format
+### :compass: Git Operations
 
-## 🧭 Step: Execution
+#### :compass: Check Changes
 
-1. Verify SSH access with `ssh -T git@github.com`
-2. Setup SSH agent: `eval "$(ssh-agent -s)" && ssh-add ~/.ssh/*github.com`
-3. Check status: `git status` and submodule status
-4. Fetch and pull latest changes
-5. Create logical commit groups using conventional commits
-6. Stage, commit, and push changes
+- `git status`
+- `git submodule foreach --recursive 'git status'`
+- Skip submodule ops if no changes
 
-## 📓 Notes
+#### :compass: Sync Remote
 
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- Fetch: `git fetch --prune`
+- Pull: `git pull`
+- Submodule: `git submodule foreach --recursive 'git fetch --prune && git pull'`
+
+#### :compass: Commit Changes
+
+- Group related changes logically
+- Create commits: conventional format
+- Each group gets its own commit
+
+#### :compass: Push
+
+- `git push`
+- `git submodule foreach --recursive 'git push'`
+
+### :compass: Output
+
+- SSH confirmation
+- Git status for all repos
+- Commit hashes
+- Push results

@@ -1,41 +1,66 @@
 ---
 name: plan-execution
-description: Plan task execution with proper coordination
 agent: project-manager
+description: Create executable task lists from GitHub issues
 ---
 
-# Plan Execution
+# :file_folder: Plan Execution
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Plan task execution with proper coordination
+- [:file_folder: Plan Execution](./#file_folder-plan-execution)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: Issue Analysis](./#compass-issue-analysis)
+      - [:compass: Fetch Issues](./#compass-fetch-issues)
+      - [:compass: Analyze Each](./#compass-analyze-each)
+      - [:compass: Validate Decomposition](./#compass-validate-decomposition)
+    - [:compass: Task Planning](./#compass-task-planning)
+      - [:compass: Create Task List](./#compass-create-task-list)
+      - [:compass: Order Tasks](./#compass-order-tasks)
+    - [:compass: Output](./#compass-output)
 
-**Target Agent**: project-manager
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: Issue Analysis
 
-Create execution plan for development tasks
+#### :compass: Fetch Issues
 
-## 📋 Requirements
+- Single: `gh issue view <number>`
+- Milestone: `gh issue list --milestone "v0.x.0"`
+- Extract: title, body, labels, milestone
 
-- Issues discovered via gh CLI
-- Context fully understood
-- Dependencies identified
+#### :compass: Analyze Each
 
-## ⚠ Warnings
+- Clear acceptance criteria?
+- Technical requirements specified?
+- Module/component identified?
+- Dependencies documented?
 
-- Read full issue context before planning
-- Coordinate with appropriate agents
-- Break large tasks into phases
+#### :compass: Validate Decomposition
 
-## 🧭 Step: Planning
+- Single focused objective?
+- Actionable steps clear?
+- No ambiguous requirements?
 
-1. Use `gh issue list` to discover tasks
-2. Read each issue with `gh issue view <number>`
-3. Create TODO list with agent assignments
-4. Identify dependencies and blockers
-5. Prioritize based on importance
+### :compass: Task Planning
 
-## 📓 Notes
+#### :compass: Create Task List
 
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- Use `manage_todo_list` tool
+- Format: `#<issue>: <action> - @<agent>`
+- Include: issue, module, goal, steps, dependencies
+
+#### :compass: Order Tasks
+
+- Foundation first: models, utilities
+- Implementation: commands, modules
+- Validation: tests, error handling
+- Documentation: knowledge, docs
+- Integration: workflows, releases
+
+### :compass: Output
+
+- Complete task list with dependencies
+- Execution order
+- Success criteria

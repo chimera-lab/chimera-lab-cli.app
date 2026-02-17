@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 class HeaderRules(BaseModel):
     """Rules for header validation.
-    
+
     Attributes:
         enabled: Whether header validation is enabled
         require_emoji_prefix: Whether headers must have emoji prefixes
@@ -35,13 +35,13 @@ class HeaderRules(BaseModel):
     require_single_h1: bool = True
     enforce_typed_headers: bool = True
     allow_custom_headers: bool = False
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class LinkRules(BaseModel):
     """Rules for link validation.
-    
+
     Attributes:
         enabled: Whether link validation is enabled
         require_emoji_prefix: Whether links need emoji prefixes based on type
@@ -61,13 +61,13 @@ class LinkRules(BaseModel):
         "other_repo": ":file_folder:",
         "term": ":mag:",
     })
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class TOCRules(BaseModel):
     """Rules for Table of Contents validation.
-    
+
     Attributes:
         enabled: Whether TOC validation is enabled
         require_toc: Whether a TOC section is required
@@ -97,13 +97,13 @@ class TOCRules(BaseModel):
     auto_generate: bool = True
     header_format: str = "## :book: Table of Contents"  # Expected header format
     require_blank_line_after_header: bool = True  # Blank line after header
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class MarkdownRules(BaseModel):
     """Rules for markdown formatting.
-    
+
     Attributes:
         enabled: Whether markdown formatting validation is enabled
         check_list_spacing: Require blank lines before/after lists (MD032)
@@ -116,13 +116,13 @@ class MarkdownRules(BaseModel):
     check_trailing_whitespace: bool = True
     check_list_markers: bool = True
     max_line_length: int = 0  # 0 means no limit
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class TemplateFileRules(BaseModel):
     """Rules for template file compliance.
-    
+
     Attributes:
         enabled: Whether template file validation is enabled
         check_required_files: Whether to check for required files
@@ -136,13 +136,13 @@ class TemplateFileRules(BaseModel):
         "README.md",
         ".chimera-lab/meta.json",
     ])
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class SubmoduleRules(BaseModel):
     """Rules for submodule section validation (topic.template specific).
-    
+
     Attributes:
         enabled: Whether submodule validation is enabled
         require_submodules_section: Whether to require submodules section
@@ -159,23 +159,23 @@ class SubmoduleRules(BaseModel):
     skip_template_submodules: bool = True
     intro_source: str = "first_paragraph"
     heading_level: int = 2
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class StrictSectionRules(BaseModel):
     """Rules for strict section validation.
-    
+
     These rules enforce specific content requirements for predefined sections
     like 'Files' and 'References', and validate H1 header emoji prefixes.
-    
+
     Attributes:
         enabled: Whether strict section validation is enabled
         require_h1_file_folder_emoji: H1 must have :file_folder: emoji prefix
         validate_files_section: Validate 'Files' section contains only links
         validate_references_section: Validate 'References' section contains only links
         links_only_sections: List of section names that must contain only links
-    
+
     Example:
         - H1: "# :file_folder: Chimera-lab"
         - Files section: Only markdown links in list format
@@ -188,15 +188,15 @@ class StrictSectionRules(BaseModel):
     links_only_sections: List[str] = Field(
         default_factory=lambda: ["Files", "References"]
     )
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class EmojiFormatRules(BaseModel):
     """Rules for emoji format validation.
-    
+
     Controls how emojis are validated and auto-fixed in documentation.
-    
+
     Fields:
         enabled: Whether emoji format validation is enabled
         enforce_shortcodes: Require shortcode format (:emoji:) instead of Unicode
@@ -205,15 +205,15 @@ class EmojiFormatRules(BaseModel):
     enabled: bool = True
     enforce_shortcodes: bool = True
     auto_fix_enabled: bool = True
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class OrderedListRules(BaseModel):
     """Rules for ordered list numbering validation.
-    
+
     Controls validation of ordered list sequential numbering.
-    
+
     Fields:
         enabled: Whether ordered list validation is enabled
         enforce_sequential: Require sequential numbering (1,2,3...) not lazy (1,1,1...)
@@ -222,15 +222,15 @@ class OrderedListRules(BaseModel):
     enabled: bool = True
     enforce_sequential: bool = True  # Enforce sequential numbering by default
     auto_fix_enabled: bool = True
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class CodeBlockFormatRules(BaseModel):
     """Rules for code block format validation.
-    
+
     Controls validation of code block language specifiers.
-    
+
     Fields:
         enabled: Whether code block format validation is enabled
         require_language: Require language specifier for all code blocks
@@ -241,19 +241,19 @@ class CodeBlockFormatRules(BaseModel):
     require_language: bool = True
     detect_language: bool = True
     auto_fix_enabled: bool = True
-    
+
     model_config = ConfigDict(extra="ignore")
 
 
 class ValidationRules(BaseModel):
     """Complete set of validation rules for a template.
-    
+
     This is the main configuration object that contains all validation
     rules for a specific template. Templates can override defaults by
     including a "validation" section in their manifest.json.
-    
+
     Example manifest.json with validation rules:
-    
+
         {
           "name": "app.template",
           "version": "1.0.0",
@@ -281,7 +281,7 @@ class ValidationRules(BaseModel):
     emoji_format: EmojiFormatRules = Field(default_factory=EmojiFormatRules)
     ordered_lists: OrderedListRules = Field(default_factory=OrderedListRules)
     code_block_format: CodeBlockFormatRules = Field(default_factory=CodeBlockFormatRules)
-    
+
     @classmethod
     def default(cls) -> "ValidationRules":
         """Default validation rules (repository.template base)."""
@@ -346,7 +346,7 @@ class ValidationRules(BaseModel):
                 auto_fix_enabled=True,
             ),
         )
-    
+
     @classmethod
     def for_topic_template(cls) -> "ValidationRules":
         """Validation rules for topic.template."""
@@ -357,7 +357,7 @@ class ValidationRules(BaseModel):
         rules.submodules.auto_generate_section = True
         rules.toc.require_toc = True
         return rules
-    
+
     @classmethod
     def for_app_template(cls) -> "ValidationRules":
         """Validation rules for app.template."""
@@ -366,10 +366,10 @@ class ValidationRules(BaseModel):
         rules.links.require_emoji_prefix = False
         rules.toc.require_toc = False
         return rules
-    
+
     def to_dict(self) -> Dict:
         """Convert ValidationRules to dictionary for JSON serialization.
-        
+
         Returns:
             Dictionary representation suitable for meta.json
         """
@@ -428,5 +428,5 @@ class ValidationRules(BaseModel):
                 "links_only_sections": self.strict_sections.links_only_sections,
             },
         }
-    
+
     model_config = ConfigDict(extra="ignore")

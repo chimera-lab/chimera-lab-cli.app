@@ -17,8 +17,6 @@ from shutil import copyfileobj
 from typing import Dict, Optional, Any
 
 from cmrlab.services.git_client import GitClient
-
-# Keep these imports for backward compatibility with existing code
 from cmrlab.types import (
     TemplateFile,
     TemplateManifest,

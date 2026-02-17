@@ -1,39 +1,65 @@
 ---
 name: fix-context
-description: Fix context issues in documentation or code
-agent: cli-developer
+agent: prompt-engineer
+description: Validate and improve agents, prompts, and knowledge files
 ---
 
-# Fix Context
+# :file_folder: Fix Context
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Fix context issues in documentation or code
+- [:file_folder: Fix Context](./#file_folder-fix-context)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: Information Gathering](./#compass-information-gathering)
+      - [:compass: Discover Files](./#compass-discover-files)
+    - [:compass: Validation](./#compass-validation)
+      - [:compass: Check Names](./#compass-check-names)
+      - [:compass: Check Content](./#compass-check-content)
+      - [:compass: Check References](./#compass-check-references)
+    - [:compass: Check Quality](./#compass-check-quality)
+    - [:compass: Output](./#compass-output)
 
-**Target Agent**: cli-developer
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: Information Gathering
 
-Correct context-related problems
+#### :compass: Discover Files
 
-## 📋 Requirements
+- List agents with `cmr docs {agents|prompts|knowledge} list`
+- Document purposes and relationships
 
-- Issue clearly defined
-- Context understood
+### :compass: Validation
 
-## ⚠ Warnings
+#### :compass: Check Names
 
-- Verify root cause
-- Test fixes thoroughly
+- Agents: `lowercase-with-hyphens.agent.md`
+- Prompts: `lowercase-with-hyphens.prompt.md`
+- Knowledge: `lowercase-with-hyphens.knowledge.md`
 
-## 🧭 Step: Context Fix
+#### :compass: Check Content
 
-1. Identify context issue
-2. Analyze root cause
-3. Implement fix
-4. Test thoroughly
-5. Verify no regressions
+- Automated content check with `cmr docs validate`
 
-## 📓 Notes
+#### :compass: Check References
 
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- Agents: Reference only knowledge files
+- Prompts: Reference only knowledge files
+- Knowledge: Reference knowledge and docs files
+- No agent-to-agent or prompt-to-prompt references
+
+### :compass: Check Quality
+
+- Clear structure and headers
+- Focused on development guidance
+- References knowledge files correctly
+- No duplication of knowledge content between docs and knowledge files
+- Apply automated fixes with `cmr docs fix`
+- Validate again with `cmr docs validate`
+
+### :compass: Output
+
+- List of changes made
+- Deleted files
+- Improved documentation
+- Reference updates

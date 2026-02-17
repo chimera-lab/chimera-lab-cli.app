@@ -1,7 +1,7 @@
 """Milestone management service.
 
 This service encapsulates all milestone-related business logic:
-- Load/save milestone collections from .chimera-lab/milestones.json
+- Load/save milestone collections from meta.json
 - Plan new milestones locally
 - Create milestones on GitHub
 - Sync milestones from GitHub
@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from cmrlab.services.git_client import GitClient
-from cmrlab.core.state_persistence import StatePersistence
 from cmrlab.types.state import MilestoneState, MilestoneStateCollection, StateStatus
 from cmrlab.services.metadata_service import MetadataService
 from cmrlab.utils.console import console
@@ -33,27 +32,16 @@ class MilestoneService:
     def __init__(
         self, 
         repo_path: Optional[Path] = None,
-        git_client: Optional[GitClient] = None,
-        state_persistence: Optional[StatePersistence] = None
+        git_client: Optional[GitClient] = None
     ):
         """Initialize MilestoneService with dependencies.
         
         Args:
-            repo_path: Repository path (used to create other dependencies if not provided)
+            repo_path: Repository path
             git_client: Git client for gh CLI commands (created if not provided)
-            state_persistence: State persistence layer (created if not provided)
         """
         self.repo_path = repo_path
         self.git_client = git_client or GitClient()
-        
-        if state_persistence:
-            self.state_persistence = state_persistence
-        elif repo_path:
-            self.state_persistence = StatePersistence(repo_path)
-            self.milestones_file = repo_path / ".chimera-lab" / "milestones.json"
-        else:
-            self.state_persistence = None
-            self.milestones_file = None
     
     def load_milestones(self, repo_path: Optional[Path] = None) -> MilestoneStateCollection:
         """Load milestones from meta.json.
@@ -462,41 +450,6 @@ class MilestoneService:
                 summary[status_key] += 1
         
         return summary
-
-    # ============================================================================
-    # New format methods (org/local structure)
-    # ============================================================================
-
-    def load_milestones_new_format(self, repo_path: Optional[Path] = None):
-        """Load milestones from meta.json using new consolidated format.
-        
-        Args:
-            repo_path: Path to repository (uses instance repo_path if not provided)
-            
-        Returns:
-            MilestoneCollection with org and local sections
-        """
-        
-        target_path = repo_path or self.repo_path
-        if not target_path:
-            raise ValueError("repo_path required")
-            
-        metadata_service = MetadataService(target_path)
-        return metadata_service.get_milestones()
-
-    def save_milestones_new_format(self, collection, repo_path: Optional[Path] = None) -> None:
-        """Save milestones to meta.json using new consolidated format.
-        
-        Args:
-            collection: Milestone collection to save
-            repo_path: Path to repository (uses instance repo_path if not provided)
-        """
-        target_path = repo_path or self.repo_path
-        if not target_path:
-            raise ValueError("repo_path required")
-            
-        metadata_service = MetadataService(target_path)
-        metadata_service.save_milestones(collection)
 
     def get_next_local_id(self, collection) -> int:
         """Get the next available local ID.

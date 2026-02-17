@@ -412,10 +412,6 @@ class PathResolver:
                 
                 if settings_file.exists() or meta_file.exists():
                     return current
-                
-                # Also check for .org suffix (backward compatibility)
-                if current.name.endswith(".org"):
-                    return current
             
             # Stop at filesystem root
             if current == current.parent:

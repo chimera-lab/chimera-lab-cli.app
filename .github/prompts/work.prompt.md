@@ -1,41 +1,36 @@
 ---
 name: work
-description: Execute assigned development tasks with proper planning
-agent: cli-developer
+description: Break down and execute work-related tasks
 ---
 
-# Work
+# :file_folder: Work
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Execute assigned development tasks with proper planning
+- [:file_folder: Work](./#file_folder-work)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: Understand Requirements](./#compass-understand-requirements)
+    - [:compass: Break Down Tasks](./#compass-break-down-tasks)
+    - [:compass: Execute](./#compass-execute)
 
-**Target Agent**: cli-developer
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: Understand Requirements
 
-Implement development tasks following CLI patterns
+- Clarify what needs to be done
+- Identify constraints and dependencies
+- Define success criteria
 
-## 📋 Requirements
+### :compass: Break Down Tasks
 
-- Task clearly defined
-- Knowledge base reviewed
-- Environment setup complete
+- Divide into smaller actionable steps
+- Create logical sequence
+- Identify parallel opportunities
 
-## ⚠ Warnings
+### :compass: Execute
 
-- Always plan before implementing
-- Follow CLI_GUIDELINES patterns
-- Test manually before committing
-
-## 🧭 Step: Implementation
-
-1. Gather context: read issue, review knowledge base
-2. Create TODO list with manage_todo_list
-3. Implement following CLI patterns (Typer, Rich, Pydantic)
-4. Test manually with various scenarios
-5. Update documentation if needed
-
-## 📓 Notes
-
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- Follow steps systematically
+- Test and validate
+- Document progress
+- Handle issues immediately

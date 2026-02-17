@@ -1,0 +1,50 @@
+name: Performance Issue
+description: Report performance regressions or optimization opportunities
+labels:
+  - type:performance
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### :triangular_ruler: Performance Context
+        Share the scenario and why the current performance is insufficient.
+  - type: textarea
+    id: baseline
+    attributes:
+      label: Baseline Metrics
+      description: Provide current measurements (latency, throughput, bundle size, etc.)
+      placeholder: |
+        - Metric:
+        - Current value:
+        - Measurement method:
+    validations:
+      required: true
+  - type: textarea
+    id: target
+    attributes:
+      label: Target Metrics
+      description: Define the desired performance goal and rationale
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps / Payload
+      description: Provide the dataset, route, request body, or script needed to measure the issue
+    validations:
+      required: true
+  - type: textarea
+    id: traces
+    attributes:
+      label: Traces / Profiles / Logs
+      description: Paste profiling output, flamegraphs, or observability links
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints & Tradeoffs
+      description: Note related SLAs, hardware limits, or acceptable compromises
+  - type: textarea
+    id: hypotheses
+    attributes:
+      label: Hypotheses / Next Steps
+      description: Share suspected root causes or experiments to run next

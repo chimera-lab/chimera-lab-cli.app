@@ -26,52 +26,52 @@ PARENT_REQUIREMENTS: Dict[str, Set[str]] = {
 
 class HeaderInheritanceRule(DocumentRule):
     """Validates H3+ header emoji inheritance and typed header placement.
-    
+
     Document-level rule (needs parent context):
     - Non-typed H3+ headers must use parent H2's emoji
     - Typed headers like "Step" can only exist under specific parents
-    
+
     Valid structure:
         ## :world_map: Guides
         ### :world_map: How to Set Up    <- matches parent (non-typed)
         ### :compass: Step: First Step   <- typed Step under Guides (valid)
-    
+
     Invalid:
         ## :book: Overview
         ### :compass: Step: Something    <- Step not under Guides (invalid)
         ### :telescope: Random           <- telescope != book (invalid)
     """
-    
+
     @property
     def rule_id(self) -> str:
         return "header-inheritance"
-    
+
     @property
     def severity(self) -> IssueSeverity:
         return IssueSeverity.ERROR
-    
+
     def test_document(self, doc: ParsedDocument, ctx: DocumentContext) -> List[Issue]:
         """Check header inheritance and typed header placement.
-        
+
         Args:
             doc: Pre-parsed document with all headers
             ctx: Document context
-        
+
         Returns:
             List of issues found
         """
         if not self.is_enabled():
             return []
-        
+
         if not doc.headers:
             return []
-        
+
         issues: List[Issue] = []
-        
+
         # Track current parent headers at each level
         # parent_at_level[2] = the current H2 header, etc.
         parent_at_level: Dict[int, Header] = {}
-        
+
         for header in doc.headers:
             # Update parent tracking
             parent_at_level[header.level] = header
@@ -79,22 +79,22 @@ class HeaderInheritanceRule(DocumentRule):
             for level in list(parent_at_level.keys()):
                 if level > header.level:
                     del parent_at_level[level]
-            
+
             # Skip H1 and H2 (they set context, don't inherit)
             if header.level <= 2:
                 continue
-            
+
             # Get parent H2 (the section this header belongs to)
             parent_h2 = parent_at_level.get(2)
             if not parent_h2:
                 # No parent H2 - hierarchy issue (handled by hierarchy rule)
                 continue
-            
+
             # Check if this is a typed header
             clean_text = strip_emoji(header.text).strip()
             typed_header = get_typed_header(clean_text)
             var_header = match_variable_header(clean_text)
-            
+
             if typed_header or var_header:
                 # It's a typed header - check placement requirements
                 header_name = typed_header.name if typed_header else var_header.name
@@ -106,33 +106,33 @@ class HeaderInheritanceRule(DocumentRule):
                 issue = self._check_emoji_inheritance(header, parent_h2)
                 if issue:
                     issues.append(issue)
-        
+
         return issues
-    
+
     def _check_typed_placement(
         self, header: Header, header_name: str, parent_h2: Header
     ) -> Optional[Issue]:
         """Check if typed header is under a valid parent section.
-        
+
         Args:
             header: The child header to check
             header_name: Name of the typed header (e.g., "Step")
             parent_h2: The parent H2 header
-            
+
         Returns:
             Issue if placement is invalid, None otherwise
         """
         if header_name not in PARENT_REQUIREMENTS:
             # No placement requirements for this typed header
             return None
-        
+
         allowed_parents = PARENT_REQUIREMENTS[header_name]
         parent_text = strip_emoji(parent_h2.text).strip()
-        
+
         # Check if parent matches any allowed parent
         parent_typed = get_typed_header(parent_text)
         parent_name = parent_typed.name if parent_typed else parent_text
-        
+
         if parent_name not in allowed_parents:
             return Issue(
                 rule_id=self.rule_id,
@@ -151,18 +151,18 @@ class HeaderInheritanceRule(DocumentRule):
                     'allowed_parents': list(allowed_parents),
                 }
             )
-        
+
         return None
-    
+
     def _check_emoji_inheritance(
         self, header: Header, parent_h2: Header
     ) -> Optional[Issue]:
         """Check if non-typed header inherits parent emoji.
-        
+
         Args:
             header: The child header to check
             parent_h2: The parent H2 header
-            
+
         Returns:
             Issue if emoji doesn't match parent, None otherwise
         """
@@ -171,7 +171,7 @@ class HeaderInheritanceRule(DocumentRule):
         if not parent_emoji:
             # Parent has no emoji - can't enforce inheritance
             return None
-        
+
         # Get child emoji
         child_emoji = header.emoji
         if not child_emoji:
@@ -191,7 +191,7 @@ class HeaderInheritanceRule(DocumentRule):
                     'header_level': header.level,
                 }
             )
-        
+
         # Compare emojis (normalize comparison)
         if child_emoji != parent_emoji:
             return Issue(
@@ -211,36 +211,36 @@ class HeaderInheritanceRule(DocumentRule):
                     'header_level': header.level,
                 }
             )
-        
+
         return None
-    
+
     def fix(self, content: str, issue: Issue, ctx: DocumentContext) -> str:
         """Fix emoji inheritance by replacing with parent emoji.
-        
+
         Args:
             content: Current content
             issue: Issue to fix
             ctx: Document context
-            
+
         Returns:
             Modified content with correct emoji
         """
         if 'expected_emoji' not in issue.context:
             return content
-        
+
         lines = content.split('\n')
         line_idx = issue.line - 1
-        
+
         if line_idx >= len(lines):
             return content
-        
+
         old_line = lines[line_idx]
         level = issue.context.get('header_level', 3)
         expected_emoji = issue.context['expected_emoji']
-        
+
         # Build the correct header
         hashes = '#' * level
-        
+
         if 'actual_emoji' in issue.context:
             # Replace wrong emoji with correct one
             # Pattern: ### :wrong: text -> ### :correct: text
@@ -258,9 +258,9 @@ class HeaderInheritanceRule(DocumentRule):
                 f'{hashes} {expected_emoji} ',
                 old_line
             )
-        
+
         return '\n'.join(lines)
-    
+
     def is_enabled(self) -> bool:
         """Check if rule is enabled via config."""
         return (

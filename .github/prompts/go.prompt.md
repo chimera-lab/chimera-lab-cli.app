@@ -1,38 +1,25 @@
 ---
 name: go
-description: Quick execution of simple tasks
-agent: cli-developer
+description: General confirmation to continue execution
 ---
 
-# Go
+# :file_folder: Go
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Quick execution of simple tasks
+- [:file_folder: Go](./#file_folder-go)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: Confirm and Continue](./#compass-confirm-and-continue)
 
-**Target Agent**: cli-developer
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: Confirm and Continue
 
-Execute straightforward task immediately
+This is a default confirmation prompt, continue with the first option that fits the request.
 
-## 📋 Requirements
-
-- Task simple and clear
-- No planning needed
-
-## ⚠ Warnings
-
-- Only for simple tasks
-- Complex tasks need planning
-
-## 🧭 Step: Quick Execution
-
-1. Verify task is straightforward
-2. Implement directly
-3. Test quickly
-4. Complete
-
-## 📓 Notes
-
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- Recommended
+- Continue
+- Yes
+- A
+- 1

@@ -1,5 +1,29 @@
-.venv
-out
-**/__pycache__/*
-**/*.egg-info
-.pytest_cache
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+vendor/
+
+# Build
+dist/
+build/
+*.log
+
+# Env
+.env
+.env.local
+
+# Temp
+*.tmp
+*.bak

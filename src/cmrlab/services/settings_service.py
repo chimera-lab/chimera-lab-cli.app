@@ -159,3 +159,109 @@ class SettingsService:
         """
         settings = SettingsService.load_settings_strict(repo_path, warn_extras=False)
         return settings.patterns.model_dump()
+    
+    @staticmethod
+    def create_repo_config(
+        repo_path: Path,
+        repo_name: str,
+        github_repo: Optional[str] = None,
+        description: Optional[str] = None,
+        version: str = "1.0.0",
+        force: bool = False
+    ) -> SettingsModel:
+        """Create repository configuration (settings.json).
+        
+        Args:
+            repo_path: Repository root path
+            repo_name: Repository name
+            github_repo: GitHub repository identifier (owner/repo)
+            description: Repository description
+            version: Schema version (semver format)
+            force: Overwrite existing config if True
+            
+        Returns:
+            Created SettingsModel instance
+            
+        Raises:
+            FileExistsError: If config exists and force=False
+        """
+        from datetime import datetime, timezone
+        
+        settings_file = repo_path / ".chimera-lab" / "settings.json"
+        
+        if settings_file.exists() and not force:
+            raise FileExistsError(f"Configuration already exists at {settings_file}")
+        
+        settings = SettingsModel(
+            version=version,
+            updated_at=datetime.now(timezone.utc).isoformat(),
+            repo_name=repo_name,
+            github_repo=github_repo,
+            description=description,
+        )
+        
+        SettingsService.save_settings(repo_path, settings)
+        return settings
+    
+    @staticmethod
+    def update_repo_config(
+        repo_path: Path,
+        **kwargs
+    ) -> SettingsModel:
+        """Update repository configuration fields.
+        
+        Args:
+            repo_path: Repository root path
+            **kwargs: Fields to update (repo_name, github_repo, description, etc.)
+            
+        Returns:
+            Updated SettingsModel instance
+        """
+        from datetime import datetime, timezone
+        
+        settings = SettingsService.load_settings_strict(repo_path, warn_extras=False)
+        
+        # Update provided fields
+        for key, value in kwargs.items():
+            if hasattr(settings, key):
+                setattr(settings, key, value)
+        
+        # Update timestamp
+        settings.updated_at = datetime.now(timezone.utc).isoformat()
+        
+        SettingsService.save_settings(repo_path, settings)
+        return settings
+    
+    @staticmethod
+    def get_repo_identity(repo_path: Path) -> Dict[str, Any]:
+        """Get repository identity fields.
+        
+        Args:
+            repo_path: Repository root path
+            
+        Returns:
+            Dict with repo_name, github_repo, description, version, updated_at
+        """
+        settings = SettingsService.load_settings_strict(repo_path, warn_extras=False)
+        return {
+            "repo_name": settings.repo_name,
+            "github_repo": settings.github_repo,
+            "description": settings.description,
+            "version": settings.version,
+            "updated_at": settings.updated_at,
+            "template": settings.template,
+            "tags": settings.tags,
+        }
+    
+    @staticmethod
+    def config_exists(repo_path: Path) -> bool:
+        """Check if repository configuration exists.
+        
+        Args:
+            repo_path: Repository root path
+            
+        Returns:
+            True if settings.json exists
+        """
+        settings_file = repo_path / ".chimera-lab" / "settings.json"
+        return settings_file.exists()

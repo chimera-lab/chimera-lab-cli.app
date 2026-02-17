@@ -513,7 +513,8 @@ class AgentsGraph(typer.Typer):
         self,
         agent: Optional[str] = typer.Argument(None, help="Filter by specific agent name"),
         repo_path: Optional[Path] = typer.Option(None, "--repo", "-r", help="Repository path (default: current directory)"),
-        output_file: Optional[Path] = typer.Option(None, "--output", "-o", help="Output file path (default: docs/diagrams/agents-relation.puml)")
+        output_file: Optional[Path] = typer.Option(None, "--output", "-o", help="Output file path (default: agents-relation.puml or agents-relation-{agent}.puml)"),
+        arrow_labels: bool = typer.Option(False, "--arrow-labels/--no-arrow-labels", help="Show labels on arrows (default: False)")
     ) -> None:
         """Show relationships between agents, prompts, knowledge, and docs.
         
@@ -530,7 +531,8 @@ class AgentsGraph(typer.Typer):
         Args:
             agent: Filter by specific agent name (optional)
             repo_path: Path to repository (default: current directory)
-            output_file: Output file path (default: docs/diagrams/agents-relation.puml)
+            output_file: Output file path (default: agents-relation.puml or agents-relation-{agent}.puml)
+            arrow_labels: Show labels on arrows (default: False)
         """
         if repo_path is None:
             # Use PathResolver to find closest repo, fallback to cwd
@@ -544,7 +546,10 @@ class AgentsGraph(typer.Typer):
         
         # Set default output path if not specified
         if output_file is None:
-            output_file = repo_path / "docs" / "diagrams" / "agents-relation.puml"
+            if agent:
+                output_file = repo_path / "docs" / "diagrams" / f"agents-relation-{agent}.puml"
+            else:
+                output_file = repo_path / "docs" / "diagrams" / "agents-relation.puml"
             output_file.parent.mkdir(parents=True, exist_ok=True)
         
         # Initialize PlantUML generator
@@ -907,25 +912,30 @@ class AgentsGraph(typer.Typer):
                         console.print(f"  - {name}")
                 raise typer.Exit(1)
             
-            # Build set of related component IDs
+            # Build set of related component IDs using iterative traversal
             related_ids = {agent_id}
             
-            # Find prompts that reference this agent
+            # Find all components that reference this agent (upstream: prompts → agent)
             for src_id, dst_id, _ in puml.relationships:
                 if dst_id == agent_id:
                     related_ids.add(src_id)
             
-            # Find skills/knowledge/docs that this agent references
-            for src_id, dst_id, _ in puml.relationships:
-                if src_id == agent_id:
-                    related_ids.add(dst_id)
-                    
-                    # If agent references a skill, include what the skill references
-                    skill_type = puml.component_types.get(dst_id)
-                    if skill_type == "skill":
-                        for skill_src, skill_dst, _ in puml.relationships:
-                            if skill_src == dst_id:
-                                related_ids.add(skill_dst)
+            # Find all components this agent references and traverse downstream
+            # agent → skills → knowledge → docs
+            to_process = {agent_id}
+            processed = set()
+            
+            while to_process:
+                current_id = to_process.pop()
+                if current_id in processed:
+                    continue
+                processed.add(current_id)
+                
+                # Find all targets this component references
+                for src_id, dst_id, _ in puml.relationships:
+                    if src_id == current_id and dst_id not in related_ids:
+                        related_ids.add(dst_id)
+                        to_process.add(dst_id)
             
             # Filter components
             puml.components = {
@@ -945,7 +955,7 @@ class AgentsGraph(typer.Typer):
             puml.component_ids = related_ids
         
         # Render PlantUML
-        puml.render(output_path=output_file)
+        puml.render(output_path=output_file, show_labels=arrow_labels)
         
         if output_file:
             console.print(f"[green]Graph saved to:[/green] {output_file}")

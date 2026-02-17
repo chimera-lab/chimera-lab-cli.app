@@ -1,6 +1,8 @@
-"""Code block format rule - adds language specifiers to code blocks.
+"""Code block format rule - validates language specifiers on code blocks.
 
 Uses element-level dispatch for code block validation.
+Reports all code blocks without language specifiers and uses Pygments
+to suggest the likely language when detection is possible.
 """
 
 from typing import Optional
@@ -18,12 +20,12 @@ except ImportError:
 
 
 class CodeBlockFormatRule(DocumentRule):
-    """Adds language specifiers to code blocks when language can be detected.
+    """Validates that code blocks have language specifiers.
     
     Element-level rule:
-    - Only flags blocks without language specifiers
-    - Uses pygments to detect language from content
-    - Only suggests when detection is confident
+    - Flags ALL blocks without language specifiers (warning)
+    - Uses pygments to detect and suggest language from content
+    - Provides auto-fix when language is detected
     """
     
     @property
@@ -32,7 +34,7 @@ class CodeBlockFormatRule(DocumentRule):
     
     @property
     def severity(self) -> IssueSeverity:
-        return IssueSeverity.INFO
+        return IssueSeverity.WARNING
     
     def test_code_block(self, code_block: CodeBlock, ctx: DocumentContext) -> Optional[Issue]:
         """Test a single code block for missing language.
@@ -42,36 +44,52 @@ class CodeBlockFormatRule(DocumentRule):
             ctx: Document context
             
         Returns:
-            Issue if language missing and detectable, None otherwise
+            Issue if language missing, None otherwise
         """
-        if not PYGMENTS_AVAILABLE:
-            return None  # Cannot detect without pygments
-        
         # Skip if already has language
         if code_block.language:
             return None
         
-        # Try to detect language from content
+        # Try to detect language from content using Pygments
         detected_lang = self._detect_language(code_block.content)
-        if not detected_lang:
-            return None
         
-        return Issue(
-            rule_id=self.rule_id,
-            severity=self.severity,
-            line=code_block.start_line,
-            column=1,
-            message=f"Code block missing language (detected: {detected_lang})",
-            fix_available=True,
-            context={
-                'detected_language': detected_lang,
-                'start_line': code_block.start_line,
-                'end_line': code_block.end_line
-            }
-        )
+        if detected_lang:
+            return Issue(
+                rule_id=self.rule_id,
+                severity=self.severity,
+                line=code_block.start_line,
+                column=1,
+                message=f"Code block missing language specifier (detected: {detected_lang})",
+                fix_available=True,
+                context={
+                    'detected_language': detected_lang,
+                    'start_line': code_block.start_line,
+                    'end_line': code_block.end_line
+                }
+            )
+        else:
+            # Report missing language even if we can't detect it
+            return Issue(
+                rule_id=self.rule_id,
+                severity=self.severity,
+                line=code_block.start_line,
+                column=1,
+                message="Code block missing language specifier",
+                fix_available=False,
+                context={
+                    'detected_language': None,
+                    'start_line': code_block.start_line,
+                    'end_line': code_block.end_line
+                }
+            )
     
     def fix(self, content: str, issue: Issue, ctx: DocumentContext) -> str:
         """Add language specifier to code block."""
+        # Only fix if we have a detected language
+        detected_lang = issue.context.get('detected_language')
+        if not detected_lang:
+            return content
+        
         lines = content.split('\n')
         line_idx = issue.line - 1
         
@@ -79,7 +97,6 @@ class CodeBlockFormatRule(DocumentRule):
             return content
         
         # Add detected language to fence
-        detected_lang = issue.context['detected_language']
         lines[line_idx] = f'```{detected_lang}'
         
         return '\n'.join(lines)

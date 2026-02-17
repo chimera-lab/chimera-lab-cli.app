@@ -8,7 +8,6 @@ instantiation and lifecycle management across the CLI.
 from typing import Optional
 from pathlib import Path
 
-from cmrlab.services.config_service import ConfigService
 from cmrlab.services.org_service import OrgService
 from cmrlab.services.repository_service import RepositoryService
 from cmrlab.services.knowledge_service import KnowledgeService
@@ -25,41 +24,23 @@ class ServiceRegistry:
     
     Usage:
         registry = ServiceRegistry()
-        config_service = registry.get_config_service()
-        org_service = registry.get_org_service(config_service)
+        org_service = registry.get_org_service()
     """
     
     def __init__(self):
         """Initialize ServiceRegistry with empty singleton cache."""
-        self._config_service: Optional[ConfigService] = None
         self._knowledge_service: Optional[KnowledgeService] = None
         self._issue_service: Optional[IssueService] = None
         self._milestone_service: Optional[MilestoneService] = None
         self._label_service: Optional[LabelService] = None
     
-    def get_config_service(self) -> ConfigService:
-        """Get ConfigService instance (singleton).
-        
-        Returns:
-            ConfigService instance
-        """
-        if self._config_service is None:
-            self._config_service = ConfigService()
-        return self._config_service
-    
-    def get_org_service(self, config_service: Optional[ConfigService] = None) -> OrgService:
-        """Get OrgService instance with optional ConfigService dependency.
-        
-        Args:
-            config_service: Optional ConfigService instance. If not provided,
-                          will use the registry's singleton ConfigService.
+    def get_org_service(self) -> OrgService:
+        """Get OrgService instance.
         
         Returns:
             OrgService instance
         """
-        if config_service is None:
-            config_service = self.get_config_service()
-        return OrgService(config_service=config_service)
+        return OrgService()
     
     def get_repository_service(self, repo_path: Path) -> RepositoryService:
         """Get RepositoryService instance for a specific repository.
@@ -118,7 +99,6 @@ class ServiceRegistry:
         Useful for testing. After calling this, next get_*_service()
         calls will create fresh instances.
         """
-        self._config_service = None
         self._knowledge_service = None
         self._issue_service = None
         self._milestone_service = None

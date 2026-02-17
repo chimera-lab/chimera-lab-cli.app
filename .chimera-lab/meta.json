@@ -2,5 +2,6 @@
   "name": "test",
   "repo": {
     "template": "app.template"
-  }
+  },
+  "remote_template": "https://github.com/chimera-lab/app.template"
 }

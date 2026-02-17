@@ -1,48 +1,56 @@
-# Copilot Instructions - chimera-lab-cli
+# :file_folder: Copilot Instructions - chimera-lab-cli
 
 ## :book: Table of Contents
 
-- [Copilot Instructions - chimera-lab-cli](#copilot-instructions---chimera-lab-cli)
-  - [:book: Table of Contents](#book-table-of-contents)
-  - [:book: Table of content](#book-table-of-content)
-  - [:book: Table of content](#book-table-of-content)
-  - [:clipboard: Project Overview](#clipboard-project-overview)
-  - [Tech Stack](#tech-stack)
-  - [:file\_folder: Project Structure](#file_folder-project-structure)
-  - [Code Conventions](#code-conventions)
-    - [:file\_folder: Command Structure](#file_folder-command-structure)
-    - [Type Hints (Required)](#type-hints-required)
-    - [Pydantic Models](#pydantic-models)
-    - [Path Discovery Patterns](#path-discovery-patterns)
-    - [Rich Output Formatting](#rich-output-formatting)
-    - [Error Handling](#error-handling)
-    - [:electric\_plug: GitHub Backend Integration](#electric_plug-github-backend-integration)
-      - [Using GitHub Operations](#using-github-operations)
-      - [Backend Selection Logic](#backend-selection-logic)
-      - [Available Backends](#available-backends)
-      - [Checking Backend Status](#checking-backend-status)
-      - [Error Handling](#error-handling)
-      - [Implementation Notes](#implementation-notes)
-  - [:file\_folder: Organization Structure](#file_folder-organization-structure)
-  - [Command Groups](#command-groups)
-    - [Tier 1: Organization & Repository](#tier-1-organization-repository)
-    - [Tier 2: Unified Documentation](#tier-2-unified-documentation)
-    - [Tier 3: Configuration & Utilities](#tier-3-configuration-utilities)
-  - [:hammer\_and\_wrench: Development Workflow](#hammer_and_wrench-development-workflow)
-    - [:gear: Setup](#gear-setup)
-    - [Adding New Commands](#adding-new-commands)
-    - [:test\_tube: Testing](#test_tube-testing)
-  - [:books: AI Agent References](#books-ai-agent-references)
-  - [Best Practices](#best-practices)
-    - [:check\_mark: DO](#check_mark-do)
-    - [:cross\_mark: DON'T](#cross_mark-dont)
-  - [Common Patterns](#common-patterns)
-    - [Repository Discovery](#repository-discovery)
-    - [:electric\_plug: GitHub API Call](#electric_plug-github-api-call)
-    - [Rich Table Output](#rich-table-output)
-    - [:wrench: Configuration Loading](#wrench-configuration-loading)
-  - [:zap: Performance Tips](#zap-performance-tips)
-  - [Commit Message Convention](#commit-message-convention)
+- [:file_folder: Copilot Instructions - chimera-lab-cli](./#file_folder-copilot-instructions---chimera-lab-cli)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:book: Table of content](./#book-table-of-content)
+  - [:book: Table of content](./#book-table-of-content-1)
+  - [:clipboard: Project Overview](./#clipboard-project-overview)
+  - [:book: Tech Stack](./#book-tech-stack)
+  - [:file_folder: Project Structure](./#file_folder-project-structure)
+  - [:building_construction: Markdown AST Architecture](./#building_construction-markdown-ast-architecture)
+    - [:building_construction: Core Components](./#building_construction-core-components)
+  - [:book: Code Conventions](./#book-code-conventions)
+    - [:book: Command Structure](./#book-command-structure)
+    - [:book: Type Hints (Required)](./#book-type-hints-required)
+    - [:book: Pydantic Models](./#book-pydantic-models)
+    - [:book: Path Discovery Patterns](./#book-path-discovery-patterns)
+    - [:book: Rich Output Formatting](./#book-rich-output-formatting)
+    - [:book: Error Handling](./#book-error-handling)
+    - [:book: Typed Header Validation (v0.4.0+)](./#book-typed-header-validation-v040)
+      - [:book: Using Typed Headers](./#book-using-typed-headers)
+      - [:book: Validating Headers](./#book-validating-headers)
+      - [Configuration](./#configuration)
+      - [:book: CLI Commands](./#book-cli-commands)
+      - [:book: Important Notes](./#book-important-notes)
+    - [:book: GitHub Backend Integration](./#book-github-backend-integration)
+      - [:book: Using GitHub Operations](./#book-using-github-operations)
+      - [:book: Backend Selection Logic](./#book-backend-selection-logic)
+      - [:book: Available Backends](./#book-available-backends)
+      - [:book: Checking Backend Status](./#book-checking-backend-status)
+      - [:book: Error Handling](./#book-error-handling-1)
+      - [:book: Implementation Notes](./#book-implementation-notes)
+  - [:file_folder: Organization Structure](./#file_folder-organization-structure)
+  - [:book: Command Groups](./#book-command-groups)
+    - [:book: Tier 1: Organization & Repository](./#book-tier-1-organization-repository)
+    - [:book: Tier 2: Unified Documentation](./#book-tier-2-unified-documentation)
+    - [:book: Tier 3: Configuration & Utilities](./#book-tier-3-configuration-utilities)
+  - [:hammer_and_wrench: Development Workflow](./#hammer_and_wrench-development-workflow)
+    - [:hammer_and_wrench: Setup](./#hammer_and_wrench-setup)
+    - [:hammer_and_wrench: Adding New Commands](./#hammer_and_wrench-adding-new-commands)
+    - [:hammer_and_wrench: Testing](./#hammer_and_wrench-testing)
+  - [:books: AI Agent References](./#books-ai-agent-references)
+  - [:book: Best Practices](./#book-best-practices)
+    - [:book: DO](./#book-do)
+    - [:book: DON'T](./#book-dont)
+  - [:book: Common Patterns](./#book-common-patterns)
+    - [:book: Repository Discovery](./#book-repository-discovery)
+    - [:book: GitHub API Call](./#book-github-api-call)
+    - [:book: Rich Table Output](./#book-rich-table-output)
+    - [:book: Configuration Loading](./#book-configuration-loading)
+  - [:zap: Performance Tips](./#zap-performance-tips)
+  - [:book: Commit Message Convention](./#book-commit-message-convention)
 
 ## :book: Table of content
 
@@ -130,7 +138,7 @@
 
 **Development Status**: Pre-release (no versão formal). **No backward compatibility guarantees** - breaking changes allowed during active development. Any backward compatibity should be removed as soon as possible.
 
-## Tech Stack
+## :book: Tech Stack
 
 - **Python**: 3.8+ (type hints required)
 - **CLI Framework**: Typer (command groups, decorators, arguments/options)
@@ -143,7 +151,7 @@
 
 ## :file_folder: Project Structure
 
-```
+```carbon
 src/cmrlab/
 ├── __init__.py          # Package version
 ├── app.py               # Typer app (deprecated, use cli.py)
@@ -176,9 +184,10 @@ src/cmrlab/
 
 **NEW (2026-01-13)**: Centralized AST-based markdown parsing replaces regex patterns.
 
-### Core Components
+### :building_construction: Core Components
 
 **MarkdownASTParser** (`src/cmrlab/core/markdown_ast.py`):
+
 ```python
 from cmrlab.core.markdown_ast import MarkdownASTParser
 from cmrlab.core.ast_cache import get_ast_cache
@@ -197,12 +206,14 @@ list_items = parser.extract_list_items(tokens)  # List[ListItem]
 ```
 
 **Type-Safe Models** (`src/cmrlab/types/markdown.py`):
+
 - `Header`: text, level, line, slug, emoji, raw_text
 - `CodeBlock`: language, content, start_line, end_line
 - `Link`: href, text, line, is_external, anchor
 - `ListItem`: content, line, level, ordered, marker
 
 **Benefits**:
+
 - ~300 lines of regex code removed
 - Headers in code blocks automatically excluded
 - Content-based caching (SHA256) for performance
@@ -210,11 +221,13 @@ list_items = parser.extract_list_items(tokens)  # List[ListItem]
 - Type-safe models replace tuples/dicts
 
 **Migrated Validators** (use AST):
+
 - LinkValidator, HeaderValidator, TOCValidator
 - CodeBlockFormatValidator, StrictSectionValidator
 - HeaderEmojiRulesValidator, SectionContentValidator
 
 **MarkdownFixer** (`src/cmrlab/fixers/markdown_fixer.py`):
+
 ```python
 fixer = MarkdownFixer()
 fixer.fix_missing_language(file_path, default_language="python")
@@ -223,6 +236,7 @@ fixer.regenerate_toc(file_path)
 ```
 
 **CLI Integration**:
+
 ```bash
 cmr docs fix --fix-code-blocks --default-language python
 cmr docs fix --fix-headers
@@ -231,9 +245,9 @@ cmr docs fix --regenerate-toc --dry-run
 
 **Complete Documentation**: See [MARKDOWN_AST_ARCHITECTURE.md](../MARKDOWN_AST_ARCHITECTURE.md)
 
-## Code Conventions
+## :book: Code Conventions
 
-### :file_folder: Command Structure
+### :book: Command Structure
 
 **Pattern** (all commands follow this):
 
@@ -263,7 +277,7 @@ def command_name(
         raise typer.Exit(1)
 ```
 
-### Type Hints (Required)
+### :book: Type Hints (Required)
 
 ```python
 from pathlib import Path
@@ -278,7 +292,7 @@ def process_issues(
     pass
 ```
 
-### Pydantic Models
+### :book: Pydantic Models
 
 ```python
 from pydantic import BaseModel, Field, ConfigDict
@@ -299,7 +313,7 @@ class IssueModel(BaseModel):
 issue = IssueModel.model_validate(github_api_response)
 ```
 
-### Path Discovery Patterns
+### :book: Path Discovery Patterns
 
 ```python
 from pathlib import Path
@@ -315,7 +329,7 @@ org_service = OrgService()
 repos = org_service.get_all_repos()
 ```
 
-### Rich Output Formatting
+### :book: Rich Output Formatting
 
 ```python
 from cmrlab.utils.console import console  # Uses ConsoleWithEmojiSupport
@@ -344,7 +358,7 @@ console.print(code)
 
 **Important**: Always use emoji **shortcodes** (e.g., `:check_mark:`) instead of native emoji characters (e.g., `✓`). The `ConsoleWithEmojiSupport` class automatically converts shortcodes to native emojis for display. See [EMOJI_POLICY.md](./EMOJI_POLICY.md) for details.
 
-### Error Handling
+### :book: Error Handling
 
 ```python
 import typer
@@ -360,11 +374,11 @@ except Exception as e:
     raise typer.Exit(1)
 ```
 
-### :bookmark_tabs: Typed Header Validation (v0.4.0+)
+### :book: Typed Header Validation (v0.4.0+)
 
 **NEW in v0.4.0**: Centralized typed header validation system enforces consistent H2 header structure.
 
-#### Using Typed Headers
+#### :book: Using Typed Headers
 
 ```python
 from cmrlab.core.typed_headers import (
@@ -389,7 +403,7 @@ if var_header:
 clean_text = strip_emoji("🔭 Overview")  # "Overview"
 ```
 
-#### Validating Headers
+#### :book: Validating Headers
 
 ```python
 from cmrlab.validators.typed_headers import TypedHeaderValidator
@@ -419,7 +433,7 @@ for issue in issues:
 }
 ```
 
-#### CLI Commands
+#### :book: CLI Commands
 
 ```bash
 # Show configuration
@@ -434,18 +448,18 @@ cmr docs headers validate README.md --show-valid
 cmr docs headers list-typed
 ```
 
-#### Important Notes
+#### :book: Important Notes
 
 - **Emoji Variation Selectors**: System correctly handles U+FE00-U+FE0F (⌨️, ⚠️)
 - **Fixed Headers**: 28 predefined (Overview, Requirements, Tools, etc.)
 - **Variable Headers**: 3 patterns (Step:, Chapter:, Guide:) allow custom text
 - **H2 Only**: Only H2 headers (`##`) are validated, H1/H3+ ignored
 
-### :electric_plug: GitHub Backend Integration
+### :book: GitHub Backend Integration
 
 **New Architecture (v0.3.0+)**: Abstract backend pattern with pluggable implementations.
 
-#### Using GitHub Operations
+#### :book: Using GitHub Operations
 
 ```python
 from cmrlab.services.github_operations_service import get_github_backend
@@ -472,14 +486,14 @@ issue = backend.create_issue(
 )
 ```
 
-#### Backend Selection Logic
+#### :book: Backend Selection Logic
 
 The system automatically selects the best backend:
 
 1. **Environment Override**: `CHIMERA_LAB_GITHUB_BACKEND=cli|api`
-1. **gh CLI**: If `gh` is installed and authenticated (`gh auth status`)
-1. **API Token**: Falls back to `CHIMERA_LAB_CLI_GITHUB_API` env var
-1. **Error**: Raises `RuntimeError` if neither configured
+2. **gh CLI**: If `gh` is installed and authenticated (`gh auth status`)
+3. **API Token**: Falls back to `CHIMERA_LAB_CLI_GITHUB_API` env var
+4. **Error**: Raises `RuntimeError` if neither configured
 
 ```python
 # Preferred: Use gh CLI (no token management needed)
@@ -494,7 +508,7 @@ export CHIMERA_LAB_CLI_GITHUB_API=ghp_your_token_here
 export CHIMERA_LAB_GITHUB_BACKEND=api  # or "cli"
 ```
 
-#### Available Backends
+#### :book: Available Backends
 
 **GitHubCLIBackend** (Preferred):
 
@@ -512,7 +526,7 @@ export CHIMERA_LAB_GITHUB_BACKEND=api  # or "cli"
 - Backward compatible with existing setups
 - Location: `src/cmrlab/services/backends/github_api_backend.py`
 
-#### Checking Backend Status
+#### :book: Checking Backend Status
 
 ```bash
 # See which backend will be used
@@ -522,7 +536,7 @@ cmr config github status
 cmr config github status --verbose
 ```
 
-#### Error Handling
+#### :book: Error Handling
 
 ```python
 from cmrlab.services.backends.github_cli_backend import (
@@ -542,7 +556,7 @@ except (GitHubCLIError, GitHubAPIError) as e:
     raise typer.Exit(1)
 ```
 
-#### Implementation Notes
+#### :book: Implementation Notes
 
 - **Never** hardcode GitHub API URLs or tokens in code
 - **Always** use `get_github_backend()` factory function
@@ -575,11 +589,11 @@ except (GitHubCLIError, GitHubAPIError) as e:
 - `CHIMERA_LAB_CLI_ORG_PATH` - Organization root path
 - `CHIMERA_LAB_CLI_GITHUB_API` - GitHub API token
 
-## Command Groups
+## :book: Command Groups
 
 > **Current Structure (v0.3.0+)**: The CLI has 8 command groups (config, docs, ls, org, repo, submodules, utils, wd). Utils contains cache, metric, and graph subcommands with three-level nesting: `cmr utils {generation} {object} {type}`. wd and ls are top-level commands. See [CLI_REFERENCE.md](../CLI_REFERENCE.md) for complete command reference.
 
-### Tier 1: Organization & Repository
+### :book: Tier 1: Organization & Repository
 
 - `cmr org list` - List all repositories (supports table, json, tree, graphml output)
 - `cmr org topic` - Show topic repositories with hierarchy
@@ -593,7 +607,7 @@ except (GitHubCLIError, GitHubAPIError) as e:
 - `cmr repo template validate` - Validate template file synchronization
 - `cmr submodules *` - Submodule operations
 
-### Tier 2: Unified Documentation
+### :book: Tier 2: Unified Documentation
 
 - `cmr docs list` - List all documentation files in repository
 - `cmr docs check` - Validate documentation
@@ -603,7 +617,7 @@ except (GitHubCLIError, GitHubAPIError) as e:
 - `cmr docs prompts *` - Manage prompt templates (moved from `cmr prompts`)
 - `cmr docs templates *` - Template-based documentation operations (format, preview, validate, apply-rules)
 
-### Tier 3: Configuration & Utilities
+### :book: Tier 3: Configuration & Utilities
 
 - `cmr config *` - Manage configurations
 - `cmr utils cache *` - Cache management
@@ -620,7 +634,7 @@ except (GitHubCLIError, GitHubAPIError) as e:
 
 ## :hammer_and_wrench: Development Workflow
 
-### :gear: Setup
+### :hammer_and_wrench: Setup
 
 ```bash
 
@@ -639,19 +653,19 @@ pip install -e .
 cmr --help
 ```
 
-### Adding New Commands
+### :hammer_and_wrench: Adding New Commands
 
 1. **Add to app.py** command group
-1. **Create module** in `src/cmrlab/` if needed
-1. **Add Pydantic models** in `src/cmrlab/types/` for data validation
-1. **Use OrgService** for repository discovery
-1. **Format with Rich** for output
-1. **Add type hints** to all functions
-1. **Write docstrings** for --help text
-1. **Test manually**: `cmr <command> --help` and actual execution
-1. **Update knowledge base** if introducing new patterns
+2. **Create module** in `src/cmrlab/` if needed
+3. **Add Pydantic models** in `src/cmrlab/types/` for data validation
+4. **Use OrgService** for repository discovery
+5. **Format with Rich** for output
+6. **Add type hints** to all functions
+7. **Write docstrings** for --help text
+8. **Test manually**: `cmr <command> --help` and actual execution
+9. **Update knowledge base** if introducing new patterns
 
-### :test_tube: Testing
+### :hammer_and_wrench: Testing
 
 ```bash
 
@@ -694,9 +708,9 @@ This repository uses AI agents for development coordination:
 - `CLI_GUIDELINES.md` - CLI coding standards
 - `ORGANIZATION_STRUCTURE.md` - Organization conventions
 
-## Best Practices
+## :book: Best Practices
 
-### :check_mark: DO
+### :book: DO
 
 - Use pathlib for path operations
 - Add type hints to all public functions
@@ -709,7 +723,7 @@ This repository uses AI agents for development coordination:
 - Use environment variables for configuration
 - Cache GitHub API responses when appropriate
 
-### :cross_mark: DON'T
+### :book: DON'T
 
 - Hardcode organization or repository paths
 - Use plain print() statements (use Rich console)
@@ -721,9 +735,9 @@ This repository uses AI agents for development coordination:
 - Ignore GitHub API rate limits
 - Create circular imports between modules
 
-## Common Patterns
+## :book: Common Patterns
 
-### Repository Discovery
+### :book: Repository Discovery
 
 ```python
 from cmrlab.services.org_service import OrgService
@@ -738,7 +752,7 @@ for repo in repos:
 filtered_repos = org_service.get_repos_by_filter(pattern=".topic")
 ```
 
-### :electric_plug: GitHub API Call
+### :book: GitHub API Call
 
 ```python
 import requests
@@ -749,7 +763,7 @@ response.raise_for_status()
 issues = [IssueModel.model_validate(item) for item in response.json()]
 ```
 
-### Rich Table Output
+### :book: Rich Table Output
 
 ```python
 from cmrlab.utils.console import console
@@ -763,7 +777,7 @@ for item in items:
 console.print(table)
 ```
 
-### :wrench: Configuration Loading
+### :book: Configuration Loading
 
 ```python
 from pathlib import Path
@@ -785,9 +799,9 @@ def load_settings(repo_path: Path) -> dict:
 - Use Rich progress bars for long operations
 - Handle large organization hierarchies efficiently
 
-## Commit Message Convention
+## :book: Commit Message Convention
 
-```
+```carbon
 <type>: <description>
 
 feat: add new graph templates command

@@ -1,65 +1,27 @@
-# Changelog
+# :file_folder: Changelog
 
-## [v0.4.0] - 2026-01-18
+## :book: Table of Contents
 
-### Added
+- [:file_folder: Changelog](./#file_folder-changelog)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:notebook: Notes](./#notebook-notes)
+    - [:notebook: v0.0.1 – Chimera-LAB](./#notebook-v001-chimera-lab)
+    - [:notebook: v0.0.2 – AI Usage](./#notebook-v002-ai-usage)
 
-**Typed Header Validation System**:
-- New typed header registry with 31 predefined headers (28 fixed + 3 variable)
-- TypedHeaderValidator for enforcing consistent H2 header structure
-- CLI commands: `cmr config headers show`, `cmr docs headers validate`, `cmr docs headers list-typed`
-- Configuration cascade support via `.chimera-lab/settings.json`
-- Emoji variation selector handling (⌨️ U+2328+FE0F, ⚠️ U+26A0+FE0F)
+## :notebook: Notes
 
-**Document Migration**:
-- Migrated 6 agent documents to typed header structure
-- Migrated 11 prompt documents to typed header structure  
-- Migrated 5 knowledge documents to typed header structure
-- All 22 documents validated with 0 errors
+### :notebook: v0.0.1 – Chimera-LAB
 
-**Testing**:
-- 21 unit tests for TypedHeaderValidator (100% pass rate)
-- 18 integration tests for header validation workflows (100% pass rate)
-- Tests cover emoji variation selectors, variable headers, config cascade, edge cases
+All repositories adhere to the architectural principles and standards defined by the Chimera-LAB organization.
 
-### Fixed
+These guidelines govern system architecture, structural conventions, and quality practices, serving as the baseline for all projects under this organization.
 
-- Emoji pattern now includes Miscellaneous Technical range (U+2300-U+23FF) for keyboard emoji ⌨
-- Emoji stripping correctly handles variation selectors (U+FE00-U+FE0F)
-- Emoji detection regex updated to handle variation selectors in validation
+Visit [:globe_with_meridians: chimera-lab.com](https://www.chimera-lab.com/)
 
-### Changed
+### :notebook: v0.0.2 – AI Usage
 
-- Extended EMOJI_PATTERN in typed_headers.py to include U+2300-U+23FF and U+FE00-U+FE0F
-- Updated TypedHeaderValidator emoji detection to handle variation selectors
-- Document structure standardized across agents, prompts, and knowledge base
+AI may be used for non-critical tasks (documentation, wording, abstract planning) and, when appropriate, to generate initial code scaffolding.
 
-### Documentation
+Any AI-generated output is treated strictly as a starting point and is always carefully reviewed, modified, and validated by a human to enhance development productivity.
 
-- Updated ARCHITECTURE.md with Typed Header Validation System section
-- Added detailed description of 31 typed headers and configuration options
-- Documented CLI commands and design rationale
-
-### Technical Details
-
-**Typed Headers**:
-- Fixed: Overview (🔭), Requirements (📋), Tools (🧰), Usage (⌨️), Warnings (⚠️), Notes (📓), References (📚), etc.
-- Variable: Chapter (📖), Guide (🗺), Step (🧭) - allow custom text after colon
-- Full list: `cmr docs headers list-typed`
-
-**Configuration**:
-```json
-{
-  "validation": {
-    "typed_headers": {
-      "enabled": true,
-      "require_emoji_prefix": true,
-      "enforce_typed_headers": true,
-      "allow_custom_headers": [],
-      "ignored_files": ["CHANGELOG.md", "LICENSE.md"]
-    }
-  }
-}
-```
-
-## {{version}}
+System design, architecture, core logic, and final implementation decisions remain fully human-driven.

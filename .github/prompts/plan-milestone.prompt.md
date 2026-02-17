@@ -1,41 +1,59 @@
 ---
 name: plan-milestone
-description: Plan milestone execution and release
 agent: project-manager
+description: Plan and structure a milestone with MVP and tasks
 ---
 
-# Plan Milestone
+# :file_folder: Plan Milestone
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Plan milestone execution and release
+- [:file_folder: Plan Milestone](./#file_folder-plan-milestone)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: MVP Definition](./#compass-mvp-definition)
+      - [:compass: Define Scope](./#compass-define-scope)
+      - [:compass: MVP Requirements](./#compass-mvp-requirements)
+    - [:compass: Issue Prioritization](./#compass-issue-prioritization)
+      - [:compass: Identify Issues](./#compass-identify-issues)
+      - [:compass: Order Dependencies](./#compass-order-dependencies)
+    - [:world_map: Decomposition](./#world_map-decomposition)
+    - [:compass: Output](./#compass-output)
 
-**Target Agent**: project-manager
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: MVP Definition
 
-Plan milestone features and coordinate release
+#### :compass: Define Scope
 
-## 📋 Requirements
+- Milestone name and goal
+- Target completion date
+- Category: feature, bugfix, docs, etc.
 
-- Milestone defined
-- Features cataloged
-- Release criteria clear
+#### :compass: MVP Requirements
 
-## ⚠ Warnings
+- Must have: critical features
+- Success criteria: measurable metrics
+- Out of scope: future items
 
-- Follow semantic versioning
-- Document breaking changes
-- Coordinate with all agents
+### :compass: Issue Prioritization
 
-## 🧭 Step: Milestone Planning
+#### :compass: Identify Issues
 
-1. Review milestone issues
-2. Assess feature complexity
-3. Plan implementation phases
-4. Coordinate with agents
-5. Plan release process
+- Use `cmr repo [issues|milestones|labels] list` to gather information
 
-## 📓 Notes
+#### :compass: Order Dependencies
 
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- Foundation first
+- Identify blockers
+- Parallel work opportunities
+
+### :world_map: Decomposition
+
+- Break Down Large Issues
+- Document dependencies between sub-tasks
+
+### :compass: Output
+
+- CHANGELOG: Added, Changed, Fixed
+- Timeline and success metrics

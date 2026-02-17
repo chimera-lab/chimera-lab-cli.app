@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from cmrlab.services.git_client import GitClient
-from cmrlab.core.state_persistence import StatePersistence
 from cmrlab.types.state import IssueState, IssueStateCollection, StateStatus
 from cmrlab.types.issues import IssueCollection, LocalIssueModel
 from cmrlab.services.metadata_service import MetadataService
@@ -24,7 +23,7 @@ class IssueService:
     """Service for managing GitHub issues with local state tracking.
     
     Responsibilities:
-    - Load/save issue state collections from .chimera-lab/issues.json
+    - Load/save issue state collections from meta.json
     - Create issues on GitHub (single or batch)
     - Sync local state with GitHub
     - Update issue status and metadata
@@ -40,28 +39,19 @@ class IssueService:
     def __init__(
         self, 
         repo_path: Optional[Path] = None,
-        git_client: Optional[GitClient] = None,
-        state_persistence: Optional[StatePersistence] = None
+        git_client: Optional[GitClient] = None
     ):
         """Initialize IssueService with dependencies.
         
         Args:
-            repo_path: Repository path (used to create other dependencies if not provided)
+            repo_path: Repository path
             git_client: Git client for gh CLI commands (created if not provided)
-            state_persistence: State persistence layer (created if not provided)
         """
         self.repo_path = repo_path
         self.git_client = git_client or GitClient()
-        
-        if state_persistence:
-            self.state_persistence = state_persistence
-        elif repo_path:
-            self.state_persistence = StatePersistence(repo_path)
-        else:
-            self.state_persistence = None
 
     def load_issues(self, repo_path: Optional[Path] = None) -> IssueStateCollection:
-        """Load issues from .chimera-lab/issues.json.
+        """Load issues from meta.json.
         
         Args:
             repo_path: Path to repository (uses instance repo_path if not provided)
@@ -69,30 +59,26 @@ class IssueService:
         Returns:
             Loaded IssueStateCollection or empty collection if file doesn't exist
         """
-        if repo_path is None:
-            if self.state_persistence is None:
-                raise ValueError("repo_path required when no state_persistence configured")
-            persistence = self.state_persistence
-        else:
-            persistence = StatePersistence(repo_path)
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
             
-        return persistence.load("issues.json", IssueStateCollection, create_if_missing=True)
+        metadata_service = MetadataService(target_path)
+        return metadata_service.get_issues()
 
     def save_issues(self, collection: IssueStateCollection, repo_path: Optional[Path] = None) -> None:
-        """Save issues to .chimera-lab/issues.json.
+        """Save issues to meta.json.
         
         Args:
             collection: Issue collection to save
             repo_path: Path to repository (uses instance repo_path if not provided)
         """
-        if repo_path is None:
-            if self.state_persistence is None:
-                raise ValueError("repo_path required when no state_persistence configured")
-            persistence = self.state_persistence
-        else:
-            persistence = StatePersistence(repo_path)
+        target_path = repo_path or self.repo_path
+        if not target_path:
+            raise ValueError("repo_path required")
             
-        persistence.save("issues.json", collection)
+        metadata_service = MetadataService(target_path)
+        metadata_service.save_issues(collection)
 
     def plan_issue(
         self,
@@ -315,42 +301,6 @@ class IssueService:
             status_str = issue.status.value
             summary[status_str] = summary.get(status_str, 0) + 1
         return summary
-
-    # ============================================================================
-    # New format methods (org/local structure)
-    # ============================================================================
-
-    def load_issues_new_format(self, repo_path: Optional[Path] = None) -> IssueStateCollection:
-        """Load issues from meta.json using new consolidated format.
-        
-        Args:
-            repo_path: Path to repository (uses instance repo_path if not provided)
-            
-        Returns:
-            IssueStateCollection with org and local sections with state tracking
-        """
-        
-        target_path = repo_path or self.repo_path
-        if not target_path:
-            raise ValueError("repo_path required")
-            
-        metadata_service = MetadataService(target_path)
-        return metadata_service.get_issues()
-
-    def save_issues_new_format(self, collection: IssueStateCollection, repo_path: Optional[Path] = None) -> None:
-        """Save issues to meta.json using new consolidated format.
-        
-        Args:
-            collection: IssueStateCollection to save
-            repo_path: Path to repository (uses instance repo_path if not provided)
-        """
-        
-        target_path = repo_path or self.repo_path
-        if not target_path:
-            raise ValueError("repo_path required")
-            
-        metadata_service = MetadataService(target_path)
-        metadata_service.save_issues(collection)
 
     def add_local_issue(self, collection: IssueCollection, issue: LocalIssueModel) -> IssueCollection:
         """Add a new local issue to the collection.

@@ -5,7 +5,8 @@ configuration and custom variables.
 """
 
 from __future__ import annotations
-from typing import Dict, List, Any, Union
+from datetime import datetime
+from typing import Dict, List, Any, Optional
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 
@@ -54,13 +55,33 @@ class PatternsConfig(BaseModel):
 class SettingsModel(BaseModel):
     """Repository settings.json structure.
     
-    Only contains fields that are actually used by the CLI.
-    Extra fields are forbidden and will be detected/removed.
+    Contains CLI-used fields, repository metadata, and legacy compatibility fields.
+    Extra fields are forbidden to catch typos.
     
-    Used by:
+    CLI-used fields:
     - skip_files: template operations, file synchronization
     - custom_variables: template variable substitution
     - patterns: file discovery in commands (docs, agents, prompts, knowledge)
+    - validation: validation rules and settings
+    
+    Metadata fields (optional):
+    - version: schema version (semver format: MAJOR.MINOR.PATCH, e.g., "1.0.0")
+    - updated_at: last update timestamp
+    - repo_name: repository display name
+    - github_repo: GitHub repository identifier (owner/repo)
+    - tags: repository tags for categorization
+    - overrides: configuration overrides
+    - template: template name used
+    - description: repository description
+    
+    Legacy fields (backward compatibility):
+    - labels: repository labels (legacy format)
+    - milestones: repository milestones (legacy format)
+    
+    Organization-level fields (for org settings.json):
+    - metadata: organization metadata block
+    - config: organization configuration block
+    - variables: organization variables block
     
     Structure:
         {
@@ -72,11 +93,14 @@ class SettingsModel(BaseModel):
             "patterns": {
                 "doc_patterns": ["*.md", "docs/*.md"],
                 "agent_patterns": ["**/*.agent.md"]
-            }
+            },
+            "version": "1.0.0",
+            "tags": ["python", "cli"]
         }
     """
     model_config = ConfigDict(extra="forbid")
     
+    # CLI-used fields
     skip_files: List[str] = Field(
         default_factory=list,
         description="Files/directories to skip in operations"
@@ -88,6 +112,73 @@ class SettingsModel(BaseModel):
     patterns: PatternsConfig = Field(
         default_factory=PatternsConfig,
         description="File pattern configuration"
+    )
+    
+    # Repository metadata (optional)
+    # version follows semver format (MAJOR.MINOR.PATCH)
+    version: Optional[str] = Field(
+        default=None,
+        description="Config schema version (semver format: MAJOR.MINOR.PATCH)",
+        pattern=r"^\d+\.\d+\.\d+$"
+    )
+    
+    updated_at: Optional[str] = Field(
+        default=None,
+        description="Last update timestamp (ISO format)"
+    )
+    repo_name: Optional[str] = Field(
+        default=None,
+        description="Repository display name"
+    )
+    github_repo: Optional[str] = Field(
+        default=None,
+        description="GitHub repository identifier (owner/repo)"
+    )
+    tags: Optional[List[str]] = Field(
+        default=None,
+        description="Repository tags for categorization"
+    )
+    overrides: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Configuration overrides"
+    )
+    template: Optional[str] = Field(
+        default=None,
+        description="Template name used for this repository"
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="Repository description"
+    )
+    
+    # Validation configuration (optional)
+    validation: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Validation rules and settings"
+    )
+    
+    # Legacy fields (for backward compatibility)
+    labels: Optional[List[Any]] = Field(
+        default=None,
+        description="Repository labels (legacy format)"
+    )
+    milestones: Optional[List[Any]] = Field(
+        default=None,
+        description="Repository milestones (legacy format)"
+    )
+    
+    # Organization config fields (optional, for org-level settings.json)
+    metadata: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Organization metadata (org-level only)"
+    )
+    config: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Organization configuration (org-level only)"
+    )
+    variables: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Organization variables (org-level only)"
     )
     
     @classmethod

@@ -44,9 +44,6 @@ class KnowledgeService:
                 meta_file = chimera_lab_dir / "meta.json"
                 if settings_file.exists() or meta_file.exists():
                     return parent
-                # Also check for .org suffix (backward compatibility)
-                if parent.name.endswith(".org"):
-                    return parent
         return None
     
     def _find_repo_root(self) -> Optional[Path]:

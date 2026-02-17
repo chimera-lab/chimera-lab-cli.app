@@ -1,39 +1,63 @@
 ---
 name: update-team
-description: Update team on progress and status
-agent: project-manager
+agent: prompt-engineer
+description: Update architecture diagram with agents, prompts, and knowledge
 ---
 
-# Update Team
+# :file_folder: Update Team
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Update team on progress and status
+- [:file_folder: Update Team](./#file_folder-update-team)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: Resources Discovery](./#compass-resources-discovery)
+    - [:compass: Read Content](./#compass-read-content)
+      - [:world_map: Process Agents](./#world_map-process-agents)
+      - [:compass: Process Prompts](./#compass-process-prompts)
+      - [:compass: Process Knowledge](./#compass-process-knowledge)
+    - [:compass: Update Diagram](./#compass-update-diagram)
+      - [:compass: Update PlantUML](./#compass-update-plantuml)
+      - [:compass: Validate](./#compass-validate)
 
-**Target Agent**: project-manager
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: Resources Discovery
 
-Communicate progress to team
+- `cmr docs list`
 
-## 📋 Requirements
+### :compass: Read Content
 
-- Progress tracked
-- Status clear
+#### :world_map: Process Agents
 
-## ⚠ Warnings
+- Read each agent file
+- Extract name, description, role and references
 
-- Be transparent
-- Provide actionable info
+#### :compass: Process Prompts
 
-## 🧭 Step: Communication
+- Read each prompt
+- Identify target agent
+- Note relationships
 
-1. Gather progress information
-2. Summarize completed work
-3. Identify blockers
-4. Communicate clearly
-5. Document status
+#### :compass: Process Knowledge
 
-## 📓 Notes
+- Read knowledge files
+- Document purpose
+- Map references
 
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+### :compass: Update Diagram
+
+#### :compass: Update PlantUML
+
+- Update `.github/copilot-team-components.plantuml`
+- Add actual agents, prompts, knowledge
+- Update relationships
+- Maintain valid PlantUML syntax
+
+#### :compass: Validate
+
+- All agents represented
+- All prompts shown
+- All knowledge files included
+- Relationships correct
+- Syntax valid

@@ -53,11 +53,12 @@ class PlantUMLGenerator:
                 label = f"{src_name} {dst_name}"
             self.relationships.add((src_id, dst_id, label))
     
-    def generate(self, title: str = "Document Relationships") -> str:
+    def generate(self, title: str = "Document Relationships", show_labels: bool = True) -> str:
         """Generate PlantUML source code.
         
         Args:
             title: Diagram title
+            show_labels: Whether to show labels on arrows (default: True)
             
         Returns:
             PlantUML source code as string
@@ -66,6 +67,14 @@ class PlantUMLGenerator:
             "@startuml",
             f"title {title}",
             "",
+        ]
+        
+        # Add ortho line type when labels are hidden for cleaner layout
+        if not show_labels:
+            lines.append("skinparam linetype ortho")
+            lines.append("")
+        
+        lines.extend([
             "' Primary and Secondary Color Scheme with High Contrast",
             "!define AGENT_COLOR #BBDEFB",
             "!define PROMPT_COLOR #E1BEE7",
@@ -95,7 +104,7 @@ class PlantUMLGenerator:
             "  FontStyle bold",
             "}",
             ""
-        ]
+        ])
         
         # Group components by type
         agents: List[Tuple[str, str]] = []
@@ -171,7 +180,7 @@ class PlantUMLGenerator:
             for src_id, dst_id, label in sorted(self.relationships):
                 src_type = self.component_types.get(src_id, "agent")
                 arrow_color = type_to_color.get(src_type, "AGENT_ARROW")
-                if label:
+                if show_labels and label:
                     lines.append(f"{src_id} -[{arrow_color}]-> {dst_id} : {label}")
                 else:
                     lines.append(f"{src_id} -[{arrow_color}]-> {dst_id}")
@@ -181,13 +190,14 @@ class PlantUMLGenerator:
         
         return "\n".join(lines)
     
-    def render(self, output_path: Optional[Path] = None) -> None:
+    def render(self, output_path: Optional[Path] = None, show_labels: bool = True) -> None:
         """Render PlantUML to file or stdout.
         
         Args:
             output_path: Output file path (None for stdout)
+            show_labels: Whether to show labels on arrows (default: True)
         """
-        source = self.generate()
+        source = self.generate(show_labels=show_labels)
         
         if output_path:
             output_path.write_text(source)

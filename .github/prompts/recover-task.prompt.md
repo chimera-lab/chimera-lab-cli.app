@@ -1,39 +1,58 @@
 ---
 name: recover-task
-description: Recover from failed task and retry
 agent: project-manager
+description: Recover and restore todo list from previous context
 ---
 
-# Recover Task
+# :file_folder: Recover Task
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Recover from failed task and retry
+- [:file_folder: Recover Task](./#file_folder-recover-task)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: Recovery](./#compass-recovery)
+      - [:compass: Analyze Context](./#compass-analyze-context)
+      - [:compass: Validate Structure](./#compass-validate-structure)
+      - [:compass: Restore](./#compass-restore)
+    - [:compass: Report](./#compass-report)
+      - [:compass: Confirm Recovery](./#compass-confirm-recovery)
+    - [:compass: Recovery Sources](./#compass-recovery-sources)
 
-**Target Agent**: project-manager
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: Recovery
 
-Analyze failure and plan recovery
+#### :compass: Analyze Context
 
-## 📋 Requirements
+- Review conversation history
+- Find previous todo list states
+- Identify last valid configuration
 
-- Failure understood
-- Root cause identified
+#### :compass: Validate Structure
 
-## ⚠ Warnings
+- Check id, title, description, status
+- Ensure valid: not-started, in-progress, completed
+- Identify incomplete or corrupted entries
 
-- Don't repeat same approach
-- Learn from failure
+#### :compass: Restore
 
-## 🧭 Step: Recovery
+- Use `manage_todo_list` with operation="write"
+- Include all recovered todos with original status
+- Preserve progress and context
 
-1. Analyze what went wrong
-2. Identify root cause
-3. Plan different approach
-4. Coordinate with agents
-5. Retry with new plan
+### :compass: Report
 
-## 📓 Notes
+#### :compass: Confirm Recovery
 
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- List todos by status
+- Completed count
+- In-progress count
+- Not-started count
+- Flag items needing attention
+
+### :compass: Recovery Sources
+
+- Last `manage_todo_list` in conversation
+- Explicit mentions in recent messages
+- Inferred from completed work

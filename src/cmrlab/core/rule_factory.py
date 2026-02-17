@@ -25,10 +25,10 @@ from cmrlab.rules.broken_link import BrokenLinkRule
 
 def create_all_rules(config: TemplateConfig) -> List[DocumentRule]:
     """Create all available rules.
-    
+
     Args:
         config: Template configuration
-    
+
     Returns:
         List of all document rules
     """
@@ -53,26 +53,26 @@ def create_rules_by_name(
     rule_names: Optional[Set[str]] = None
 ) -> List[DocumentRule]:
     """Create specific rules by name.
-    
+
     Args:
         config: Template configuration
         rule_names: Set of rule IDs to include (None = all rules)
-    
+
     Returns:
         List of requested document rules
     """
     all_rules = create_all_rules(config)
-    
+
     if rule_names is None:
         return all_rules
-    
+
     # Filter by rule_id
     return [r for r in all_rules if r.rule_id in rule_names]
 
 
 def get_rule_categories() -> dict:
     """Get mapping of rule categories to rule IDs.
-    
+
     Returns:
         Dictionary mapping category names to rule ID sets
     """
@@ -106,31 +106,31 @@ def create_rules_by_category(
     categories: Optional[Set[str]] = None
 ) -> List[DocumentRule]:
     """Create rules filtered by category.
-    
+
     Args:
         config: Template configuration
         categories: Set of category names (None = all categories)
-    
+
     Returns:
         List of document rules from specified categories
     """
     if categories is None or 'all' in categories:
         return create_all_rules(config)
-    
+
     rule_categories = get_rule_categories()
-    
+
     # Collect all rule IDs from requested categories
     rule_ids = set()
     for category in categories:
         if category in rule_categories:
             rule_ids.update(rule_categories[category])
-    
+
     return create_rules_by_name(config, rule_ids)
 
 
 def list_available_rules() -> List[tuple]:
     """Get list of available rules with metadata.
-    
+
     Returns:
         List of (rule_id, category, description) tuples
     """

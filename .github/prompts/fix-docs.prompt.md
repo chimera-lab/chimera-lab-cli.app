@@ -1,40 +1,50 @@
 ---
 name: fix-docs
-description: Fix documentation issues and inconsistencies
 agent: technical-writer
+description: Validate and improve documentation files
 ---
 
-# Fix Docs
+# :file_folder: Fix Docs
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Fix documentation issues and inconsistencies
+- [:file_folder: Fix Docs](./#file_folder-fix-docs)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: Documentation Review](./#compass-documentation-review)
+      - [:compass: Discover Files](./#compass-discover-files)
+      - [:compass: Validate Content](./#compass-validate-content)
+      - [:compass: Check Quality](./#compass-check-quality)
+    - [:compass: Output](./#compass-output)
 
-**Target Agent**: technical-writer
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: Documentation Review
 
-Correct documentation errors and improve clarity
+#### :compass: Discover Files
 
-## 📋 Requirements
+- List all documentation files using `cmr docs list`
+- Identify: core, supporting, temporary
+- Check documentation validation with `cmr docs validate`
 
-- Documentation issue identified
-- Correct information available
+#### :compass: Validate Content
 
-## ⚠ Warnings
+- Core docs: architecture, workflows, guidelines
+- Supporting docs: reference, examples
+- Temporary: status reports (should delete)
 
-- Verify changes with code
-- Test all examples
-- Maintain consistency
+#### :compass: Check Quality
 
-## 🧭 Step: Documentation Fix
+- Clear structure and headers
+- Focused on development guidance
+- References knowledge files correctly
+- No duplication of knowledge content between docs and knowledge files
+- Apply automated fixes with `cmr docs fix`
+- Validate again with `cmr docs validate`
 
-1. Identify documentation issue
-2. Gather correct information from code
-3. Update documentation files
-4. Verify examples work
-5. Check for related docs needing updates
+### :compass: Output
 
-## 📓 Notes
-
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- List of changes made
+- Deleted files
+- Improved documentation
+- Reference updates

@@ -35,16 +35,16 @@ class BaseConfig(BaseModel):
         populate_by_name=True,
         json_schema_extra={
             "example": {
-                "version": 1,
+                "version": "1.0.0",
                 "updated_at": "2025-12-26T10:00:00Z"
             }
         }
     )
 
-    version: int = Field(
-        default=1,
-        description="Config schema version for migration support",
-        ge=1
+    version: str = Field(
+        default="1.0.0",
+        description="Config schema version (semver format: MAJOR.MINOR.PATCH)",
+        pattern=r"^\d+\.\d+\.\d+$"
     )
 
     updated_at: Optional[str] = Field(

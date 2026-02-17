@@ -1,0 +1,6 @@
+#!/home/lab/Desktop/chimera-lab.org/original.topic/chimera-lab-cli.app/.venv/bin/python
+import sys
+from cmrlab.main import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())

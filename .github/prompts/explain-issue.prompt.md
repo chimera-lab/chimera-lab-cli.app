@@ -1,40 +1,45 @@
 ---
 name: explain-issue
-description: Explain issue context and requirements
 agent: project-manager
+description: Analyze GitHub issue and determine responsible agent
 ---
 
-# Explain Issue
+# :file_folder: Explain Issue
 
-## 🔭 Overview
+## :book: Table of Contents
 
-Explain issue context and requirements
+- [:file_folder: Explain Issue](./#file_folder-explain-issue)
+  - [:book: Table of Contents](./#book-table-of-contents)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:compass: Analysis](./#compass-analysis)
+      - [:compass: Retrieve Issue Details](./#compass-retrieve-issue-details)
+      - [:compass: Analyze Requirements](./#compass-analyze-requirements)
+      - [:compass: Decompose](./#compass-decompose)
+    - [:compass: Output](./#compass-output)
 
-**Target Agent**: project-manager
+## :world_map: Guides
 
-## 📝 To-Do List
+### :compass: Analysis
 
-Extract and explain issue requirements clearly
+#### :compass: Retrieve Issue Details
 
-## 📋 Requirements
+- Get issue from GitHub
+- Extract title, body, labels, milestone
+- Identify context and references
 
-- Issue number known
-- GitHub access configured
+#### :compass: Analyze Requirements
 
-## ⚠ Warnings
+- What needs to be done?
+- Technical requirements identified?
+- Dependencies documented?
 
-- Read full issue body
-- Extract acceptance criteria
-- Identify dependencies
+#### :compass: Decompose
 
-## 🧭 Step: Analysis
+- Break into actionable steps
+- Order by dependencies
 
-1. Fetch issue: `gh issue view <number>`
-2. Extract requirements and acceptance criteria
-3. Identify technical dependencies
-4. Clarify scope and limitations
-5. Summarize for implementation
+### :compass: Output
 
-## 📓 Notes
-
-Follow agent's operational instructions and knowledge base guidelines when executing this prompt.
+- Issue summary
+- Task steps
+- Estimated effort

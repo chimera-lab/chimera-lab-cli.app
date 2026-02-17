@@ -23,7 +23,6 @@ from cmrlab.core.path_resolver import PathResolver
 from cmrlab.types.config import (
     AgentsDefaults,
     DocsDefaults,
-    EffectiveConfig,
     IssuesDefaults,
     KnowledgeDefaults,
     LabelsDefaults,
@@ -31,7 +30,6 @@ from cmrlab.types.config import (
     OrgConfig,
     OrgDefaults,
     PromptsDefaults,
-    RepoConfig,
     RepoInitDefaults,
     get_org_config_path,
     get_repo_config_path,
@@ -138,60 +136,6 @@ def save_org_config(org_root: Path, config: OrgConfig) -> bool:
         return True
     except Exception as e:
         console.print(f"[bold red]Error saving org config:[/bold red] {e}")
-        return False
-
-
-def load_repo_config(repo_root: Path) -> Optional[RepoConfig]:
-    """Load repository configuration.
-    
-    Args:
-        repo_root: Repository root path
-        
-    Returns:
-        RepoConfig instance or None if not found
-    """
-    config_path = get_repo_config_path(repo_root)
-    
-    if not config_path.exists():
-        return None
-    
-    try:
-        data = json.loads(config_path.read_text())
-        return RepoConfig.model_validate(data)
-    except (json.JSONDecodeError, FileNotFoundError) as e:
-        console.print(f"[bold red]Error loading repo config:[/bold red] {e}")
-        return None
-    except Exception as e:
-        console.print(f"[bold red]Error validating repo config:[/bold red] {e}")
-        return None
-
-
-def save_repo_config(repo_root: Path, config: RepoConfig) -> bool:
-    """Save repository configuration.
-    
-    Args:
-        repo_root: Repository root path
-        config: RepoConfig instance
-        
-    Returns:
-        True if successful, False otherwise
-    """
-    config_path = get_repo_config_path(repo_root)
-    
-    try:
-        # Create directory if needed
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        
-        # Touch to update timestamp
-        config.touch()
-        
-        # Save JSON
-        data = config.model_dump(mode="json", exclude_none=True)
-        config_path.write_text(json.dumps(data, indent=2))
-        
-        return True
-    except Exception as e:
-        console.print(f"[bold red]Error saving repo config:[/bold red] {e}")
         return False
 
 
@@ -543,21 +487,17 @@ def repo_init(
     
     config_path = get_repo_config_path(repo_root)
     
-    if config_path.exists() and not force:
-        console.print(
-            f"[bold red]Error:[/bold red] Configuration already exists at {config_path}\n"
-            f"Use --force to overwrite."
+    # Use SettingsService to create config
+    from cmrlab.services.settings_service import SettingsService
+    
+    try:
+        settings = SettingsService.create_repo_config(
+            repo_path=repo_root,
+            repo_name=repo_name,
+            github_repo=github_repo,
+            description=description,
+            force=force
         )
-        raise typer.Exit(1)
-    
-    # Create config
-    config = RepoConfig(
-        repo_name=repo_name,
-        github_repo=github_repo,
-        description=description,
-    )
-    
-    if save_repo_config(repo_root, config):
         console.print(
             f"[bold green]Success:[/bold green] Repository config created at {config_path}"
         )
@@ -573,7 +513,11 @@ def repo_init(
                 console.print(
                     "[dim]Repository will inherit organization defaults[/dim]"
                 )
-    else:
+    except FileExistsError:
+        console.print(
+            f"[bold red]Error:[/bold red] Configuration already exists at {config_path}\n"
+            f"Use --force to overwrite."
+        )
         raise typer.Exit(1)
 
 
@@ -603,14 +547,16 @@ def repo_show(
         )
         raise typer.Exit(1)
     
-    repo_config = load_repo_config(repo_root)
+    from cmrlab.services.settings_service import SettingsService
     
-    if not repo_config:
+    if not SettingsService.config_exists(repo_root):
         console.print(
             f"[bold red]Error:[/bold red] No repository configuration found.\n"
             f"Run 'cmr config repo init' to create one."
         )
         raise typer.Exit(1)
+    
+    settings = SettingsService.load_settings_strict(repo_root, warn_extras=False)
     
     if effective:
         # Show effective config (merged with org)
@@ -622,15 +568,10 @@ def repo_show(
                 "[bold yellow]Warning:[/bold yellow] No org config found, "
                 "showing repo config only"
             )
-            config_to_show = repo_config
-        else:
-            config_to_show = EffectiveConfig.from_configs(org_config, repo_config)
-    else:
-        config_to_show = repo_config
     
     if json_output:
         # JSON output
-        data = config_to_show.model_dump(mode="json", exclude_none=True)
+        data = settings.model_dump(mode="json", exclude_none=True)
         console.print(json.dumps(data, indent=2))
     else:
         # Rich formatted output
@@ -643,32 +584,39 @@ def repo_show(
         table.add_column("Field", style="cyan")
         table.add_column("Value", style="magenta")
         
-        # Get repo name - handle both RepoConfig and EffectiveConfig
-        if isinstance(config_to_show, EffectiveConfig):
-            repo_name = config_to_show.repo.repo_name if config_to_show.repo else "Unknown"
-            description = config_to_show.repo.description if config_to_show.repo else None
-            template = config_to_show.repo.template if config_to_show.repo else None
-            version = config_to_show.repo.version if config_to_show.repo else 1
-            updated_at = config_to_show.repo.updated_at if config_to_show.repo else None
-        else:
-            repo_name = config_to_show.repo_name
-            description = getattr(config_to_show, "description", None)
-            template = getattr(config_to_show, "template", None)
-            version = config_to_show.version
-            updated_at = config_to_show.updated_at
-        
-        table.add_row("Name", repo_name)
-        if description:
-            table.add_row("Description", description)
-        if template:
-            table.add_row("Template", template)
-        table.add_row("Version", str(version))
-        table.add_row("Updated", str(updated_at))
+        table.add_row("Name", settings.repo_name or "Unknown")
+        if settings.github_repo:
+            table.add_row("GitHub", settings.github_repo)
+        if settings.description:
+            table.add_row("Description", settings.description)
+        if settings.template:
+            table.add_row("Template", settings.template)
+        table.add_row("Version", str(settings.version or "1.0.0"))
+        if settings.updated_at:
+            table.add_row("Updated", str(settings.updated_at))
+        if settings.tags:
+            table.add_row("Tags", ", ".join(settings.tags))
         
         console.print(table)
         
-        if effective and isinstance(config_to_show, EffectiveConfig):
-            console.print("\n[dim]Configuration merged from org and repo[/dim]")
+        # Patterns section if present
+        if settings.patterns:
+            patterns_table = Table(title="Patterns", show_header=False)
+            patterns_table.add_column("Pattern Type", style="cyan")
+            patterns_table.add_column("Values", style="dim")
+            
+            patterns_dict = settings.patterns.model_dump()
+            for key, value in patterns_dict.items():
+                if value:
+                    if isinstance(value, list):
+                        patterns_table.add_row(key, ", ".join(value[:3]) + ("..." if len(value) > 3 else ""))
+                    else:
+                        patterns_table.add_row(key, str(value))
+            
+            console.print(patterns_table)
+        
+        if effective:
+            console.print("\n[dim]Configuration from settings.json[/dim]")
 
 
 @repo_app.command("edit")
@@ -702,13 +650,9 @@ def repo_edit():
     if open_in_editor(config_path):
         # Validate after editing
         try:
-            config = load_repo_config(repo_root)
-            if config:
-                console.print("[bold green]Success:[/bold green] Configuration updated")
-            else:
-                console.print(
-                    "[bold yellow]Warning:[/bold yellow] Configuration may have validation errors"
-                )
+            from cmrlab.services.settings_service import SettingsService
+            settings = SettingsService.load_settings_strict(repo_root, warn_extras=True)
+            console.print("[bold green]Success:[/bold green] Configuration updated")
         except Exception as e:
             console.print(f"[bold red]Validation error:[/bold red] {e}")
     else:
@@ -750,13 +694,14 @@ def repo_validate(
     console.print(f"Validating {config_path}...")
     
     try:
-        data = json.loads(config_path.read_text())
-        repo_config = RepoConfig.model_validate(data)
+        from cmrlab.services.settings_service import SettingsService
+        settings = SettingsService.load_settings_strict(repo_root, warn_extras=True)
         
         console.print("[bold green]:check_mark: Repository config is valid[/bold green]")
-        console.print(f"\nRepository: {repo_config.repo_name}")
-        console.print(f"GitHub: {repo_config.github_repo}")
-        console.print(f"Version: {repo_config.version}")
+        console.print(f"\nRepository: {settings.repo_name or 'Unknown'}")
+        if settings.github_repo:
+            console.print(f"GitHub: {settings.github_repo}")
+        console.print(f"Version: {settings.version or '1.0.0'}")
         
         # Check org config if requested
         if check_org:
@@ -766,17 +711,6 @@ def repo_validate(
                 if org_config:
                     console.print(f"\n[cyan]Organization:[/cyan] {org_config.org_name}")
                     console.print("[dim]Repository inherits org defaults[/dim]")
-                    
-                    # Create effective config to test merging
-                    try:
-                        EffectiveConfig.from_configs(org_config, repo_config)
-                        console.print(
-                            "[bold green]:check_mark: Merges successfully with org config[/bold green]"
-                        )
-                    except Exception as e:
-                        console.print(
-                            f"[bold yellow]:warning: Merge warning:[/bold yellow] {e}"
-                        )
             else:
                 console.print(
                     "\n[yellow]No org config found (standalone repository)[/yellow]"
