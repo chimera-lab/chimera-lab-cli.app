@@ -147,7 +147,7 @@ class PathResolver:
         if cls.env:
             env_path = getenv(cls.env)
             if env_path:
-                path_obj = Path(env_path).expanduser().resolve()
+                path_obj = Path(env_path).resolve()
                 if path_obj.exists() and (path_obj / cls.dir).exists():
                     return path_obj
 
@@ -317,7 +317,7 @@ class PathResolver:
         if cls.env:
             env_path = getenv(cls.env)
             if env_path:
-                path_obj = Path(env_path).expanduser()
+                path_obj = Path(env_path)
                 if path_obj.exists():
                     cls._org_path_cache = path_obj
                     return path_obj
@@ -424,7 +424,7 @@ class PathResolver:
         if PathResolver.env:
             env_path = getenv(PathResolver.env)
             if env_path:
-                env_path_obj = Path(env_path).expanduser()
+                env_path_obj = Path(env_path)
                 if env_path_obj.exists():
                     return env_path_obj
 
