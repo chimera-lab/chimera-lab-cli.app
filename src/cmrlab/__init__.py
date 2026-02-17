@@ -11,7 +11,7 @@ Key modules:
 - types: Pydantic models for data validation
 """
 
-__version__ = "0.4.0"
+__version__ = "0.0.1"
 
 # Export main CLI class for programmatic use
 from cmrlab.cli import ChimeraLab

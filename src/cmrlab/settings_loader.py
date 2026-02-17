@@ -23,27 +23,27 @@ from cmrlab.utils.console import load_json_file, save_json_file
 
 def _has_org_definitions(chimera_lab_dir: Path) -> bool:
     """Check if meta.json exists with org-level group definitions.
-    
+
     Checks for .chimera-lab/meta.json with a 'groups' section containing
     labels, milestones, or issues definitions.
-    
+
     Args:
         chimera_lab_dir: Path to .chimera-lab directory
-        
+
     Returns:
         True if meta.json has org definitions, False otherwise
     """
     meta_file = chimera_lab_dir / "meta.json"
     if not meta_file.exists():
         return False
-    
+
     try:
         data = load_json_file(meta_file, raise_on_error=True)
         groups = data.get("groups", {})
         # Check if any group type has definitions
         return bool(
-            groups.get("labels") or 
-            groups.get("milestones") or 
+            groups.get("labels") or
+            groups.get("milestones") or
             groups.get("issues")
         )
     except Exception:
@@ -52,9 +52,9 @@ def _has_org_definitions(chimera_lab_dir: Path) -> bool:
 
 class SettingsMetadata(BaseModel):
     """Metadata section of consolidated settings.json."""
-    
+
     model_config = ConfigDict(extra="ignore")
-    
+
     version: int = Field(default=2)
     updated_at: Optional[str] = None
     repo_name: Optional[str] = None
@@ -65,7 +65,7 @@ class SettingsMetadata(BaseModel):
 
 class ConsolidatedSettings(BaseModel):
     """Unified settings.json schema (repo-level references only).
-    
+
     Consolidates:
     - metadata: Version, timestamps, repo info
     - repo_config: Repository configuration (org refs + repo-specific items)
@@ -77,9 +77,9 @@ class ConsolidatedSettings(BaseModel):
         (e.g., .chimera-lab/meta.json:groups). Repo settings only reference
         group names instead of duplicating data.
     """
-    
+
     model_config = ConfigDict(extra="ignore")
-    
+
     metadata: Optional[SettingsMetadata] = Field(default_factory=SettingsMetadata)
     repo_config: Dict[str, Dict[str, Any]] = Field(
         default_factory=lambda: {
@@ -90,30 +90,30 @@ class ConsolidatedSettings(BaseModel):
     )
     custom_variables: Dict[str, Any] = Field(default_factory=dict)
     skip_files: List[str] = Field(default_factory=list)
-    
+
     @classmethod
     def from_file(cls, path: Path) -> "ConsolidatedSettings":
         """Load consolidated settings from file.
-        
+
         Args:
             path: Path to settings.json
-            
+
         Returns:
             ConsolidatedSettings instance
-            
+
         Raises:
             FileNotFoundError: If file doesn't exist
             json.JSONDecodeError: If JSON is invalid
         """
         if not path.exists():
             raise FileNotFoundError(f"Settings file not found: {path}")
-        
+
         data = load_json_file(path, raise_on_error=True)
         return cls.model_validate(data)
-    
+
     def to_file(self, path: Path) -> None:
         """Save consolidated settings to file.
-        
+
         Args:
             path: Path to save settings.json
         """
@@ -123,7 +123,7 @@ class ConsolidatedSettings(BaseModel):
 
 class SettingsLoader:
     """Unified loader for settings using consolidated format only."""
-    
+
     # Settings file path
     SETTINGS_FILE = Path(".chimera-lab") / "settings.json"
 
@@ -151,40 +151,40 @@ class SettingsLoader:
             if _has_org_definitions(chimera_lab_dir):
                 found = parent
         return found or current
-    
+
     @staticmethod
     def load_settings(repo_path: Path, org_path: Optional[Path] = None) -> ConsolidatedSettings:
         """Load settings from consolidated format only.
-        
+
         Args:
             repo_path: Repository path
             org_path: Optional organization path override
-            
+
         Returns:
             ConsolidatedSettings with loaded data
-            
+
         Raises:
             FileNotFoundError: If settings.json does not exist
             ValueError: If settings.json format is invalid
         """
         settings_file = repo_path / SettingsLoader.SETTINGS_FILE
-        
+
         if not settings_file.exists():
             raise FileNotFoundError(f"Settings file not found: {settings_file}")
-        
-        return ConsolidatedSettings.from_file(settings_file)
-    
 
-    
+        return ConsolidatedSettings.from_file(settings_file)
+
+
+
     @staticmethod
     def to_hierarchical_repo_config(
         settings: ConsolidatedSettings,
     ) -> HierarchicalRepoConfig:
         """Convert ConsolidatedSettings repo_config to HierarchicalRepoConfig.
-        
+
         Args:
             settings: ConsolidatedSettings instance
-            
+
         Returns:
             HierarchicalRepoConfig instance
         """
@@ -193,17 +193,17 @@ class SettingsLoader:
             "milestones": {"org": [], "repo": []},
             "issues": {"org": [], "repo": []},
         }
-        
+
         org = RepoOrgReferences(
             labels=repo_config_dict.get("labels", {}).get("org", []),
             milestones=repo_config_dict.get("milestones", {}).get("org", []),
             issues=repo_config_dict.get("issues", {}).get("org", []),
         )
-        
+
         repo = RepoSpecificItems(
             labels=repo_config_dict.get("labels", {}).get("repo", []),
             milestones=repo_config_dict.get("milestones", {}).get("repo", []),
             issues=repo_config_dict.get("issues", {}).get("repo", []),
         )
-        
+
         return HierarchicalRepoConfig(org=org, repo=repo)
