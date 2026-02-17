@@ -5320,6 +5320,22 @@ def validate(
             import fnmatch
             template_files_set = set(str(f) for f in template_files)
 
+            # Find submodule paths to exclude (directories with .git file/dir that aren't repo root)
+            submodule_paths: List[Path] = []
+            for git_marker in repo_path.rglob(".git"):
+                if git_marker.parent != repo_path:
+                    submodule_paths.append(git_marker.parent)
+
+            def is_inside_submodule(file_path: Path) -> bool:
+                """Check if file is inside any submodule."""
+                for submodule in submodule_paths:
+                    try:
+                        file_path.relative_to(submodule)
+                        return True
+                    except ValueError:
+                        continue
+                return False
+
             # Collect repo files with same filtering as template
             for item in repo_path.rglob("*"):
                 if not item.is_file():
@@ -5338,6 +5354,10 @@ def validate(
 
                 # Skip __pycache__ and other common excludes
                 if any(part in ('__pycache__', '.pytest_cache', 'node_modules', '.venv', 'venv') for part in rel_parts):
+                    continue
+
+                # Skip files inside submodules
+                if is_inside_submodule(item):
                     continue
 
                 # Skip if file exists in template
