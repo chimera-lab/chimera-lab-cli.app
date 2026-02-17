@@ -7,7 +7,7 @@ description: Creates and maintains documentation for the chimera-lab-cli Python 
 
 ## :book: Table of Contents
 
-- [:file_folder: Technical Writer](./#file_folder-technical-writer)
+- [:file\_folder: Technical Writer](./#file_folder-technical-writer)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:wrench: Configuration](./#wrench-configuration)
   - [:telescope: Overview](./#telescope-overview)

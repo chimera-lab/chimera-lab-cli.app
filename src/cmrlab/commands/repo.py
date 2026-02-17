@@ -4565,6 +4565,40 @@ def _has_template(repo_path: Path) -> tuple[bool, Optional[str]]:
     return True, template_name
 
 
+def _load_template_update_config(repo_path: Path) -> Dict[str, Any]:
+    """Load template_update configuration from settings.json.
+    
+    Returns:
+        Dict with template_update config, or empty dict if not configured.
+        Expected keys: interactive_delete, never_delete, always_delete
+    """
+    settings_file = repo_path / ".chimera-lab" / "settings.json"
+    if not settings_file.exists():
+        return {}
+    
+    try:
+        import json
+        data = json.loads(settings_file.read_text())
+        return data.get("template_update", {})
+    except Exception:
+        return {}
+
+
+def _match_delete_pattern(file_path: str, patterns: set[str]) -> bool:
+    """Check if file_path matches any pattern in patterns set.
+    
+    Supports:
+    - Exact match: "pyproject.toml"
+    - Glob patterns: "*.md", "docs/*"
+    """
+    from fnmatch import fnmatch
+    
+    for pattern in patterns:
+        if fnmatch(file_path, pattern) or file_path == pattern:
+            return True
+    return False
+
+
 def _find_template_dir(template_name: str, repo_path: Path) -> Path:
     """Locate the template directory for a repository.
 
@@ -5079,6 +5113,16 @@ def update(
     ),
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompts"),
     delete: bool = typer.Option(True, "--delete/--no-delete", help="Delete files removed from template"),
+    delete_path: Optional[List[str]] = typer.Option(
+        None, "--delete-path", help="Specific paths to delete (bypasses confirmation)"
+    ),
+    no_delete_path: Optional[List[str]] = typer.Option(
+        None, "--no-delete-path", help="Specific paths to never delete"
+    ),
+    interactive_delete: Optional[bool] = typer.Option(
+        None, "--interactive-delete/--no-interactive-delete",
+        help="Ask for confirmation before each deletion (default: from config or False)"
+    ),
     force: bool = typer.Option(False, "--force", "-f", help="Force update even with uncommitted changes"),
 ) -> None:
     """Update template submodule and apply changes to repository.
@@ -5104,15 +5148,28 @@ def update(
     Delete behavior (default: enabled):
     - Only deletes from template-managed directories
     - Never deletes .gitmodules, .gitconfig, or .git files
+    - Respects --no-delete-path and settings.json never_delete list
+    - With --interactive-delete: asks for each file individually
+    - With --delete-path: deletes specified paths without confirmation
     - Safe for repository-specific files outside template structure
 
+    Configuration (settings.json):
+        "template_update": {
+            "interactive_delete": false,
+            "never_delete": ["pyproject.toml"],
+            "always_delete": []
+        }
+
     Example:
-        cmr repo template update                # Update with confirmation
-        cmr repo template update --yes          # Skip confirmation
-        cmr repo template update --dry-run      # Preview changes only
-        cmr repo template update --no-delete    # Don't delete removed files
-        cmr repo template update --no-push      # Update locally only
-        cmr repo template update --force        # Update with uncommitted changes
+        cmr repo template update                          # Update with confirmation
+        cmr repo template update --yes                    # Skip confirmation
+        cmr repo template update --dry-run                # Preview changes only
+        cmr repo template update --no-delete              # Don't delete any files
+        cmr repo template update --interactive-delete     # Ask for each deletion
+        cmr repo template update --no-delete-path pyproject.toml  # Keep specific file
+        cmr repo template update --delete-path old.md     # Force delete specific file
+        cmr repo template update --no-push                # Update locally only
+        cmr repo template update --force                  # Update with uncommitted changes
     """
     try:
         dest_root = dest or Path.cwd()
@@ -5126,6 +5183,24 @@ def update(
 
         console.print(f"[bold cyan]:gear: Template Update[/bold cyan]")
         console.print(f"[dim]Repository template: {template_name}[/dim]")
+
+        # Load template_update config from settings.json
+        template_update_config = _load_template_update_config(dest_root)
+        
+        # Resolve interactive_delete: CLI > config > default (False)
+        use_interactive_delete = interactive_delete
+        if use_interactive_delete is None:
+            use_interactive_delete = template_update_config.get("interactive_delete", False)
+        
+        # Build never_delete set from config + CLI
+        never_delete_set: set[str] = set(template_update_config.get("never_delete", []))
+        if no_delete_path:
+            never_delete_set.update(no_delete_path)
+        
+        # Build always_delete set from config + CLI
+        always_delete_set: set[str] = set(template_update_config.get("always_delete", []))
+        if delete_path:
+            always_delete_set.update(delete_path)
 
         # Check for uncommitted changes (unless --force or --dry-run)
         if not force and not dry_run:
@@ -5354,8 +5429,8 @@ def update(
 
         # Find files to delete (exist in repo but not in template)
         if delete:
-            # Files that should never be deleted
-            never_delete = {'.gitmodules', '.gitconfig', '.git'}
+            # Files that should never be deleted (built-in + config + CLI)
+            builtin_never_delete = {'.gitmodules', '.gitconfig', '.git'}
 
             # Directories that are template-managed (only delete from these)
             template_dirs = set()
@@ -5376,14 +5451,19 @@ def update(
                     if not repo_file.is_file():
                         continue
 
-                    # Skip never-delete files
-                    if repo_file.name in never_delete:
+                    # Skip built-in never-delete files
+                    if repo_file.name in builtin_never_delete:
                         continue
 
                     repo_rel = repo_file.relative_to(dest_root)
+                    repo_rel_str = str(repo_rel)
 
                     # Skip if file exists in template
                     if (template_dir / repo_rel).exists():
+                        continue
+
+                    # Skip files in never_delete_set (from config + CLI)
+                    if _match_delete_pattern(repo_rel_str, never_delete_set):
                         continue
 
                     # Skip hidden files that aren't template-managed
@@ -5468,13 +5548,31 @@ def update(
                 errors += 1
                 console.print(f"[red]ERROR[/red] {rel_path}: {e}")
 
-        # Delete files
+        # Delete files with interactive mode support
+        deleted_count = 0
+        skipped_count = 0
+        
         for rel_path in files_to_delete:
+            rel_path_str = str(rel_path)
             dst_file = dest_root / rel_path
+            
+            # Check if this file is in always_delete (skip confirmation)
+            force_delete = _match_delete_pattern(rel_path_str, always_delete_set)
+            
+            # Interactive mode: ask for each file (unless in always_delete)
+            if use_interactive_delete and not force_delete and not yes:
+                console.print(f"\n[yellow]Delete:[/yellow] {rel_path}")
+                confirm = typer.confirm("Delete this file?", default=False)
+                if not confirm:
+                    console.print(f"[dim]Skipped:[/dim] {rel_path}")
+                    skipped_count += 1
+                    continue
+            
             try:
                 if dst_file.exists():
                     dst_file.unlink()
                     console.print(f"[red]Deleted:[/red] {rel_path}")
+                    deleted_count += 1
             except Exception as e:
                 errors += 1
                 console.print(f"[red]ERROR deleting[/red] {rel_path}: {e}")
@@ -5483,7 +5581,9 @@ def update(
         console.print(f"\n[bold]Applied:[/bold]")
         console.print(f"  [green]+ Added:[/green] {len(files_to_add)} file(s)")
         console.print(f"  [cyan]~ Updated:[/cyan] {len(files_to_update)} file(s)")
-        console.print(f"  [red]- Deleted:[/red] {len(files_to_delete)} file(s)")
+        console.print(f"  [red]- Deleted:[/red] {deleted_count} file(s)")
+        if skipped_count > 0:
+            console.print(f"  [dim]= Skipped deletes:[/dim] {skipped_count} file(s)")
 
         if errors:
             console.print(f"[bold red]Errors:[/bold red] {errors}")

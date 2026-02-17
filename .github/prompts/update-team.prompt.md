@@ -8,9 +8,9 @@ description: Update architecture diagram with agents, prompts, and knowledge
 
 ## :book: Table of Contents
 
-- [:file_folder: Update Team](./#file_folder-update-team)
+- [:file\_folder: Update Team](./#file_folder-update-team)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: Resources Discovery](./#compass-resources-discovery)
     - [:compass: Read Content](./#compass-read-content)
       - [:compass: Process Agents](./#compass-process-agents)
@@ -28,7 +28,7 @@ description: Update architecture diagram with agents, prompts, and knowledge
 
 ### :compass: Read Content
 
-#### :world_map: Process Agents
+#### :compass: Process Agents
 
 - Read each agent file
 - Extract name, description, role and references

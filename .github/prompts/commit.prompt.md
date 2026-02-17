@@ -8,9 +8,9 @@ description: Execute git operations with SSH setup and submodule sync
 
 ## :book: Table of Contents
 
-- [:file_folder: Git Commit](./#file_folder-git-commit)
+- [:file\_folder: Git Commit](./#file_folder-git-commit)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: SSH Setup](./#compass-ssh-setup)
       - [:compass: Verify SSH Access](./#compass-verify-ssh-access)
       - [:compass: Setup SSH Key](./#compass-setup-ssh-key)
@@ -25,7 +25,7 @@ description: Execute git operations with SSH setup and submodule sync
 
 ### :compass: SSH Setup
 
-#### :world_map: Verify SSH Access
+#### :compass: Verify SSH Access
 
 - Test: `ssh -T git@github.com`
 - If fails, setup SSH key

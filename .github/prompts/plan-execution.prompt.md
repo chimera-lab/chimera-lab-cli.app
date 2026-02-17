@@ -8,9 +8,9 @@ description: Create executable task lists from GitHub issues
 
 ## :book: Table of Contents
 
-- [:file_folder: Plan Execution](./#file_folder-plan-execution)
+- [:file\_folder: Plan Execution](./#file_folder-plan-execution)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: Issue Analysis](./#compass-issue-analysis)
       - [:compass: Fetch Issues](./#compass-fetch-issues)
       - [:compass: Analyze Each](./#compass-analyze-each)

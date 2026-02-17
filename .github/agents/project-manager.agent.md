@@ -7,7 +7,7 @@ description: Coordinates CLI feature development, versioning, release planning, 
 
 ## :book: Table of Contents
 
-- [:file_folder: Project Manager](./#file_folder-project-manager)
+- [:file\_folder: Project Manager](./#file_folder-project-manager)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:wrench: Configuration](./#wrench-configuration)
   - [:telescope: Overview](./#telescope-overview)

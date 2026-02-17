@@ -8,9 +8,9 @@ description: Analyze GitHub issue and determine responsible agent
 
 ## :book: Table of Contents
 
-- [:file_folder: Explain Issue](./#file_folder-explain-issue)
+- [:file\_folder: Explain Issue](./#file_folder-explain-issue)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: Analysis](./#compass-analysis)
       - [:compass: Retrieve Issue Details](./#compass-retrieve-issue-details)
       - [:compass: Analyze Requirements](./#compass-analyze-requirements)

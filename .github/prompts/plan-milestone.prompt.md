@@ -8,9 +8,9 @@ description: Plan and structure a milestone with MVP and tasks
 
 ## :book: Table of Contents
 
-- [:file_folder: Plan Milestone](./#file_folder-plan-milestone)
+- [:file\_folder: Plan Milestone](./#file_folder-plan-milestone)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: MVP Definition](./#compass-mvp-definition)
       - [:compass: Define Scope](./#compass-define-scope)
       - [:compass: MVP Requirements](./#compass-mvp-requirements)
@@ -48,7 +48,7 @@ description: Plan and structure a milestone with MVP and tasks
 - Identify blockers
 - Parallel work opportunities
 
-### :world_map: Decomposition
+### :compass: Decomposition
 
 - Break Down Large Issues
 - Document dependencies between sub-tasks

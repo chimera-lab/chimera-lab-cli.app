@@ -7,9 +7,9 @@ description: General confirmation to continue execution
 
 ## :book: Table of Contents
 
-- [:file_folder: Go](./#file_folder-go)
+- [:file\_folder: Go](./#file_folder-go)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: Confirm and Continue](./#compass-confirm-and-continue)
 
 ## :world_map: Guides

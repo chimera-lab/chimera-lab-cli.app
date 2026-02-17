@@ -8,9 +8,9 @@ description: Close a task and commit with optional issue reference
 
 ## :book: Table of Contents
 
-- [:file_folder: Close Task](./#file_folder-close-task)
+- [:file\_folder: Close Task](./#file_folder-close-task)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: Task Closure](./#compass-task-closure)
       - [:compass: Verify Task Completion](./#compass-verify-task-completion)
       - [:compass: Commit Changes](./#compass-commit-changes)

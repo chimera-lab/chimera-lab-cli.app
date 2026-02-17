@@ -7,7 +7,7 @@ description: Assists in creating and maintaining prompts and agents for chimera-
 
 ## :book: Table of Contents
 
-- [:file_folder: Prompt Engineer](./#file_folder-prompt-engineer)
+- [:file\_folder: Prompt Engineer](./#file_folder-prompt-engineer)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:wrench: Configuration](./#wrench-configuration)
   - [:telescope: Overview](./#telescope-overview)

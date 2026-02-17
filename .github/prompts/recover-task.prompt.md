@@ -8,9 +8,9 @@ description: Recover and restore todo list from previous context
 
 ## :book: Table of Contents
 
-- [:file_folder: Recover Task](./#file_folder-recover-task)
+- [:file\_folder: Recover Task](./#file_folder-recover-task)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: Recovery](./#compass-recovery)
       - [:compass: Analyze Context](./#compass-analyze-context)
       - [:compass: Validate Structure](./#compass-validate-structure)

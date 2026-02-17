@@ -8,9 +8,9 @@ description: Validate and improve agents, prompts, and knowledge files
 
 ## :book: Table of Contents
 
-- [:file_folder: Fix Context](./#file_folder-fix-context)
+- [:file\_folder: Fix Context](./#file_folder-fix-context)
   - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world_map: Guides](./#world_map-guides)
+  - [:world\_map: Guides](./#world_map-guides)
     - [:compass: Information Gathering](./#compass-information-gathering)
       - [:compass: Discover Files](./#compass-discover-files)
     - [:compass: Validation](./#compass-validation)

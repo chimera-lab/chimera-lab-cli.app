@@ -7,12 +7,12 @@ description: Repository management patterns and workflows
 
 ## :book: Table of Contents
 
-- [:file_folder: Repository Management Knowledge](./#file_folder-repository-management-knowledge)
+- [:file\_folder: Repository Management Knowledge](./#file_folder-repository-management-knowledge)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:telescope: Overview](./#telescope-overview)
-  - [:world_map: Guides](./#world_map-guides)
-    - [:world_map: Branching Strategy](./#world_map-branching-strategy)
-    - [:world_map: Conventional Commits](./#world_map-conventional-commits)
+  - [:world\_map: Guides](./#world_map-guides)
+    - [:world\_map: Branching Strategy](./#world_map-branching-strategy)
+    - [:world\_map: Conventional Commits](./#world_map-conventional-commits)
   - [:toolbox: Tools](./#toolbox-tools)
     - [:toolbox: `cmr`](./#toolbox-cmr)
   - [:books: References](./#books-references)

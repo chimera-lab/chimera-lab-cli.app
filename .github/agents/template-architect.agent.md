@@ -7,7 +7,7 @@ description: Structures the documentation for chimera-lab.org multi-repository o
 
 ## :book: Table of Contents
 
-- [:file_folder: Template Architect](./#file_folder-template-architect)
+- [:file\_folder: Template Architect](./#file_folder-template-architect)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:wrench: Configuration](./#wrench-configuration)
   - [:telescope: Overview](./#telescope-overview)

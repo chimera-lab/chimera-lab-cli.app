@@ -10,6 +10,31 @@ from typing import Dict, List, Any, Optional
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 
+class TemplateUpdateConfig(BaseModel):
+    """Configuration for template update behavior.
+    
+    Controls how `cmr repo template update` handles file deletions.
+    """
+    model_config = ConfigDict(extra="forbid")
+    
+    interactive_delete: bool = Field(
+        default=False,
+        description="Ask for confirmation before each file deletion"
+    )
+    never_delete: List[str] = Field(
+        default_factory=list,
+        description="Files/patterns to never delete during template update"
+    )
+    always_delete: List[str] = Field(
+        default_factory=list,
+        description="Files/patterns to always delete without confirmation"
+    )
+    auto_push: bool = Field(
+        default=True,
+        description="Automatically push after template submodule update"
+    )
+
+
 class PatternsConfig(BaseModel):
     """File pattern configuration for discovery operations.
     
@@ -62,6 +87,7 @@ class SettingsModel(BaseModel):
     - skip_files: template operations, file synchronization
     - custom_variables: template variable substitution
     - patterns: file discovery in commands (docs, agents, prompts, knowledge)
+    - template_update: template update behavior (delete prompts, never_delete list)
     - validation: validation rules and settings
     
     Metadata fields (optional):
@@ -149,6 +175,12 @@ class SettingsModel(BaseModel):
     description: Optional[str] = Field(
         default=None,
         description="Repository description"
+    )
+    
+    # Template update configuration (optional)
+    template_update: Optional[TemplateUpdateConfig] = Field(
+        default=None,
+        description="Template update behavior configuration"
     )
     
     # Validation configuration (optional)

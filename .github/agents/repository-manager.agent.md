@@ -7,7 +7,7 @@ description: Git and GitHub operations automation for chimera-lab-cli Python CLI
 
 ## :book: Table of Contents
 
-- [:file_folder: Repository Manager](./#file_folder-repository-manager)
+- [:file\_folder: Repository Manager](./#file_folder-repository-manager)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:wrench: Configuration](./#wrench-configuration)
   - [:telescope: Overview](./#telescope-overview)
