@@ -354,9 +354,9 @@ class IssuesCommands(Typer):
 
         @self.command()
         def init() -> None: # type: ignore[reportUnusedFunction]
-            """Initialize issues.json with org/local structure.
+            """Initialize issues section in meta.json.
 
-            Creates .chimera-lab/issues.json with new org/local format.
+            Creates or updates .chimera-lab/meta.json with empty issues collection.
 
             Example:
                 cmr repo issues init
@@ -367,13 +367,21 @@ class IssuesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
 
-            issues_file = repo_path / ".chimera-lab" / "issues.json"
+            meta_file = repo_path / ".chimera-lab" / "meta.json"
 
-            if issues_file.exists():
-                console.print(f"[yellow]Warning:[/yellow] {issues_file} already exists")
-                if not questionary.confirm("Overwrite?", default=False).ask():
-                    console.print("[yellow]Cancelled[/yellow]")
-                    raise typer.Exit(0)
+            # Check if meta.json exists and has issues data
+            if meta_file.exists():
+                from cmrlab.services.issue_service import IssueService
+                service = IssueService(repo_path)
+                try:
+                    existing = service.load_issues()
+                    if existing.items:
+                        console.print(f"[yellow]Warning:[/yellow] meta.json already has {len(existing.items)} issues")
+                        if not questionary.confirm("Reset issues data?", default=False).ask():
+                            console.print("[yellow]Cancelled[/yellow]")
+                            raise typer.Exit(0)
+                except Exception:
+                    pass  # No existing issues data
 
             # Create empty collection in new format
             from cmrlab.services.issue_service import IssueService
@@ -383,7 +391,7 @@ class IssuesCommands(Typer):
             collection = IssueCollection()
             service.save_issues(collection)
 
-            console.print(f"[green]:check_mark:[/green] Initialized {issues_file.relative_to(repo_path)} with org/local format")
+            console.print(f"[green]:check_mark:[/green] Initialized issues section in meta.json")
             console.print("\n[bold]Next steps:[/bold]")
             console.print("  1. Add issues: [cyan]cmr repo issues plan[/cyan]")
             console.print("  2. Create on GitHub: [cyan]cmr repo issues create[/cyan]")
@@ -1183,7 +1191,7 @@ def load_milestone_collection(repo_path: Path) -> MilestoneStateCollection:
 
 
 def save_milestone_collection(repo_path: Path, collection: MilestoneStateCollection) -> None:
-    """Save milestone collection to .chimera-lab/milestones.json.
+    """Save milestone collection to .chimera-lab/meta.json.
 
     Args:
         repo_path: Path to repository
@@ -1212,9 +1220,9 @@ class MilestonesCommands(Typer):
 
         @self.command()
         def init() -> None: # type: ignore[reportUnusedFunction]
-            """Initialize milestones.json with state management structure.
+            """Initialize milestones section in meta.json.
 
-            Creates .chimera-lab/milestones.json with MilestoneStateCollection schema.
+            Creates or updates .chimera-lab/meta.json with empty milestones collection.
 
             Example:
                 cmr repo milestones init
@@ -1225,19 +1233,27 @@ class MilestonesCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
 
-            milestones_file = repo_path / ".chimera-lab" / "milestones.json"
+            meta_file = repo_path / ".chimera-lab" / "meta.json"
 
-            if milestones_file.exists():
-                console.print(f"[yellow]Warning:[/yellow] {milestones_file} already exists")
-                if not questionary.confirm("Overwrite?", default=False).ask():
-                    console.print("[yellow]Cancelled[/yellow]")
-                    raise typer.Exit(0)
+            # Check if meta.json exists and has milestones data
+            if meta_file.exists():
+                from cmrlab.services.milestone_service import MilestoneService
+                service = MilestoneService(repo_path)
+                try:
+                    existing = service.load_milestones()
+                    if existing.items:
+                        console.print(f"[yellow]Warning:[/yellow] meta.json already has {len(existing.items)} milestones")
+                        if not questionary.confirm("Reset milestones data?", default=False).ask():
+                            console.print("[yellow]Cancelled[/yellow]")
+                            raise typer.Exit(0)
+                except Exception:
+                    pass  # No existing milestones data
 
             # Create empty collection
             collection = MilestoneStateCollection()
             save_milestone_collection(repo_path, collection)
 
-            console.print(f"[green]:check_mark:[/green] Initialized {milestones_file.relative_to(repo_path)}")
+            console.print(f"[green]:check_mark:[/green] Initialized milestones section in meta.json")
             console.print("\n[bold]Next steps:[/bold]")
             console.print("  1. Add milestones: [cyan]cmr repo milestones plan[/cyan]")
             console.print("  2. Create on GitHub: [cyan]cmr repo milestones create[/cyan]")
@@ -2077,7 +2093,7 @@ def load_label_collection(repo_path: Path) -> LabelStateCollection:
 
 
 def save_label_collection(repo_path: Path, collection: LabelStateCollection) -> None:
-    """Save label collection to .chimera-lab/labels.json.
+    """Save label collection to .chimera-lab/meta.json.
 
     Args:
         repo_path: Path to repository
@@ -2106,9 +2122,9 @@ class LabelsCommands(Typer):
 
         @self.command()
         def init() -> None: # type: ignore[reportUnusedFunction]
-            """Initialize labels.json with state management structure.
+            """Initialize labels section in meta.json.
 
-            Creates .chimera-lab/labels.json with LabelStateCollection schema.
+            Creates or updates .chimera-lab/meta.json with empty labels collection.
 
             Example:
                 cmr repo labels init
@@ -2119,19 +2135,27 @@ class LabelsCommands(Typer):
                 print_error("Not in a repository. Run from repository root.")
                 raise
 
-            labels_file = repo_path / ".chimera-lab" / "labels.json"
+            meta_file = repo_path / ".chimera-lab" / "meta.json"
 
-            if labels_file.exists():
-                console.print(f"[yellow]Warning:[/yellow] {labels_file} already exists")
-                if not questionary.confirm("Overwrite?", default=False).ask():
-                    console.print("[yellow]Cancelled[/yellow]")
-                    raise typer.Exit(0)
+            # Check if meta.json exists and has labels data
+            if meta_file.exists():
+                from cmrlab.services.label_service import LabelService
+                service = LabelService(repo_path)
+                try:
+                    existing = service.load_labels()
+                    if existing.items:
+                        console.print(f"[yellow]Warning:[/yellow] meta.json already has {len(existing.items)} labels")
+                        if not questionary.confirm("Reset labels data?", default=False).ask():
+                            console.print("[yellow]Cancelled[/yellow]")
+                            raise typer.Exit(0)
+                except Exception:
+                    pass  # No existing labels data
 
             # Create empty collection
             collection = LabelStateCollection()
             save_label_collection(repo_path, collection)
 
-            console.print(f"[green]:check_mark:[/green] Initialized {labels_file.relative_to(repo_path)}")
+            console.print(f"[green]:check_mark:[/green] Initialized labels section in meta.json")
             console.print("\n[bold]Next steps:[/bold]")
             console.print("  1. Add labels: [cyan]cmr repo labels plan[/cyan]")
             console.print("  2. Create on GitHub: [cyan]cmr repo labels create[/cyan]")
@@ -4035,484 +4059,6 @@ class Repo(Typer):
                 console.print(f"\n[yellow]Dry run:[/yellow] {len(actions)} files would be modified")
                 console.print("Run with [cyan]--execute[/cyan] to apply changes")
 
-        @self.command()
-        def issues(
-            file: Optional[Path] = Option(None, "--file", "-f", help="Path to issues.json (default: .chimera-lab/issues.json or org-level config)"),
-            dry_run: bool = Option(True, "--dry-run/--execute", help="Preview issue creation without applying changes"),
-        ) -> None: # pyright: ignore[reportUnusedFunction]
-            """Create GitHub issues from issues.json.
-
-            Sources (priority):
-            1) --file path provided
-            2) <repo>/.chimera-lab/meta.json
-            3) <org>/.chimera-lab/settings.json
-            4) <org>/.github/issues.json
-
-            Examples:
-                cmr repo issues --dry-run
-                cmr repo issues --execute
-                cmr repo issues --file /tmp/issues.json --execute
-            """
-
-            try:
-                result = subprocess.run([
-                    "gh", "--version"
-                ], capture_output=True, text=True, timeout=5)
-                if result.returncode != 0:
-                    print_error("GitHub CLI (gh) not available. Install from https://cli.github.com/")
-            except FileNotFoundError:
-                print_error("GitHub CLI (gh) not available. Install from https://cli.github.com/")
-
-            repo_path = Path(require_repo_path())
-
-            issues_path: Optional[Path] = None
-            if file:
-                issues_path = file.resolve()
-            else:
-                repo_meta = repo_path / ".chimera-lab" / "meta.json"
-                if repo_meta.exists():
-                    issues_path = repo_meta
-                else:
-                    org_path = Path(require_org_path())
-                    org_settings = org_path / ".chimera-lab" / "settings.json"
-                    org_github = org_path / ".github" / "issues.json"
-                    if org_settings.exists():
-                        issues_path = org_settings
-                    elif org_github.exists():
-                        issues_path = org_github
-
-            if not issues_path or not issues_path.exists():
-                print_error("Issues data not found (looked in repo meta.json and org defaults). Use --file to provide a path.")
-
-            def _load_issues_from_file(path: Path) -> List[LocalIssueModel]:
-                raw = load_json_file(path)
-                if isinstance(raw, dict) and "items" in raw:
-                    raw = raw.get("items", [])
-                if not isinstance(raw, list):
-                    print_error("issues.json must be an array or an object with 'items' list")
-
-                issues_list: List[LocalIssueModel] = []
-                errors: List[str] = []
-                for idx, item in enumerate(raw):
-                    try:
-                        issues_list.append(LocalIssueModel.model_validate(item))
-                    except Exception as e:
-                        errors.append(f"Item {idx}: {e}")
-                if errors:
-                    console.print("[bold red]Invalid issues.json:[/bold red]")
-                    for msg in errors:
-                        console.print(f"  • {msg}")
-                    raise typer.Exit(1)
-                return issues_list
-
-            issues_data = _load_issues_from_file(issues_path)
-
-            # Fetch existing issues to avoid duplicates by title
-            existing_titles: Set[str] = set()
-            existing_result = subprocess.run(
-                [
-                    "gh",
-                    "issue",
-                    "list",
-                    "--state",
-                    "all",
-                    "--limit",
-                    "200",
-                    "--json",
-                    "title",
-                    "--jq",
-                    ".[].title",
-                ],
-                cwd=repo_path,
-                capture_output=True,
-                text=True,
-            )
-            if existing_result.returncode == 0:
-                existing_titles = {line.strip() for line in existing_result.stdout.splitlines() if line.strip()}
-
-            table = Table(title="Issues Preview" if dry_run else "Issues Applied")
-            table.add_column("Title", style="cyan")
-            table.add_column("Milestone", style="magenta")
-            table.add_column("Labels", style="yellow")
-            table.add_column("Assignees", style="blue")
-            table.add_column("Status", style="green")
-
-            if dry_run:
-                for issue in issues_data:
-                    status = "Exists" if issue.title in existing_titles else "Preview"
-                    labels_str = ", ".join(issue.labels) if issue.labels else ""
-                    assignees_str = ", ".join(issue.assignees) if issue.assignees else ""
-                    table.add_row(issue.title, issue.milestone or "", labels_str, assignees_str, status)
-                console.print(table)
-                console.print("\n[yellow]Dry run:[/yellow] no changes applied. Use --execute to create issues.")
-                return
-
-            for issue in issues_data:
-                if issue.title in existing_titles:
-                    labels_str = ", ".join(issue.labels) if issue.labels else ""
-                    assignees_str = ", ".join(issue.assignees) if issue.assignees else ""
-                    table.add_row(issue.title, issue.milestone or "", labels_str, assignees_str, "Exists")
-                    continue
-
-                args = [
-                    "gh", "issue", "create",
-                    "--title", issue.title,
-                ]
-                if issue.milestone:
-                    args.extend(["--milestone", issue.milestone])
-                if issue.labels:
-                    for lbl in issue.labels:
-                        args.extend(["--label", lbl])
-                if issue.assignees:
-                    for user in issue.assignees:
-                        args.extend(["--assignee", user])
-                # Attach estimate to body if provided
-                if issue.estimate_hours is not None:
-                    body_text = f"Estimate: {issue.estimate_hours}h"
-                    args.extend(["--body", body_text])
-                else:
-                    args.extend(["--body", ""])
-
-                result = subprocess.run(
-                    args,
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                )
-
-                labels_str = ", ".join(issue.labels) if issue.labels else ""
-                assignees_str = ", ".join(issue.assignees) if issue.assignees else ""
-
-                if result.returncode == 0:
-                    table.add_row(issue.title, issue.milestone or "", labels_str, assignees_str, ":check_mark: created")
-                else:
-                    error_msg = result.stderr.strip() or "unknown error"
-                    table.add_row(issue.title, issue.milestone or "", labels_str, assignees_str, f"Error: {error_msg}")
-
-            console.print(table)
-            console.print("\n[bold green]Done[/bold green] issues processed.")
-
-        @self.command()
-        def milestones(
-            set_name: Optional[str] = Option("default", "--set", "-s", help="Milestone set name inside milestones.json"),
-            file: Optional[Path] = Option(None, "--file", "-f", help="Path to milestones.json (default: .chimera-lab/milestones.json or org-level config)"),
-            dry_run: bool = Option(True, "--dry-run/--execute", help="Preview milestone creation without applying changes"),
-        ) -> None: # pyright: ignore[reportUnusedFunction]
-            """Create GitHub milestones from milestones.json.
-
-            Sources (priority):
-            1) --file path provided
-            2) <repo>/.chimera-lab/meta.json
-            3) <org>/.chimera-lab/settings.json
-            4) <org>/.github/milestones.json
-
-            Examples:
-                cmr repo milestones --set default           # dry-run
-                cmr repo milestones --execute               # apply default set
-                cmr repo milestones --set release --execute
-                cmr repo milestones --file /tmp/custom.json --set default --execute
-            """
-
-            try:
-                result = subprocess.run([
-                    "gh", "--version"
-                ], capture_output=True, text=True, timeout=5)
-                if result.returncode != 0:
-                    print_error("GitHub CLI (gh) not available. Install from https://cli.github.com/")
-            except FileNotFoundError:
-                print_error("GitHub CLI (gh) not available. Install from https://cli.github.com/")
-
-            repo_path = Path(require_repo_path())
-
-            milestones_path: Optional[Path] = None
-            if file:
-                milestones_path = file.resolve()
-            else:
-                repo_meta = repo_path / ".chimera-lab" / "meta.json"
-                if repo_meta.exists():
-                    milestones_path = repo_meta
-                else:
-                    org_path = Path(require_org_path())
-                    org_settings = org_path / ".chimera-lab" / "settings.json"
-                    org_github = org_path / ".github" / "milestones.json"
-                    if org_settings.exists():
-                        milestones_path = org_settings
-                    elif org_github.exists():
-                        milestones_path = org_github
-
-            if not milestones_path or not milestones_path.exists():
-                print_error("Milestones data not found (looked in repo meta.json and org defaults). Use --file to provide a path.")
-
-            def _load_milestones_from_file(path: Path) -> Dict[str, List[MilestoneModel]]:
-                raw = load_json_file(path)
-                if isinstance(raw, list):
-                    raw = {"default": raw}
-                if not isinstance(raw, dict):
-                    print_error("milestones.json must be an object or array of milestones")
-
-                validated: Dict[str, List[MilestoneModel]] = {}
-                issues: List[str] = []
-                for key, value in raw.items():
-                    if not isinstance(value, list):
-                        issues.append(f"Milestone set '{key}' is not a list")
-                        continue
-                    entries: List[MilestoneModel] = []
-                    for idx, item in enumerate(value):
-                        try:
-                            entries.append(MilestoneModel.model_validate(item))
-                        except Exception as e:
-                            issues.append(f"Set '{key}' item {idx}: {e}")
-                    if entries:
-                        validated[key] = entries
-                if issues:
-                    console.print("[bold red]Invalid milestones.json:[/bold red]")
-                    for msg in issues:
-                        console.print(f"  • {msg}")
-                    raise typer.Exit(1)
-                return validated
-
-            milestone_sets = _load_milestones_from_file(milestones_path)
-
-            available_sets = sorted(milestone_sets.keys())
-            if set_name and set_name not in milestone_sets:
-                print_error(f"Milestone set '{set_name}' not found. Available: {', '.join(available_sets)}")
-
-            target_set = set_name or "default"
-            milestones_to_apply = milestone_sets[target_set]
-
-            console.print(f"\n[bold]Repository:[/bold] {repo_path.name}")
-            console.print(f"[bold]Milestones file:[/bold] {milestones_path}")
-            console.print(f"[bold]Set:[/bold] {target_set}")
-            console.print(f"[bold]Mode:[/bold] {'DRY RUN' if dry_run else 'EXECUTE'}\n")
-
-            table = Table(title="Milestones Preview" if dry_run else "Milestones Applied")
-            table.add_column("Title", style="cyan")
-            table.add_column("Due On", style="magenta")
-            table.add_column("State", style="yellow")
-            table.add_column("Status", style="green")
-
-            repo_full_name: Optional[str] = None
-            try:
-                view_result = subprocess.run(
-                    ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                )
-                if view_result.returncode == 0:
-                    repo_full_name = view_result.stdout.strip()
-            except Exception:
-                repo_full_name = None
-
-            existing_titles: Set[str] = set()
-            if repo_full_name:
-                existing_result = subprocess.run(
-                    [
-                        "gh",
-                        "api",
-                        f"repos/{repo_full_name}/milestones",
-                        "--paginate",
-                        "--jq",
-                        ".[].title",
-                    ],
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                )
-                if existing_result.returncode == 0:
-                    existing_titles = {line.strip() for line in existing_result.stdout.splitlines() if line.strip()}
-
-            if dry_run:
-                for ms in milestones_to_apply:
-                    status = "Exists" if ms.title in existing_titles else "Preview"
-                    table.add_row(ms.title, ms.due_on or "", ms.state or "open", status)
-                console.print(table)
-                console.print("\n[yellow]Dry run:[/yellow] no changes applied. Use --execute to create milestones.")
-                return
-
-            for ms in milestones_to_apply:
-                if ms.title in existing_titles:
-                    table.add_row(ms.title, ms.due_on or "", ms.state or "open", "Exists")
-                    continue
-
-                args = [
-                    "gh",
-                    "api",
-                    f"repos/{repo_full_name}/milestones" if repo_full_name else "repos/:owner/:repo/milestones",
-                    "-X",
-                    "POST",
-                    "-f",
-                    f"title={ms.title}",
-                ]
-                if ms.description:
-                    args.extend(["-f", f"description={ms.description}"])
-                if ms.due_on:
-                    args.extend(["-f", f"due_on={ms.due_on}"])
-                if ms.state:
-                    args.extend(["-f", f"state={ms.state}"])
-
-                result = subprocess.run(
-                    args,
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                )
-
-                if result.returncode == 0:
-                    table.add_row(ms.title, ms.due_on or "", ms.state or "open", ":check_mark: created")
-                else:
-                    error_msg = result.stderr.strip() or "unknown error"
-                    table.add_row(ms.title, ms.due_on or "", ms.state or "open", f"Error: {error_msg}")
-
-            console.print(table)
-            console.print("\n[bold green]Done[/bold green] milestones processed.")
-
-        @self.command()
-        def labels(
-            set_name: Optional[str] = Option("default", "--set", "-s", help="Label set name inside labels.json"),
-            file: Optional[Path] = Option(None, "--file", "-f", help="Path to labels.json (default: .chimera-lab/labels.json or org-level config)"),
-            dry_run: bool = Option(True, "--dry-run/--execute", help="Preview label creation without applying changes"),
-            force: bool = Option(True, "--force/--no-force", help="Use gh --force to upsert labels"),
-        ) -> None: # pyright: ignore[reportUnusedFunction]
-            """Create GitHub labels from labels.json.
-
-            Sources (priority):
-            1) --file path provided
-            2) <repo>/.chimera-lab/meta.json
-            3) <org>/.chimera-lab/settings.json
-            4) <org>/.github/labels.json
-
-            Examples:
-                cmr repo labels --set default           # dry-run
-                cmr repo labels --execute               # apply default set
-                cmr repo labels --set priority --execute
-                cmr repo labels --file /tmp/custom.json --set default --execute
-            """
-
-            # Ensure gh CLI is available
-            try:
-                result = subprocess.run([
-                    "gh", "--version"
-                ], capture_output=True, text=True, timeout=5)
-                if result.returncode != 0:
-                    print_error("GitHub CLI (gh) not available. Install from https://cli.github.com/")
-            except FileNotFoundError:
-                print_error("GitHub CLI (gh) not available. Install from https://cli.github.com/")
-
-            repo_path = Path(require_repo_path())
-
-            # Resolve labels file
-            labels_path: Optional[Path] = None
-            if file:
-                labels_path = file.resolve()
-            else:
-                repo_meta = repo_path / ".chimera-lab" / "meta.json"
-                if repo_meta.exists():
-                    labels_path = repo_meta
-                else:
-                    org_path = Path(require_org_path())
-                    org_settings = org_path / ".chimera-lab" / "settings.json"
-                    org_github = org_path / ".github" / "labels.json"
-                    if org_settings.exists():
-                        labels_path = org_settings
-                    elif org_github.exists():
-                        labels_path = org_github
-
-            if not labels_path or not labels_path.exists():
-                print_error("Labels data not found (looked in repo meta.json and org defaults). Use --file to provide a path.")
-
-            # Load and validate labels
-            def _load_labels_from_file(path: Path) -> Dict[str, List[LabelModel]]:
-                raw = load_json_file(path)
-                # Accept list or dict
-                if isinstance(raw, list):
-                    raw = {"default": raw}
-                if not isinstance(raw, dict):
-                    print_error("labels.json must be an object or array of labels")
-
-                validated: Dict[str, List[LabelModel]] = {}
-                issues: List[str] = []
-                for key, value in raw.items():
-                    if not isinstance(value, list):
-                        issues.append(f"Label set '{key}' is not a list")
-                        continue
-                    entries: List[LabelModel] = []
-                    for idx, item in enumerate(value):
-                        try:
-                            entries.append(LabelModel.model_validate(item))
-                        except Exception as e:
-                            issues.append(f"Set '{key}' item {idx}: {e}")
-                    if entries:
-                        validated[key] = entries
-                if issues:
-                    console.print("[bold red]Invalid labels.json:[/bold red]")
-                    for msg in issues:
-                        console.print(f"  • {msg}")
-                    raise typer.Exit(1)
-                return validated
-
-            label_sets = _load_labels_from_file(labels_path)
-
-            available_sets = sorted(label_sets.keys())
-            if set_name and set_name not in label_sets:
-                print_error(f"Label set '{set_name}' not found. Available: {', '.join(available_sets)}")
-
-            target_set = set_name or "default"
-            labels_to_apply = label_sets[target_set]
-
-            console.print(f"\n[bold]Repository:[/bold] {repo_path.name}")
-            console.print(f"[bold]Labels file:[/bold] {labels_path}")
-            console.print(f"[bold]Set:[/bold] {target_set}")
-            console.print(f"[bold]Mode:[/bold] {'DRY RUN' if dry_run else 'EXECUTE'}\n")
-
-            table = Table(title="Labels Preview" if dry_run else "Labels Applied")
-            table.add_column("Name", style="cyan")
-            table.add_column("Description", style="magenta")
-            table.add_column("Color", style="yellow")
-            table.add_column("Status", style="green")
-
-            def _color_hex(label: LabelModel) -> str:
-                """Return hex color without leading # and with fallback."""
-                color_value = getattr(label, "color", None)
-                if color_value is None:
-                    return "ededed"
-                color_str = str(color_value).lstrip("#")
-                return color_str.lower() or "ededed"
-
-            if dry_run:
-                for lbl in labels_to_apply:
-                    table.add_row(lbl.name, lbl.description or "", _color_hex(lbl), "Preview")
-                console.print(table)
-                console.print("\n[yellow]Dry run:[/yellow] no changes applied. Use --execute to create/update labels.")
-                return
-
-            # Execute creation via gh
-            for lbl in labels_to_apply:
-                args = [
-                    "gh", "label", "create", lbl.name,
-                    "--color", _color_hex(lbl),
-                ]
-                if lbl.description:
-                    args.extend(["--description", lbl.description])
-                if force:
-                    args.append("--force")
-
-                result = subprocess.run(
-                    args,
-                    cwd=repo_path,
-                    capture_output=True,
-                    text=True,
-                )
-
-                if result.returncode == 0:
-                    table.add_row(lbl.name, lbl.description or "", _color_hex(lbl), ":check_mark: created/updated")
-                else:
-                    error_msg = result.stderr.strip() or "unknown error"
-                    table.add_row(lbl.name, lbl.description or "", _color_hex(lbl), f"Error: {error_msg}")
-
-            console.print(table)
-            console.print("\n[bold green]Done[/bold green] labels processed.")
-
 # ============================================================================
 # Template Management Subgroup
 # ============================================================================
@@ -4567,7 +4113,7 @@ def _has_template(repo_path: Path) -> tuple[bool, Optional[str]]:
 
 def _load_template_update_config(repo_path: Path) -> Dict[str, Any]:
     """Load template_update configuration from settings.json.
-    
+
     Returns:
         Dict with template_update config, or empty dict if not configured.
         Expected keys: interactive_delete, never_delete, always_delete
@@ -4575,7 +4121,7 @@ def _load_template_update_config(repo_path: Path) -> Dict[str, Any]:
     settings_file = repo_path / ".chimera-lab" / "settings.json"
     if not settings_file.exists():
         return {}
-    
+
     try:
         import json
         data = json.loads(settings_file.read_text())
@@ -4586,13 +4132,13 @@ def _load_template_update_config(repo_path: Path) -> Dict[str, Any]:
 
 def _match_delete_pattern(file_path: str, patterns: set[str]) -> bool:
     """Check if file_path matches any pattern in patterns set.
-    
+
     Supports:
     - Exact match: "pyproject.toml"
     - Glob patterns: "*.md", "docs/*"
     """
     from fnmatch import fnmatch
-    
+
     for pattern in patterns:
         if fnmatch(file_path, pattern) or file_path == pattern:
             return True
@@ -5186,17 +4732,17 @@ def update(
 
         # Load template_update config from settings.json
         template_update_config = _load_template_update_config(dest_root)
-        
+
         # Resolve interactive_delete: CLI > config > default (False)
         use_interactive_delete = interactive_delete
         if use_interactive_delete is None:
             use_interactive_delete = template_update_config.get("interactive_delete", False)
-        
+
         # Build never_delete set from config + CLI
         never_delete_set: set[str] = set(template_update_config.get("never_delete", []))
         if no_delete_path:
             never_delete_set.update(no_delete_path)
-        
+
         # Build always_delete set from config + CLI
         always_delete_set: set[str] = set(template_update_config.get("always_delete", []))
         if delete_path:
@@ -5552,14 +5098,14 @@ def update(
         deleted_count = 0
         skipped_count = 0
         auto_deleted_count = 0
-        
+
         for rel_path in files_to_delete:
             rel_path_str = str(rel_path)
             dst_file = dest_root / rel_path
-            
+
             # Check if this file is in always_delete (auto-delete, no prompt)
             force_delete = _match_delete_pattern(rel_path_str, always_delete_set)
-            
+
             if force_delete:
                 # Auto-delete: matched --delete-path or always_delete config
                 try:
@@ -5571,7 +5117,7 @@ def update(
                     errors += 1
                     console.print(f"[red]ERROR deleting[/red] {rel_path}: {e}")
                 continue
-            
+
             # Interactive mode: ask for each file (only for files not handled by options)
             if use_interactive_delete and not yes:
                 console.print(f"\n[yellow]Delete:[/yellow] {rel_path}")
@@ -5580,7 +5126,7 @@ def update(
                     console.print(f"[dim]Skipped:[/dim] {rel_path}")
                     skipped_count += 1
                     continue
-            
+
             try:
                 if dst_file.exists():
                     dst_file.unlink()
@@ -5775,38 +5321,38 @@ def validate(
         if list_new_files or list_new_files_pattern:
             import fnmatch
             template_files_set = set(str(f) for f in template_files)
-            
+
             # Collect repo files with same filtering as template
             for item in repo_path.rglob("*"):
                 if not item.is_file():
                     continue
-                
+
                 rel_path = item.relative_to(repo_path)
                 rel_parts = rel_path.parts
-                
+
                 # Skip .git directory
                 if any(part == '.git' for part in rel_parts):
                     continue
-                
+
                 # Skip .chimera-lab directory
                 if any(part == '.chimera-lab' for part in rel_parts):
                     continue
-                
+
                 # Skip __pycache__ and other common excludes
                 if any(part in ('__pycache__', '.pytest_cache', 'node_modules', '.venv', 'venv') for part in rel_parts):
                     continue
-                
+
                 # Skip if file exists in template
                 if str(rel_path) in template_files_set:
                     continue
-                
+
                 # Apply pattern filter if specified
                 if list_new_files_pattern:
                     if not fnmatch.fnmatch(str(rel_path), list_new_files_pattern):
                         continue
-                
+
                 new_files.append(rel_path)
-            
+
             new_files.sort()
 
         # Display results

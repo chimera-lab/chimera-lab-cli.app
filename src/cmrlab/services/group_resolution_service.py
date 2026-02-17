@@ -32,7 +32,7 @@ class GroupResolutionService:
         self._issues_cache: Optional[Dict[str, List[Dict[str, Any]]]] = None
     
     def _load_org_labels_groups(self) -> Dict[str, List[Dict[str, Any]]]:
-        """Load organization-wide label groups from meta.json or config files.
+        """Load organization-wide label groups from meta.json.
         
         Returns:
             Dictionary mapping group name to list of label definitions
@@ -43,7 +43,7 @@ class GroupResolutionService:
         if not self.org_root:
             return {}
         
-        # First try to load from meta.json groups section
+        # Load from meta.json groups section
         meta_file = self.org_root / ".chimera-lab" / "meta.json"
         if meta_file.exists():
             try:
@@ -55,22 +55,11 @@ class GroupResolutionService:
             except Exception:
                 pass
         
-        # Fallback: try to load from config/labels.json
-        config_file = self.org_root / ".chimera-lab" / "config" / "labels.json"
-        if config_file.exists():
-            try:
-                data = json.loads(config_file.read_text())
-                # The config file has groups as top-level keys
-                self._labels_cache = data
-                return data
-            except Exception as e:
-                console.print(f"[yellow]Warning:[/yellow] Could not load org labels from config/labels.json: {e}")
-        
         self._labels_cache = {}
         return {}
     
     def _load_org_milestones_groups(self) -> Dict[str, List[Dict[str, Any]]]:
-        """Load organization-wide milestone groups from meta.json or config files.
+        """Load organization-wide milestone groups from meta.json.
         
         Returns:
             Dictionary mapping group name to list of milestone definitions
@@ -81,7 +70,7 @@ class GroupResolutionService:
         if not self.org_root:
             return {}
         
-        # First try to load from meta.json groups section
+        # Load from meta.json groups section
         meta_file = self.org_root / ".chimera-lab" / "meta.json"
         if meta_file.exists():
             try:
@@ -93,22 +82,11 @@ class GroupResolutionService:
             except Exception:
                 pass
         
-        # Fallback: try to load from config/milestones.json
-        config_file = self.org_root / ".chimera-lab" / "config" / "milestones.json"
-        if config_file.exists():
-            try:
-                data = json.loads(config_file.read_text())
-                # The config file has groups as top-level keys
-                self._milestones_cache = data
-                return data
-            except Exception as e:
-                console.print(f"[yellow]Warning:[/yellow] Could not load org milestones from config/milestones.json: {e}")
-        
         self._milestones_cache = {}
         return {}
     
     def _load_org_issues_groups(self) -> Dict[str, List[Dict[str, Any]]]:
-        """Load organization-wide issue groups from meta.json or config files.
+        """Load organization-wide issue groups from meta.json.
         
         Returns:
             Dictionary mapping group name to list of issue definitions
@@ -119,7 +97,7 @@ class GroupResolutionService:
         if not self.org_root:
             return {}
         
-        # First try to load from meta.json groups section
+        # Load from meta.json groups section
         meta_file = self.org_root / ".chimera-lab" / "meta.json"
         if meta_file.exists():
             try:
@@ -130,17 +108,6 @@ class GroupResolutionService:
                     return groups
             except Exception:
                 pass
-        
-        # Fallback: try to load from config/issues.json
-        config_file = self.org_root / ".chimera-lab" / "config" / "issues.json"
-        if config_file.exists():
-            try:
-                data = json.loads(config_file.read_text())
-                # The config file has groups as top-level keys
-                self._issues_cache = data
-                return data
-            except Exception as e:
-                console.print(f"[yellow]Warning:[/yellow] Could not load org issues from config/issues.json: {e}")
         
         self._issues_cache = {}
         return {}

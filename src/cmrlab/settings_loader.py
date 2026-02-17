@@ -21,23 +21,33 @@ from cmrlab.types.config import (
 from cmrlab.utils.console import load_json_file, save_json_file
 
 
-
-
-
 def _has_org_definitions(chimera_lab_dir: Path) -> bool:
-    """Check if any org definition files exist with valid groups."""
-    for fname, key in (("labels.json", "labels"), ("milestones.json", "milestones"), ("issues.json", "issues")):
-        file_path = chimera_lab_dir / fname
-        if not file_path.exists():
-            continue
-        try:
-            data = load_json_file(file_path, raise_on_error=True)
-            groups = _extract_org_groups(data, key)
-            if groups:
-                return True
-        except Exception:
-            continue
-    return False
+    """Check if meta.json exists with org-level group definitions.
+    
+    Checks for .chimera-lab/meta.json with a 'groups' section containing
+    labels, milestones, or issues definitions.
+    
+    Args:
+        chimera_lab_dir: Path to .chimera-lab directory
+        
+    Returns:
+        True if meta.json has org definitions, False otherwise
+    """
+    meta_file = chimera_lab_dir / "meta.json"
+    if not meta_file.exists():
+        return False
+    
+    try:
+        data = load_json_file(meta_file, raise_on_error=True)
+        groups = data.get("groups", {})
+        # Check if any group type has definitions
+        return bool(
+            groups.get("labels") or 
+            groups.get("milestones") or 
+            groups.get("issues")
+        )
+    except Exception:
+        return False
 
 
 class SettingsMetadata(BaseModel):
@@ -63,8 +73,8 @@ class ConsolidatedSettings(BaseModel):
     - skip_files: Files to skip in operations
 
     Note:
-        Issue/label/milestone **definitions** live in org-level files
-        (e.g., .chimera-lab/labels.json). Repo settings only reference
+        Issue/label/milestone **definitions** live in org-level meta.json
+        (e.g., .chimera-lab/meta.json:groups). Repo settings only reference
         group names instead of duplicating data.
     """
     
