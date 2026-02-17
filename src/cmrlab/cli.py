@@ -30,7 +30,7 @@ class ChimeraLab(Typer):
         kwargs.setdefault("invoke_without_command", True)
 
         super().__init__(*args, **kwargs)
-        
+
         # Register command groups
         self.add_typer(org, name="org")
         self.add_typer(repo, name="repo")

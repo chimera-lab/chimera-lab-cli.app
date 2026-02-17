@@ -27,7 +27,7 @@ def create_all_rules(config: TemplateConfig) -> List[DocumentRule]:
 
     Returns:
         List of all document rules
-    
+
     Note:
         Imports are done inside this function to enable lazy loading.
         This improves CLI startup time by ~200ms.

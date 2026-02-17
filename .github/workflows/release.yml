@@ -14,18 +14,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      
+
       - name: Install build tools
         run: pip install build twine
-      
+
       - name: Build wheel and sdist
         run: python -m build
-      
+
       - name: Upload wheel artifact
         uses: actions/upload-artifact@v4
         with:
@@ -43,27 +43,27 @@ jobs:
             asset_name: cmr-windows-amd64.exe
           - os: macos-latest
             asset_name: cmr-macos-amd64
-    
+
     runs-on: ${{ matrix.os }}
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      
+
       - name: Install dependencies
         run: |
           pip install -e .
           pip install pyinstaller
-      
+
       - name: Build executable
         run: |
           pyinstaller --onefile --name ${{ matrix.asset_name }} --add-data "src/cmrlab:cmrlab" src/cmrlab/__main__.py
         shell: bash
-      
+
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4
         with:
@@ -74,18 +74,18 @@ jobs:
   release:
     needs: [build-wheel, build-binaries]
     runs-on: ubuntu-latest
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-      
+
       - name: List artifacts
         run: find artifacts -type f
-      
+
       - name: Create Release
         uses: softprops/action-gh-release@v1
         with:
@@ -104,14 +104,14 @@ jobs:
   #   needs: [build-wheel]
   #   runs-on: ubuntu-latest
   #   environment: pypi
-  #   
+  #
   #   steps:
   #     - name: Download wheel
   #       uses: actions/download-artifact@v4
   #       with:
   #         name: python-wheel
   #         path: dist
-  #     
+  #
   #     - name: Publish to PyPI
   #       uses: pypa/gh-action-pypi-publish@release/v1
   #       with:
