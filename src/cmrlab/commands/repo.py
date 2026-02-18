@@ -4371,8 +4371,50 @@ def install(
 
             try:
                 import subprocess
+                import shutil
+
+                # Check if submodule already exists and remove it
+                if submodule_path.exists():
+                    console.print(f"[dim]Removing existing template directory...[/dim]")
+
+                    # Remove from git index and working tree
+                    subprocess.run(
+                        ["git", "rm", "-rf", "--cached", str(submodule_path)],
+                        cwd=repo_path,
+                        capture_output=True,
+                        check=False
+                    )
+
+                    # Remove physical directory
+                    if submodule_path.exists():
+                        shutil.rmtree(submodule_path)
+
+                    # Remove from .gitmodules
+                    gitmodules = repo_path / ".gitmodules"
+                    if gitmodules.exists():
+                        subprocess.run(
+                            ["git", "config", "-f", str(gitmodules), "--remove-section", f"submodule.{submodule_path}"],
+                            cwd=repo_path,
+                            capture_output=True,
+                            check=False
+                        )
+
+                    # Remove from .git/config
+                    subprocess.run(
+                        ["git", "config", "--remove-section", f"submodule.{submodule_path}"],
+                        cwd=repo_path,
+                        capture_output=True,
+                        check=False
+                    )
+
+                    # Remove from .git/modules
+                    git_modules_path = repo_path / ".git" / "modules" / ".chimera-lab" / ".template"
+                    if git_modules_path.exists():
+                        shutil.rmtree(git_modules_path, ignore_errors=True)
+
+                # Add new submodule
                 result = subprocess.run(
-                    ["git", "submodule", "add", "-f", remote_url, str(submodule_path)],
+                    ["git", "submodule", "add", remote_url, str(submodule_path)],
                     cwd=repo_path,
                     capture_output=True,
                     text=True,
@@ -4381,14 +4423,18 @@ def install(
 
                 if result.returncode == 0:
                     console.print(f"[green]:check_mark: Submodule added at {submodule_path.relative_to(repo_path)}[/green]")
+
+                    # Initialize and update the submodule
+                    subprocess.run(
+                        ["git", "submodule", "update", "--init", str(submodule_path)],
+                        cwd=repo_path,
+                        capture_output=True,
+                        check=False
+                    )
                 else:
-                    # Check if submodule already exists
-                    if "already exists" in result.stderr.lower():
-                        console.print(f"[yellow]Submodule already exists at {submodule_path.relative_to(repo_path)}[/yellow]")
-                    else:
-                        console.print(f"[yellow]Warning:[/yellow] Could not add submodule")
-                        console.print(f"[dim]{result.stderr.strip()}[/dim]")
-                        console.print(f"[dim]You can add it manually: git submodule add {remote_url} {submodule_path}[/dim]")
+                    console.print(f"[yellow]Warning:[/yellow] Could not add submodule")
+                    console.print(f"[dim]{result.stderr.strip()}[/dim]")
+                    console.print(f"[dim]You can add it manually: git submodule add {remote_url} {submodule_path}[/dim]")
             except FileNotFoundError:
                 console.print("[yellow]Warning:[/yellow] git command not found")
                 console.print("[dim]Submodule not added - install git to use this feature[/dim]")
