@@ -71,6 +71,10 @@ class PatternsConfig(BaseModel):
         default_factory=lambda: ["**/*.knowledge.md"],
         description="Knowledge base document patterns"
     )
+    skill_patterns: List[str] = Field(
+        default_factory=lambda: [".github/skills/*/*.md", ".chimera-lab/skills/*/*.md"],
+        description="Agent skill document patterns"
+    )
     docs_default_pattern: str = Field(
         default="**/*.md",
         description="Default pattern for docs commands"

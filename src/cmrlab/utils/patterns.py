@@ -33,21 +33,25 @@ DEFAULT_PATTERNS = {
     "knowledge_patterns": [
         "**/*.knowledge.md"
     ],
+    "skill_patterns": [
+        ".github/skills/*/*.md",
+        ".chimera-lab/skills/*/*.md"
+    ],
     "docs_default_pattern": "**/*.md"
 }
 
 
 def load_patterns_from_settings(repo_path: Path) -> Dict[str, Any]:
     """Load patterns configuration from .chimera-lab/settings.json.
-    
+
     Args:
         repo_path: Path to repository root
-        
+
     Returns:
         Dict with patterns configuration, using defaults for missing keys
     """
     from cmrlab.services.settings_service import SettingsService
-    
+
     try:
         # Use strict settings loading with patterns support
         return SettingsService.get_patterns_config(repo_path)
@@ -58,29 +62,29 @@ def load_patterns_from_settings(repo_path: Path) -> Dict[str, Any]:
 
 def get_doc_patterns(repo_path: Path, include_github: bool = False) -> List[str]:
     """Get documentation file patterns for docs commands.
-    
+
     Args:
         repo_path: Path to repository root
         include_github: Include .github patterns in results
-        
+
     Returns:
         List of glob patterns for documentation files
     """
     patterns_config = load_patterns_from_settings(repo_path)
     doc_patterns = patterns_config["doc_patterns"].copy()
-    
+
     if include_github:
         doc_patterns.extend(patterns_config["github_patterns"])
-    
+
     return doc_patterns
 
 
 def get_agent_patterns(repo_path: Path) -> List[str]:
     """Get agent file patterns for agents commands.
-    
+
     Args:
         repo_path: Path to repository root
-        
+
     Returns:
         List of glob patterns for agent files
     """
@@ -90,10 +94,10 @@ def get_agent_patterns(repo_path: Path) -> List[str]:
 
 def get_prompt_patterns(repo_path: Path) -> List[str]:
     """Get prompt file patterns for prompts commands.
-    
+
     Args:
         repo_path: Path to repository root
-        
+
     Returns:
         List of glob patterns for prompt files
     """
@@ -103,10 +107,10 @@ def get_prompt_patterns(repo_path: Path) -> List[str]:
 
 def get_knowledge_patterns(repo_path: Path) -> List[str]:
     """Get knowledge file patterns for knowledge commands.
-    
+
     Args:
         repo_path: Path to repository root
-        
+
     Returns:
         List of glob patterns for knowledge files
     """
@@ -114,12 +118,25 @@ def get_knowledge_patterns(repo_path: Path) -> List[str]:
     return patterns_config["knowledge_patterns"]
 
 
-def get_docs_default_pattern(repo_path: Path) -> str:
-    """Get default pattern for docs commands.
-    
+def get_skill_patterns(repo_path: Path) -> List[str]:
+    """Get skill file patterns for skill commands.
+
     Args:
         repo_path: Path to repository root
-        
+
+    Returns:
+        List of glob patterns for skill files
+    """
+    patterns_config = load_patterns_from_settings(repo_path)
+    return patterns_config["skill_patterns"]
+
+
+def get_docs_default_pattern(repo_path: Path) -> str:
+    """Get default pattern for docs commands.
+
+    Args:
+        repo_path: Path to repository root
+
     Returns:
         Default glob pattern for docs commands
     """
@@ -127,14 +144,36 @@ def get_docs_default_pattern(repo_path: Path) -> str:
     return patterns_config["docs_default_pattern"]
 
 
+def get_all_template_patterns(repo_path: Path, include_github: bool = True) -> List[str]:
+    """Get all template file patterns (docs, agents, prompts, knowledge, skills, github).
+
+    This is used for template validation and new file detection to ensure
+    all template-managed files are properly tracked.
+
+    Args:
+        repo_path: Path to repository root
+        include_github: Whether to include .github patterns (default True)
+
+    Returns:
+        List of glob patterns for all template-managed files
+    """
+    patterns = []
+    patterns.extend(get_doc_patterns(repo_path, include_github=include_github))
+    patterns.extend(get_agent_patterns(repo_path))
+    patterns.extend(get_prompt_patterns(repo_path))
+    patterns.extend(get_knowledge_patterns(repo_path))
+    patterns.extend(get_skill_patterns(repo_path))
+    return patterns
+
+
 def get_patterns_for_context(repo_path: Path, context: str, **kwargs) -> List[str]:
     """Get patterns for a specific context with optional parameters.
-    
+
     Args:
         repo_path: Path to repository root
         context: Pattern context ('doc', 'agent', 'prompt', 'knowledge')
         **kwargs: Additional parameters (e.g., include_github for doc context)
-        
+
     Returns:
         List of glob patterns for the specified context
     """
@@ -153,32 +192,32 @@ def get_patterns_for_context(repo_path: Path, context: str, **kwargs) -> List[st
 
 def create_default_settings_with_patterns(repo_path: Path) -> None:
     """Create default settings.json with all pattern configurations.
-    
+
     This is useful for repo init or when user wants to customize patterns.
-    
+
     Args:
         repo_path: Path to repository root
     """
     chimera_lab_dir = repo_path / ".chimera-lab"
     chimera_lab_dir.mkdir(exist_ok=True)
-    
+
     settings_file = chimera_lab_dir / "settings.json"
-    
+
     # Load existing settings if they exist
     from cmrlab.services.settings_service import SettingsService
     existing_settings = SettingsService.load_settings_raw(repo_path)
-    
+
     # Create settings data with defaults, preserving existing values
     settings_data = {
         "skip_files": existing_settings.get("skip_files", []),
         "custom_variables": existing_settings.get("custom_variables", {}),
         "patterns": DEFAULT_PATTERNS.copy()
     }
-    
+
     # Preserve any existing custom patterns
     if "patterns" in existing_settings:
         settings_data["patterns"].update(existing_settings["patterns"])
-    
+
     # Create validated settings and save
     from cmrlab.types.settings import SettingsModel
     settings = SettingsModel.model_validate(settings_data)
@@ -187,20 +226,20 @@ def create_default_settings_with_patterns(repo_path: Path) -> None:
 
 def get_header_validation_config(repo_path: Path) -> "HeaderValidationConfig":
     """Load header validation config with 3-level cascade.
-    
+
     Configuration cascade:
     1. template/.chimera-lab/settings.json (base defaults)
     2. org/.chimera-lab/settings.json (organization overrides)
     3. repo/.chimera-lab/settings.json (repository overrides)
-    
+
     Later configs override earlier ones (dict merge for lists/objects).
-    
+
     Args:
         repo_path: Path to repository root
-        
+
     Returns:
         Merged HeaderValidationConfig
-        
+
     Example:
         >>> config = get_header_validation_config(Path("/path/to/repo"))
         >>> config.enforce_typed_headers
@@ -211,9 +250,9 @@ def get_header_validation_config(repo_path: Path) -> "HeaderValidationConfig":
     from cmrlab.types.config import HeaderValidationConfig
     from cmrlab.services.settings_service import SettingsService
     from cmrlab.core.path_resolver import PathResolver
-    
+
     configs_to_merge = []
-    
+
     # 1. Load template config (if template submodule exists)
     try:
         template_path = repo_path / "repository.template"
@@ -223,7 +262,7 @@ def get_header_validation_config(repo_path: Path) -> "HeaderValidationConfig":
                 configs_to_merge.append(template_settings["validation"]["headers"])
     except Exception:
         pass  # Template config optional
-    
+
     # 2. Load org config (if in organization)
     try:
         org_path = PathResolver.get_org_path()
@@ -233,7 +272,7 @@ def get_header_validation_config(repo_path: Path) -> "HeaderValidationConfig":
                 configs_to_merge.append(org_settings["validation"]["headers"])
     except Exception:
         pass  # Org config optional
-    
+
     # 3. Load repo config
     try:
         repo_settings = SettingsService.load_settings_raw(repo_path)
@@ -241,7 +280,7 @@ def get_header_validation_config(repo_path: Path) -> "HeaderValidationConfig":
             configs_to_merge.append(repo_settings["validation"]["headers"])
     except Exception:
         pass  # Repo config optional
-    
+
     # Merge configs (later overrides earlier)
     merged_config = {}
     for config in configs_to_merge:
@@ -252,6 +291,6 @@ def get_header_validation_config(repo_path: Path) -> "HeaderValidationConfig":
             else:
                 # Override scalar values
                 merged_config[key] = value
-    
+
     # Create validated config (uses defaults if fields missing)
     return HeaderValidationConfig.model_validate(merged_config)

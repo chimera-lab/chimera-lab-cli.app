@@ -249,7 +249,7 @@ def list_docs(
     category: str = typer.Option(
         "all",
         "--category", "-c",
-        help="Category to list: all, docs, agents, prompts, knowledge"
+        help="Category to list: all, docs, skills, agents, prompts, knowledge"
     ),
     format: str = typer.Option(
         "table",
@@ -278,6 +278,7 @@ def list_docs(
     Categories:
     - all: All documentation files (default)
     - docs: General documentation (README, policies, etc.)
+    - skills: Agent skills (SKILL.md in .github/skills/)
     - agents: AI agent files (*.agent.md)
     - prompts: Prompt templates (*.prompt.md)
     - knowledge: Knowledge base files (*.knowledge.md)
@@ -299,6 +300,7 @@ def list_docs(
         from cmrlab.core.path_resolver import PathResolver
         from cmrlab.commands.agents import get_org_agents_dir, get_repo_agents_dir
         from cmrlab.commands.prompts import get_org_prompts_dir, get_repo_prompts_dir
+        from cmrlab.core.path_resolver import PathResolver
 
         repo_path = Path(path).resolve()
 
@@ -311,7 +313,7 @@ def list_docs(
             raise typer.Exit(1)
 
         # Validate category
-        valid_categories = ["all", "docs", "agents", "prompts", "knowledge"]
+        valid_categories = ["all", "docs", "skills", "agents", "prompts", "knowledge"]
         if category not in valid_categories:
             console.print(f"[bold red]Error:[/bold red] Invalid category: {category}")
             console.print(f"Valid categories: {', '.join(valid_categories)}")
@@ -333,9 +335,11 @@ def list_docs(
             general_docs = []
             for f in md_files:
                 name = f.name.lower()
+                # Exclude specialized doc types
                 if (name.endswith('.agent.md') or
                     name.endswith('.knowledge.md') or
-                    name.endswith('.prompt.md')):
+                    name.endswith('.prompt.md') or
+                    name == 'skill.md'):  # Skills are named SKILL.md
                     continue
                 general_docs.append(f)
 
@@ -346,9 +350,27 @@ def list_docs(
                 "emoji": "📝"
             }
 
+        # === SKILLS CATEGORY ===
+        if category in ["all", "skills"]:
+            org_dir = PathResolver.get_org_skills_dir() if org_only else None
+            repo_dir = PathResolver.get_repo_skills_dir() if not org_only else None
+
+            skill_files = []
+            if org_dir and org_dir.exists():
+                skill_files.extend(list(org_dir.rglob("*.md")))
+            if repo_dir and repo_dir.exists():
+                skill_files.extend(list(repo_dir.rglob("*.md")))
+
+            skill_files.sort()
+            results["skills"] = {
+                "title": "Skills",
+                "files": skill_files,
+                "emoji": "⚡"
+            }
+
         # === AGENTS CATEGORY ===
         if category in ["all", "agents"]:
-            org_dir = get_org_agents_dir() if not repo_only else None
+            org_dir = get_org_agents_dir() if org_only else None
             repo_dir = get_repo_agents_dir(create=False) if not org_only else None
 
             agent_files = []
@@ -366,7 +388,7 @@ def list_docs(
 
         # === PROMPTS CATEGORY ===
         if category in ["all", "prompts"]:
-            org_dir = get_org_prompts_dir() if not repo_only else None
+            org_dir = get_org_prompts_dir() if org_only else None
             repo_dir = get_repo_prompts_dir(create=False) if not org_only else None
 
             prompt_files = []
@@ -388,7 +410,8 @@ def list_docs(
             org_knowledge_dir = None
             repo_knowledge_dir = None
 
-            if org_root and not repo_only:
+            # Only include org knowledge when --org-only is explicitly set
+            if org_root and org_only:
                 org_knowledge_dir = org_root / ".chimera-lab" / "knowledge"
                 if not org_knowledge_dir.exists():
                     org_knowledge_dir = org_root / ".github" / "knowledge"
@@ -417,7 +440,6 @@ def list_docs(
             new_files = []
             try:
                 from cmrlab.core.metadata import get_template_from_metadata
-                from cmrlab.utils.patterns import get_doc_patterns
 
                 # Check if repository has template
                 template_name = get_template_from_metadata(repo_path)
@@ -441,9 +463,10 @@ def list_docs(
                                 template_dir = org_template
 
                     if template_dir:
-                        # Get template files
+                        # Get template files (all patterns: docs, agents, prompts, knowledge)
                         template_files_set = set()
-                        patterns = get_doc_patterns(repo_path, include_github=True)
+                        from cmrlab.utils.patterns import get_all_template_patterns
+                        patterns = get_all_template_patterns(repo_path, include_github=True)
                         for pattern in patterns:
                             for item in template_dir.glob(pattern):
                                 if item.is_file():

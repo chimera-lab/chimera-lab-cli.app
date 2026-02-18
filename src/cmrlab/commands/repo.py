@@ -4233,13 +4233,15 @@ def _collect_template_docs(template_dir: Path, include_github: bool = False, rep
     """Collect documentation files from a template directory using configurable patterns.
 
     Returns relative paths for markdown and common policy files, optionally
-    including .github assets.
+    including .github assets. Also includes agents, prompts, and knowledge files.
 
     Args:
         template_dir: Directory containing template files
         include_github: Whether to include .github patterns
         repo_path: Repository path to load patterns from (uses template_dir parent if None)
     """
+    from cmrlab.utils.patterns import get_all_template_patterns
+
     collected: List[Path] = []
     seen = set()
 
@@ -4247,7 +4249,8 @@ def _collect_template_docs(template_dir: Path, include_github: bool = False, rep
     if repo_path is None:
         repo_path = template_dir.parent
 
-    patterns = get_doc_patterns(repo_path, include_github=include_github)
+    # Use all template patterns to capture docs, agents, prompts, and knowledge
+    patterns = get_all_template_patterns(repo_path, include_github=include_github)
 
     for pattern in patterns:
         for item in template_dir.glob(pattern):
