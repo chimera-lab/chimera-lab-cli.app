@@ -327,6 +327,36 @@ def list_docs(
             org_root = None
             repo_root = repo_path
 
+        # Load template files for source tracking
+        template_files_set = set()
+        try:
+            from cmrlab.core.metadata import get_template_from_metadata
+            from cmrlab.utils.patterns import get_all_template_patterns
+            
+            template_name = get_template_from_metadata(repo_path)
+            if template_name:
+                template_dir = None
+                local_template = repo_path / ".template" / template_name
+                if local_template.exists():
+                    template_dir = local_template
+                elif org_root:
+                    org_template = org_root / "template.topic" / template_name
+                    if org_template.exists():
+                        template_dir = org_template
+                    else:
+                        org_template = org_root / template_name
+                        if org_template.exists():
+                            template_dir = org_template
+                
+                if template_dir:
+                    patterns = get_all_template_patterns(repo_path, include_github=True)
+                    for pattern in patterns:
+                        for item in template_dir.glob(pattern):
+                            if item.is_file():
+                                template_files_set.add(item.relative_to(template_dir))
+        except Exception:
+            pass  # No template or error loading
+
         results = {}
 
         # === DOCS CATEGORY ===
@@ -351,9 +381,19 @@ def list_docs(
                 general_docs.append(f)
 
             general_docs.sort()
+            # Add source info
+            docs_with_source = []
+            for f in general_docs:
+                try:
+                    rel_path = f.relative_to(repo_path)
+                    source = "Template" if rel_path in template_files_set else "Custom"
+                except ValueError:
+                    source = "Org"
+                docs_with_source.append({"file": f, "source": source})
+            
             results["docs"] = {
                 "title": "General Documentation",
-                "files": general_docs,
+                "files": docs_with_source,
                 "emoji": "📝"
             }
 
@@ -369,9 +409,19 @@ def list_docs(
                 skill_files.extend(list(repo_dir.rglob("*.md")))
 
             skill_files.sort()
+            # Add source info
+            skills_with_source = []
+            for f in skill_files:
+                try:
+                    rel_path = f.relative_to(repo_path)
+                    source = "Template" if rel_path in template_files_set else "Custom"
+                except ValueError:
+                    source = "Org"
+                skills_with_source.append({"file": f, "source": source})
+            
             results["skills"] = {
                 "title": "Skills",
-                "files": skill_files,
+                "files": skills_with_source,
                 "emoji": "⚡"
             }
 
@@ -387,9 +437,19 @@ def list_docs(
                 agent_files.extend(list(repo_dir.rglob("*.md")))
 
             agent_files.sort()
+            # Add source info
+            agents_with_source = []
+            for f in agent_files:
+                try:
+                    rel_path = f.relative_to(repo_path)
+                    source = "Template" if rel_path in template_files_set else "Custom"
+                except ValueError:
+                    source = "Org"
+                agents_with_source.append({"file": f, "source": source})
+            
             results["agents"] = {
                 "title": "AI Agents",
-                "files": agent_files,
+                "files": agents_with_source,
                 "emoji": "🤖"
             }
 
@@ -405,9 +465,19 @@ def list_docs(
                 prompt_files.extend(list(repo_dir.rglob("*.md")))
 
             prompt_files.sort()
+            # Add source info
+            prompts_with_source = []
+            for f in prompt_files:
+                try:
+                    rel_path = f.relative_to(repo_path)
+                    source = "Template" if rel_path in template_files_set else "Custom"
+                except ValueError:
+                    source = "Org"
+                prompts_with_source.append({"file": f, "source": source})
+            
             results["prompts"] = {
                 "title": "Prompt Templates",
-                "files": prompt_files,
+                "files": prompts_with_source,
                 "emoji": "💬"
             }
 
@@ -435,68 +505,38 @@ def list_docs(
                 knowledge_files.extend(list(repo_knowledge_dir.rglob("*.md")))
 
             knowledge_files.sort()
+            # Add source info
+            knowledge_with_source = []
+            for f in knowledge_files:
+                try:
+                    rel_path = f.relative_to(repo_path)
+                    source = "Template" if rel_path in template_files_set else "Custom"
+                except ValueError:
+                    source = "Org"
+                knowledge_with_source.append({"file": f, "source": source})
+            
             results["knowledge"] = {
                 "title": "Knowledge Base",
-                "files": knowledge_files,
+                "files": knowledge_with_source,
                 "emoji": "📚"
             }
 
         # === NEW FILES (NOT FROM TEMPLATE) ===
-        if not ignore_new and category == "all":
-            # Try to get template files to compare
+        if not ignore_new and category == "all" and template_files_set:
+            # Get all markdown files in repo
+            all_md_files = get_markdown_files(repo_path)
             new_files = []
-            try:
-                from cmrlab.core.metadata import get_template_from_metadata
+            
+            # Find files not in template
+            for f in all_md_files:
+                try:
+                    rel_path = f.relative_to(repo_path)
+                    if rel_path not in template_files_set:
+                        new_files.append(f)
+                except ValueError:
+                    continue
 
-                # Check if repository has template
-                template_name = get_template_from_metadata(repo_path)
-                if template_name:
-                    # Find template directory
-                    template_dir = None
-
-                    # Try local template submodule first
-                    local_template = repo_path / ".template" / template_name
-                    if local_template.exists():
-                        template_dir = local_template
-                    elif org_root:
-                        # Try org root / template.topic / template_name (standard location)
-                        org_template = org_root / "template.topic" / template_name
-                        if org_template.exists():
-                            template_dir = org_template
-                        else:
-                            # Fallback to org root / template_name
-                            org_template = org_root / template_name
-                            if org_template.exists():
-                                template_dir = org_template
-
-                    if template_dir:
-                        # Get template files (all patterns: docs, agents, prompts, knowledge)
-                        template_files_set = set()
-                        from cmrlab.utils.patterns import get_all_template_patterns
-                        patterns = get_all_template_patterns(repo_path, include_github=True)
-                        for pattern in patterns:
-                            for item in template_dir.glob(pattern):
-                                if item.is_file():
-                                    rel = item.relative_to(template_dir)
-                                    template_files_set.add(rel)
-
-                        # Get all markdown files in repo
-                        all_md_files = get_markdown_files(repo_path)
-
-                        # Find files not in template
-                        for f in all_md_files:
-                            try:
-                                rel_path = f.relative_to(repo_path)
-                                if rel_path not in template_files_set:
-                                    new_files.append(f)
-                            except ValueError:
-                                continue
-
-                        new_files.sort()
-            except Exception:
-                # If template comparison fails, skip new files section
-                pass
-
+            new_files.sort()
             if new_files:
                 results["new"] = {
                     "title": "New Files (Not From Template)",
@@ -508,33 +548,50 @@ def list_docs(
         if format == "json":
             json_data = {}
             for cat, data in results.items():
+                files_data = data["files"]
                 json_data[cat] = [
                     {
-                        "name": f.name,
-                        "path": str(f),
-                        "size": f.stat().st_size if f.exists() else 0,
-                        "modified": f.stat().st_mtime if f.exists() and verbose else None
+                        "name": (f["file"] if isinstance(f, dict) else f).name,
+                        "path": str(f["file"] if isinstance(f, dict) else f),
+                        "source": f.get("source") if isinstance(f, dict) else None,
+                        "size": (f["file"] if isinstance(f, dict) else f).stat().st_size if (f["file"] if isinstance(f, dict) else f).exists() else 0,
+                        "modified": (f["file"] if isinstance(f, dict) else f).stat().st_mtime if (f["file"] if isinstance(f, dict) else f).exists() and verbose else None
                     }
-                    for f in data["files"]
+                    for f in files_data
                 ]
             console.print(json.dumps(json_data, indent=2))
         else:
             # Table output
             total_files = 0
             for cat, data in results.items():
-                files = data["files"]
-                if not files:
+                files_data = data["files"]
+                if not files_data:
                     continue
+
+                # Check if files have source info (dict format)
+                has_source = files_data and isinstance(files_data[0], dict)
 
                 table = Table(title=f"{data['emoji']} {data['title']}")
                 table.add_column("File", style="cyan", no_wrap=False)
                 table.add_column("Path", style="magenta", no_wrap=False)
+                
+                # Add Source column for categories with source info
+                if has_source and cat != "new":
+                    table.add_column("Source", style="yellow", no_wrap=True)
 
                 if verbose:
                     table.add_column("Size", style="green", justify="right")
-                    table.add_column("Modified", style="yellow")
+                    table.add_column("Modified", style="blue")
 
-                for f in files:
+                for item in files_data:
+                    # Handle both dict (with source) and Path objects
+                    if isinstance(item, dict):
+                        f = item["file"]
+                        source = item["source"]
+                    else:
+                        f = item
+                        source = None
+                    
                     try:
                         rel_path = f.relative_to(repo_path)
                     except ValueError:
@@ -543,6 +600,13 @@ def list_docs(
 
                     parent = str(rel_path.parent) if rel_path.parent != Path(".") else "."
 
+                    row_data = [f.name, parent]
+                    
+                    if has_source and cat != "new":
+                        # Add source indicator
+                        source_indicator = ":check_mark:" if source == "Template" else ":star:"
+                        row_data.append(f"{source_indicator} {source}")
+                    
                     if verbose:
                         size_kb = f.stat().st_size / 1024 if f.exists() else 0
                         size_str = f"{size_kb:.1f} KB"
@@ -550,14 +614,14 @@ def list_docs(
                         import datetime
                         mtime = f.stat().st_mtime if f.exists() else 0
                         modified = datetime.datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M")
+                        
+                        row_data.extend([size_str, modified])
 
-                        table.add_row(f.name, parent, size_str, modified)
-                    else:
-                        table.add_row(f.name, parent)
+                    table.add_row(*row_data)
 
                 console.print(table)
-                console.print(f"  [dim]{len(files)} file(s)[/dim]\n")
-                total_files += len(files)
+                console.print(f"  [dim]{len(files_data)} file(s)[/dim]\n")
+                total_files += len(files_data)
 
             if total_files == 0:
                 console.print(f"[yellow]No files found for category: {category}[/yellow]")
