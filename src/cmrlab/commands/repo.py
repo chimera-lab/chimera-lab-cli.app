@@ -4289,6 +4289,11 @@ def install(
         "--submodule/--no-submodule",
         help="Add template as git submodule"
     ),
+    ssh: bool = typer.Option(
+        False,
+        "--ssh",
+        help="Use SSH URL format (git@github.com:org/repo.git) instead of HTTPS"
+    ),
     copy_docs: bool = typer.Option(
         False,
         "--copy-docs",
@@ -4303,6 +4308,9 @@ def install(
     Examples:
         # Install app template
         cmr repo template install app.template
+
+        # Install with SSH (for SSH authentication)
+        cmr repo template install app.template --ssh
 
         # Install custom template with remote URL
         cmr repo template install my.template --remote https://github.com/user/my.template
@@ -4346,11 +4354,17 @@ def install(
         # Generate remote URL if not provided
         if not remote_url:
             if ".template" in template_name:
-                remote_url = f"https://github.com/chimera-lab/{template_name}"
+                if ssh:
+                    remote_url = f"git@github.com:chimera-lab/{template_name}.git"
+                else:
+                    remote_url = f"https://github.com/chimera-lab/{template_name}"
             else:
                 console.print(f"[yellow]Warning:[/yellow] Template name '{template_name}' doesn't follow .template convention")
                 console.print("[dim]Defaulting to chimera-lab organization[/dim]")
-                remote_url = f"https://github.com/chimera-lab/{template_name}"
+                if ssh:
+                    remote_url = f"git@github.com:chimera-lab/{template_name}.git"
+                else:
+                    remote_url = f"https://github.com/chimera-lab/{template_name}"
 
         # Update meta.json
         meta.repo.template = template_name
