@@ -499,7 +499,7 @@ def list_docs(
                 # Check both possible locations
                 github_knowledge = repo_root / ".github" / "knowledge"
                 docs_knowledge = repo_root / "docs" / "knowledge"
-                
+
                 # Prefer .github/knowledge if it has files, otherwise use docs/knowledge
                 if github_knowledge.exists() and any(github_knowledge.rglob("*.md")):
                     repo_knowledge_dir = github_knowledge
