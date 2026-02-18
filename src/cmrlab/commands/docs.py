@@ -332,14 +332,16 @@ def list_docs(
         try:
             from cmrlab.core.metadata import get_template_from_metadata
             from cmrlab.utils.patterns import get_all_template_patterns
-            
+
             template_name = get_template_from_metadata(repo_path)
             if template_name:
                 template_dir = None
-                local_template = repo_path / ".template" / template_name
+                # Check local template submodule first (.chimera-lab/.template)
+                local_template = repo_path / ".chimera-lab" / ".template"
                 if local_template.exists():
                     template_dir = local_template
                 elif org_root:
+                    # Fallback to org template (only if local doesn't exist)
                     org_template = org_root / "template.topic" / template_name
                     if org_template.exists():
                         template_dir = org_template
@@ -347,7 +349,7 @@ def list_docs(
                         org_template = org_root / template_name
                         if org_template.exists():
                             template_dir = org_template
-                
+
                 if template_dir:
                     patterns = get_all_template_patterns(repo_path, include_github=True)
                     for pattern in patterns:
@@ -366,18 +368,18 @@ def list_docs(
             for f in md_files:
                 name = f.name.lower()
                 path_str = str(f)
-                
+
                 # Exclude specialized doc types by filename suffix
                 if (name.endswith('.agent.md') or
                     name.endswith('.knowledge.md') or
                     name.endswith('.prompt.md') or
                     name == 'skill.md'):
                     continue
-                
+
                 # Exclude files in specialized directories
                 if any(dir_name in path_str for dir_name in ['/agents/', '/prompts/', '/skills/', '/knowledge/']):
                     continue
-                    
+
                 general_docs.append(f)
 
             general_docs.sort()
@@ -390,7 +392,7 @@ def list_docs(
                 except ValueError:
                     source = "Org"
                 docs_with_source.append({"file": f, "source": source})
-            
+
             results["docs"] = {
                 "title": "General Documentation",
                 "files": docs_with_source,
@@ -418,7 +420,7 @@ def list_docs(
                 except ValueError:
                     source = "Org"
                 skills_with_source.append({"file": f, "source": source})
-            
+
             results["skills"] = {
                 "title": "Skills",
                 "files": skills_with_source,
@@ -446,7 +448,7 @@ def list_docs(
                 except ValueError:
                     source = "Org"
                 agents_with_source.append({"file": f, "source": source})
-            
+
             results["agents"] = {
                 "title": "AI Agents",
                 "files": agents_with_source,
@@ -474,7 +476,7 @@ def list_docs(
                 except ValueError:
                     source = "Org"
                 prompts_with_source.append({"file": f, "source": source})
-            
+
             results["prompts"] = {
                 "title": "Prompt Templates",
                 "files": prompts_with_source,
@@ -494,9 +496,15 @@ def list_docs(
                     org_knowledge_dir = org_root / ".github" / "knowledge"
 
             if not org_only:
-                repo_knowledge_dir = repo_root / ".github" / "knowledge"
-                if not repo_knowledge_dir.exists():
-                    repo_knowledge_dir = repo_root / "docs" / "knowledge"
+                # Check both possible locations
+                github_knowledge = repo_root / ".github" / "knowledge"
+                docs_knowledge = repo_root / "docs" / "knowledge"
+                
+                # Prefer .github/knowledge if it has files, otherwise use docs/knowledge
+                if github_knowledge.exists() and any(github_knowledge.rglob("*.md")):
+                    repo_knowledge_dir = github_knowledge
+                elif docs_knowledge.exists():
+                    repo_knowledge_dir = docs_knowledge
 
             knowledge_files = []
             if org_knowledge_dir and org_knowledge_dir.exists():
@@ -514,7 +522,7 @@ def list_docs(
                 except ValueError:
                     source = "Org"
                 knowledge_with_source.append({"file": f, "source": source})
-            
+
             results["knowledge"] = {
                 "title": "Knowledge Base",
                 "files": knowledge_with_source,
@@ -526,7 +534,7 @@ def list_docs(
             # Get all markdown files in repo
             all_md_files = get_markdown_files(repo_path)
             new_files = []
-            
+
             # Find files not in template
             for f in all_md_files:
                 try:
@@ -574,7 +582,7 @@ def list_docs(
                 table = Table(title=f"{data['emoji']} {data['title']}")
                 table.add_column("File", style="cyan", no_wrap=False)
                 table.add_column("Path", style="magenta", no_wrap=False)
-                
+
                 # Add Source column for categories with source info
                 if has_source and cat != "new":
                     table.add_column("Source", style="yellow", no_wrap=True)
@@ -591,7 +599,7 @@ def list_docs(
                     else:
                         f = item
                         source = None
-                    
+
                     try:
                         rel_path = f.relative_to(repo_path)
                     except ValueError:
@@ -601,12 +609,12 @@ def list_docs(
                     parent = str(rel_path.parent) if rel_path.parent != Path(".") else "."
 
                     row_data = [f.name, parent]
-                    
+
                     if has_source and cat != "new":
                         # Add source indicator
                         source_indicator = ":check_mark:" if source == "Template" else ":star:"
                         row_data.append(f"{source_indicator} {source}")
-                    
+
                     if verbose:
                         size_kb = f.stat().st_size / 1024 if f.exists() else 0
                         size_str = f"{size_kb:.1f} KB"
@@ -614,7 +622,7 @@ def list_docs(
                         import datetime
                         mtime = f.stat().st_mtime if f.exists() else 0
                         modified = datetime.datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M")
-                        
+
                         row_data.extend([size_str, modified])
 
                     table.add_row(*row_data)
