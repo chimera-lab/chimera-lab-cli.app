@@ -335,12 +335,19 @@ def list_docs(
             general_docs = []
             for f in md_files:
                 name = f.name.lower()
-                # Exclude specialized doc types
+                path_str = str(f)
+                
+                # Exclude specialized doc types by filename suffix
                 if (name.endswith('.agent.md') or
                     name.endswith('.knowledge.md') or
                     name.endswith('.prompt.md') or
-                    name == 'skill.md'):  # Skills are named SKILL.md
+                    name == 'skill.md'):
                     continue
+                
+                # Exclude files in specialized directories
+                if any(dir_name in path_str for dir_name in ['/agents/', '/prompts/', '/skills/', '/knowledge/']):
+                    continue
+                    
                 general_docs.append(f)
 
             general_docs.sort()
