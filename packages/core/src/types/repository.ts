@@ -65,6 +65,8 @@ export type OrgConfig = z.infer<typeof OrgConfigSchema>;
  * Repository settings (from .chimera-lab/settings.json)
  */
 export const RepoSettingsSchema = z.object({
+  /** Settings schema version */
+  version: z.number().int().min(1).optional(),
   /** Template manifest reference */
   template: z.string().optional(),
   /** Validation rules overrides */
@@ -86,6 +88,8 @@ export type RepoSettings = z.infer<typeof RepoSettingsSchema>;
  * Repository metadata (from .chimera-lab/meta.json)
  */
 export const RepoMetadataSchema = z.object({
+  /** Metadata schema version */
+  version: z.number().int().min(1).optional(),
   /** Repository description */
   description: z.string().optional(),
   /** Tags/keywords */

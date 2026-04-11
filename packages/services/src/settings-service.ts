@@ -4,7 +4,7 @@
  * Load and manage repository settings with Zod validation.
  */
 
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   type RepoSettings,
@@ -53,6 +53,15 @@ const METADATA_FILE = "meta.json";
  * Settings Service
  */
 export class SettingsService {
+  private static readonly settingsCache = new Map<
+    string,
+    { mtimeMs: number; result: LoadResult<RepoSettings> }
+  >();
+  private static readonly metadataCache = new Map<
+    string,
+    { mtimeMs: number; result: LoadResult<RepoMetadata> }
+  >();
+
   private readonly repoPath: string;
 
   constructor(repoPath: string) {
@@ -103,20 +112,40 @@ export class SettingsService {
       };
     }
 
+    const mtimeMs = statSync(settingsPath).mtimeMs;
+    const cached = SettingsService.settingsCache.get(settingsPath);
+    if (cached && cached.mtimeMs === mtimeMs) {
+      return cached.result;
+    }
+
     const result = readValidatedJsonFile(settingsPath, RepoSettingsSchema);
     if (result.data) {
-      return {
+      const loadResult: LoadResult<RepoSettings> = {
         data: result.data,
         validation: { valid: true, errors: [] },
         raw: result.raw,
       };
+
+      SettingsService.settingsCache.set(settingsPath, {
+        mtimeMs,
+        result: loadResult,
+      });
+
+      return loadResult;
     }
 
-    return {
+    const loadResult: LoadResult<RepoSettings> = {
       data: null,
       validation: this.formatJsonIoError(result.error),
       raw: result.raw,
     };
+
+    SettingsService.settingsCache.set(settingsPath, {
+      mtimeMs,
+      result: loadResult,
+    });
+
+    return loadResult;
   }
 
   /**
@@ -158,6 +187,8 @@ export class SettingsService {
     if (!result.success) {
       throw new Error(result.error?.message ?? "Failed to save settings.json");
     }
+
+    SettingsService.settingsCache.delete(settingsPath);
   }
 
   /**
@@ -180,20 +211,40 @@ export class SettingsService {
       };
     }
 
+    const mtimeMs = statSync(metaPath).mtimeMs;
+    const cached = SettingsService.metadataCache.get(metaPath);
+    if (cached && cached.mtimeMs === mtimeMs) {
+      return cached.result;
+    }
+
     const result = readValidatedJsonFile(metaPath, RepoMetadataSchema);
     if (result.data) {
-      return {
+      const loadResult: LoadResult<RepoMetadata> = {
         data: result.data,
         validation: { valid: true, errors: [] },
         raw: result.raw,
       };
+
+      SettingsService.metadataCache.set(metaPath, {
+        mtimeMs,
+        result: loadResult,
+      });
+
+      return loadResult;
     }
 
-    return {
+    const loadResult: LoadResult<RepoMetadata> = {
       data: null,
       validation: this.formatJsonIoError(result.error),
       raw: result.raw,
     };
+
+    SettingsService.metadataCache.set(metaPath, {
+      mtimeMs,
+      result: loadResult,
+    });
+
+    return loadResult;
   }
 
   /**
@@ -211,6 +262,16 @@ export class SettingsService {
     if (!result.success) {
       throw new Error(result.error?.message ?? "Failed to save meta.json");
     }
+
+    SettingsService.metadataCache.delete(metaPath);
+  }
+
+  /**
+   * Clear settings and metadata cache entries for this repository.
+   */
+  clearCache(): void {
+    SettingsService.settingsCache.delete(join(this.getSettingsDir(), SETTINGS_FILE));
+    SettingsService.metadataCache.delete(join(this.getSettingsDir(), METADATA_FILE));
   }
 
   /**
@@ -264,6 +325,7 @@ export class SettingsService {
   expandSettings(): RepoSettings {
     const current = this.loadSettings() ?? {};
     return RepoSettingsSchema.parse({
+      version: current.version,
       ...(current.template ? { template: current.template } : {}),
       validation: {
         disabledRules: current.validation?.disabledRules ?? [],
@@ -279,6 +341,7 @@ export class SettingsService {
   expandMetadata(): RepoMetadata {
     const current = this.loadMetadata() ?? {};
     return RepoMetadataSchema.parse({
+      version: current.version,
       description: current.description ?? "",
       tags: current.tags ?? [],
       authors: current.authors ?? [],
@@ -292,6 +355,10 @@ export class SettingsService {
    */
   minimizeSettings(settings: RepoSettings): Partial<RepoSettings> {
     const result: Partial<RepoSettings> = {};
+
+    if (settings.version && settings.version !== 1) {
+      result.version = settings.version;
+    }
 
     if (settings.template) {
       result.template = settings.template;
@@ -328,6 +395,10 @@ export class SettingsService {
    */
   minimizeMetadata(metadata: RepoMetadata): Partial<RepoMetadata> {
     const result: Partial<RepoMetadata> = {};
+
+    if (metadata.version && metadata.version !== 1) {
+      result.version = metadata.version;
+    }
 
     if (metadata.description) {
       result.description = metadata.description;

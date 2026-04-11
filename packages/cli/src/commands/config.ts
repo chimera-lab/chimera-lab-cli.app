@@ -11,6 +11,7 @@ import {
   checkBackendStatus,
   getPathResolver,
   getConfigResolver,
+  ConfigMigrationService,
 } from "@chimera-lab/services";
 import {
   listTypedHeaders,
@@ -867,5 +868,88 @@ repoConfigCommand
       console.log(`  ${icons.bullet} metadata: ${trace["metadata"]}`);
     }
   });
+
+repoConfigCommand
+  .command("migrate")
+  .description("Migrate repository settings/meta to current schema versions")
+  .option("--apply", "Apply migration changes (default is dry-run)")
+  .option("--json", "Output migration report as JSON")
+  .option("--backup-suffix <suffix>", "Backup suffix for apply mode", ".bak")
+  .action(
+    async (options: { apply?: boolean; json?: boolean; backupSuffix?: string }) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
+
+      const migration = new ConfigMigrationService(repoPath);
+      const result = migration.migrate({
+        apply: options.apply,
+        backupSuffix: options.backupSuffix,
+      });
+
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+
+      output.heading("Repository Migration");
+      console.log();
+      console.log(
+        `  ${icons.bullet} Mode: ${result.dryRun ? chalk.yellow("dry-run") : chalk.green("apply")}`
+      );
+
+      if (!result.settings && !result.metadata) {
+        console.log(`  ${icons.bullet} No settings/meta files found to migrate`);
+      }
+
+      if (result.settings) {
+        console.log();
+        console.log(`  ${icons.bullet} settings.json`);
+        console.log(
+          `    ${icons.arrow} ${result.settings.fromVersion} -> ${result.settings.toVersion}`
+        );
+        console.log(
+          `    ${icons.bullet} Changed: ${result.settings.changed ? chalk.yellow("yes") : chalk.dim("no")}`
+        );
+        for (const note of result.settings.notes) {
+          console.log(`    ${icons.bullet} ${note}`);
+        }
+      }
+
+      if (result.metadata) {
+        console.log();
+        console.log(`  ${icons.bullet} meta.json`);
+        console.log(
+          `    ${icons.arrow} ${result.metadata.fromVersion} -> ${result.metadata.toVersion}`
+        );
+        console.log(
+          `    ${icons.bullet} Changed: ${result.metadata.changed ? chalk.yellow("yes") : chalk.dim("no")}`
+        );
+        for (const note of result.metadata.notes) {
+          console.log(`    ${icons.bullet} ${note}`);
+        }
+      }
+
+      if (!result.dryRun && result.backups.length > 0) {
+        console.log();
+        output.heading("Backups");
+        for (const backup of result.backups) {
+          console.log(`  ${icons.bullet} ${backup}`);
+        }
+      }
+
+      if (result.dryRun) {
+        console.log();
+        output.warning("Dry-run only. Use --apply to write migrated files.");
+      } else {
+        console.log();
+        output.success("Migration applied.");
+      }
+    }
+  );
 
 configCommand.addCommand(repoConfigCommand);
