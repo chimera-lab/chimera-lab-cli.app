@@ -16,6 +16,13 @@ import {
   DocumentProcessor,
   type DocumentRule,
 } from "@chimera-lab/rules";
+import {
+  extractDirectives,
+  getFragmentUrl,
+  type FragmentDirective,
+  type LlmDirective,
+  type IgnoreDirective,
+} from "@chimera-lab/core";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns } from "../utils/submodules.js";
 
@@ -434,3 +441,208 @@ templatesCommand
   });
 
 docsCommand.addCommand(templatesCommand);
+
+/**
+ * docs directives - Template directives subgroup
+ */
+const directivesCommand = new Command("directives").description(
+  "View and manage template directives (fragments, LLM tags, ignores)"
+);
+
+directivesCommand
+  .command("list")
+  .description("List all directives in a file or directory")
+  .argument("[path]", "File or directory to scan", ".")
+  .option("-t, --type <type>", "Filter by directive type (fragment, llm, ignore)")
+  .option("--json", "Output as JSON")
+  .action(async (pathArg: string, options: { type?: string; json?: boolean }) => {
+    const cwd = process.cwd();
+    const targetPath = resolve(cwd, pathArg);
+
+    let targetFiles: string[];
+    const stat = await import("node:fs").then((fs) => fs.statSync(targetPath));
+
+    if (stat.isDirectory()) {
+      const ignore = await getIgnorePatterns(cwd);
+      targetFiles = globSync("**/*.md", { cwd: targetPath, ignore, absolute: true });
+    } else {
+      targetFiles = [targetPath];
+    }
+
+    interface DirectiveInfo {
+      file: string;
+      type: string;
+      line: number;
+      details: string;
+    }
+
+    const allDirectives: DirectiveInfo[] = [];
+
+    for (const file of targetFiles) {
+      if (!existsSync(file)) continue;
+      const content = readFileSync(file, "utf-8");
+      const directives = extractDirectives(content);
+
+      for (const directive of directives) {
+        // Filter by type if specified
+        if (options.type && directive.type !== options.type) continue;
+
+        const relativePath = file.replace(cwd + "/", "");
+        let details = "";
+
+        if (directive.type === "fragment") {
+          const f = directive as FragmentDirective;
+          details = f.provider === "github"
+            ? `github@${f.owner}/${f.repo}/${f.path}${f.anchor ? "#" + f.anchor : ""}`
+            : `local@${f.path}${f.anchor ? "#" + f.anchor : ""}`;
+        } else if (directive.type === "llm") {
+          const l = directive as LlmDirective;
+          details = l.prompt.length > 50 ? l.prompt.substring(0, 50) + "..." : l.prompt;
+        } else if (directive.type === "ignore") {
+          const i = directive as IgnoreDirective;
+          details = i.rules.length > 0 ? i.rules.join(", ") : "(all rules)";
+        }
+
+        allDirectives.push({
+          file: relativePath,
+          type: directive.type,
+          line: directive.line,
+          details,
+        });
+      }
+    }
+
+    if (options.json) {
+      console.log(JSON.stringify(allDirectives, null, 2));
+      return;
+    }
+
+    if (allDirectives.length === 0) {
+      output.info("No directives found");
+      return;
+    }
+
+    output.heading(`Directives (${allDirectives.length})`);
+    console.log();
+
+    const headers = ["File", "Type", "Line", "Details"];
+    const rows = allDirectives.map((d) => [d.file, d.type, String(d.line), d.details]);
+
+    printTable(headers, rows, [40, 10, 6, 50]);
+  });
+
+directivesCommand
+  .command("fragments")
+  .description("List all fragment includes in documentation")
+  .argument("[path]", "File or directory to scan", ".")
+  .option("--resolve", "Attempt to resolve fragment URLs")
+  .action(async (pathArg: string, options: { resolve?: boolean }) => {
+    const cwd = process.cwd();
+    const targetPath = resolve(cwd, pathArg);
+
+    let targetFiles: string[];
+    const stat = await import("node:fs").then((fs) => fs.statSync(targetPath));
+
+    if (stat.isDirectory()) {
+      const ignore = await getIgnorePatterns(cwd);
+      targetFiles = globSync("**/*.md", { cwd: targetPath, ignore, absolute: true });
+    } else {
+      targetFiles = [targetPath];
+    }
+
+    const fragments: Array<{ file: string; fragment: FragmentDirective; url: string | null }> = [];
+
+    for (const file of targetFiles) {
+      if (!existsSync(file)) continue;
+      const content = readFileSync(file, "utf-8");
+      const directives = extractDirectives(content);
+
+      for (const directive of directives) {
+        if (directive.type !== "fragment") continue;
+        const fragment = directive as FragmentDirective;
+        const url = getFragmentUrl(fragment);
+        const relativePath = file.replace(cwd + "/", "");
+        fragments.push({ file: relativePath, fragment, url });
+      }
+    }
+
+    if (fragments.length === 0) {
+      output.info("No fragments found");
+      return;
+    }
+
+    output.heading(`Fragments (${fragments.length})`);
+    console.log();
+
+    for (const { file, fragment, url } of fragments) {
+      console.log(`${chalk.bold(file)}:${fragment.line}`);
+      if (fragment.provider === "github") {
+        console.log(`  ${icons.bullet} ${chalk.cyan(`github@${fragment.owner}/${fragment.repo}`)}`);
+        console.log(`  ${icons.bullet} Path: ${fragment.path}`);
+        if (fragment.anchor) {
+          console.log(`  ${icons.bullet} Anchor: #${fragment.anchor}`);
+        }
+        if (options.resolve && url) {
+          console.log(`  ${icons.arrow} ${chalk.dim(url)}`);
+        }
+      } else {
+        console.log(`  ${icons.bullet} Local: ${fragment.path}`);
+        if (fragment.anchor) {
+          console.log(`  ${icons.bullet} Anchor: #${fragment.anchor}`);
+        }
+      }
+      console.log();
+    }
+  });
+
+directivesCommand
+  .command("llm")
+  .description("List all LLM/AI placeholders in documentation")
+  .argument("[path]", "File or directory to scan", ".")
+  .action(async (pathArg: string) => {
+    const cwd = process.cwd();
+    const targetPath = resolve(cwd, pathArg);
+
+    let targetFiles: string[];
+    const stat = await import("node:fs").then((fs) => fs.statSync(targetPath));
+
+    if (stat.isDirectory()) {
+      const ignore = await getIgnorePatterns(cwd);
+      targetFiles = globSync("**/*.md", { cwd: targetPath, ignore, absolute: true });
+    } else {
+      targetFiles = [targetPath];
+    }
+
+    const llmDirs: Array<{ file: string; directive: LlmDirective }> = [];
+
+    for (const file of targetFiles) {
+      if (!existsSync(file)) continue;
+      const content = readFileSync(file, "utf-8");
+      const directives = extractDirectives(content);
+
+      for (const directive of directives) {
+        if (directive.type !== "llm") continue;
+        const relativePath = file.replace(cwd + "/", "");
+        llmDirs.push({ file: relativePath, directive: directive as LlmDirective });
+      }
+    }
+
+    if (llmDirs.length === 0) {
+      output.info("No LLM directives found");
+      return;
+    }
+
+    output.heading(`LLM Placeholders (${llmDirs.length})`);
+    console.log();
+
+    for (const { file, directive } of llmDirs) {
+      console.log(`${chalk.bold(file)}:${directive.line}`);
+      console.log(`  ${icons.bullet} Prompt: ${directive.prompt}`);
+      if (directive.contextRefs.length > 0) {
+        console.log(`  ${icons.bullet} Context: ${directive.contextRefs.map((r) => "#" + r).join(", ")}`);
+      }
+      console.log();
+    }
+  });
+
+docsCommand.addCommand(directivesCommand);
