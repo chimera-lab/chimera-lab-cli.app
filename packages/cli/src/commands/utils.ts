@@ -476,8 +476,9 @@ schemaCommand
   .command("generate")
   .description("Generate JSON schemas from Zod models")
   .option("-o, --output <dir>", "Output directory", "schemas")
+  .option("--clean", "Remove existing *.schema.json files in output directory before generating")
   .option("--stdout", "Print to stdout instead of files")
-  .action(async (options: { output: string; stdout?: boolean }) => {
+  .action(async (options: { output: string; clean?: boolean; stdout?: boolean }) => {
     const { zodToJsonSchema } = await import("zod-to-json-schema");
     const {
       RepoSettingsSchema,
@@ -486,8 +487,23 @@ schemaCommand
       OrgConfigSchema,
       TemplateManifestSchema,
     } = await import("@chimera-lab/core");
-    const { writeFileSync, mkdirSync, existsSync } = await import("fs");
+    const { writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } = await import("fs");
     const { join } = await import("path");
+
+    const sortJsonKeys = (value: unknown): unknown => {
+      if (Array.isArray(value)) {
+        return value.map((item) => sortJsonKeys(item));
+      }
+
+      if (value && typeof value === "object") {
+        const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+          a.localeCompare(b)
+        );
+        return Object.fromEntries(entries.map(([k, v]) => [k, sortJsonKeys(v)]));
+      }
+
+      return value;
+    };
 
     const schemas = [
       { name: "repo-settings", schema: RepoSettingsSchema, title: "Repository Settings" },
@@ -500,7 +516,11 @@ schemaCommand
     if (options.stdout) {
       const output: Record<string, unknown> = {};
       for (const { name, schema, title } of schemas) {
-        output[name] = zodToJsonSchema(schema, { name: title });
+        const generated = zodToJsonSchema(schema, { name: title });
+        output[name] = sortJsonKeys({
+          ...generated,
+          $id: `${name}.schema.json`,
+        });
       }
       console.log(JSON.stringify(output, null, 2));
       return;
@@ -511,8 +531,21 @@ schemaCommand
       mkdirSync(options.output, { recursive: true });
     }
 
+    if (options.clean) {
+      const files = readdirSync(options.output).filter((fileName) =>
+        fileName.endsWith(".schema.json")
+      );
+      for (const fileName of files) {
+        unlinkSync(join(options.output, fileName));
+      }
+    }
+
     for (const { name, schema, title } of schemas) {
-      const jsonSchema = zodToJsonSchema(schema, { name: title });
+      const generated = zodToJsonSchema(schema, { name: title });
+      const jsonSchema = sortJsonKeys({
+        ...generated,
+        $id: `${name}.schema.json`,
+      });
       const filePath = join(options.output, `${name}.schema.json`);
       writeFileSync(filePath, JSON.stringify(jsonSchema, null, 2) + "\n");
       output.success(`Generated ${filePath}`);
