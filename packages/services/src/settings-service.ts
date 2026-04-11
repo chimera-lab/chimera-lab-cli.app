@@ -259,7 +259,7 @@ export class SettingsService {
   expandSettings(): RepoSettings {
     const current = this.loadSettings() ?? {};
     return RepoSettingsSchema.parse({
-      template: current.template ?? null,
+      ...(current.template ? { template: current.template } : {}),
       validation: {
         disabledRules: current.validation?.disabledRules ?? [],
         ruleConfig: current.validation?.ruleConfig ?? {},

@@ -341,8 +341,6 @@ repoConfigCommand
 
     const defaultSettings = {
       name: basename(repoPath),
-      template: null,
-      rules: {},
     };
 
     writeFileSync(settingsFile, JSON.stringify(defaultSettings, null, 2));
