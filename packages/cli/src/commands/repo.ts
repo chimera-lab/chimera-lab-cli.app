@@ -192,22 +192,33 @@ templateCommand
       process.exit(1);
     }
 
+    const result = templateService.validate(repoPath, detection.templatePath);
     spinner.stop();
 
-    // Basic validation: check that template exists and is accessible
-    const { existsSync, readdirSync } = await import("fs");
-
-    if (!existsSync(detection.templatePath)) {
-      output.error("Template path not found");
-      process.exit(1);
-    }
-
-    const templateFiles = readdirSync(detection.templatePath);
     output.heading("Template Validation");
     console.log();
-    console.log(`  ${icons.check} Template detected: ${detection.templateName}`);
-    console.log(`  ${icons.check} Template files: ${templateFiles.length}`);
-    console.log(`  ${icons.info} Detailed validation not yet implemented`);
+    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    console.log();
+
+    if (result.isValid) {
+      console.log(`  ${icons.check} All files synchronized`);
+    } else {
+      if (result.missingFiles.length > 0) {
+        console.log(`  ${icons.cross} Missing files (${result.missingFiles.length}):`);
+        for (const file of result.missingFiles) {
+          console.log(`    ${chalk.red("-")} ${file}`);
+        }
+        console.log();
+      }
+
+      if (result.outdatedFiles.length > 0) {
+        console.log(`  ${icons.warning} Outdated files (${result.outdatedFiles.length}):`);
+        for (const file of result.outdatedFiles) {
+          console.log(`    ${chalk.yellow("~")} ${file}`);
+        }
+        console.log();
+      }
+    }
   });
 
 /**
@@ -237,18 +248,32 @@ templateCommand
       process.exit(1);
     }
 
+    const result = templateService.reset(repoPath, detection.templatePath, {
+      dryRun: options.dryRun,
+    });
+
     spinner.stop();
 
     output.heading("Template Reset");
     console.log();
-    console.log(`  ${icons.info} Template: ${detection.templateName}`);
-    console.log(`  ${icons.info} Path: ${detection.templatePath}`);
+    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    console.log();
 
     if (options.dryRun) {
-      output.info("Dry-run mode: no changes would be made");
+      output.info("Dry-run mode: no changes made");
+      console.log();
     }
 
-    output.warning("Template reset not yet fully implemented");
+    if (result.resetFiles.length > 0) {
+      console.log(
+        `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would reset" : "Reset"} ${result.resetFiles.length} files:`
+      );
+      for (const file of result.resetFiles) {
+        console.log(`    ${chalk.green("+")} ${file}`);
+      }
+    } else {
+      console.log(`  ${icons.info} No files to reset`);
+    }
   });
 
 /**
@@ -258,7 +283,8 @@ templateCommand
   .command("update")
   .description("Apply template manifest to repository")
   .option("--dry-run", "Show what would be updated without making changes")
-  .action(async (options: { dryRun?: boolean }) => {
+  .option("--overwrite", "Overwrite existing files")
+  .action(async (options: { dryRun?: boolean; overwrite?: boolean }) => {
     const spinner = ora("Applying template updates...").start();
 
     const resolver = getPathResolver();
@@ -278,18 +304,50 @@ templateCommand
       process.exit(1);
     }
 
+    const result = templateService.update(repoPath, detection.templatePath, {
+      dryRun: options.dryRun,
+      overwrite: options.overwrite,
+    });
+
     spinner.stop();
 
     output.heading("Template Update");
     console.log();
-    console.log(`  ${icons.info} Template: ${detection.templateName}`);
-    console.log(`  ${icons.info} Path: ${detection.templatePath}`);
+    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    console.log();
 
     if (options.dryRun) {
-      output.info("Dry-run mode: no changes would be made");
+      output.info("Dry-run mode: no changes made");
+      console.log();
     }
 
-    output.warning("Template update not yet fully implemented");
+    if (result.addedFiles.length > 0) {
+      console.log(
+        `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would add" : "Added"} ${result.addedFiles.length} files:`
+      );
+      for (const file of result.addedFiles) {
+        console.log(`    ${chalk.green("+")} ${file}`);
+      }
+      console.log();
+    }
+
+    if (result.updatedFiles.length > 0) {
+      console.log(
+        `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would update" : "Updated"} ${result.updatedFiles.length} files:`
+      );
+      for (const file of result.updatedFiles) {
+        console.log(`    ${chalk.cyan("~")} ${file}`);
+      }
+      console.log();
+    }
+
+    if (result.skippedFiles.length > 0) {
+      console.log(`  ${icons.info} Skipped ${result.skippedFiles.length} existing files`);
+    }
+
+    if (result.addedFiles.length === 0 && result.updatedFiles.length === 0) {
+      console.log(`  ${icons.info} No updates needed - repository is up to date`);
+    }
   });
 
 repoCommand.addCommand(templateCommand);

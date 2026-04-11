@@ -101,6 +101,38 @@ export const RepoMetadataSchema = z.object({
 export type RepoMetadata = z.infer<typeof RepoMetadataSchema>;
 
 /**
+ * Template file entry in manifest
+ */
+export const TemplateFileEntrySchema = z.object({
+  /** Source file path relative to template root */
+  source: z.string(),
+  /** Target file path relative to destination root */
+  target: z.string(),
+  /** Whether to overwrite existing files */
+  overwrite: z.boolean().optional().default(false),
+  /** Processing mode: 'copy' (binary) or 'render' (template) */
+  mode: z.enum(["copy", "render"]).optional().default("render"),
+});
+
+export type TemplateFileEntry = z.infer<typeof TemplateFileEntrySchema>;
+
+/**
+ * Template variable definition
+ */
+export const TemplateVariableSchema = z.object({
+  /** Variable name */
+  name: z.string(),
+  /** Variable description */
+  description: z.string().optional(),
+  /** Default value */
+  default: z.string().optional(),
+  /** Whether variable is required */
+  required: z.boolean().optional().default(false),
+});
+
+export type TemplateVariable = z.infer<typeof TemplateVariableSchema>;
+
+/**
  * Template manifest structure
  */
 export const TemplateManifestSchema = z.object({
@@ -110,8 +142,10 @@ export const TemplateManifestSchema = z.object({
   version: z.string(),
   /** Description */
   description: z.string().optional(),
-  /** Files included in template */
-  files: z.array(z.string()).optional(),
+  /** Files included in template (simple paths or file entries) */
+  files: z.array(z.union([z.string(), TemplateFileEntrySchema])).optional(),
+  /** Template variables */
+  variables: z.array(TemplateVariableSchema).optional(),
   /** Validation rules configuration */
   validation: z.record(z.unknown()).optional(),
   /** Submodule configuration */

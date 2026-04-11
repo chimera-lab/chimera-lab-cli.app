@@ -1,11 +1,20 @@
 /**
  * Template Service
  *
- * Template discovery and manifest loading.
+ * Template discovery, manifest loading, and file operations.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { join, basename } from "node:path";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  copyFileSync,
+  mkdirSync,
+  writeFileSync,
+  statSync,
+} from "node:fs";
+import { join, basename, dirname, relative } from "node:path";
+import { createHash } from "node:crypto";
 import type { TemplateManifest, ValidationRulesConfig, RepoSuffix } from "@chimera-lab/core";
 
 /**
@@ -21,6 +30,46 @@ export interface TemplateDetectionResult {
 }
 
 /**
+ * Template validation result
+ */
+export interface TemplateValidationResult {
+  /** Whether validation passed */
+  isValid: boolean;
+  /** Files missing from repository */
+  missingFiles: string[];
+  /** Files that differ from template */
+  outdatedFiles: string[];
+  /** Extra files not in template */
+  extraFiles: string[];
+}
+
+/**
+ * Template operation result
+ */
+export interface TemplateOperationResult {
+  /** Files that were reset/added */
+  resetFiles: string[];
+  /** Files that were added */
+  addedFiles: string[];
+  /** Files that were updated */
+  updatedFiles: string[];
+  /** Files that were skipped */
+  skippedFiles: string[];
+}
+
+/**
+ * Apply options
+ */
+export interface TemplateApplyOptions {
+  /** Variable overrides */
+  variables?: Record<string, string>;
+  /** Dry run mode */
+  dryRun?: boolean;
+  /** Overwrite existing files */
+  overwrite?: boolean;
+}
+
+/**
  * Suffix to template mapping
  */
 const SUFFIX_TO_TEMPLATE: Record<RepoSuffix, string> = {
@@ -32,6 +81,27 @@ const SUFFIX_TO_TEMPLATE: Record<RepoSuffix, string> = {
   ".template": "repository.template",
   ".overview": "overview.template",
 };
+
+/**
+ * Files to always copy from template
+ */
+const TEMPLATE_FILES = [
+  "README.md",
+  "CHANGELOG.md",
+  "CONTRIBUTING.md",
+  "CODE_OF_CONDUCT.md",
+  "SECURITY.md",
+  "SUPPORT.md",
+  "LICENSE",
+  "Makefile",
+  ".gitignore",
+  ".editorconfig",
+];
+
+/**
+ * Directories to sync from template
+ */
+const TEMPLATE_DIRS = [".github", "docs"];
 
 /**
  * Template Service
@@ -143,5 +213,436 @@ export class TemplateService {
    */
   getTemplateForSuffix(suffix: RepoSuffix): string | undefined {
     return SUFFIX_TO_TEMPLATE[suffix];
+  }
+
+  /**
+   * Validate repository against template
+   */
+  validate(repoPath: string, templatePath: string): TemplateValidationResult {
+    const result: TemplateValidationResult = {
+      isValid: true,
+      missingFiles: [],
+      outdatedFiles: [],
+      extraFiles: [],
+    };
+
+    // Check template files
+    for (const file of TEMPLATE_FILES) {
+      const templateFile = join(templatePath, file);
+      const repoFile = join(repoPath, file);
+
+      if (!existsSync(templateFile)) {
+        continue; // Template doesn't have this file
+      }
+
+      if (!existsSync(repoFile)) {
+        result.missingFiles.push(file);
+        result.isValid = false;
+        continue;
+      }
+
+      // Compare file hashes
+      if (!this.filesMatch(templateFile, repoFile)) {
+        result.outdatedFiles.push(file);
+        result.isValid = false;
+      }
+    }
+
+    // Check template directories
+    for (const dir of TEMPLATE_DIRS) {
+      const templateDir = join(templatePath, dir);
+      const repoDir = join(repoPath, dir);
+
+      if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
+        continue;
+      }
+
+      this.validateDirectory(templateDir, repoDir, dir, result);
+    }
+
+    return result;
+  }
+
+  /**
+   * Validate a directory recursively
+   */
+  private validateDirectory(
+    templateDir: string,
+    repoDir: string,
+    relativePath: string,
+    result: TemplateValidationResult
+  ): void {
+    if (!existsSync(templateDir)) {
+      return;
+    }
+
+    const entries = readdirSync(templateDir, { withFileTypes: true });
+
+    for (const entry of entries) {
+      const templateEntry = join(templateDir, entry.name);
+      const repoEntry = join(repoDir, entry.name);
+      const entryRelPath = join(relativePath, entry.name);
+
+      if (entry.isDirectory()) {
+        this.validateDirectory(templateEntry, repoEntry, entryRelPath, result);
+      } else {
+        if (!existsSync(repoEntry)) {
+          result.missingFiles.push(entryRelPath);
+          result.isValid = false;
+        } else if (!this.filesMatch(templateEntry, repoEntry)) {
+          result.outdatedFiles.push(entryRelPath);
+          result.isValid = false;
+        }
+      }
+    }
+  }
+
+  /**
+   * Reset repository files from template
+   */
+  reset(
+    repoPath: string,
+    templatePath: string,
+    options: TemplateApplyOptions = {}
+  ): TemplateOperationResult {
+    const result: TemplateOperationResult = {
+      resetFiles: [],
+      addedFiles: [],
+      updatedFiles: [],
+      skippedFiles: [],
+    };
+
+    // Reset template files
+    for (const file of TEMPLATE_FILES) {
+      const templateFile = join(templatePath, file);
+      const repoFile = join(repoPath, file);
+
+      if (!existsSync(templateFile)) {
+        continue;
+      }
+
+      if (options.dryRun) {
+        result.resetFiles.push(file);
+        continue;
+      }
+
+      // Ensure parent directory exists
+      mkdirSync(dirname(repoFile), { recursive: true });
+
+      // Copy with variable substitution
+      const content = this.processContent(
+        readFileSync(templateFile, "utf-8"),
+        options.variables ?? {}
+      );
+      writeFileSync(repoFile, content);
+      result.resetFiles.push(file);
+    }
+
+    // Reset template directories
+    for (const dir of TEMPLATE_DIRS) {
+      const templateDir = join(templatePath, dir);
+
+      if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
+        continue;
+      }
+
+      this.resetDirectory(templateDir, join(repoPath, dir), dir, options, result);
+    }
+
+    return result;
+  }
+
+  /**
+   * Reset a directory recursively
+   */
+  private resetDirectory(
+    templateDir: string,
+    repoDir: string,
+    relativePath: string,
+    options: TemplateApplyOptions,
+    result: TemplateOperationResult
+  ): void {
+    if (!existsSync(templateDir)) {
+      return;
+    }
+
+    if (!options.dryRun) {
+      mkdirSync(repoDir, { recursive: true });
+    }
+
+    const entries = readdirSync(templateDir, { withFileTypes: true });
+
+    for (const entry of entries) {
+      const templateEntry = join(templateDir, entry.name);
+      const repoEntry = join(repoDir, entry.name);
+      const entryRelPath = join(relativePath, entry.name);
+
+      if (entry.isDirectory()) {
+        this.resetDirectory(templateEntry, repoEntry, entryRelPath, options, result);
+      } else {
+        if (options.dryRun) {
+          result.resetFiles.push(entryRelPath);
+          continue;
+        }
+
+        const content = this.processContent(
+          readFileSync(templateEntry, "utf-8"),
+          options.variables ?? {}
+        );
+        writeFileSync(repoEntry, content);
+        result.resetFiles.push(entryRelPath);
+      }
+    }
+  }
+
+  /**
+   * Update repository from template (only add/update changed files)
+   */
+  update(
+    repoPath: string,
+    templatePath: string,
+    options: TemplateApplyOptions = {}
+  ): TemplateOperationResult {
+    const result: TemplateOperationResult = {
+      resetFiles: [],
+      addedFiles: [],
+      updatedFiles: [],
+      skippedFiles: [],
+    };
+
+    // Update template files
+    for (const file of TEMPLATE_FILES) {
+      const templateFile = join(templatePath, file);
+      const repoFile = join(repoPath, file);
+
+      if (!existsSync(templateFile)) {
+        continue;
+      }
+
+      const exists = existsSync(repoFile);
+      const changed = exists && !this.filesMatch(templateFile, repoFile);
+
+      if (!exists) {
+        if (options.dryRun) {
+          result.addedFiles.push(file);
+        } else {
+          mkdirSync(dirname(repoFile), { recursive: true });
+          const content = this.processContent(
+            readFileSync(templateFile, "utf-8"),
+            options.variables ?? {}
+          );
+          writeFileSync(repoFile, content);
+          result.addedFiles.push(file);
+        }
+      } else if (changed && options.overwrite !== false) {
+        if (options.dryRun) {
+          result.updatedFiles.push(file);
+        } else {
+          const content = this.processContent(
+            readFileSync(templateFile, "utf-8"),
+            options.variables ?? {}
+          );
+          writeFileSync(repoFile, content);
+          result.updatedFiles.push(file);
+        }
+      } else if (changed) {
+        result.skippedFiles.push(file);
+      }
+    }
+
+    // Update template directories
+    for (const dir of TEMPLATE_DIRS) {
+      const templateDir = join(templatePath, dir);
+
+      if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
+        continue;
+      }
+
+      this.updateDirectory(templateDir, join(repoPath, dir), dir, options, result);
+    }
+
+    return result;
+  }
+
+  /**
+   * Update a directory recursively
+   */
+  private updateDirectory(
+    templateDir: string,
+    repoDir: string,
+    relativePath: string,
+    options: TemplateApplyOptions,
+    result: TemplateOperationResult
+  ): void {
+    if (!existsSync(templateDir)) {
+      return;
+    }
+
+    if (!options.dryRun && !existsSync(repoDir)) {
+      mkdirSync(repoDir, { recursive: true });
+    }
+
+    const entries = readdirSync(templateDir, { withFileTypes: true });
+
+    for (const entry of entries) {
+      const templateEntry = join(templateDir, entry.name);
+      const repoEntry = join(repoDir, entry.name);
+      const entryRelPath = join(relativePath, entry.name);
+
+      if (entry.isDirectory()) {
+        this.updateDirectory(templateEntry, repoEntry, entryRelPath, options, result);
+      } else {
+        const exists = existsSync(repoEntry);
+        const changed = exists && !this.filesMatch(templateEntry, repoEntry);
+
+        if (!exists) {
+          if (options.dryRun) {
+            result.addedFiles.push(entryRelPath);
+          } else {
+            mkdirSync(dirname(repoEntry), { recursive: true });
+            const content = this.processContent(
+              readFileSync(templateEntry, "utf-8"),
+              options.variables ?? {}
+            );
+            writeFileSync(repoEntry, content);
+            result.addedFiles.push(entryRelPath);
+          }
+        } else if (changed && options.overwrite !== false) {
+          if (options.dryRun) {
+            result.updatedFiles.push(entryRelPath);
+          } else {
+            const content = this.processContent(
+              readFileSync(templateEntry, "utf-8"),
+              options.variables ?? {}
+            );
+            writeFileSync(repoEntry, content);
+            result.updatedFiles.push(entryRelPath);
+          }
+        } else if (changed) {
+          result.skippedFiles.push(entryRelPath);
+        }
+      }
+    }
+  }
+
+  /**
+   * Apply template with manifest and variable substitution
+   */
+  apply(
+    repoPath: string,
+    templatePath: string,
+    options: TemplateApplyOptions = {}
+  ): TemplateOperationResult {
+    const manifest = this.loadManifest(templatePath);
+    const variables = options.variables ?? {};
+
+    // If no manifest, fall back to simple update
+    if (!manifest || !manifest.files) {
+      return this.update(repoPath, templatePath, options);
+    }
+
+    const result: TemplateOperationResult = {
+      resetFiles: [],
+      addedFiles: [],
+      updatedFiles: [],
+      skippedFiles: [],
+    };
+
+    // Build variable map from manifest defaults and overrides
+    const varMap: Record<string, string> = {};
+    for (const v of manifest.variables ?? []) {
+      if (variables[v.name]) {
+        varMap[v.name] = variables[v.name]!;
+      } else if (v.default) {
+        varMap[v.name] = v.default;
+      }
+    }
+
+    // Process each file in manifest
+    for (const fileEntry of manifest.files) {
+      // Normalize file entry
+      const file =
+        typeof fileEntry === "string"
+          ? { source: fileEntry, target: fileEntry, overwrite: false, mode: "render" as const }
+          : fileEntry;
+
+      const src = join(templatePath, file.source);
+      const dest = join(repoPath, file.target);
+
+      if (!existsSync(src)) {
+        continue;
+      }
+
+      const exists = existsSync(dest);
+
+      if (exists && !file.overwrite && options.overwrite !== true) {
+        result.skippedFiles.push(file.target);
+        continue;
+      }
+
+      if (options.dryRun) {
+        if (exists) {
+          result.updatedFiles.push(file.target);
+        } else {
+          result.addedFiles.push(file.target);
+        }
+        continue;
+      }
+
+      // Ensure directory exists
+      mkdirSync(dirname(dest), { recursive: true });
+
+      // Copy or render based on mode
+      if (file.mode === "copy") {
+        copyFileSync(src, dest);
+      } else {
+        const content = this.processContent(readFileSync(src, "utf-8"), varMap);
+        writeFileSync(dest, content);
+      }
+
+      if (exists) {
+        result.updatedFiles.push(file.target);
+      } else {
+        result.addedFiles.push(file.target);
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Check if two files have matching content
+   */
+  private filesMatch(file1: string, file2: string): boolean {
+    try {
+      const hash1 = this.fileHash(file1);
+      const hash2 = this.fileHash(file2);
+      return hash1 === hash2;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Calculate file hash
+   */
+  private fileHash(filePath: string): string {
+    const content = readFileSync(filePath, "utf-8");
+    return createHash("sha256").update(content).digest("hex");
+  }
+
+  /**
+   * Process content with variable substitution
+   */
+  private processContent(content: string, variables: Record<string, string>): string {
+    let result = content;
+
+    // Replace {{variable}} patterns
+    for (const [name, value] of Object.entries(variables)) {
+      const pattern = new RegExp(`\\{\\{\\s*${name}\\s*\\}\\}`, "g");
+      result = result.replace(pattern, value);
+    }
+
+    return result;
   }
 }
