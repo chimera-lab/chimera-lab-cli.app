@@ -18,6 +18,7 @@ CLI for managing chimera-lab organizations, repositories, and documentation.
 **chimera-lab-cli** is a TypeScript CLI tool for managing chimera-lab organizations, repositories, documentation, templates, and automation rules. It provides a unified interface to work with multi-repository projects organized by semantic suffixes.
 
 The project is structured as a pnpm monorepo with shared packages that can be consumed by:
+
 - **CLI** (`@chimera-lab/cli`) - The command-line interface
 - **Web App** - Document presentation and validation UI
 - **VS Code Extension** - Editor integration for rules and documentation
@@ -66,7 +67,7 @@ cmr repo info
 
 ## :building_construction: Architecture
 
-```
+```text
 packages/
 ├── core/        # Shared types, AST parsing, utilities
 ├── rules/       # Validation rules for markdown

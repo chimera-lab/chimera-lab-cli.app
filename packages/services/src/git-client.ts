@@ -131,17 +131,88 @@ export class GitClient {
   /**
    * List submodules
    */
-  async listSubmodules(): Promise<Array<{ name: string; path: string; url: string }>> {
+  async listSubmodules(): Promise<
+    Array<{ name: string; path: string; url: string; branch?: string }>
+  > {
+    try {
+      const output = await this.git.raw(["submodule", "status"]);
+      const lines = output.trim().split("\n").filter(Boolean);
+
+      const submodules = [];
+
+      for (const line of lines) {
+        const match = line.match(/^[\s+-]?([a-f0-9]+)\s+(\S+)/);
+        if (match) {
+          const path = match[2] ?? "";
+          const name = path.split("/").pop() ?? path;
+
+          // Get URL from .gitmodules
+          let url = "";
+          let branch: string | undefined;
+          try {
+            url = (
+              await this.git.raw(["config", "-f", ".gitmodules", `submodule.${path}.url`])
+            ).trim();
+            branch =
+              (
+                await this.git.raw([
+                  "config",
+                  "-f",
+                  ".gitmodules",
+                  `submodule.${path}.branch`,
+                ])
+              ).trim() || undefined;
+          } catch {
+            // Ignore config read errors
+          }
+
+          submodules.push({ name, path, url, branch });
+        }
+      }
+
+      return submodules;
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Update submodules
+   */
+  async updateSubmodules(init?: boolean, recursive?: boolean): Promise<void> {
+    const args = ["submodule", "update"];
+    if (init) args.push("--init");
+    if (recursive) args.push("--recursive");
+    await this.git.raw(args);
+  }
+
+  /**
+   * Get submodule status
+   */
+  async submoduleStatus(): Promise<
+    Array<{
+      name: string;
+      initialized: boolean;
+      upToDate: boolean;
+      commit?: string;
+    }>
+  > {
     try {
       const output = await this.git.raw(["submodule", "status"]);
       const lines = output.trim().split("\n").filter(Boolean);
 
       return lines.map((line) => {
+        const prefix = line.charAt(0);
         const match = line.match(/^[\s+-]?([a-f0-9]+)\s+(\S+)/);
+        const commit = match?.[1];
+        const path = match?.[2] ?? "";
+        const name = path.split("/").pop() ?? path;
+
         return {
-          name: match?.[2] ?? "",
-          path: match?.[2] ?? "",
-          url: "", // Would need separate call to get URL
+          name,
+          initialized: prefix !== "-",
+          upToDate: prefix === " " || !prefix.match(/[-+]/),
+          commit,
         };
       });
     } catch {

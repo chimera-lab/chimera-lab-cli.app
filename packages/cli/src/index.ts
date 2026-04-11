@@ -10,6 +10,17 @@ import { docsCommand } from "./commands/docs.js";
 import { orgCommand } from "./commands/org.js";
 import { configCommand } from "./commands/config.js";
 import { repoCommand } from "./commands/repo.js";
+import { issuesCommand } from "./commands/issues.js";
+import { labelsCommand } from "./commands/labels.js";
+import { milestonesCommand } from "./commands/milestones.js";
+import { submodulesCommand } from "./commands/submodules.js";
+import { agentsCommand } from "./commands/agents.js";
+import { knowledgeCommand } from "./commands/knowledge.js";
+import { promptsCommand } from "./commands/prompts.js";
+import { skillsCommand } from "./commands/skills.js";
+import { utilsCommand } from "./commands/utils.js";
+import { wdCommand } from "./commands/wd.js";
+import { lsCommand } from "./commands/ls.js";
 
 const program = new Command();
 
@@ -18,11 +29,32 @@ program
   .description("CLI for managing chimera-lab organizations and documentation")
   .version("0.5.0");
 
-// Register command groups
-program.addCommand(docsCommand);
+// Tier 1: Organization & Repository
 program.addCommand(orgCommand);
-program.addCommand(configCommand);
 program.addCommand(repoCommand);
+program.addCommand(submodulesCommand);
+
+// Add issues/labels/milestones under repo
+repoCommand.addCommand(issuesCommand);
+repoCommand.addCommand(labelsCommand);
+repoCommand.addCommand(milestonesCommand);
+
+// Tier 2: Documentation
+program.addCommand(docsCommand);
+
+// Add document subcommands under docs
+docsCommand.addCommand(agentsCommand);
+docsCommand.addCommand(knowledgeCommand);
+docsCommand.addCommand(promptsCommand);
+docsCommand.addCommand(skillsCommand);
+
+// Tier 3: Configuration & Utilities
+program.addCommand(configCommand);
+program.addCommand(utilsCommand);
+
+// Top-level commands
+program.addCommand(wdCommand);
+program.addCommand(lsCommand);
 
 // Parse and execute
 program.parse();
