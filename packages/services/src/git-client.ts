@@ -1,0 +1,173 @@
+/**
+ * Git Client
+ *
+ * Wrapper for git operations using simple-git.
+ */
+
+import { simpleGit, type SimpleGit, type SimpleGitOptions } from "simple-git";
+
+/**
+ * Git command result
+ */
+export interface GitCommandResult {
+  success: boolean;
+  output: string;
+  error?: string;
+}
+
+/**
+ * Git Client
+ */
+export class GitClient {
+  private readonly git: SimpleGit;
+
+  constructor(repoPath: string, options?: Partial<SimpleGitOptions>) {
+    this.git = simpleGit(repoPath, options);
+  }
+
+  /**
+   * Check if directory is a git repository
+   */
+  async isRepo(): Promise<boolean> {
+    return this.git.checkIsRepo();
+  }
+
+  /**
+   * Get repository root
+   */
+  async getRoot(): Promise<string> {
+    return (await this.git.revparse(["--show-toplevel"])).trim();
+  }
+
+  /**
+   * Get current branch
+   */
+  async getCurrentBranch(): Promise<string> {
+    const result = await this.git.branch();
+    return result.current;
+  }
+
+  /**
+   * Get default branch
+   */
+  async getDefaultBranch(): Promise<string> {
+    try {
+      const result = await this.git.raw([
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "--short",
+      ]);
+      return result.trim().replace("origin/", "");
+    } catch {
+      // Fallback to main
+      return "main";
+    }
+  }
+
+  /**
+   * Get status
+   */
+  async getStatus(): Promise<{
+    modified: string[];
+    created: string[];
+    deleted: string[];
+    staged: string[];
+    isClean: boolean;
+  }> {
+    const status = await this.git.status();
+
+    return {
+      modified: status.modified,
+      created: status.created,
+      deleted: status.deleted,
+      staged: status.staged,
+      isClean: status.isClean(),
+    };
+  }
+
+  /**
+   * Stage files
+   */
+  async add(files: string | string[]): Promise<void> {
+    await this.git.add(files);
+  }
+
+  /**
+   * Commit changes
+   */
+  async commit(message: string): Promise<string> {
+    const result = await this.git.commit(message);
+    return result.commit;
+  }
+
+  /**
+   * Push to remote
+   */
+  async push(remote = "origin", branch?: string): Promise<void> {
+    const args = branch ? [remote, branch] : [remote];
+    await this.git.push(args);
+  }
+
+  /**
+   * Pull from remote
+   */
+  async pull(remote = "origin", branch?: string): Promise<void> {
+    await this.git.pull(remote, branch);
+  }
+
+  /**
+   * Get remote URL
+   */
+  async getRemoteUrl(remote = "origin"): Promise<string | null> {
+    try {
+      const remotes = await this.git.getRemotes(true);
+      const target = remotes.find((r) => r.name === remote);
+      return target?.refs.fetch ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * List submodules
+   */
+  async listSubmodules(): Promise<Array<{ name: string; path: string; url: string }>> {
+    try {
+      const output = await this.git.raw(["submodule", "status"]);
+      const lines = output.trim().split("\n").filter(Boolean);
+
+      return lines.map((line) => {
+        const match = line.match(/^[\s+-]?([a-f0-9]+)\s+(\S+)/);
+        return {
+          name: match?.[2] ?? "",
+          path: match?.[2] ?? "",
+          url: "", // Would need separate call to get URL
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Check if there are uncommitted changes
+   */
+  async hasChanges(): Promise<boolean> {
+    const status = await this.getStatus();
+    return !status.isClean;
+  }
+
+  /**
+   * Get diff for file
+   */
+  async getDiff(file?: string): Promise<string> {
+    return this.git.diff(file ? [file] : []);
+  }
+
+  /**
+   * Get raw git instance for advanced operations
+   */
+  getRawGit(): SimpleGit {
+    return this.git;
+  }
+}

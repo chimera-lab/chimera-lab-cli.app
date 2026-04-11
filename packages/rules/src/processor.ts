@@ -1,0 +1,178 @@
+/**
+ * Document Processor
+ *
+ * Single-pass document processing through validation rules.
+ */
+
+import { readFileSync } from "node:fs";
+import {
+  getASTParser,
+  type ParsedDocument,
+  type DocumentValidationResult,
+  type BatchValidationResult,
+} from "@chimera-lab/core";
+import type { DocumentRule, DocumentContext } from "./base.js";
+
+/**
+ * Document processor options
+ */
+export interface ProcessorOptions {
+  /** Repository root path */
+  repoRoot: string;
+  /** Rule configuration */
+  config?: Record<string, unknown>;
+  /** Whether to apply fixes */
+  fix?: boolean;
+}
+
+/**
+ * Document Processor
+ *
+ * Orchestrates validation of documents through rules.
+ */
+export class DocumentProcessor {
+  private readonly rules: DocumentRule[];
+  private readonly options: ProcessorOptions;
+  private readonly parser = getASTParser();
+
+  constructor(rules: DocumentRule[], options: ProcessorOptions) {
+    this.rules = rules;
+    this.options = options;
+  }
+
+  /**
+   * Process a single file
+   */
+  processFile(filePath: string): DocumentValidationResult {
+    const content = readFileSync(filePath, "utf-8");
+    return this.processContent(content, filePath);
+  }
+
+  /**
+   * Process content directly (without reading file)
+   */
+  processContent(content: string, filePath: string): DocumentValidationResult {
+    const document = this.parser.parseDocument(content, filePath);
+    return this.processDocument(document, filePath);
+  }
+
+  /**
+   * Process a parsed document
+   */
+  processDocument(
+    document: ParsedDocument,
+    filePath: string
+  ): DocumentValidationResult {
+    const context: DocumentContext = {
+      document,
+      filePath,
+      repoRoot: this.options.repoRoot,
+      config: this.options.config ?? {},
+    };
+
+    const allIssues = [];
+
+    for (const rule of this.rules) {
+      const issues = rule.check(context);
+      allIssues.push(...issues);
+    }
+
+    const errorCount = allIssues.filter((i) => i.severity === "error").length;
+    const warningCount = allIssues.filter(
+      (i) => i.severity === "warning"
+    ).length;
+    const infoCount = allIssues.filter((i) => i.severity === "info").length;
+
+    return {
+      filePath,
+      valid: errorCount === 0,
+      issues: allIssues,
+      errorCount,
+      warningCount,
+      infoCount,
+    };
+  }
+
+  /**
+   * Process multiple files
+   */
+  processFiles(filePaths: string[]): BatchValidationResult {
+    const results: DocumentValidationResult[] = [];
+
+    for (const filePath of filePaths) {
+      try {
+        results.push(this.processFile(filePath));
+      } catch (error) {
+        results.push({
+          filePath,
+          valid: false,
+          issues: [
+            {
+              rule: "processor",
+              severity: "error",
+              message: `Failed to process file: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+          errorCount: 1,
+          warningCount: 0,
+          infoCount: 0,
+        });
+      }
+    }
+
+    const totalErrors = results.reduce((sum, r) => sum + r.errorCount, 0);
+    const totalWarnings = results.reduce((sum, r) => sum + r.warningCount, 0);
+    const validDocuments = results.filter((r) => r.valid).length;
+
+    return {
+      results,
+      totalDocuments: results.length,
+      validDocuments,
+      invalidDocuments: results.length - validDocuments,
+      totalErrors,
+      totalWarnings,
+    };
+  }
+
+  /**
+   * Apply fixes to a file
+   * @returns Fixed content or null if no fixes applied
+   */
+  fixFile(filePath: string): string | null {
+    const content = readFileSync(filePath, "utf-8");
+    return this.fixContent(content, filePath);
+  }
+
+  /**
+   * Apply fixes to content
+   * @returns Fixed content or null if no fixes applied
+   */
+  fixContent(content: string, filePath: string): string | null {
+    const document = this.parser.parseDocument(content, filePath);
+    const context: DocumentContext = {
+      document,
+      filePath,
+      repoRoot: this.options.repoRoot,
+      config: this.options.config ?? {},
+    };
+
+    let fixedContent: string | null = content;
+    let anyFixes = false;
+
+    for (const rule of this.rules) {
+      if (rule.fix) {
+        // Re-parse after each fix to get updated AST
+        const currentDoc = this.parser.parseDocument(fixedContent, filePath);
+        const currentContext = { ...context, document: currentDoc };
+
+        const fixed = rule.fix(currentContext);
+        if (fixed !== null) {
+          fixedContent = fixed;
+          anyFixes = true;
+        }
+      }
+    }
+
+    return anyFixes ? fixedContent : null;
+  }
+}
