@@ -124,15 +124,7 @@ export class TemplateService {
    */
   detect(repoPath: string): TemplateDetectionResult {
     const repoName = basename(repoPath);
-
-    // Find suffix
-    let templateName: string | null = null;
-    for (const [suffix, template] of Object.entries(SUFFIX_TO_TEMPLATE)) {
-      if (repoName.endsWith(suffix)) {
-        templateName = template;
-        break;
-      }
-    }
+    const templateName = this.readInstalledTemplateName(repoPath) ?? this.detectTemplateFromSuffix(repoName);
 
     if (!templateName) {
       return { templateName: null, templatePath: null, manifest: null };
@@ -148,6 +140,54 @@ export class TemplateService {
     const manifest = this.loadManifest(templatePath);
 
     return { templateName, templatePath, manifest };
+  }
+
+  /**
+   * Read an explicitly installed template reference, including fake templates.
+   */
+  readInstalledTemplateName(repoPath: string): string | null {
+    const templateRefPath = join(repoPath, ".chimera-lab", ".template");
+
+    if (existsSync(templateRefPath)) {
+      try {
+        const templateRef = readFileSync(templateRefPath, "utf-8").trim();
+        if (templateRef.length > 0) {
+          return templateRef;
+        }
+      } catch {
+        // If .template is a directory/submodule, fall back to settings-based reference.
+      }
+    }
+
+    const settingsPath = join(repoPath, ".chimera-lab", "settings.json");
+    if (existsSync(settingsPath)) {
+      try {
+        const raw: unknown = JSON.parse(readFileSync(settingsPath, "utf-8"));
+        if (
+          typeof raw === "object" &&
+          raw !== null &&
+          "template" in raw &&
+          typeof raw.template === "string" &&
+          raw.template.trim().length > 0
+        ) {
+          return raw.template.trim();
+        }
+      } catch {
+        // Ignore malformed settings here; validation belongs elsewhere.
+      }
+    }
+
+    return null;
+  }
+
+  private detectTemplateFromSuffix(repoName: string): string | null {
+    for (const [suffix, template] of Object.entries(SUFFIX_TO_TEMPLATE)) {
+      if (repoName.endsWith(suffix)) {
+        return template;
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -215,6 +255,36 @@ export class TemplateService {
     }
 
     return templates;
+  }
+
+  /**
+   * List managed files available from a template.
+   */
+  listTemplateFiles(templatePath: string): Array<{ name: string; path: string }> {
+    const files: Array<{ name: string; path: string }> = [];
+
+    for (const file of TEMPLATE_FILES) {
+      const filePath = join(templatePath, file);
+      if (existsSync(filePath) && statSync(filePath).isFile()) {
+        files.push({ name: basename(file), path: dirname(file) === "." ? "." : dirname(file) });
+      }
+    }
+
+    for (const dir of TEMPLATE_DIRS) {
+      const dirPath = join(templatePath, dir);
+      if (!existsSync(dirPath) || !statSync(dirPath).isDirectory()) {
+        continue;
+      }
+
+      this.collectDirectoryFiles(dirPath, dir, files);
+    }
+
+    files.sort((left, right) => {
+      const pathCompare = left.path.localeCompare(right.path);
+      return pathCompare !== 0 ? pathCompare : left.name.localeCompare(right.name);
+    });
+
+    return files;
   }
 
   /**
@@ -303,6 +373,29 @@ export class TemplateService {
           result.isValid = false;
         }
       }
+    }
+  }
+
+  private collectDirectoryFiles(
+    sourceDir: string,
+    relativeDir: string,
+    files: Array<{ name: string; path: string }>
+  ): void {
+    const entries = readdirSync(sourceDir, { withFileTypes: true });
+
+    for (const entry of entries) {
+      const entryPath = join(sourceDir, entry.name);
+      const entryRelativePath = join(relativeDir, entry.name);
+
+      if (entry.isDirectory()) {
+        this.collectDirectoryFiles(entryPath, entryRelativePath, files);
+        continue;
+      }
+
+      files.push({
+        name: entry.name,
+        path: dirname(entryRelativePath) === "." ? "." : dirname(entryRelativePath),
+      });
     }
   }
 
