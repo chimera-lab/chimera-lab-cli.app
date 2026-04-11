@@ -8,7 +8,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
 import { discoverSkills } from "@chimera-lab/documents";
-import { getPathResolver } from "@chimera-lab/services";
+import { getPathResolver, GitClient } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 
 export const skillsCommand = new Command("skills").description(
@@ -34,7 +34,11 @@ skillsCommand
         process.exit(1);
       }
 
-      const skills = discoverSkills(repoPath);
+      // Exclude submodules
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+
+      const skills = discoverSkills(repoPath, { ignore });
 
       spinner.stop();
 
@@ -84,7 +88,11 @@ skillsCommand
         process.exit(1);
       }
 
-      const skills = discoverSkills(repoPath);
+      // Exclude submodules
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+
+      const skills = discoverSkills(repoPath, { ignore });
       const skill = skills.find(
         (s) => s.name.toLowerCase() === name.toLowerCase()
       );

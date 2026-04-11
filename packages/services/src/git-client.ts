@@ -229,6 +229,15 @@ export class GitClient {
   }
 
   /**
+   * Get submodule paths for use in glob ignore patterns
+   * Returns paths with /** suffix for glob compatibility
+   */
+  async getSubmoduleIgnorePatterns(): Promise<string[]> {
+    const submodules = await this.listSubmodules();
+    return submodules.map((s) => `${s.path}/**`);
+  }
+
+  /**
    * Get diff for file
    */
   async getDiff(file?: string): Promise<string> {

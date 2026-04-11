@@ -8,7 +8,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
 import { discoverKnowledge } from "@chimera-lab/documents";
-import { getPathResolver } from "@chimera-lab/services";
+import { getPathResolver, GitClient } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 
 export const knowledgeCommand = new Command("knowledge").description(
@@ -34,7 +34,11 @@ knowledgeCommand
         process.exit(1);
       }
 
-      const knowledge = discoverKnowledge(repoPath);
+      // Exclude submodules
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+
+      const knowledge = discoverKnowledge(repoPath, { ignore });
 
       spinner.stop();
 
@@ -84,7 +88,11 @@ knowledgeCommand
         process.exit(1);
       }
 
-      const knowledge = discoverKnowledge(repoPath);
+      // Exclude submodules
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+
+      const knowledge = discoverKnowledge(repoPath, { ignore });
       const doc = knowledge.find(
         (k) => k.name.toLowerCase() === name.toLowerCase()
       );

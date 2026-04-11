@@ -17,6 +17,7 @@ import {
   type DocumentRule,
 } from "@chimera-lab/rules";
 import { output, printTable, icons } from "../utils/console.js";
+import { getIgnorePatterns } from "../utils/submodules.js";
 
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
@@ -33,10 +34,11 @@ docsCommand
   .action(async (options: { pattern: string; json?: boolean }) => {
     const cwd = process.cwd();
     const pattern = options.pattern;
+    const ignore = await getIgnorePatterns(cwd);
 
     const files = globSync(pattern, {
       cwd,
-      ignore: ["node_modules/**", "dist/**", ".git/**"],
+      ignore,
     });
 
     if (options.json) {
@@ -71,13 +73,14 @@ docsCommand
     ) => {
       const cwd = process.cwd();
       const spinner = ora("Validating documentation...").start();
+      const ignore = await getIgnorePatterns(cwd);
 
       // Find files to check
       let targetFiles = files;
       if (targetFiles.length === 0) {
         targetFiles = globSync("**/*.md", {
           cwd,
-          ignore: ["node_modules/**", "dist/**", ".git/**"],
+          ignore,
           absolute: true,
         });
       } else {
@@ -187,13 +190,14 @@ docsCommand
     ) => {
       const cwd = process.cwd();
       const spinner = ora("Finding fixable issues...").start();
+      const ignore = await getIgnorePatterns(cwd);
 
       // Find files
       let targetFiles = files;
       if (targetFiles.length === 0) {
         targetFiles = globSync("**/*.md", {
           cwd,
-          ignore: ["node_modules/**", "dist/**", ".git/**"],
+          ignore,
           absolute: true,
         });
       } else {

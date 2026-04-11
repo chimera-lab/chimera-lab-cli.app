@@ -8,7 +8,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
 import { discoverPrompts } from "@chimera-lab/documents";
-import { getPathResolver } from "@chimera-lab/services";
+import { getPathResolver, GitClient } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 
 export const promptsCommand = new Command("prompts").description(
@@ -34,7 +34,11 @@ promptsCommand
         process.exit(1);
       }
 
-      const prompts = discoverPrompts(repoPath);
+      // Exclude submodules
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+
+      const prompts = discoverPrompts(repoPath, { ignore });
 
       spinner.stop();
 
@@ -87,7 +91,11 @@ promptsCommand
         process.exit(1);
       }
 
-      const prompts = discoverPrompts(repoPath);
+      // Exclude submodules
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+
+      const prompts = discoverPrompts(repoPath, { ignore });
       const prompt = prompts.find(
         (p) => p.name.toLowerCase() === name.toLowerCase()
       );

@@ -41,11 +41,14 @@ repoCommand
     const settings = new SettingsService(repoPath);
     const git = new GitClient(repoPath);
 
+    // Get submodule ignore patterns
+    const ignore = await git.getSubmoduleIgnorePatterns();
+
     const [branch, status, remoteUrl, docCounts] = await Promise.all([
       git.getCurrentBranch(),
       git.getStatus(),
       git.getRemoteUrl(),
-      Promise.resolve(getDocumentCounts(repoPath)),
+      Promise.resolve(getDocumentCounts(repoPath, { ignore })),
     ]);
 
     const info = {

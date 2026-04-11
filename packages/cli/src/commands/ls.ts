@@ -11,6 +11,7 @@ import { globSync } from "glob";
 import chalk from "chalk";
 import { getPathResolver } from "@chimera-lab/services";
 import { output, icons } from "../utils/console.js";
+import { getIgnorePatterns } from "../utils/submodules.js";
 
 export const lsCommand = new Command("ls")
   .description("List files by documentation status")
@@ -25,10 +26,13 @@ export const lsCommand = new Command("ls")
       process.exit(1);
     }
 
+    // Get ignore patterns including submodules
+    const ignore = options.all ? [] : await getIgnorePatterns(repoPath);
+
     // Find all markdown files
     const mdFiles = globSync("**/*.md", {
       cwd: repoPath,
-      ignore: options.all ? [] : ["node_modules/**", "dist/**", ".git/**"],
+      ignore,
     });
 
     // Categorize files

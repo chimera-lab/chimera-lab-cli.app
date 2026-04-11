@@ -8,7 +8,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
 import { discoverAgents } from "@chimera-lab/documents";
-import { getPathResolver } from "@chimera-lab/services";
+import { getPathResolver, GitClient } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 
 export const agentsCommand = new Command("agents").description(
@@ -34,7 +34,11 @@ agentsCommand
         process.exit(1);
       }
 
-      const agents = discoverAgents(repoPath);
+      // Exclude submodules
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+
+      const agents = discoverAgents(repoPath, { ignore });
 
       spinner.stop();
 
@@ -84,7 +88,11 @@ agentsCommand
         process.exit(1);
       }
 
-      const agents = discoverAgents(repoPath);
+      // Exclude submodules
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+
+      const agents = discoverAgents(repoPath, { ignore });
       const agent = agents.find(
         (a) => a.name.toLowerCase() === name.toLowerCase()
       );
