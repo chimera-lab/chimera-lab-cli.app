@@ -168,3 +168,280 @@ headersCommand
   });
 
 configCommand.addCommand(headersCommand);
+
+/**
+ * config org - Organization configuration subgroup
+ */
+const orgConfigCommand = new Command("org").description(
+  "Organization configuration"
+);
+
+orgConfigCommand
+  .command("init")
+  .description("Initialize organization configuration")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
+
+    const { existsSync, writeFileSync, mkdirSync } = await import("fs");
+    const { join } = await import("path");
+
+    const configDir = join(orgPath, ".chimera-lab");
+    const configFile = join(configDir, "org.json");
+
+    if (existsSync(configFile)) {
+      output.warning("Organization config already exists");
+      return;
+    }
+
+    mkdirSync(configDir, { recursive: true });
+
+    const defaultConfig = {
+      name: "chimera-lab",
+      version: "1.0.0",
+      templates: [],
+      rules: {},
+    };
+
+    writeFileSync(configFile, JSON.stringify(defaultConfig, null, 2));
+    output.success(`Created ${configFile}`);
+  });
+
+orgConfigCommand
+  .command("show")
+  .description("Show organization configuration")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
+
+    const { existsSync, readFileSync } = await import("fs");
+    const { join } = await import("path");
+
+    const configFile = join(orgPath, ".chimera-lab", "org.json");
+
+    if (!existsSync(configFile)) {
+      output.warning("No organization config found. Run: cmr config org init");
+      return;
+    }
+
+    const config = JSON.parse(readFileSync(configFile, "utf-8"));
+
+    if (options.json) {
+      console.log(JSON.stringify(config, null, 2));
+      return;
+    }
+
+    output.heading("Organization Configuration");
+    console.log();
+    console.log(`  ${icons.bullet} Name: ${config.name ?? "(unknown)"}`);
+    console.log(`  ${icons.bullet} Version: ${config.version ?? "(unknown)"}`);
+    console.log(`  ${icons.bullet} Path: ${configFile}`);
+  });
+
+orgConfigCommand
+  .command("edit")
+  .description("Edit organization configuration")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
+
+    const { join } = await import("path");
+    const configFile = join(orgPath, ".chimera-lab", "org.json");
+
+    const editor = process.env["EDITOR"] ?? "nano";
+    const { execSync } = await import("child_process");
+
+    try {
+      execSync(`${editor} ${configFile}`, { stdio: "inherit" });
+    } catch {
+      output.error(`Failed to open editor: ${editor}`);
+    }
+  });
+
+orgConfigCommand
+  .command("validate")
+  .description("Validate organization configuration")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
+
+    const { existsSync, readFileSync } = await import("fs");
+    const { join } = await import("path");
+
+    const configFile = join(orgPath, ".chimera-lab", "org.json");
+
+    if (!existsSync(configFile)) {
+      output.error("No organization config found");
+      process.exit(1);
+    }
+
+    try {
+      JSON.parse(readFileSync(configFile, "utf-8"));
+      output.success("Organization configuration is valid JSON");
+    } catch (e) {
+      output.error(`Invalid JSON: ${e}`);
+      process.exit(1);
+    }
+  });
+
+configCommand.addCommand(orgConfigCommand);
+
+/**
+ * config repo - Repository configuration subgroup
+ */
+const repoConfigCommand = new Command("repo").description(
+  "Repository configuration"
+);
+
+repoConfigCommand
+  .command("init")
+  .description("Initialize repository configuration")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const { existsSync, writeFileSync, mkdirSync } = await import("fs");
+    const { join, basename } = await import("path");
+
+    const configDir = join(repoPath, ".chimera-lab");
+    const settingsFile = join(configDir, "settings.json");
+
+    if (existsSync(settingsFile)) {
+      output.warning("Repository settings already exist");
+      return;
+    }
+
+    mkdirSync(configDir, { recursive: true });
+
+    const defaultSettings = {
+      name: basename(repoPath),
+      template: null,
+      rules: {},
+    };
+
+    writeFileSync(settingsFile, JSON.stringify(defaultSettings, null, 2));
+    output.success(`Created ${settingsFile}`);
+  });
+
+repoConfigCommand
+  .command("show")
+  .description("Show repository configuration")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const settings = new SettingsService(repoPath);
+    const config = settings.loadSettings();
+    const metadata = settings.loadMetadata();
+
+    if (options.json) {
+      console.log(JSON.stringify({ settings: config, metadata }, null, 2));
+      return;
+    }
+
+    output.heading("Repository Configuration");
+    console.log();
+
+    const { basename } = await import("path");
+    const repoName = basename(repoPath);
+
+    if (config || metadata) {
+      console.log(`  ${icons.bullet} Name: ${repoName}`);
+      console.log(`  ${icons.bullet} Template: ${config?.template ?? "(none)"}`);
+      if (metadata?.description) {
+        console.log(`  ${icons.bullet} Description: ${metadata.description}`);
+      }
+    } else {
+      output.warning("No settings found. Run: cmr config repo init");
+    }
+  });
+
+repoConfigCommand
+  .command("edit")
+  .description("Edit repository configuration")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const { join } = await import("path");
+    const settingsFile = join(repoPath, ".chimera-lab", "settings.json");
+
+    const editor = process.env["EDITOR"] ?? "nano";
+    const { execSync } = await import("child_process");
+
+    try {
+      execSync(`${editor} ${settingsFile}`, { stdio: "inherit" });
+    } catch {
+      output.error(`Failed to open editor: ${editor}`);
+    }
+  });
+
+repoConfigCommand
+  .command("validate")
+  .description("Validate repository configuration")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const { existsSync, readFileSync } = await import("fs");
+    const { join } = await import("path");
+
+    const settingsFile = join(repoPath, ".chimera-lab", "settings.json");
+
+    if (!existsSync(settingsFile)) {
+      output.error("No settings file found");
+      process.exit(1);
+    }
+
+    try {
+      JSON.parse(readFileSync(settingsFile, "utf-8"));
+      output.success("Repository configuration is valid JSON");
+    } catch (e) {
+      output.error(`Invalid JSON: ${e}`);
+      process.exit(1);
+    }
+  });
+
+configCommand.addCommand(repoConfigCommand);

@@ -79,3 +79,78 @@ wdCommand
     // Output just the path for shell integration
     console.log(repo.path);
   });
+
+/**
+ * wd org - Get organization root path
+ */
+wdCommand
+  .command("org")
+  .description("Get organization root path")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
+
+    // Output just the path for shell integration
+    console.log(orgPath);
+  });
+
+/**
+ * wd repo - Get current repository root path
+ */
+wdCommand
+  .command("repo")
+  .description("Get current repository root path")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    // Output just the path for shell integration
+    console.log(repoPath);
+  });
+
+/**
+ * wd goto - Go to a repository (outputs cd command)
+ */
+wdCommand
+  .command("goto <name>")
+  .description("Output cd command to navigate to repository")
+  .action(async (name: string) => {
+    const service = getOrgService();
+    const repos = await service.getAllRepos();
+
+    // Fuzzy match: check if name is contained in repo name
+    let repo = repos.find(
+      (r) => r.name.toLowerCase() === name.toLowerCase()
+    );
+
+    if (!repo) {
+      // Try partial match
+      repo = repos.find(
+        (r) => r.name.toLowerCase().includes(name.toLowerCase())
+      );
+    }
+
+    if (!repo) {
+      output.error(`Repository not found: ${name}`);
+      console.log();
+      output.info("Available repositories:");
+      for (const r of repos.slice(0, 10)) {
+        console.log(`  - ${r.name}`);
+      }
+      process.exit(1);
+    }
+
+    // Output the cd command for shell integration
+    // User can integrate with: eval "$(cmr wd goto <name>)"
+    console.log(`cd ${repo.path}`);
+  });

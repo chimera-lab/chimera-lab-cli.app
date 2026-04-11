@@ -131,3 +131,94 @@ labelsCommand
       process.exit(1);
     }
   });
+
+/**
+ * labels update - Update a label
+ */
+labelsCommand
+  .command("update <name>")
+  .description("Update an existing label")
+  .option("-c, --color <color>", "New color (hex without #)")
+  .option("-d, --description <description>", "New description")
+  .option("--new-name <newName>", "Rename the label")
+  .action(
+    async (
+      name: string,
+      options: { color?: string; description?: string; newName?: string }
+    ) => {
+      const spinner = ora(`Updating label: ${name}...`).start();
+
+      try {
+        const resolver = getPathResolver();
+        const repoPath = await resolver.getRepoPath();
+
+        if (!repoPath) {
+          spinner.fail("Not in a git repository");
+          process.exit(1);
+        }
+
+        const backend = await getGitHubBackend(repoPath);
+
+        // Delete and recreate since backend doesn't have update method
+        const labels = await backend.listLabels();
+        const existing = labels.find((l) => l.name === name);
+
+        if (!existing) {
+          spinner.fail(`Label not found: ${name}`);
+          process.exit(1);
+        }
+
+        await backend.deleteLabel(name);
+        await backend.createLabel({
+          name: options.newName ?? name,
+          color: options.color ?? existing.color ?? "ededed",
+          description: options.description ?? existing.description,
+        });
+
+        spinner.succeed(`Updated label: ${options.newName ?? name}`);
+      } catch (error) {
+        spinner.fail("Failed to update label");
+        output.error(String(error));
+        process.exit(1);
+      }
+    }
+  );
+
+/**
+ * labels sync - Sync labels with local cache
+ */
+labelsCommand
+  .command("sync")
+  .description("Sync labels to local .chimera-lab/labels.json cache")
+  .action(async () => {
+    const spinner = ora("Syncing labels...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const backend = await getGitHubBackend(repoPath);
+      const labels = await backend.listLabels();
+
+      // Save to local cache
+      const { writeFileSync, mkdirSync } = await import("fs");
+      const { join } = await import("path");
+
+      const cacheDir = join(repoPath, ".chimera-lab");
+      mkdirSync(cacheDir, { recursive: true });
+
+      const cachePath = join(cacheDir, "labels.json");
+      writeFileSync(cachePath, JSON.stringify(labels, null, 2));
+
+      spinner.succeed(`Synced ${labels.length} labels to ${cachePath}`);
+    } catch (error) {
+      spinner.fail("Failed to sync labels");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });

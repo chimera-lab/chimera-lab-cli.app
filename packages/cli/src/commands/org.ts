@@ -121,6 +121,45 @@ orgCommand
   });
 
 /**
+ * org topic - List topic repositories
+ */
+orgCommand
+  .command("topic")
+  .description("List topic repositories with hierarchy")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const spinner = ora("Discovering topic repositories...").start();
+
+    const service = getOrgService();
+    const repos = await service.getAllRepos();
+    const topicRepos = repos.filter((r) => r.suffix === ".topic");
+
+    spinner.stop();
+
+    if (options.json) {
+      console.log(JSON.stringify(topicRepos, null, 2));
+      return;
+    }
+
+    if (topicRepos.length === 0) {
+      output.warning("No topic repositories found");
+      return;
+    }
+
+    output.heading(`Topic Repositories (${topicRepos.length})`);
+    console.log();
+
+    const headers = ["Name", "Level", "Path"];
+    const rows = topicRepos.map((repo) => [
+      repo.name.replace(".topic", ""),
+      String(repo.level),
+      repo.path.replace(process.cwd() + "/", ""),
+    ]);
+
+    printTable(headers, rows, [40, 6, 50]);
+  });
+
+/**
  * org stats - Show organization statistics
  */
 orgCommand

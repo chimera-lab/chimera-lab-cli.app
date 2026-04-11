@@ -152,3 +152,42 @@ issuesCommand
       process.exit(1);
     }
   });
+
+/**
+ * issues sync - Sync issues with local cache
+ */
+issuesCommand
+  .command("sync")
+  .description("Sync issues to local .chimera-lab/issues.json cache")
+  .action(async () => {
+    const spinner = ora("Syncing issues...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const backend = await getGitHubBackend(repoPath);
+      const issues = await backend.listIssues({ state: undefined }); // all states
+
+      // Save to local cache
+      const { writeFileSync, mkdirSync } = await import("fs");
+      const { join } = await import("path");
+
+      const cacheDir = join(repoPath, ".chimera-lab");
+      mkdirSync(cacheDir, { recursive: true });
+
+      const cachePath = join(cacheDir, "issues.json");
+      writeFileSync(cachePath, JSON.stringify(issues, null, 2));
+
+      spinner.succeed(`Synced ${issues.length} issues to ${cachePath}`);
+    } catch (error) {
+      spinner.fail("Failed to sync issues");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });

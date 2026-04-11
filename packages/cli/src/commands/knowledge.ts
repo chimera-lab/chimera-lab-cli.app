@@ -125,3 +125,77 @@ knowledgeCommand
       process.exit(1);
     }
   });
+
+/**
+ * knowledge validate - Validate knowledge documents
+ */
+knowledgeCommand
+  .command("validate")
+  .description("Validate knowledge documents")
+  .argument("[name]", "Specific document to validate")
+  .action(async (name?: string) => {
+    const spinner = ora("Validating knowledge...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+      const knowledge = discoverKnowledge(repoPath, { ignore });
+
+      const toValidate = name
+        ? knowledge.filter((k) => k.name.toLowerCase() === name.toLowerCase())
+        : knowledge;
+
+      if (toValidate.length === 0) {
+        spinner.warn(name ? `Document not found: ${name}` : "No knowledge documents found");
+        return;
+      }
+
+      spinner.stop();
+
+      let valid = 0;
+      let invalid = 0;
+
+      for (const doc of toValidate) {
+        const issues: string[] = [];
+
+        if (!doc.name) {
+          issues.push("Missing name");
+        }
+        if (!doc.description) {
+          issues.push("Missing description");
+        }
+
+        // Check naming convention
+        if (!doc.path.endsWith(".knowledge.md")) {
+          issues.push("Should end with .knowledge.md");
+        }
+
+        if (issues.length === 0) {
+          console.log(`${icons.check} ${chalk.green(doc.name)}: valid`);
+          valid++;
+        } else {
+          console.log(`${icons.cross} ${chalk.red(doc.name)}: ${issues.join(", ")}`);
+          invalid++;
+        }
+      }
+
+      console.log();
+      output.info(`Valid: ${valid}, Invalid: ${invalid}`);
+
+      if (invalid > 0) {
+        process.exit(1);
+      }
+    } catch (error) {
+      spinner.fail("Failed to validate knowledge");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });

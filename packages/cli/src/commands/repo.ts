@@ -166,4 +166,130 @@ templateCommand
     }
   });
 
+/**
+ * repo template validate - Validate template synchronization
+ */
+templateCommand
+  .command("validate")
+  .description("Validate template file synchronization")
+  .action(async () => {
+    const spinner = ora("Validating template...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    spinner.stop();
+
+    // Basic validation: check that template exists and is accessible
+    const { existsSync, readdirSync } = await import("fs");
+
+    if (!existsSync(detection.templatePath)) {
+      output.error("Template path not found");
+      process.exit(1);
+    }
+
+    const templateFiles = readdirSync(detection.templatePath);
+    output.heading("Template Validation");
+    console.log();
+    console.log(`  ${icons.check} Template detected: ${detection.templateName}`);
+    console.log(`  ${icons.check} Template files: ${templateFiles.length}`);
+    console.log(`  ${icons.info} Detailed validation not yet implemented`);
+  });
+
+/**
+ * repo template reset - Reset files from template
+ */
+templateCommand
+  .command("reset")
+  .description("Reset documentation from template")
+  .option("--dry-run", "Show what would be reset without making changes")
+  .action(async (options: { dryRun?: boolean }) => {
+    const spinner = ora("Detecting template...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    spinner.stop();
+
+    output.heading("Template Reset");
+    console.log();
+    console.log(`  ${icons.info} Template: ${detection.templateName}`);
+    console.log(`  ${icons.info} Path: ${detection.templatePath}`);
+
+    if (options.dryRun) {
+      output.info("Dry-run mode: no changes would be made");
+    }
+
+    output.warning("Template reset not yet fully implemented");
+  });
+
+/**
+ * repo template update - Apply template updates
+ */
+templateCommand
+  .command("update")
+  .description("Apply template manifest to repository")
+  .option("--dry-run", "Show what would be updated without making changes")
+  .action(async (options: { dryRun?: boolean }) => {
+    const spinner = ora("Applying template updates...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    spinner.stop();
+
+    output.heading("Template Update");
+    console.log();
+    console.log(`  ${icons.info} Template: ${detection.templateName}`);
+    console.log(`  ${icons.info} Path: ${detection.templatePath}`);
+
+    if (options.dryRun) {
+      output.info("Dry-run mode: no changes would be made");
+    }
+
+    output.warning("Template update not yet fully implemented");
+  });
+
 repoCommand.addCommand(templateCommand);

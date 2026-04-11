@@ -152,3 +152,42 @@ submodulesCommand
       process.exit(1);
     }
   });
+
+/**
+ * submodules sync - Sync submodule URLs
+ */
+submodulesCommand
+  .command("sync")
+  .description("Sync submodule URLs from .gitmodules")
+  .option("--recursive", "Sync recursively")
+  .action(async (options: { recursive?: boolean }) => {
+    const spinner = ora("Syncing submodules...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const { execSync } = await import("child_process");
+
+      const args = ["submodule", "sync"];
+      if (options.recursive) {
+        args.push("--recursive");
+      }
+
+      execSync(`git ${args.join(" ")}`, {
+        cwd: repoPath,
+        stdio: "pipe",
+      });
+
+      spinner.succeed("Submodule URLs synced");
+    } catch (error) {
+      spinner.fail("Failed to sync submodules");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });

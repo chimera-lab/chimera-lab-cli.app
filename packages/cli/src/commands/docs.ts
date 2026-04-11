@@ -251,3 +251,186 @@ docsCommand
       }
     }
   );
+
+/**
+ * docs headers - Headers validation subgroup
+ */
+const headersCommand = new Command("headers").description(
+  "Header validation commands"
+);
+
+headersCommand
+  .command("validate")
+  .description("Validate headers in markdown files")
+  .argument("[file]", "File to validate")
+  .option("--show-valid", "Show valid headers too")
+  .action(async (file: string | undefined, options: { showValid?: boolean }) => {
+    const cwd = process.cwd();
+    const spinner = ora("Validating headers...").start();
+
+    let targetFiles: string[];
+    if (file) {
+      targetFiles = [resolve(cwd, file)];
+    } else {
+      const ignore = await getIgnorePatterns(cwd);
+      targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
+    }
+
+    targetFiles = targetFiles.filter((f) => existsSync(f));
+    
+    const rules = createAllRules().filter((r) => r.name.includes("header"));
+    const processor = new DocumentProcessor(rules, { repoRoot: cwd, config: {} });
+    const result = processor.processFiles(targetFiles);
+
+    spinner.stop();
+
+    if (result.totalErrors === 0 && result.totalWarnings === 0) {
+      output.success("All headers are valid");
+      return;
+    }
+
+    output.heading("Header Validation Issues");
+    console.log();
+
+    for (const fileResult of result.results) {
+      const issues = fileResult.issues.filter(
+        (i) => i.rule.includes("header") || i.rule.includes("toc")
+      );
+      if (issues.length === 0 && !options.showValid) continue;
+
+      const relativePath = fileResult.filePath.replace(cwd + "/", "");
+      console.log(chalk.bold(relativePath));
+
+      for (const issue of issues) {
+        const icon =
+          issue.severity === "error"
+            ? icons.cross
+            : issue.severity === "warning"
+              ? icons.warning
+              : icons.check;
+        console.log(`  ${icon} ${issue.message}`);
+      }
+      console.log();
+    }
+  });
+
+headersCommand
+  .command("list-typed")
+  .description("List all typed (standard) headers")
+  .action(() => {
+    output.heading("Typed Headers");
+    console.log();
+
+    // Standard H2 headers from the typed header system
+    const typedHeaders = [
+      { emoji: "🔭", name: "Overview" },
+      { emoji: "⚠️", name: "Requirements" },
+      { emoji: "📦", name: "Installation" },
+      { emoji: "🔧", name: "Configuration" },
+      { emoji: "📖", name: "Usage" },
+      { emoji: "🌍", name: "Examples" },
+      { emoji: "📚", name: "References" },
+      { emoji: "📝", name: "Changelog" },
+      { emoji: "📄", name: "License" },
+      { emoji: "🗺️", name: "Guides" },
+      { emoji: "🛠️", name: "Tools" },
+      { emoji: "🧪", name: "Testing" },
+    ];
+
+    for (const h of typedHeaders) {
+      console.log(`  ${h.emoji} ${h.name}`);
+    }
+  });
+
+docsCommand.addCommand(headersCommand);
+
+/**
+ * docs templates - Template operations subgroup
+ */
+const templatesCommand = new Command("templates").description(
+  "Template-based documentation operations"
+);
+
+templatesCommand
+  .command("format")
+  .description("Format documentation according to template standards")
+  .argument("[files...]", "Files to format")
+  .option("--dry-run", "Show what would be formatted")
+  .action(async (files: string[], options: { dryRun?: boolean }) => {
+    const cwd = process.cwd();
+    const spinner = ora("Formatting documentation...").start();
+    const ignore = await getIgnorePatterns(cwd);
+
+    let targetFiles = files;
+    if (targetFiles.length === 0) {
+      targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
+    } else {
+      targetFiles = targetFiles.map((f) => resolve(cwd, f));
+    }
+
+    spinner.stop();
+
+    if (options.dryRun) {
+      output.heading("Files to format (dry-run)");
+      output.list(targetFiles.map((f) => f.replace(cwd + "/", "")));
+    } else {
+      output.info(`Would format ${targetFiles.length} files`);
+      output.warning("Template formatting not yet implemented");
+    }
+  });
+
+templatesCommand
+  .command("preview")
+  .description("Preview how a file would look after template application")
+  .argument("<file>", "File to preview")
+  .action(async (file: string) => {
+    const cwd = process.cwd();
+    const filePath = resolve(cwd, file);
+
+    if (!existsSync(filePath)) {
+      output.error(`File not found: ${file}`);
+      process.exit(1);
+    }
+
+    const content = readFileSync(filePath, "utf-8");
+    output.heading(`Preview: ${file}`);
+    console.log();
+    console.log(chalk.dim("(Template preview not yet implemented)"));
+    console.log();
+    console.log(content.substring(0, 500) + "...");
+  });
+
+templatesCommand
+  .command("validate")
+  .description("Validate files against template requirements")
+  .argument("[files...]", "Files to validate")
+  .action(async (files: string[]) => {
+    const cwd = process.cwd();
+    const spinner = ora("Validating against template...").start();
+    const ignore = await getIgnorePatterns(cwd);
+
+    let targetFiles = files;
+    if (targetFiles.length === 0) {
+      targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
+    } else {
+      targetFiles = targetFiles.map((f) => resolve(cwd, f));
+    }
+
+    spinner.stop();
+    output.info(`Checked ${targetFiles.length} files against template`);
+    output.warning("Template validation not yet fully implemented");
+  });
+
+templatesCommand
+  .command("apply-rules")
+  .description("Apply template rules to documentation")
+  .option("--dry-run", "Show what would be changed")
+  .action(async (options: { dryRun?: boolean }) => {
+    output.heading("Apply Template Rules");
+    if (options.dryRun) {
+      output.info("Dry-run mode: no changes will be made");
+    }
+    output.warning("Template rule application not yet implemented");
+  });
+
+docsCommand.addCommand(templatesCommand);

@@ -140,3 +140,109 @@ milestonesCommand
       process.exit(1);
     }
   });
+
+/**
+ * milestones update - Update a milestone
+ */
+milestonesCommand
+  .command("update <number>")
+  .description("Update a milestone")
+  .option("-t, --title <title>", "New title")
+  .option("-d, --description <description>", "New description")
+  .option("--due <date>", "New due date (YYYY-MM-DD)")
+  .action(
+    async (
+      number: string,
+      options: { title?: string; description?: string; due?: string }
+    ) => {
+      const spinner = ora(`Updating milestone #${number}...`).start();
+
+      try {
+        const resolver = getPathResolver();
+        const repoPath = await resolver.getRepoPath();
+
+        if (!repoPath) {
+          spinner.fail("Not in a git repository");
+          process.exit(1);
+        }
+
+        // Note: Backend doesn't have updateMilestone, would need to use GitHub API directly
+        // For now, log the planned update
+        spinner.info(
+          `Update milestone #${number}: title=${options.title}, due=${options.due}`
+        );
+        output.warning("Milestone update requires direct API call (not yet implemented)");
+      } catch (error) {
+        spinner.fail("Failed to update milestone");
+        output.error(String(error));
+        process.exit(1);
+      }
+    }
+  );
+
+/**
+ * milestones delete - Delete a milestone
+ */
+milestonesCommand
+  .command("delete <number>")
+  .description("Delete a milestone")
+  .action(async (number: string) => {
+    const spinner = ora(`Deleting milestone #${number}...`).start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      // Note: Backend doesn't have deleteMilestone
+      spinner.info(`Delete milestone #${number}`);
+      output.warning("Milestone delete requires direct API call (not yet implemented)");
+    } catch (error) {
+      spinner.fail("Failed to delete milestone");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * milestones sync - Sync milestones with local cache
+ */
+milestonesCommand
+  .command("sync")
+  .description("Sync milestones to local .chimera-lab/milestones.json cache")
+  .action(async () => {
+    const spinner = ora("Syncing milestones...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const backend = await getGitHubBackend(repoPath);
+      const milestones = await backend.listMilestones();
+
+      // Save to local cache
+      const { writeFileSync, mkdirSync } = await import("fs");
+      const { join } = await import("path");
+
+      const cacheDir = join(repoPath, ".chimera-lab");
+      mkdirSync(cacheDir, { recursive: true });
+
+      const cachePath = join(cacheDir, "milestones.json");
+      writeFileSync(cachePath, JSON.stringify(milestones, null, 2));
+
+      spinner.succeed(`Synced ${milestones.length} milestones to ${cachePath}`);
+    } catch (error) {
+      spinner.fail("Failed to sync milestones");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });

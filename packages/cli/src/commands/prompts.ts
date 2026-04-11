@@ -131,3 +131,161 @@ promptsCommand
       process.exit(1);
     }
   });
+
+/**
+ * prompts install - Install prompt from organization
+ */
+promptsCommand
+  .command("install <name>")
+  .description("Install prompt from organization templates")
+  .action(async (name: string) => {
+    const spinner = ora(`Installing prompt: ${name}...`).start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath || !orgPath) {
+        spinner.fail("Not in a valid repository");
+        process.exit(1);
+      }
+
+      const { existsSync, copyFileSync, mkdirSync } = await import("fs");
+      const { join } = await import("path");
+
+      const orgPromptsDir = join(orgPath, ".github", "prompts");
+      const promptFile = join(orgPromptsDir, `${name}.prompt.md`);
+
+      if (!existsSync(promptFile)) {
+        spinner.fail(`Prompt not found in organization: ${name}`);
+        process.exit(1);
+      }
+
+      const targetDir = join(repoPath, ".github", "prompts");
+      mkdirSync(targetDir, { recursive: true });
+
+      const targetFile = join(targetDir, `${name}.prompt.md`);
+      copyFileSync(promptFile, targetFile);
+
+      spinner.succeed(`Installed prompt: ${name}`);
+    } catch (error) {
+      spinner.fail("Failed to install prompt");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * prompts update - Update prompt from organization
+ */
+promptsCommand
+  .command("update <name>")
+  .description("Update prompt from organization templates")
+  .action(async (name: string) => {
+    const spinner = ora(`Updating prompt: ${name}...`).start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath || !orgPath) {
+        spinner.fail("Not in a valid repository");
+        process.exit(1);
+      }
+
+      const { existsSync, copyFileSync } = await import("fs");
+      const { join } = await import("path");
+
+      const orgPromptsDir = join(orgPath, ".github", "prompts");
+      const promptFile = join(orgPromptsDir, `${name}.prompt.md`);
+      const targetFile = join(repoPath, ".github", "prompts", `${name}.prompt.md`);
+
+      if (!existsSync(promptFile)) {
+        spinner.fail(`Prompt not found in organization: ${name}`);
+        process.exit(1);
+      }
+
+      if (!existsSync(targetFile)) {
+        spinner.fail(`Prompt not installed locally: ${name}`);
+        process.exit(1);
+      }
+
+      copyFileSync(promptFile, targetFile);
+      spinner.succeed(`Updated prompt: ${name}`);
+    } catch (error) {
+      spinner.fail("Failed to update prompt");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * prompts validate - Validate prompt documents
+ */
+promptsCommand
+  .command("validate")
+  .description("Validate prompt documents")
+  .argument("[name]", "Specific prompt to validate")
+  .action(async (name?: string) => {
+    const spinner = ora("Validating prompts...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const gitClient = new GitClient(repoPath);
+      const ignore = await gitClient.getSubmoduleIgnorePatterns();
+      const prompts = discoverPrompts(repoPath, { ignore });
+
+      const toValidate = name
+        ? prompts.filter((p) => p.name.toLowerCase() === name.toLowerCase())
+        : prompts;
+
+      if (toValidate.length === 0) {
+        spinner.warn(name ? `Prompt not found: ${name}` : "No prompts found");
+        return;
+      }
+
+      spinner.stop();
+
+      let valid = 0;
+      let invalid = 0;
+
+      for (const prompt of toValidate) {
+        const issues: string[] = [];
+
+        if (!prompt.name) {
+          issues.push("Missing name");
+        }
+        if (!prompt.description) {
+          issues.push("Missing description");
+        }
+
+        if (issues.length === 0) {
+          console.log(`${icons.check} ${chalk.green(prompt.name)}: valid`);
+          valid++;
+        } else {
+          console.log(`${icons.cross} ${chalk.red(prompt.name)}: ${issues.join(", ")}`);
+          invalid++;
+        }
+      }
+
+      console.log();
+      output.info(`Valid: ${valid}, Invalid: ${invalid}`);
+
+      if (invalid > 0) {
+        process.exit(1);
+      }
+    } catch (error) {
+      spinner.fail("Failed to validate prompts");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
