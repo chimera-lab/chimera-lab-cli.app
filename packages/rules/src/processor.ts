@@ -7,9 +7,12 @@
 import { readFileSync } from "node:fs";
 import {
   getASTParser,
+  extractDirectives,
+  calculateIgnoreRanges,
   type ParsedDocument,
   type DocumentValidationResult,
   type BatchValidationResult,
+  type IgnoreRange,
 } from "@chimera-lab/core";
 import type { DocumentRule, DocumentContext } from "./base.js";
 
@@ -53,7 +56,12 @@ export class DocumentProcessor {
    */
   processContent(content: string, filePath: string): DocumentValidationResult {
     const document = this.parser.parseDocument(content, filePath);
-    return this.processDocument(document, filePath);
+
+    // Extract ignore directives
+    const directives = extractDirectives(content);
+    const ignoreRanges = calculateIgnoreRanges(directives);
+
+    return this.processDocument(document, filePath, ignoreRanges);
   }
 
   /**
@@ -61,13 +69,15 @@ export class DocumentProcessor {
    */
   processDocument(
     document: ParsedDocument,
-    filePath: string
+    filePath: string,
+    ignoreRanges?: IgnoreRange[]
   ): DocumentValidationResult {
     const context: DocumentContext = {
       document,
       filePath,
       repoRoot: this.options.repoRoot,
       config: this.options.config ?? {},
+      ignoreRanges,
     };
 
     const allIssues = [];

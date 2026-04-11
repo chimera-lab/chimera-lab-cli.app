@@ -6,3 +6,4 @@ export * from "./parser.js";
 export * from "./cache.js";
 export * from "./typed-headers.js";
 export * from "./frontmatter.js";
+export * from "./directives.js";

@@ -26,6 +26,11 @@ export class HeaderEmojiRule extends BaseRule {
     const h2Headers = document.headers.filter((h) => h.level === 2);
 
     for (const header of h2Headers) {
+      // Skip if line is ignored
+      if (this.isLineIgnored(header.line, context)) {
+        continue;
+      }
+
       const headerName = header.text;
 
       // Check if it's a typed header
