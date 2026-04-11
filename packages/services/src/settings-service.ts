@@ -4,7 +4,7 @@
  * Load and manage repository settings with Zod validation.
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   type RepoSettings,
@@ -12,7 +12,11 @@ import {
   RepoSettingsSchema,
   RepoMetadataSchema,
 } from "@chimera-lab/core";
-import type { ZodError, ZodIssue } from "zod";
+import {
+  readValidatedJsonFile,
+  writeJsonFile,
+  type JsonIOError,
+} from "./json-io.js";
 
 /**
  * Validation result for settings/metadata
@@ -99,45 +103,43 @@ export class SettingsService {
       };
     }
 
-    try {
-      const content = readFileSync(settingsPath, "utf-8");
-      const raw = JSON.parse(content);
-      const result = RepoSettingsSchema.safeParse(raw);
-
-      if (result.success) {
-        return {
-          data: result.data,
-          validation: { valid: true, errors: [] },
-          raw,
-        };
-      }
-
+    const result = readValidatedJsonFile(settingsPath, RepoSettingsSchema);
+    if (result.data) {
       return {
-        data: null,
-        validation: this.formatZodError(result.error),
-        raw,
-      };
-    } catch (e) {
-      return {
-        data: null,
-        validation: {
-          valid: false,
-          errors: [{ path: "", message: `JSON parse error: ${e}` }],
-        },
+        data: result.data,
+        validation: { valid: true, errors: [] },
+        raw: result.raw,
       };
     }
+
+    return {
+      data: null,
+      validation: this.formatJsonIoError(result.error),
+      raw: result.raw,
+    };
   }
 
   /**
-   * Format Zod error to ValidationResult
+   * Format JSON I/O error to ValidationResult
    */
-  private formatZodError(error: ZodError): ValidationResult {
+  private formatJsonIoError(error?: JsonIOError): ValidationResult {
+    if (!error) {
+      return {
+        valid: false,
+        errors: [{ path: "", message: "Unknown JSON error" }],
+      };
+    }
+
+    if (error.issues && error.issues.length > 0) {
+      return {
+        valid: false,
+        errors: error.issues,
+      };
+    }
+
     return {
       valid: false,
-      errors: error.issues.map((issue: ZodIssue) => ({
-        path: issue.path.join("."),
-        message: issue.message,
-      })),
+      errors: [{ path: "", message: error.message }],
     };
   }
 
@@ -147,7 +149,15 @@ export class SettingsService {
   saveSettings(settings: RepoSettings): void {
     this.ensureSettingsDir();
     const settingsPath = join(this.getSettingsDir(), SETTINGS_FILE);
-    writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+    const result = writeJsonFile(settingsPath, settings, {
+      pretty: true,
+      trailingNewline: true,
+      atomic: true,
+    });
+
+    if (!result.success) {
+      throw new Error(result.error?.message ?? "Failed to save settings.json");
+    }
   }
 
   /**
@@ -170,33 +180,20 @@ export class SettingsService {
       };
     }
 
-    try {
-      const content = readFileSync(metaPath, "utf-8");
-      const raw = JSON.parse(content);
-      const result = RepoMetadataSchema.safeParse(raw);
-
-      if (result.success) {
-        return {
-          data: result.data,
-          validation: { valid: true, errors: [] },
-          raw,
-        };
-      }
-
+    const result = readValidatedJsonFile(metaPath, RepoMetadataSchema);
+    if (result.data) {
       return {
-        data: null,
-        validation: this.formatZodError(result.error),
-        raw,
-      };
-    } catch (e) {
-      return {
-        data: null,
-        validation: {
-          valid: false,
-          errors: [{ path: "", message: `JSON parse error: ${e}` }],
-        },
+        data: result.data,
+        validation: { valid: true, errors: [] },
+        raw: result.raw,
       };
     }
+
+    return {
+      data: null,
+      validation: this.formatJsonIoError(result.error),
+      raw: result.raw,
+    };
   }
 
   /**
@@ -205,7 +202,15 @@ export class SettingsService {
   saveMetadata(metadata: RepoMetadata): void {
     this.ensureSettingsDir();
     const metaPath = join(this.getSettingsDir(), METADATA_FILE);
-    writeFileSync(metaPath, JSON.stringify(metadata, null, 2) + "\n");
+    const result = writeJsonFile(metaPath, metadata, {
+      pretty: true,
+      trailingNewline: true,
+      atomic: true,
+    });
+
+    if (!result.success) {
+      throw new Error(result.error?.message ?? "Failed to save meta.json");
+    }
   }
 
   /**

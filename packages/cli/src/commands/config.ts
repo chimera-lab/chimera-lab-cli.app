@@ -10,8 +10,16 @@ import {
   SettingsService,
   checkBackendStatus,
   getPathResolver,
+  getConfigResolver,
 } from "@chimera-lab/services";
-import { listTypedHeaders, ALL_TYPED_HEADERS } from "@chimera-lab/core";
+import {
+  listTypedHeaders,
+  ALL_TYPED_HEADERS,
+  RepoSettingsSchema,
+  RepoMetadataSchema,
+  type RepoSettings,
+  type RepoMetadata,
+} from "@chimera-lab/core";
 import { listRuleNames, getRuleMetadata } from "@chimera-lab/rules";
 import { output, printTable, icons } from "../utils/console.js";
 
@@ -26,7 +34,10 @@ configCommand
   .command("show")
   .description("Show current configuration")
   .option("--json", "Output as JSON")
-  .action(async (options: { json?: boolean }) => {
+  .option("--effective", "Show effective merged configuration")
+  .option("--trace", "Show field source trace for effective configuration")
+  .option("--template <template>", "Override template for effective config preview")
+  .action(async (options: { json?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
     const orgPath = await resolver.getOrgPath();
@@ -50,6 +61,15 @@ configCommand
       config["metadata"] = settings.loadMetadata();
     }
 
+    if (options.effective || options.trace || options.template) {
+      const configResolver = getConfigResolver();
+      const resolved = await configResolver.resolve({ template: options.template });
+      config["effective"] = resolved.effective;
+      if (options.trace) {
+        config["trace"] = resolved.trace;
+      }
+    }
+
     if (options.json) {
       console.log(JSON.stringify(config, null, 2));
       return;
@@ -66,6 +86,38 @@ configCommand
     for (const [key, value] of Object.entries(config["env"] as Record<string, string | null>)) {
       const display = value ?? chalk.dim("(not set)");
       console.log(`  ${icons.bullet} ${key}: ${display}`);
+    }
+
+    if (options.effective || options.trace || options.template) {
+      console.log();
+      output.heading("Effective Configuration");
+      const effective = (config["effective"] ?? {}) as Record<string, unknown>;
+      console.log(`  ${icons.bullet} Template: ${String(effective["template"] ?? "(none)")}`);
+      console.log(
+        `  ${icons.bullet} Validation: ${
+          effective["validation"] ? chalk.green("configured") : chalk.dim("(none)")
+        }`
+      );
+      console.log(
+        `  ${icons.bullet} Metadata: ${
+          effective["metadata"] ? chalk.green("configured") : chalk.dim("(none)")
+        }`
+      );
+
+      if (options.trace) {
+        console.log();
+        output.heading("Configuration Trace");
+        const trace = (config["trace"] ?? {}) as Record<string, string>;
+        console.log(`  ${icons.bullet} template: ${trace["template"] ?? "default"}`);
+        console.log(`  ${icons.bullet} validation: ${trace["validation"] ?? "default"}`);
+        console.log(
+          `  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"] ?? "default"}`
+        );
+        console.log(
+          `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"] ?? "default"}`
+        );
+        console.log(`  ${icons.bullet} metadata: ${trace["metadata"] ?? "default"}`);
+      }
     }
   });
 
@@ -307,6 +359,27 @@ orgConfigCommand
 
 configCommand.addCommand(orgConfigCommand);
 
+function buildSettingsFromEffective(
+  effective: { template?: string; validation?: RepoSettings["validation"]; metadata?: RepoMetadata }
+): RepoSettings {
+  const parsed = RepoSettingsSchema.safeParse({
+    ...(effective.template ? { template: effective.template } : {}),
+    ...(effective.validation ? { validation: effective.validation } : {}),
+    ...(effective.metadata ? { metadata: effective.metadata as Record<string, unknown> } : {}),
+  });
+
+  return parsed.success ? parsed.data : {};
+}
+
+function formatValidationFromIssues(
+  issues: Array<{ path: string; message: string }>
+): { valid: boolean; errors: Array<{ path: string; message: string }> } {
+  return {
+    valid: issues.length === 0,
+    errors: issues,
+  };
+}
+
 /**
  * config repo - Repository configuration subgroup
  */
@@ -351,7 +424,10 @@ repoConfigCommand
   .command("show")
   .description("Show repository configuration")
   .option("--json", "Output as JSON")
-  .action(async (options: { json?: boolean }) => {
+  .option("--effective", "Show effective merged configuration")
+  .option("--trace", "Show field source trace for effective configuration")
+  .option("--template <template>", "Override template for effective config preview")
+  .action(async (options: { json?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
 
@@ -363,9 +439,24 @@ repoConfigCommand
     const settings = new SettingsService(repoPath);
     const config = settings.loadSettings();
     const metadata = settings.loadMetadata();
+    const shouldResolveEffective = options.effective || options.trace || options.template;
+    const resolved = shouldResolveEffective
+      ? await getConfigResolver().resolve({ template: options.template })
+      : null;
 
     if (options.json) {
-      console.log(JSON.stringify({ settings: config, metadata }, null, 2));
+      console.log(
+        JSON.stringify(
+          {
+            settings: config,
+            metadata,
+            ...(resolved ? { effective: resolved.effective } : {}),
+            ...(options.trace && resolved ? { trace: resolved.trace } : {}),
+          },
+          null,
+          2
+        )
+      );
       return;
     }
 
@@ -380,6 +471,37 @@ repoConfigCommand
       console.log(`  ${icons.bullet} Template: ${config?.template ?? "(none)"}`);
       if (metadata?.description) {
         console.log(`  ${icons.bullet} Description: ${metadata.description}`);
+      }
+
+      if (resolved) {
+        console.log();
+        output.heading("Effective Configuration");
+        const effective = resolved.effective;
+        console.log(`  ${icons.bullet} Template: ${String(effective.template ?? "(none)")}`);
+        console.log(
+          `  ${icons.bullet} Validation: ${
+            effective.validation ? chalk.green("configured") : chalk.dim("(none)")
+          }`
+        );
+        console.log(
+          `  ${icons.bullet} Metadata: ${
+            effective.metadata ? chalk.green("configured") : chalk.dim("(none)")
+          }`
+        );
+
+        if (options.trace) {
+          console.log();
+          output.heading("Configuration Trace");
+          console.log(`  ${icons.bullet} template: ${resolved.trace.template}`);
+          console.log(`  ${icons.bullet} validation: ${resolved.trace.validation}`);
+          console.log(
+            `  ${icons.bullet} validation.ruleConfig: ${resolved.trace.validationRuleConfig}`
+          );
+          console.log(
+            `  ${icons.bullet} validation.disabledRules: ${resolved.trace.validationDisabledRules}`
+          );
+          console.log(`  ${icons.bullet} metadata: ${resolved.trace.metadata}`);
+        }
       }
     } else {
       output.warning("No settings found. Run: cmr config repo init");
@@ -415,7 +537,10 @@ repoConfigCommand
   .command("validate")
   .description("Validate repository configuration against schemas")
   .option("--json", "Output as JSON")
-  .action(async (options: { json?: boolean }) => {
+  .option("--effective", "Also validate effective merged configuration")
+  .option("--trace", "Show field source trace when validating effective config")
+  .option("--template <template>", "Override template for effective validation preview")
+  .action(async (options: { json?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
 
@@ -427,9 +552,69 @@ repoConfigCommand
     const settings = new SettingsService(repoPath);
     const validation = settings.validate();
 
+    let effectiveValidation:
+      | {
+          settings: { valid: boolean; errors: Array<{ path: string; message: string }> };
+          metadata: { valid: boolean; errors: Array<{ path: string; message: string }> };
+        }
+      | null = null;
+    let trace: Record<string, string> | null = null;
+
+    if (options.effective || options.trace || options.template) {
+      const resolved = await getConfigResolver().resolve({ template: options.template });
+      const effectiveSettingsInput = buildSettingsFromEffective(resolved.effective);
+      const effectiveMetadataInput = resolved.effective.metadata ?? {};
+
+      const parsedSettings = RepoSettingsSchema.safeParse(effectiveSettingsInput);
+      const parsedMetadata = RepoMetadataSchema.safeParse(effectiveMetadataInput);
+
+      effectiveValidation = {
+        settings: parsedSettings.success
+          ? { valid: true, errors: [] }
+          : formatValidationFromIssues(
+              parsedSettings.error.issues.map((issue) => ({
+                path: issue.path.join("."),
+                message: issue.message,
+              }))
+            ),
+        metadata: parsedMetadata.success
+          ? { valid: true, errors: [] }
+          : formatValidationFromIssues(
+              parsedMetadata.error.issues.map((issue) => ({
+                path: issue.path.join("."),
+                message: issue.message,
+              }))
+            ),
+      };
+
+      if (options.trace) {
+        trace = {
+          template: resolved.trace.template,
+          validation: resolved.trace.validation,
+          validationRuleConfig: resolved.trace.validationRuleConfig,
+          validationDisabledRules: resolved.trace.validationDisabledRules,
+          metadata: resolved.trace.metadata,
+        };
+      }
+    }
+
     if (options.json) {
-      console.log(JSON.stringify(validation, null, 2));
-      process.exit(validation.settings.valid && validation.metadata.valid ? 0 : 1);
+      console.log(
+        JSON.stringify(
+          {
+            ...validation,
+            ...(effectiveValidation ? { effective: effectiveValidation } : {}),
+            ...(trace ? { trace } : {}),
+          },
+          null,
+          2
+        )
+      );
+      const baseValid = validation.settings.valid && validation.metadata.valid;
+      const effectiveValid =
+        !effectiveValidation ||
+        (effectiveValidation.settings.valid && effectiveValidation.metadata.valid);
+      process.exit(baseValid && effectiveValid ? 0 : 1);
     }
 
     output.heading("Validation Results");
@@ -459,7 +644,51 @@ repoConfigCommand
       }
     }
 
-    if (!validation.settings.valid || !validation.metadata.valid) {
+    if (effectiveValidation) {
+      console.log();
+      output.heading("Effective Validation Results");
+
+      console.log(`  ${icons.bullet} effective settings:`);
+      if (effectiveValidation.settings.valid) {
+        console.log(`    ${icons.check} ${chalk.green("Valid")}`);
+      } else {
+        console.log(`    ${icons.cross} ${chalk.red("Invalid")}`);
+        for (const err of effectiveValidation.settings.errors) {
+          const path = err.path ? `[${err.path}] ` : "";
+          console.log(`      ${chalk.red("-")} ${path}${err.message}`);
+        }
+      }
+
+      console.log(`  ${icons.bullet} effective metadata:`);
+      if (effectiveValidation.metadata.valid) {
+        console.log(`    ${icons.check} ${chalk.green("Valid")}`);
+      } else {
+        console.log(`    ${icons.cross} ${chalk.red("Invalid")}`);
+        for (const err of effectiveValidation.metadata.errors) {
+          const path = err.path ? `[${err.path}] ` : "";
+          console.log(`      ${chalk.red("-")} ${path}${err.message}`);
+        }
+      }
+
+      if (trace) {
+        console.log();
+        output.heading("Configuration Trace");
+        console.log(`  ${icons.bullet} template: ${trace["template"]}`);
+        console.log(`  ${icons.bullet} validation: ${trace["validation"]}`);
+        console.log(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}`);
+        console.log(
+          `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
+        );
+        console.log(`  ${icons.bullet} metadata: ${trace["metadata"]}`);
+      }
+    }
+
+    const baseValid = validation.settings.valid && validation.metadata.valid;
+    const effectiveValid =
+      !effectiveValidation ||
+      (effectiveValidation.settings.valid && effectiveValidation.metadata.valid);
+
+    if (!baseValid || !effectiveValid) {
       process.exit(1);
     }
   });
@@ -470,7 +699,10 @@ repoConfigCommand
   .option("--settings", "Expand settings.json only")
   .option("--metadata", "Expand meta.json only")
   .option("--dry-run", "Show expanded content without saving")
-  .action(async (options: { settings?: boolean; metadata?: boolean; dryRun?: boolean }) => {
+  .option("--effective", "Use effective merged config as expansion input")
+  .option("--trace", "Show field source trace when using --effective")
+  .option("--template <template>", "Override template for effective expansion preview")
+  .action(async (options: { settings?: boolean; metadata?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
 
@@ -482,26 +714,72 @@ repoConfigCommand
     const service = new SettingsService(repoPath);
     const expandBoth = !options.settings && !options.metadata;
 
+    let effectiveBaseSettings: RepoSettings | undefined;
+    let effectiveBaseMetadata: RepoMetadata | undefined;
+    let trace: Record<string, string> | null = null;
+
+    if (options.effective) {
+      const resolved = await getConfigResolver().resolve({ template: options.template });
+      effectiveBaseSettings = buildSettingsFromEffective(resolved.effective);
+      effectiveBaseMetadata = resolved.effective.metadata ?? {};
+      if (options.trace) {
+        trace = {
+          template: resolved.trace.template,
+          validation: resolved.trace.validation,
+          validationRuleConfig: resolved.trace.validationRuleConfig,
+          validationDisabledRules: resolved.trace.validationDisabledRules,
+          metadata: resolved.trace.metadata,
+        };
+      }
+    }
+
     if (options.settings || expandBoth) {
-      const expanded = service.expandSettings();
+      const base = effectiveBaseSettings ?? service.loadSettings() ?? {};
+      const expanded = RepoSettingsSchema.parse({
+        ...(base.template ? { template: base.template } : {}),
+        validation: {
+          disabledRules: base.validation?.disabledRules ?? [],
+          ruleConfig: base.validation?.ruleConfig ?? {},
+        },
+        metadata: base.metadata ?? {},
+      });
       if (options.dryRun) {
         console.log(chalk.dim("# settings.json (expanded)"));
         console.log(JSON.stringify(expanded, null, 2));
       } else {
-        service.saveExpandedSettings();
+        service.saveSettings(expanded);
         output.success("Expanded settings.json");
       }
     }
 
     if (options.metadata || expandBoth) {
-      const expanded = service.expandMetadata();
+      const base = effectiveBaseMetadata ?? service.loadMetadata() ?? {};
+      const expanded = RepoMetadataSchema.parse({
+        description: base.description ?? "",
+        tags: base.tags ?? [],
+        authors: base.authors ?? [],
+        createdAt: base.createdAt ?? new Date().toISOString(),
+        updatedAt: base.updatedAt ?? new Date().toISOString(),
+      });
       if (options.dryRun) {
         console.log(chalk.dim("# meta.json (expanded)"));
         console.log(JSON.stringify(expanded, null, 2));
       } else {
-        service.saveExpandedMetadata();
+        service.saveMetadata(expanded);
         output.success("Expanded meta.json");
       }
+    }
+
+    if (trace) {
+      console.log();
+      output.heading("Configuration Trace");
+      console.log(`  ${icons.bullet} template: ${trace["template"]}`);
+      console.log(`  ${icons.bullet} validation: ${trace["validation"]}`);
+      console.log(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}`);
+      console.log(
+        `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
+      );
+      console.log(`  ${icons.bullet} metadata: ${trace["metadata"]}`);
     }
   });
 
@@ -511,7 +789,10 @@ repoConfigCommand
   .option("--settings", "Minimize settings.json only")
   .option("--metadata", "Minimize meta.json only")
   .option("--dry-run", "Show minimized content without saving")
-  .action(async (options: { settings?: boolean; metadata?: boolean; dryRun?: boolean }) => {
+  .option("--effective", "Use effective merged config as minimization input")
+  .option("--trace", "Show field source trace when using --effective")
+  .option("--template <template>", "Override template for effective minimization preview")
+  .action(async (options: { settings?: boolean; metadata?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
 
@@ -523,15 +804,34 @@ repoConfigCommand
     const service = new SettingsService(repoPath);
     const minimizeBoth = !options.settings && !options.metadata;
 
+    let effectiveBaseSettings: RepoSettings | undefined;
+    let effectiveBaseMetadata: RepoMetadata | undefined;
+    let trace: Record<string, string> | null = null;
+
+    if (options.effective) {
+      const resolved = await getConfigResolver().resolve({ template: options.template });
+      effectiveBaseSettings = buildSettingsFromEffective(resolved.effective);
+      effectiveBaseMetadata = resolved.effective.metadata ?? {};
+      if (options.trace) {
+        trace = {
+          template: resolved.trace.template,
+          validation: resolved.trace.validation,
+          validationRuleConfig: resolved.trace.validationRuleConfig,
+          validationDisabledRules: resolved.trace.validationDisabledRules,
+          metadata: resolved.trace.metadata,
+        };
+      }
+    }
+
     if (options.settings || minimizeBoth) {
-      const current = service.loadSettings();
+      const current = effectiveBaseSettings ?? service.loadSettings();
       if (current) {
         const minimized = service.minimizeSettings(current);
         if (options.dryRun) {
           console.log(chalk.dim("# settings.json (minimized)"));
           console.log(JSON.stringify(minimized, null, 2));
         } else {
-          service.saveMinimizedSettings();
+          service.saveSettings(minimized as RepoSettings);
           output.success("Minimized settings.json");
         }
       } else {
@@ -540,19 +840,31 @@ repoConfigCommand
     }
 
     if (options.metadata || minimizeBoth) {
-      const current = service.loadMetadata();
+      const current = effectiveBaseMetadata ?? service.loadMetadata();
       if (current) {
         const minimized = service.minimizeMetadata(current);
         if (options.dryRun) {
           console.log(chalk.dim("# meta.json (minimized)"));
           console.log(JSON.stringify(minimized, null, 2));
         } else {
-          service.saveMinimizedMetadata();
+          service.saveMetadata(minimized as RepoMetadata);
           output.success("Minimized meta.json");
         }
       } else {
         output.warning("No meta.json found");
       }
+    }
+
+    if (trace) {
+      console.log();
+      output.heading("Configuration Trace");
+      console.log(`  ${icons.bullet} template: ${trace["template"]}`);
+      console.log(`  ${icons.bullet} validation: ${trace["validation"]}`);
+      console.log(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}`);
+      console.log(
+        `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
+      );
+      console.log(`  ${icons.bullet} metadata: ${trace["metadata"]}`);
     }
   });
 

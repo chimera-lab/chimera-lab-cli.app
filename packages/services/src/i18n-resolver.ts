@@ -5,10 +5,14 @@
  * Directory structure: docs/lang/{locale}/{file}.json
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { readdirSync, statSync } from "node:fs";
 import type { I18nDirective } from "@chimera-lab/core";
+import { z } from "zod";
+import { readValidatedJsonFile } from "./json-io.js";
+
+const I18N_SCHEMA = z.record(z.unknown());
 
 /**
  * Result of resolving an i18n directive
@@ -165,15 +169,14 @@ export class I18nResolver {
       return this.cache.get(filePath)!;
     }
 
-    // Load file
-    try {
-      const content = readFileSync(filePath, "utf-8");
-      const json = JSON.parse(content) as Record<string, unknown>;
+    const result = readValidatedJsonFile(filePath, I18N_SCHEMA);
+    if (result.data) {
+      const json = result.data;
       this.cache.set(filePath, json);
       return json;
-    } catch {
-      return null;
     }
+
+    return null;
   }
 
   /**

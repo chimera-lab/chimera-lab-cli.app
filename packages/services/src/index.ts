@@ -8,6 +8,8 @@ export * from "./path-resolver.js";
 export * from "./org-service.js";
 export * from "./template-service.js";
 export * from "./settings-service.js";
+export * from "./json-io.js";
+export * from "./config-resolver.js";
 export * from "./github/index.js";
 export * from "./git-client.js";
 export * from "./i18n-resolver.js";
