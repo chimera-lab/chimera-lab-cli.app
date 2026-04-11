@@ -1,6 +1,6 @@
 {
   "name": "@chimera-lab/cli",
-  "version": "0.5.0",
+  "version": "0.0.1",
   "description": "CLI for managing chimera-lab organizations and documentation",
   "type": "module",
   "main": "./dist/index.js",
@@ -10,6 +10,7 @@
   },
   "scripts": {
     "build": "tsc && chmod +x ./dist/index.js",
+    "watch": "tsc -w --preserveWatchOutput",
     "clean": "rm -rf dist",
     "dev": "tsx src/index.ts",
     "test": "vitest run",

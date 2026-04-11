@@ -6,6 +6,85 @@
 
 import chalk from "chalk";
 
+const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
+
+function stripAnsi(value: string): string {
+  return value.replace(ANSI_PATTERN, "");
+}
+
+function visibleLength(value: string): number {
+  return stripAnsi(value).length;
+}
+
+function fitColumnWidths(widths: number[], separator: string): number[] {
+  const terminalWidth = process.stdout.columns ?? 120;
+  const separatorWidth = separator.length * Math.max(0, widths.length - 1);
+  const availableWidth = Math.max(40, terminalWidth - separatorWidth);
+  const totalWidth = widths.reduce((sum, width) => sum + width, 0);
+
+  if (totalWidth <= availableWidth) {
+    return widths;
+  }
+
+  const minWidth = 12;
+  const scaled = widths.map((width) =>
+    Math.max(minWidth, Math.floor((width / totalWidth) * availableWidth))
+  );
+
+  let currentWidth = scaled.reduce((sum, width) => sum + width, 0);
+
+  while (currentWidth > availableWidth) {
+    const index = scaled.findIndex((width) => width > minWidth);
+    if (index === -1) {
+      break;
+    }
+
+    const current = scaled[index];
+    if (current === undefined) {
+      break;
+    }
+
+    scaled[index] = current - 1;
+    currentWidth -= 1;
+  }
+
+  while (currentWidth < availableWidth) {
+    let targetIndex = 0;
+    for (let i = 1; i < scaled.length; i++) {
+      const candidate = scaled[i];
+      const target = scaled[targetIndex];
+      if (candidate !== undefined && target !== undefined && candidate > target) {
+        targetIndex = i;
+      }
+    }
+
+    const target = scaled[targetIndex];
+    if (target === undefined) {
+      break;
+    }
+
+    scaled[targetIndex] = target + 1;
+    currentWidth += 1;
+  }
+
+  return scaled;
+}
+
+function formatCell(value: string, width: number): string {
+  const plainValue = stripAnsi(value);
+  const plainLength = plainValue.length;
+
+  if (plainLength <= width) {
+    return value + " ".repeat(width - plainLength);
+  }
+
+  if (width <= 1) {
+    return "…";
+  }
+
+  return `${plainValue.slice(0, Math.max(0, width - 1))}…`;
+}
+
 /**
  * Output helpers
  */
@@ -52,7 +131,7 @@ export function formatRow(
   return columns
     .map((col, i) => {
       const width = widths[i] ?? 20;
-      return col.padEnd(width);
+      return formatCell(col, width);
     })
     .join(separator);
 }
@@ -65,12 +144,17 @@ export function printTable(
   rows: string[][],
   widths?: number[]
 ): void {
-  const columnWidths =
+  const desiredWidths =
     widths ??
     headers.map((h, i) => {
-      const maxContent = Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length));
+      const maxContent = Math.max(
+        visibleLength(h),
+        ...rows.map((r) => visibleLength(r[i] ?? ""))
+      );
       return Math.min(maxContent, 50);
     });
+
+  const columnWidths = fitColumnWidths(desiredWidths, "  ");
 
   // Header
   console.log(chalk.bold(formatRow(headers, columnWidths)));

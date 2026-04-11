@@ -1,6 +1,6 @@
 {
   "name": "chimera-lab-cli",
-  "version": "0.5.0",
+  "version": "0.0.1",
   "private": true,
   "description": "CLI tool for managing chimera-lab organizations, repositories, and documentation",
   "type": "module",
@@ -9,6 +9,9 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "cli:build": "pnpm --filter @chimera-lab/cli build",
+    "cli:watch": "pnpm --filter @chimera-lab/cli watch",
+    "cli:dev": "pnpm --filter @chimera-lab/cli dev --",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint packages --ext .ts",
