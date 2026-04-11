@@ -1,12 +1,12 @@
 /**
  * Docs command group
  *
- * Commands: list, check, fix
+ * Commands: list, check, fix, headers, templates, i18n, llm
  */
 
 import { Command } from "commander";
-import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { resolve, join } from "node:path";
 import { globSync } from "glob";
 import ora from "ora";
 import chalk from "chalk";
@@ -16,13 +16,13 @@ import {
   DocumentProcessor,
   type DocumentRule,
 } from "@chimera-lab/rules";
+import { findI18nDirectives } from "@chimera-lab/core";
 import {
-  extractDirectives,
-  getFragmentUrl,
-  type FragmentDirective,
-  type LlmDirective,
-  type IgnoreDirective,
-} from "@chimera-lab/core";
+  I18nResolver,
+  ContextBuilder,
+  getLLMBackend,
+  getLLMBackendStatus,
+} from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns } from "../utils/submodules.js";
 
@@ -443,206 +443,597 @@ templatesCommand
 docsCommand.addCommand(templatesCommand);
 
 /**
- * docs directives - Template directives subgroup
+ * docs i18n - Internationalization commands
  */
-const directivesCommand = new Command("directives").description(
-  "View and manage template directives (fragments, LLM tags, ignores)"
+const i18nCommand = new Command("i18n").description(
+  "Internationalization (i18n) operations"
 );
 
-directivesCommand
+i18nCommand
   .command("list")
-  .description("List all directives in a file or directory")
-  .argument("[path]", "File or directory to scan", ".")
-  .option("-t, --type <type>", "Filter by directive type (fragment, llm, ignore)")
+  .description("List i18n directives in markdown files")
+  .argument("[files...]", "Files to check (default: all .md files)")
   .option("--json", "Output as JSON")
-  .action(async (pathArg: string, options: { type?: string; json?: boolean }) => {
+  .action(async (files: string[], options: { json?: boolean }) => {
     const cwd = process.cwd();
-    const targetPath = resolve(cwd, pathArg);
+    const spinner = ora("Finding i18n directives...").start();
+    const ignore = await getIgnorePatterns(cwd);
 
-    let targetFiles: string[];
-    const stat = await import("node:fs").then((fs) => fs.statSync(targetPath));
-
-    if (stat.isDirectory()) {
-      const ignore = await getIgnorePatterns(cwd);
-      targetFiles = globSync("**/*.md", { cwd: targetPath, ignore, absolute: true });
+    let targetFiles = files;
+    if (targetFiles.length === 0) {
+      targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
     } else {
-      targetFiles = [targetPath];
+      targetFiles = targetFiles.map((f) => resolve(cwd, f));
     }
 
-    interface DirectiveInfo {
+    targetFiles = targetFiles.filter((f) => existsSync(f));
+
+    const results: Array<{
       file: string;
-      type: string;
-      line: number;
-      details: string;
-    }
-
-    const allDirectives: DirectiveInfo[] = [];
+      directives: Array<{ locale: string; file: string; key: string; line: number }>;
+    }> = [];
 
     for (const file of targetFiles) {
-      if (!existsSync(file)) continue;
       const content = readFileSync(file, "utf-8");
-      const directives = extractDirectives(content);
+      const directives = findI18nDirectives(content);
 
-      for (const directive of directives) {
-        // Filter by type if specified
-        if (options.type && directive.type !== options.type) continue;
-
-        const relativePath = file.replace(cwd + "/", "");
-        let details = "";
-
-        if (directive.type === "fragment") {
-          const f = directive as FragmentDirective;
-          details = f.provider === "github"
-            ? `github@${f.owner}/${f.repo}/${f.path}${f.anchor ? "#" + f.anchor : ""}`
-            : `local@${f.path}${f.anchor ? "#" + f.anchor : ""}`;
-        } else if (directive.type === "llm") {
-          const l = directive as LlmDirective;
-          details = l.prompt.length > 50 ? l.prompt.substring(0, 50) + "..." : l.prompt;
-        } else if (directive.type === "ignore") {
-          const i = directive as IgnoreDirective;
-          details = i.rules.length > 0 ? i.rules.join(", ") : "(all rules)";
-        }
-
-        allDirectives.push({
-          file: relativePath,
-          type: directive.type,
-          line: directive.line,
-          details,
+      if (directives.length > 0) {
+        results.push({
+          file: file.replace(cwd + "/", ""),
+          directives: directives.map((d) => ({
+            locale: d.parsed!.locale,
+            file: d.parsed!.file,
+            key: d.parsed!.key,
+            line: d.line,
+          })),
         });
       }
     }
 
+    spinner.stop();
+
     if (options.json) {
-      console.log(JSON.stringify(allDirectives, null, 2));
+      console.log(JSON.stringify(results, null, 2));
       return;
     }
 
-    if (allDirectives.length === 0) {
-      output.info("No directives found");
+    if (results.length === 0) {
+      output.info("No i18n directives found");
       return;
     }
 
-    output.heading(`Directives (${allDirectives.length})`);
+    output.heading(`I18n Directives (${results.reduce((acc, r) => acc + r.directives.length, 0)} total)`);
     console.log();
 
-    const headers = ["File", "Type", "Line", "Details"];
-    const rows = allDirectives.map((d) => [d.file, d.type, String(d.line), d.details]);
-
-    printTable(headers, rows, [40, 10, 6, 50]);
-  });
-
-directivesCommand
-  .command("fragments")
-  .description("List all fragment includes in documentation")
-  .argument("[path]", "File or directory to scan", ".")
-  .option("--resolve", "Attempt to resolve fragment URLs")
-  .action(async (pathArg: string, options: { resolve?: boolean }) => {
-    const cwd = process.cwd();
-    const targetPath = resolve(cwd, pathArg);
-
-    let targetFiles: string[];
-    const stat = await import("node:fs").then((fs) => fs.statSync(targetPath));
-
-    if (stat.isDirectory()) {
-      const ignore = await getIgnorePatterns(cwd);
-      targetFiles = globSync("**/*.md", { cwd: targetPath, ignore, absolute: true });
-    } else {
-      targetFiles = [targetPath];
-    }
-
-    const fragments: Array<{ file: string; fragment: FragmentDirective; url: string | null }> = [];
-
-    for (const file of targetFiles) {
-      if (!existsSync(file)) continue;
-      const content = readFileSync(file, "utf-8");
-      const directives = extractDirectives(content);
-
-      for (const directive of directives) {
-        if (directive.type !== "fragment") continue;
-        const fragment = directive as FragmentDirective;
-        const url = getFragmentUrl(fragment);
-        const relativePath = file.replace(cwd + "/", "");
-        fragments.push({ file: relativePath, fragment, url });
-      }
-    }
-
-    if (fragments.length === 0) {
-      output.info("No fragments found");
-      return;
-    }
-
-    output.heading(`Fragments (${fragments.length})`);
-    console.log();
-
-    for (const { file, fragment, url } of fragments) {
-      console.log(`${chalk.bold(file)}:${fragment.line}`);
-      if (fragment.provider === "github") {
-        console.log(`  ${icons.bullet} ${chalk.cyan(`github@${fragment.owner}/${fragment.repo}`)}`);
-        console.log(`  ${icons.bullet} Path: ${fragment.path}`);
-        if (fragment.anchor) {
-          console.log(`  ${icons.bullet} Anchor: #${fragment.anchor}`);
-        }
-        if (options.resolve && url) {
-          console.log(`  ${icons.arrow} ${chalk.dim(url)}`);
-        }
-      } else {
-        console.log(`  ${icons.bullet} Local: ${fragment.path}`);
-        if (fragment.anchor) {
-          console.log(`  ${icons.bullet} Anchor: #${fragment.anchor}`);
-        }
+    for (const result of results) {
+      console.log(chalk.bold(result.file));
+      for (const d of result.directives) {
+        console.log(`  ${icons.bullet} ${chalk.cyan(`${d.locale}.${d.file}.${d.key}`)} ${chalk.dim(`:${d.line}`)}`);
       }
       console.log();
     }
   });
 
-directivesCommand
-  .command("llm")
-  .description("List all LLM/AI placeholders in documentation")
-  .argument("[path]", "File or directory to scan", ".")
-  .action(async (pathArg: string) => {
+i18nCommand
+  .command("check")
+  .description("Check if all i18n references are resolved")
+  .argument("[files...]", "Files to check")
+  .option("--json", "Output as JSON")
+  .action(async (files: string[], options: { json?: boolean }) => {
     const cwd = process.cwd();
-    const targetPath = resolve(cwd, pathArg);
+    const spinner = ora("Checking i18n references...").start();
+    const ignore = await getIgnorePatterns(cwd);
 
-    let targetFiles: string[];
-    const stat = await import("node:fs").then((fs) => fs.statSync(targetPath));
-
-    if (stat.isDirectory()) {
-      const ignore = await getIgnorePatterns(cwd);
-      targetFiles = globSync("**/*.md", { cwd: targetPath, ignore, absolute: true });
+    let targetFiles = files;
+    if (targetFiles.length === 0) {
+      targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
     } else {
-      targetFiles = [targetPath];
+      targetFiles = targetFiles.map((f) => resolve(cwd, f));
     }
 
-    const llmDirs: Array<{ file: string; directive: LlmDirective }> = [];
+    targetFiles = targetFiles.filter((f) => existsSync(f));
+
+    const resolver = new I18nResolver(cwd);
+    const errors: Array<{ file: string; directive: string; line: number; error: string }> = [];
+    let totalDirectives = 0;
 
     for (const file of targetFiles) {
-      if (!existsSync(file)) continue;
       const content = readFileSync(file, "utf-8");
-      const directives = extractDirectives(content);
+      const directives = findI18nDirectives(content);
+      totalDirectives += directives.length;
 
       for (const directive of directives) {
-        if (directive.type !== "llm") continue;
-        const relativePath = file.replace(cwd + "/", "");
-        llmDirs.push({ file: relativePath, directive: directive as LlmDirective });
+        const result = resolver.resolve(directive);
+        if (!result.success) {
+          errors.push({
+            file: file.replace(cwd + "/", ""),
+            directive: `${directive.parsed!.locale}.${directive.parsed!.file}.${directive.parsed!.key}`,
+            line: directive.line,
+            error: result.error!,
+          });
+        }
       }
     }
 
-    if (llmDirs.length === 0) {
+    spinner.stop();
+
+    if (options.json) {
+      console.log(JSON.stringify({ totalDirectives, errors }, null, 2));
+      return;
+    }
+
+    if (errors.length === 0) {
+      output.success(`All ${totalDirectives} i18n references resolved successfully`);
+      return;
+    }
+
+    output.heading(`I18n Check Results`);
+    console.log();
+    console.log(`  ${icons.bullet} Total directives: ${chalk.bold(totalDirectives)}`);
+    console.log(`  ${icons.cross} Unresolved: ${chalk.bold.red(errors.length)}`);
+    console.log();
+
+    for (const err of errors) {
+      console.log(`${chalk.bold(err.file)}${chalk.dim(`:${err.line}`)}`);
+      console.log(`  ${icons.cross} ${chalk.cyan(err.directive)}: ${err.error}`);
+    }
+
+    process.exit(1);
+  });
+
+i18nCommand
+  .command("locales")
+  .description("List available locales")
+  .option("--json", "Output as JSON")
+  .action((options: { json?: boolean }) => {
+    const cwd = process.cwd();
+    const resolver = new I18nResolver(cwd);
+    const locales = resolver.getLocales();
+
+    if (options.json) {
+      console.log(JSON.stringify(locales, null, 2));
+      return;
+    }
+
+    if (locales.length === 0) {
+      output.info("No locales found in docs/lang/");
+      return;
+    }
+
+    output.heading("Available Locales");
+    for (const locale of locales) {
+      console.log(`  ${icons.bullet} ${chalk.bold(locale.code)} (${locale.files.length} files)`);
+      for (const file of locale.files) {
+        console.log(`      ${chalk.dim(file)}`);
+      }
+    }
+  });
+
+docsCommand.addCommand(i18nCommand);
+
+/**
+ * docs llm - LLM context commands
+ */
+const llmCommand = new Command("llm").description(
+  "LLM context building operations"
+);
+
+llmCommand
+  .command("list")
+  .description("List LLM directives in markdown files")
+  .argument("[files...]", "Files to check")
+  .option("--json", "Output as JSON")
+  .action(async (files: string[], options: { json?: boolean }) => {
+    const cwd = process.cwd();
+    const spinner = ora("Finding LLM directives...").start();
+    const ignore = await getIgnorePatterns(cwd);
+    const { findLLMDirectives } = await import("@chimera-lab/core");
+
+    let targetFiles = files;
+    if (targetFiles.length === 0) {
+      targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
+    } else {
+      targetFiles = targetFiles.map((f) => resolve(cwd, f));
+    }
+
+    targetFiles = targetFiles.filter((f) => existsSync(f));
+
+    const results: Array<{
+      file: string;
+      directives: Array<{ prompt: string; line: number }>;
+    }> = [];
+
+    for (const file of targetFiles) {
+      const content = readFileSync(file, "utf-8");
+      const directives = findLLMDirectives(content);
+
+      if (directives.length > 0) {
+        results.push({
+          file: file.replace(cwd + "/", ""),
+          directives: directives.map((d) => ({
+            prompt: d.prompt.substring(0, 50) + (d.prompt.length > 50 ? "..." : ""),
+            line: d.line,
+          })),
+        });
+      }
+    }
+
+    spinner.stop();
+
+    if (options.json) {
+      console.log(JSON.stringify(results, null, 2));
+      return;
+    }
+
+    if (results.length === 0) {
       output.info("No LLM directives found");
       return;
     }
 
-    output.heading(`LLM Placeholders (${llmDirs.length})`);
+    output.heading(`LLM Directives (${results.reduce((acc, r) => acc + r.directives.length, 0)} total)`);
     console.log();
 
-    for (const { file, directive } of llmDirs) {
-      console.log(`${chalk.bold(file)}:${directive.line}`);
-      console.log(`  ${icons.bullet} Prompt: ${directive.prompt}`);
-      if (directive.contextRefs.length > 0) {
-        console.log(`  ${icons.bullet} Context: ${directive.contextRefs.map((r) => "#" + r).join(", ")}`);
+    for (const result of results) {
+      console.log(chalk.bold(result.file));
+      for (const d of result.directives) {
+        console.log(`  ${icons.bullet} ${chalk.dim(`:${d.line}`)} ${chalk.cyan(d.prompt)}`);
       }
       console.log();
     }
   });
 
-docsCommand.addCommand(directivesCommand);
+llmCommand
+  .command("context")
+  .description("Build context for an LLM directive")
+  .argument("<file>", "File containing the directive")
+  .option("-l, --line <line>", "Line number of directive", parseInt)
+  .option("--json", "Output as JSON")
+  .action(async (file: string, options: { line?: number; json?: boolean }) => {
+    const cwd = process.cwd();
+    const filePath = resolve(cwd, file);
+    const { findLLMDirectives } = await import("@chimera-lab/core");
+
+    if (!existsSync(filePath)) {
+      output.error(`File not found: ${file}`);
+      process.exit(1);
+    }
+
+    const content = readFileSync(filePath, "utf-8");
+    const directives = findLLMDirectives(content);
+
+    if (directives.length === 0) {
+      output.info("No LLM directives found in file");
+      return;
+    }
+
+    // Select directive
+    let directive = directives[0]!;
+    if (options.line) {
+      const found = directives.find((d) => d.line === options.line);
+      if (!found) {
+        output.error(`No LLM directive found at line ${options.line}`);
+        process.exit(1);
+      }
+      directive = found;
+    }
+
+    // Build context
+    const builder = new ContextBuilder(cwd);
+    const context = builder.buildContext(directive);
+
+    if (options.json) {
+      console.log(JSON.stringify(context, null, 2));
+      return;
+    }
+
+    output.heading("LLM Context");
+    console.log();
+    console.log(chalk.bold("Prompt:"));
+    console.log(chalk.dim(directive.prompt));
+    console.log();
+    console.log(chalk.bold("References:"));
+    for (const ref of context.references) {
+      const item = context.context.find((c) => c.reference.raw === ref.raw);
+      const icon = item?.success ? icons.check : icons.cross;
+      console.log(`  ${icon} ${chalk.cyan(ref.raw)} (${ref.type})`);
+    }
+    console.log();
+
+    if (context.combinedContext) {
+      console.log(chalk.bold("Combined Context:"));
+      console.log(chalk.dim("---"));
+      console.log(context.combinedContext.substring(0, 1000) + (context.combinedContext.length > 1000 ? "..." : ""));
+    }
+  });
+
+llmCommand
+  .command("export")
+  .description("Export LLM context to file")
+  .argument("<file>", "File containing the directive")
+  .option("-o, --output <file>", "Output file", "context.md")
+  .option("-l, --line <line>", "Line number of directive", parseInt)
+  .action(async (file: string, options: { output: string; line?: number }) => {
+    const cwd = process.cwd();
+    const filePath = resolve(cwd, file);
+    const { findLLMDirectives } = await import("@chimera-lab/core");
+    const { writeFileSync } = await import("node:fs");
+
+    if (!existsSync(filePath)) {
+      output.error(`File not found: ${file}`);
+      process.exit(1);
+    }
+
+    const content = readFileSync(filePath, "utf-8");
+    const directives = findLLMDirectives(content);
+
+    if (directives.length === 0) {
+      output.info("No LLM directives found in file");
+      return;
+    }
+
+    let directive = directives[0]!;
+    if (options.line) {
+      const found = directives.find((d) => d.line === options.line);
+      if (!found) {
+        output.error(`No LLM directive found at line ${options.line}`);
+        process.exit(1);
+      }
+      directive = found;
+    }
+
+    const builder = new ContextBuilder(cwd);
+    const context = builder.buildContext(directive);
+
+    const outputContent = [
+      `# LLM Context`,
+      "",
+      `## Prompt`,
+      "",
+      directive.prompt,
+      "",
+      `## Context`,
+      "",
+      context.combinedContext,
+    ].join("\n");
+
+    writeFileSync(resolve(cwd, options.output), outputContent);
+    output.success(`Context exported to ${options.output}`);
+  });
+
+llmCommand
+  .command("status")
+  .description("Check LLM backend availability")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const status = await getLLMBackendStatus();
+
+    if (options.json) {
+      console.log(JSON.stringify(status, null, 2));
+      return;
+    }
+
+    output.heading("LLM Backend Status");
+    console.log();
+
+    if (status.available) {
+      console.log(`  ${icons.check} Provider: ${chalk.green(status.provider)}`);
+    } else {
+      console.log(`  ${icons.cross} Not available`);
+      console.log(`  ${icons.bullet} ${chalk.dim(status.error)}`);
+    }
+  });
+
+llmCommand
+  .command("run")
+  .description("Run LLM on a directive and show result")
+  .argument("<file>", "File containing the directive")
+  .option("-l, --line <line>", "Line number of directive", parseInt)
+  .option("--apply", "Apply result back to file (replace directive)")
+  .option("--json", "Output as JSON")
+  .action(
+    async (
+      file: string,
+      options: { line?: number; apply?: boolean; json?: boolean }
+    ) => {
+      const cwd = process.cwd();
+      const filePath = resolve(cwd, file);
+      const { findLLMDirectives, findPendingLLMDirectives } = await import("@chimera-lab/core");
+
+      if (!existsSync(filePath)) {
+        output.error(`File not found: ${file}`);
+        process.exit(1);
+      }
+
+      // Check LLM backend
+      const spinner = ora("Checking LLM backend...").start();
+      let backend;
+      try {
+        backend = await getLLMBackend();
+      } catch (error) {
+        spinner.fail("LLM backend not available");
+        output.error(error instanceof Error ? error.message : String(error));
+        process.exit(1);
+      }
+      spinner.text = `Using ${backend.name}`;
+
+      // Find directive
+      const content = readFileSync(filePath, "utf-8");
+
+      let directive;
+      if (options.line) {
+        // If line specified, allow any directive (including already applied)
+        const directives = findLLMDirectives(content);
+        directive = directives.find((d) => d.line === options.line);
+        if (!directive) {
+          spinner.fail(`No LLM directive found at line ${options.line}`);
+          process.exit(1);
+        }
+      } else {
+        // Otherwise, only find pending (not yet applied) directives
+        const pendingDirectives = findPendingLLMDirectives(content);
+        if (pendingDirectives.length === 0) {
+          spinner.info("No pending LLM directives found (all applied)");
+          return;
+        }
+        directive = pendingDirectives[0]!;
+      }
+
+      // Build context
+      spinner.text = "Building context...";
+      const builder = new ContextBuilder(cwd);
+      const context = builder.buildContext(directive);
+
+      // Run LLM
+      spinner.text = "Calling LLM...";
+      const result = await backend.complete({
+        prompt: directive.prompt,
+        context: context.combinedContext,
+      });
+
+      spinner.stop();
+
+      if (!result.success) {
+        output.error(`LLM error: ${result.error}`);
+        process.exit(1);
+      }
+
+      if (options.json) {
+        console.log(
+          JSON.stringify(
+            {
+              prompt: directive.prompt,
+              references: context.references,
+              result: result.content,
+            },
+            null,
+            2
+          )
+        );
+        return;
+      }
+
+      // Show result
+      output.heading("LLM Result");
+      console.log();
+      console.log(chalk.bold("Prompt:"));
+      console.log(chalk.dim(directive.prompt));
+      console.log();
+      console.log(chalk.bold("Response:"));
+      console.log(result.content);
+      console.log();
+
+      // Apply if requested
+      if (options.apply && result.content) {
+        const { writeFileSync } = await import("node:fs");
+        const { buildAppliedLLMDirective } = await import("@chimera-lab/core");
+
+        // Keep directive marked as applied, add result after it
+        const appliedDirective = buildAppliedLLMDirective(directive.prompt);
+        const replacement = `${appliedDirective}\n\n${result.content}`;
+        const newContent = content.replace(directive.raw, replacement);
+        writeFileSync(filePath, newContent);
+        output.success(`Applied result to ${file}`);
+      }
+    }
+  );
+
+docsCommand.addCommand(llmCommand);
+
+/**
+ * docs render - Render markdown with resolved directives
+ */
+docsCommand
+  .command("render")
+  .description("Render markdown with resolved directives (i18n, fragments)")
+  .argument("<file>", "Markdown file to render")
+  .option("-o, --output <file>", "Output file (defaults to stdout)")
+  .option("--fragments", "Resolve fragment directives", true)
+  .option("--i18n", "Resolve i18n directives", true)
+  .option("-l, --locale <locale>", "Default locale for i18n", "en")
+  .option("--fail-on-unresolved", "Exit with error if any directive cannot be resolved")
+  .action(
+    async (
+      file: string,
+      options: {
+        output?: string;
+        fragments?: boolean;
+        i18n?: boolean;
+        locale?: string;
+        failOnUnresolved?: boolean;
+      }
+    ) => {
+      const cwd = process.cwd();
+      const filePath = resolve(cwd, file);
+      const { findFragments } = await import("@chimera-lab/core");
+      const { FragmentResolver } = await import("@chimera-lab/services");
+
+      if (!existsSync(filePath)) {
+        output.error(`File not found: ${file}`);
+        process.exit(1);
+      }
+
+      const spinner = ora("Rendering document...").start();
+      let content = readFileSync(filePath, "utf-8");
+      let hasUnresolved = false;
+
+      // Resolve i18n directives
+      if (options.i18n !== false) {
+        const directives = findI18nDirectives(content);
+        if (directives.length > 0) {
+          const resolver = new I18nResolver(cwd);
+
+          for (const directive of directives) {
+            const result = resolver.resolve(directive);
+            if (result.success && result.content) {
+              // Replace directive with content
+              content = content.replace(directive.raw, result.content);
+            } else {
+              hasUnresolved = true;
+              spinner.stop();
+              output.warning(`Unresolved i18n directive: ${directive.raw.slice(0, 60)}`);
+              if (result.error) output.warning(`  └─ ${result.error}`);
+              spinner.start();
+            }
+          }
+        }
+      }
+
+      // Resolve fragment directives
+      if (options.fragments !== false) {
+        const directives = findFragments(content);
+        if (directives.length > 0) {
+          const resolver = new FragmentResolver(cwd);
+
+          for (const directive of directives) {
+            const result = await resolver.resolve(directive);
+            if (result.success && result.content) {
+              // Replace directive with content
+              content = content.replace(directive.raw, result.content);
+            } else {
+              hasUnresolved = true;
+              spinner.stop();
+              output.warning(`Unresolved fragment directive: ${directive.raw.slice(0, 60)}`);
+              if (result.error) output.warning(`  └─ ${result.error}`);
+              spinner.start();
+            }
+          }
+        }
+      }
+
+      spinner.stop();
+
+      // Output result
+      if (options.output) {
+        const { writeFileSync } = await import("node:fs");
+        writeFileSync(resolve(cwd, options.output), content);
+        output.success(`Rendered to ${options.output}`);
+      } else {
+        console.log(content);
+      }
+
+      if (hasUnresolved && options.failOnUnresolved) {
+        output.error("Render failed: unresolved directives found");
+        process.exit(1);
+      }
+    }
+  );
