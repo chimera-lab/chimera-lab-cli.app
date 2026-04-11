@@ -466,3 +466,143 @@ graphDocsCommand
 graphCommand.addCommand(graphDocsCommand);
 
 utilsCommand.addCommand(graphCommand);
+
+// Schema subcommand group
+const schemaCommand = new Command("schema").description(
+  "JSON schema generation and validation"
+);
+
+schemaCommand
+  .command("generate")
+  .description("Generate JSON schemas from Zod models")
+  .option("-o, --output <dir>", "Output directory", "schemas")
+  .option("--stdout", "Print to stdout instead of files")
+  .action(async (options: { output: string; stdout?: boolean }) => {
+    const { zodToJsonSchema } = await import("zod-to-json-schema");
+    const {
+      RepoSettingsSchema,
+      RepoMetadataSchema,
+      RepoModelSchema,
+      OrgConfigSchema,
+      TemplateManifestSchema,
+    } = await import("@chimera-lab/core");
+    const { writeFileSync, mkdirSync, existsSync } = await import("fs");
+    const { join } = await import("path");
+
+    const schemas = [
+      { name: "repo-settings", schema: RepoSettingsSchema, title: "Repository Settings" },
+      { name: "repo-metadata", schema: RepoMetadataSchema, title: "Repository Metadata" },
+      { name: "repo-model", schema: RepoModelSchema, title: "Repository Model" },
+      { name: "org-config", schema: OrgConfigSchema, title: "Organization Config" },
+      { name: "template-manifest", schema: TemplateManifestSchema, title: "Template Manifest" },
+    ];
+
+    if (options.stdout) {
+      const output: Record<string, unknown> = {};
+      for (const { name, schema, title } of schemas) {
+        output[name] = zodToJsonSchema(schema, { name: title });
+      }
+      console.log(JSON.stringify(output, null, 2));
+      return;
+    }
+
+    // Create output directory
+    if (!existsSync(options.output)) {
+      mkdirSync(options.output, { recursive: true });
+    }
+
+    for (const { name, schema, title } of schemas) {
+      const jsonSchema = zodToJsonSchema(schema, { name: title });
+      const filePath = join(options.output, `${name}.schema.json`);
+      writeFileSync(filePath, JSON.stringify(jsonSchema, null, 2) + "\n");
+      output.success(`Generated ${filePath}`);
+    }
+  });
+
+schemaCommand
+  .command("validate")
+  .description("Validate a JSON file against a schema")
+  .argument("<file>", "JSON file to validate")
+  .option("-s, --schema <type>", "Schema type (settings, metadata, org, template)")
+  .action(async (file: string, options: { schema?: string }) => {
+    const { existsSync, readFileSync } = await import("fs");
+    const {
+      RepoSettingsSchema,
+      RepoMetadataSchema,
+      OrgConfigSchema,
+      TemplateManifestSchema,
+    } = await import("@chimera-lab/core");
+
+    if (!existsSync(file)) {
+      output.error(`File not found: ${file}`);
+      process.exit(1);
+    }
+
+    // Auto-detect schema type if not specified
+    let schemaType = options.schema;
+    if (!schemaType) {
+      if (file.includes("settings")) schemaType = "settings";
+      else if (file.includes("meta")) schemaType = "metadata";
+      else if (file.includes("org")) schemaType = "org";
+      else if (file.includes("manifest")) schemaType = "template";
+    }
+
+    const schemaMap = {
+      settings: RepoSettingsSchema,
+      metadata: RepoMetadataSchema,
+      org: OrgConfigSchema,
+      template: TemplateManifestSchema,
+    } as const;
+
+    const selectedSchema = schemaType ? schemaMap[schemaType as keyof typeof schemaMap] : undefined;
+    if (!selectedSchema) {
+      output.error("Could not determine schema type. Use --schema option.");
+      process.exit(1);
+    }
+
+    try {
+      const content = readFileSync(file, "utf-8");
+      const data = JSON.parse(content);
+      const result = selectedSchema.safeParse(data);
+
+      if (result.success) {
+        output.success(`${file} is valid (${schemaType})`);
+      } else {
+        output.error(`${file} validation failed:`);
+        for (const issue of result.error.issues) {
+          const path = issue.path.join(".");
+          console.log(`  ${icons.cross} [${path}] ${issue.message}`);
+        }
+        process.exit(1);
+      }
+    } catch (e) {
+      output.error(`Failed to parse ${file}: ${e}`);
+      process.exit(1);
+    }
+  });
+
+schemaCommand
+  .command("list")
+  .description("List available schema types")
+  .option("--json", "Output as JSON")
+  .action((options: { json?: boolean }) => {
+    const schemas = [
+      { name: "settings", description: "Repository settings (.chimera-lab/settings.json)" },
+      { name: "metadata", description: "Repository metadata (.chimera-lab/meta.json)" },
+      { name: "org", description: "Organization config (.chimera-lab/org.json)" },
+      { name: "template", description: "Template manifest (manifest.json)" },
+    ];
+
+    if (options.json) {
+      console.log(JSON.stringify(schemas, null, 2));
+      return;
+    }
+
+    output.heading("Available Schemas");
+    console.log();
+    for (const s of schemas) {
+      console.log(`  ${icons.bullet} ${chalk.bold(s.name)}: ${chalk.dim(s.description)}`);
+    }
+  });
+
+utilsCommand.addCommand(schemaCommand);

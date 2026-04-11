@@ -7,6 +7,9 @@
 // Base types
 export * from "./base.js";
 
+// Ignore directives
+export * from "./directives.js";
+
 // Individual rules
 export * from "./rules/index.js";
 

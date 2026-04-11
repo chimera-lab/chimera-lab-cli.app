@@ -2,7 +2,7 @@
  * Base types and interfaces for document validation rules
  */
 
-import type { ParsedDocument, Issue, RuleCategory, IgnoreRange } from "@chimera-lab/core";
+import type { ParsedDocument, Issue, RuleCategory } from "@chimera-lab/core";
 
 /**
  * Context passed to rules during validation
@@ -16,8 +16,6 @@ export interface DocumentContext {
   repoRoot: string;
   /** Rule configuration */
   config: Record<string, unknown>;
-  /** Ignore ranges from directives */
-  ignoreRanges?: IgnoreRange[];
 }
 
 /**
@@ -81,27 +79,5 @@ export abstract class BaseRule implements DocumentRule {
       line,
       ...options,
     };
-  }
-
-  /**
-   * Check if a line is ignored for this rule
-   */
-  protected isLineIgnored(line: number, context: DocumentContext): boolean {
-    if (!context.ignoreRanges) return false;
-    
-    for (const range of context.ignoreRanges) {
-      const inRange =
-        line >= range.startLine &&
-        (range.endLine === undefined || line <= range.endLine);
-      
-      if (inRange) {
-        // Empty rules array means ignore all rules
-        if (range.rules.length === 0 || range.rules.includes(this.name)) {
-          return true;
-        }
-      }
-    }
-    
-    return false;
   }
 }

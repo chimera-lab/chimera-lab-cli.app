@@ -7,14 +7,12 @@
 import { readFileSync } from "node:fs";
 import {
   getASTParser,
-  extractDirectives,
-  calculateIgnoreRanges,
   type ParsedDocument,
   type DocumentValidationResult,
   type BatchValidationResult,
-  type IgnoreRange,
 } from "@chimera-lab/core";
 import type { DocumentRule, DocumentContext } from "./base.js";
+import { getIgnoreState, isIgnored } from "./directives.js";
 
 /**
  * Document processor options
@@ -56,12 +54,8 @@ export class DocumentProcessor {
    */
   processContent(content: string, filePath: string): DocumentValidationResult {
     const document = this.parser.parseDocument(content, filePath);
-
-    // Extract ignore directives
-    const directives = extractDirectives(content);
-    const ignoreRanges = calculateIgnoreRanges(directives);
-
-    return this.processDocument(document, filePath, ignoreRanges);
+    const ignoreState = getIgnoreState(content);
+    return this.processDocument(document, filePath, ignoreState);
   }
 
   /**
@@ -70,21 +64,27 @@ export class DocumentProcessor {
   processDocument(
     document: ParsedDocument,
     filePath: string,
-    ignoreRanges?: IgnoreRange[]
+    ignoreState?: ReturnType<typeof getIgnoreState>
   ): DocumentValidationResult {
     const context: DocumentContext = {
       document,
       filePath,
       repoRoot: this.options.repoRoot,
       config: this.options.config ?? {},
-      ignoreRanges,
     };
 
     const allIssues = [];
 
     for (const rule of this.rules) {
       const issues = rule.check(context);
-      allIssues.push(...issues);
+
+      // Filter out ignored issues
+      for (const issue of issues) {
+        if (ignoreState && issue.line !== undefined && isIgnored(ignoreState, rule.name, issue.line)) {
+          continue;
+        }
+        allIssues.push(issue);
+      }
     }
 
     const errorCount = allIssues.filter((i) => i.severity === "error").length;

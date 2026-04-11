@@ -11,5 +11,8 @@ export * from "./types/index.js";
 // AST
 export * from "./ast/index.js";
 
+// Template directives
+export * from "./template-directives.js";
+
 // Utilities
 export * from "./utils/index.js";

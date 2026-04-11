@@ -10,3 +10,7 @@ export * from "./template-service.js";
 export * from "./settings-service.js";
 export * from "./github/index.js";
 export * from "./git-client.js";
+export * from "./i18n-resolver.js";
+export * from "./fragment-resolver.js";
+export * from "./context-builder.js";
+export * from "./llm/index.js";

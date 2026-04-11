@@ -1,7 +1,7 @@
 /**
  * Settings Service
  *
- * Load and manage repository settings with validation, minimization, and expansion.
+ * Load and manage repository settings with Zod validation.
  */
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -12,35 +12,26 @@ import {
   RepoSettingsSchema,
   RepoMetadataSchema,
 } from "@chimera-lab/core";
+import type { ZodError, ZodIssue } from "zod";
 
 /**
- * Validation result
+ * Validation result for settings/metadata
  */
 export interface ValidationResult {
   valid: boolean;
-  errors: ValidationError[];
+  errors: Array<{
+    path: string;
+    message: string;
+  }>;
 }
 
 /**
- * Validation error detail
+ * Load result with validation info
  */
-export interface ValidationError {
-  path: string;
-  message: string;
-  code: string;
-}
-
-/**
- * Convert Zod issues to ValidationErrors
- */
-function zodIssuesToErrors(
-  issues: Array<{ path: (string | number)[]; message: string; code: string }>
-): ValidationError[] {
-  return issues.map((issue) => ({
-    path: issue.path.join(".") || "(root)",
-    message: issue.message,
-    code: issue.code,
-  }));
+export interface LoadResult<T> {
+  data: T | null;
+  validation: ValidationResult;
+  raw?: unknown;
 }
 
 /**
@@ -92,17 +83,62 @@ export class SettingsService {
    * Load repository settings
    */
   loadSettings(): RepoSettings | null {
+    const result = this.loadSettingsWithValidation();
+    return result.data;
+  }
+
+  /**
+   * Load repository settings with validation info
+   */
+  loadSettingsWithValidation(): LoadResult<RepoSettings> {
     const settingsPath = join(this.getSettingsDir(), SETTINGS_FILE);
     if (!existsSync(settingsPath)) {
-      return null;
+      return {
+        data: null,
+        validation: { valid: true, errors: [] },
+      };
     }
 
     try {
       const content = readFileSync(settingsPath, "utf-8");
-      return JSON.parse(content) as RepoSettings;
-    } catch {
-      return null;
+      const raw = JSON.parse(content);
+      const result = RepoSettingsSchema.safeParse(raw);
+
+      if (result.success) {
+        return {
+          data: result.data,
+          validation: { valid: true, errors: [] },
+          raw,
+        };
+      }
+
+      return {
+        data: null,
+        validation: this.formatZodError(result.error),
+        raw,
+      };
+    } catch (e) {
+      return {
+        data: null,
+        validation: {
+          valid: false,
+          errors: [{ path: "", message: `JSON parse error: ${e}` }],
+        },
+      };
     }
+  }
+
+  /**
+   * Format Zod error to ValidationResult
+   */
+  private formatZodError(error: ZodError): ValidationResult {
+    return {
+      valid: false,
+      errors: error.issues.map((issue: ZodIssue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    };
   }
 
   /**
@@ -118,16 +154,48 @@ export class SettingsService {
    * Load repository metadata
    */
   loadMetadata(): RepoMetadata | null {
+    const result = this.loadMetadataWithValidation();
+    return result.data;
+  }
+
+  /**
+   * Load repository metadata with validation info
+   */
+  loadMetadataWithValidation(): LoadResult<RepoMetadata> {
     const metaPath = join(this.getSettingsDir(), METADATA_FILE);
     if (!existsSync(metaPath)) {
-      return null;
+      return {
+        data: null,
+        validation: { valid: true, errors: [] },
+      };
     }
 
     try {
       const content = readFileSync(metaPath, "utf-8");
-      return JSON.parse(content) as RepoMetadata;
-    } catch {
-      return null;
+      const raw = JSON.parse(content);
+      const result = RepoMetadataSchema.safeParse(raw);
+
+      if (result.success) {
+        return {
+          data: result.data,
+          validation: { valid: true, errors: [] },
+          raw,
+        };
+      }
+
+      return {
+        data: null,
+        validation: this.formatZodError(result.error),
+        raw,
+      };
+    } catch (e) {
+      return {
+        data: null,
+        validation: {
+          valid: false,
+          errors: [{ path: "", message: `JSON parse error: ${e}` }],
+        },
+      };
     }
   }
 
@@ -175,271 +243,139 @@ export class SettingsService {
     return validation?.disabledRules ?? [];
   }
 
-  // ============================================================================
-  // Validation Methods
-  // ============================================================================
-
   /**
-   * Validate settings.json against schema
+   * Validate both settings and metadata files
    */
-  validateSettings(): ValidationResult {
-    const settingsPath = join(this.getSettingsDir(), SETTINGS_FILE);
-
-    if (!existsSync(settingsPath)) {
-      return {
-        valid: false,
-        errors: [{ path: "(file)", message: "settings.json not found", code: "not_found" }],
-      };
-    }
-
-    try {
-      const content = readFileSync(settingsPath, "utf-8");
-      const data = JSON.parse(content);
-      const result = RepoSettingsSchema.safeParse(data);
-
-      if (result.success) {
-        return { valid: true, errors: [] };
-      }
-
-      return {
-        valid: false,
-        errors: zodIssuesToErrors(result.error.issues),
-      };
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Unknown parse error";
-      return {
-        valid: false,
-        errors: [{ path: "(file)", message, code: "parse_error" }],
-      };
-    }
+  validate(): { settings: ValidationResult; metadata: ValidationResult } {
+    return {
+      settings: this.loadSettingsWithValidation().validation,
+      metadata: this.loadMetadataWithValidation().validation,
+    };
   }
 
   /**
-   * Validate meta.json against schema
+   * Expand settings with all default values
    */
-  validateMetadata(): ValidationResult {
-    const metaPath = join(this.getSettingsDir(), METADATA_FILE);
-
-    if (!existsSync(metaPath)) {
-      return {
-        valid: false,
-        errors: [{ path: "(file)", message: "meta.json not found", code: "not_found" }],
-      };
-    }
-
-    try {
-      const content = readFileSync(metaPath, "utf-8");
-      const data = JSON.parse(content);
-      const result = RepoMetadataSchema.safeParse(data);
-
-      if (result.success) {
-        return { valid: true, errors: [] };
-      }
-
-      return {
-        valid: false,
-        errors: zodIssuesToErrors(result.error.issues),
-      };
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Unknown parse error";
-      return {
-        valid: false,
-        errors: [{ path: "(file)", message, code: "parse_error" }],
-      };
-    }
+  expandSettings(): RepoSettings {
+    const current = this.loadSettings() ?? {};
+    return RepoSettingsSchema.parse({
+      template: current.template ?? null,
+      validation: {
+        disabledRules: current.validation?.disabledRules ?? [],
+        ruleConfig: current.validation?.ruleConfig ?? {},
+      },
+      metadata: current.metadata ?? {},
+    });
   }
 
   /**
-   * Load settings with validation
+   * Expand metadata with all default values
    */
-  loadSettingsValidated(): { data: RepoSettings | null; validation: ValidationResult } {
-    const validation = this.validateSettings();
-    const data = validation.valid ? this.loadSettings() : null;
-    return { data, validation };
+  expandMetadata(): RepoMetadata {
+    const current = this.loadMetadata() ?? {};
+    return RepoMetadataSchema.parse({
+      description: current.description ?? "",
+      tags: current.tags ?? [],
+      authors: current.authors ?? [],
+      createdAt: current.createdAt ?? new Date().toISOString(),
+      updatedAt: current.updatedAt ?? new Date().toISOString(),
+    });
   }
 
   /**
-   * Load metadata with validation
+   * Minimize settings (remove null/empty/default values)
    */
-  loadMetadataValidated(): { data: RepoMetadata | null; validation: ValidationResult } {
-    const validation = this.validateMetadata();
-    const data = validation.valid ? this.loadMetadata() : null;
-    return { data, validation };
-  }
+  minimizeSettings(settings: RepoSettings): Partial<RepoSettings> {
+    const result: Partial<RepoSettings> = {};
 
-  // ============================================================================
-  // Minimize Methods (remove defaults, keep only custom values)
-  // ============================================================================
-
-  /**
-   * Minimize settings by removing default/empty values
-   */
-  minimizeSettings(settings: RepoSettings): RepoSettings {
-    const minimized: RepoSettings = {};
-
-    // Only include non-default values
     if (settings.template) {
-      minimized.template = settings.template;
+      result.template = settings.template;
     }
 
     if (settings.validation) {
       const validation: RepoSettings["validation"] = {};
-
-      if (settings.validation.disabledRules?.length) {
+      if (
+        settings.validation.disabledRules &&
+        settings.validation.disabledRules.length > 0
+      ) {
         validation.disabledRules = settings.validation.disabledRules;
       }
-
-      if (settings.validation.ruleConfig && Object.keys(settings.validation.ruleConfig).length) {
+      if (
+        settings.validation.ruleConfig &&
+        Object.keys(settings.validation.ruleConfig).length > 0
+      ) {
         validation.ruleConfig = settings.validation.ruleConfig;
       }
-
-      if (Object.keys(validation).length) {
-        minimized.validation = validation;
+      if (Object.keys(validation).length > 0) {
+        result.validation = validation;
       }
     }
 
-    if (settings.metadata && Object.keys(settings.metadata).length) {
-      minimized.metadata = settings.metadata;
+    if (settings.metadata && Object.keys(settings.metadata).length > 0) {
+      result.metadata = settings.metadata;
     }
 
-    return minimized;
+    return result;
   }
 
   /**
-   * Minimize and save settings
+   * Minimize metadata (remove empty values)
    */
-  minimizeAndSaveSettings(): RepoSettings | null {
-    const settings = this.loadSettings();
-    if (!settings) return null;
+  minimizeMetadata(metadata: RepoMetadata): Partial<RepoMetadata> {
+    const result: Partial<RepoMetadata> = {};
 
-    const minimized = this.minimizeSettings(settings);
-    this.saveSettings(minimized);
-    return minimized;
-  }
-
-  /**
-   * Minimize metadata by removing empty values
-   */
-  minimizeMetadata(metadata: RepoMetadata): RepoMetadata {
-    const minimized: RepoMetadata = {};
-
-    if (metadata.description?.trim()) {
-      minimized.description = metadata.description;
+    if (metadata.description) {
+      result.description = metadata.description;
     }
-
-    if (metadata.tags?.length) {
-      minimized.tags = metadata.tags;
+    if (metadata.tags && metadata.tags.length > 0) {
+      result.tags = metadata.tags;
     }
-
-    if (metadata.authors?.length) {
-      minimized.authors = metadata.authors;
+    if (metadata.authors && metadata.authors.length > 0) {
+      result.authors = metadata.authors;
     }
-
     if (metadata.createdAt) {
-      minimized.createdAt = metadata.createdAt;
+      result.createdAt = metadata.createdAt;
     }
-
     if (metadata.updatedAt) {
-      minimized.updatedAt = metadata.updatedAt;
+      result.updatedAt = metadata.updatedAt;
     }
 
-    return minimized;
+    return result;
   }
 
   /**
-   * Minimize and save metadata
+   * Save expanded settings
    */
-  minimizeAndSaveMetadata(): RepoMetadata | null {
-    const metadata = this.loadMetadata();
-    if (!metadata) return null;
-
-    const minimized = this.minimizeMetadata(metadata);
-    this.saveMetadata(minimized);
-    return minimized;
-  }
-
-  // ============================================================================
-  // Expand Methods (add all default options)
-  // ============================================================================
-
-  /**
-   * Expand settings with all available options (defaults)
-   */
-  expandSettings(settings: RepoSettings = {}): RepoSettings {
-    return {
-      template: settings.template ?? undefined,
-      validation: {
-        disabledRules: settings.validation?.disabledRules ?? [],
-        ruleConfig: settings.validation?.ruleConfig ?? {},
-      },
-      metadata: settings.metadata ?? {},
-    };
+  saveExpandedSettings(): void {
+    this.saveSettings(this.expandSettings());
   }
 
   /**
-   * Expand and save settings
+   * Save minimized settings
    */
-  expandAndSaveSettings(): RepoSettings {
-    const settings = this.loadSettings() ?? {};
-    const expanded = this.expandSettings(settings);
-    this.saveSettings(expanded);
-    return expanded;
-  }
-
-  /**
-   * Expand metadata with all available options (defaults)
-   */
-  expandMetadata(metadata: RepoMetadata = {}): RepoMetadata {
-    return {
-      description: metadata.description ?? "",
-      tags: metadata.tags ?? [],
-      authors: metadata.authors ?? [],
-      createdAt: metadata.createdAt ?? new Date().toISOString(),
-      updatedAt: metadata.updatedAt ?? new Date().toISOString(),
-    };
-  }
-
-  /**
-   * Expand and save metadata
-   */
-  expandAndSaveMetadata(): RepoMetadata {
-    const metadata = this.loadMetadata() ?? {};
-    const expanded = this.expandMetadata(metadata);
-    this.saveMetadata(expanded);
-    return expanded;
-  }
-
-  // ============================================================================
-  // Init Methods
-  // ============================================================================
-
-  /**
-   * Initialize settings.json with minimal structure
-   */
-  initSettings(options: { template?: string } = {}): RepoSettings {
-    const settings: RepoSettings = {};
-
-    if (options.template) {
-      settings.template = options.template;
+  saveMinimizedSettings(): void {
+    const current = this.loadSettings();
+    if (current) {
+      const minimized = this.minimizeSettings(current);
+      this.saveSettings(minimized as RepoSettings);
     }
-
-    this.saveSettings(settings);
-    return settings;
   }
 
   /**
-   * Initialize meta.json with basic structure
+   * Save expanded metadata
    */
-  initMetadata(options: { description?: string; authors?: string[] } = {}): RepoMetadata {
-    const metadata: RepoMetadata = {
-      description: options.description ?? "",
-      tags: [],
-      authors: options.authors ?? [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+  saveExpandedMetadata(): void {
+    this.saveMetadata(this.expandMetadata());
+  }
 
-    this.saveMetadata(metadata);
-    return metadata;
+  /**
+   * Save minimized metadata
+   */
+  saveMinimizedMetadata(): void {
+    const current = this.loadMetadata();
+    if (current) {
+      const minimized = this.minimizeMetadata(current);
+      this.saveMetadata(minimized as RepoMetadata);
+    }
   }
 }

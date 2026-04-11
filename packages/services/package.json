@@ -21,7 +21,8 @@
     "@chimera-lab/core": "workspace:*",
     "glob": "^10.3.0",
     "simple-git": "^3.22.0",
-    "yaml": "^2.3.0"
+    "yaml": "^2.3.0",
+    "zod": "^3.22.0"
   },
   "devDependencies": {
     "@types/glob": "^8.1.0"
