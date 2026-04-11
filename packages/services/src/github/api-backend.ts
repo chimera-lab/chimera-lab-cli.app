@@ -11,6 +11,7 @@ import type {
   GitHubBackend,
   IssueListOptions,
   IssueCreateOptions,
+  IssueUpdateOptions,
 } from "./backend.js";
 import { GitHubBackendError } from "./backend.js";
 
@@ -130,7 +131,7 @@ export class GitHubAPIBackend implements GitHubBackend {
 
   async updateIssue(
     number: number,
-    updates: Partial<IssueCreateOptions>
+    updates: IssueUpdateOptions
   ): Promise<IssueModel> {
     const response = await this.request(
       "PATCH",

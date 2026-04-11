@@ -277,7 +277,7 @@ headersCommand
     }
 
     targetFiles = targetFiles.filter((f) => existsSync(f));
-    
+
     const rules = createAllRules().filter((r) => r.name.includes("header"));
     const processor = new DocumentProcessor(rules, { repoRoot: cwd, config: {} });
     const result = processor.processFiles(targetFiles);

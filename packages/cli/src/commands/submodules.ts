@@ -191,3 +191,88 @@ submodulesCommand
       process.exit(1);
     }
   });
+
+/**
+ * submodules commit - Commit submodule changes
+ */
+submodulesCommand
+  .command("commit")
+  .description("Stage and commit all submodule pointer changes")
+  .option("-m, --message <message>", "Commit message", "chore: update submodules")
+  .option("--dry-run", "Show what would be committed without committing")
+  .action(async (options: { message: string; dryRun?: boolean }) => {
+    const spinner = ora("Checking submodule changes...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const { execSync } = await import("child_process");
+
+      // Get list of modified submodules
+      const status = execSync("git status --porcelain", {
+        cwd: repoPath,
+        encoding: "utf-8",
+      });
+
+      const modifiedSubmodules = status
+        .split("\n")
+        .filter((line) => line.trim())
+        .filter((line) => line.includes(" M ") || line.startsWith("M "))
+        .map((line) => line.replace(/^.{3}/, "").trim())
+        .filter((path) => {
+          // Check if it's a submodule by looking at .gitmodules or checking if it's a directory with .git
+          try {
+            const gitmodules = execSync("cat .gitmodules 2>/dev/null || true", {
+              cwd: repoPath,
+              encoding: "utf-8",
+            });
+            return gitmodules.includes(`path = ${path}`);
+          } catch {
+            return false;
+          }
+        });
+
+      spinner.stop();
+
+      if (modifiedSubmodules.length === 0) {
+        output.info("No submodule changes to commit");
+        return;
+      }
+
+      output.heading(`Modified Submodules (${modifiedSubmodules.length})`);
+      console.log();
+      for (const sub of modifiedSubmodules) {
+        console.log(`  ${icons.bullet} ${sub}`);
+      }
+      console.log();
+
+      if (options.dryRun) {
+        output.info("Dry run - no changes made");
+        return;
+      }
+
+      // Stage and commit
+      const stageSpinner = ora("Staging submodule changes...").start();
+
+      for (const sub of modifiedSubmodules) {
+        execSync(`git add "${sub}"`, { cwd: repoPath, stdio: "pipe" });
+      }
+
+      execSync(`git commit -m "${options.message}"`, {
+        cwd: repoPath,
+        stdio: "pipe",
+      });
+
+      stageSpinner.succeed(`Committed ${modifiedSubmodules.length} submodule update(s)`);
+    } catch (error) {
+      spinner.fail("Failed to commit submodule changes");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });

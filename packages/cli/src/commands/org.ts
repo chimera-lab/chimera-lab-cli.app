@@ -15,6 +15,77 @@ export const orgCommand = new Command("org").description(
 );
 
 /**
+ * Generate GraphML output for repositories
+ */
+function generateGraphML(repos: Array<{ name: string; suffix?: string; level: number; path: string }>): string {
+  const lines: string[] = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<graphml xmlns="http://graphml.graphdrawing.org/xmlns">',
+    '  <key id="name" for="node" attr.name="name" attr.type="string"/>',
+    '  <key id="suffix" for="node" attr.name="suffix" attr.type="string"/>',
+    '  <key id="level" for="node" attr.name="level" attr.type="int"/>',
+    '  <graph id="G" edgedefault="directed">',
+  ];
+
+  for (const repo of repos) {
+    lines.push(`    <node id="${repo.name}">`);
+    lines.push(`      <data key="name">${repo.name}</data>`);
+    lines.push(`      <data key="suffix">${repo.suffix ?? ""}</data>`);
+    lines.push(`      <data key="level">${repo.level}</data>`);
+    lines.push(`    </node>`);
+  }
+
+  // Add edges for parent-child relationships (based on path hierarchy)
+  const sortedRepos = [...repos].sort((a, b) => a.path.length - b.path.length);
+  for (const repo of sortedRepos) {
+    // Find parent (repo whose path is a prefix of this repo's path)
+    for (const potentialParent of sortedRepos) {
+      if (potentialParent.path !== repo.path &&
+          repo.path.startsWith(potentialParent.path + "/") &&
+          repo.level === potentialParent.level + 1) {
+        lines.push(`    <edge source="${potentialParent.name}" target="${repo.name}"/>`);
+        break;
+      }
+    }
+  }
+
+  lines.push('  </graph>');
+  lines.push('</graphml>');
+
+  return lines.join('\n');
+}
+
+/**
+ * Generate tree output for repositories
+ */
+function generateTreeOutput(repos: Array<{ name: string; suffix?: string; level: number; isTemplate?: boolean }>): void {
+  if (repos.length === 0) {
+    output.warning("No repositories found");
+    return;
+  }
+
+  // Group by level
+  const byLevel = new Map<number, typeof repos>();
+  for (const repo of repos) {
+    const level = byLevel.get(repo.level) ?? [];
+    level.push(repo);
+    byLevel.set(repo.level, level);
+  }
+
+  // Display tree
+  const levels = Array.from(byLevel.keys()).sort();
+  for (const level of levels) {
+    const levelRepos = byLevel.get(level) ?? [];
+    for (const repo of levelRepos) {
+      const indent = "  ".repeat(level);
+      const icon = repo.isTemplate ? "📦" : repo.suffix === ".topic" ? "📚" : "📁";
+      const suffix = repo.suffix ? chalk.dim(` (${repo.suffix})`) : "";
+      console.log(`${indent}${icon} ${repo.name}${suffix}`);
+    }
+  }
+}
+
+/**
  * org list - List repositories
  */
 orgCommand
@@ -22,12 +93,14 @@ orgCommand
   .description("List all repositories in organization")
   .option("-s, --suffix <suffix>", "Filter by suffix (.topic, .app, etc.)")
   .option("-p, --pattern <pattern>", "Filter by name pattern")
-  .option("--json", "Output as JSON")
+  .option("-o, --output <format>", "Output format: table, json, tree, graphml", "table")
+  .option("--json", "Output as JSON (shorthand for -o json)")
   .option("-t, --templates", "Include template repositories")
   .action(
     async (options: {
       suffix?: string;
       pattern?: string;
+      output?: string;
       json?: boolean;
       templates?: boolean;
     }) => {
@@ -51,28 +124,49 @@ orgCommand
 
       spinner.stop();
 
-      if (options.json) {
-        console.log(JSON.stringify(repos, null, 2));
-        return;
+      // Determine output format
+      const format = options.json ? "json" : (options.output ?? "table");
+
+      switch (format) {
+        case "json":
+          console.log(JSON.stringify(repos, null, 2));
+          break;
+
+        case "tree":
+          if (repos.length === 0) {
+            output.warning("No repositories found");
+            return;
+          }
+          output.heading(`Repositories (${repos.length})`);
+          console.log();
+          generateTreeOutput(repos);
+          break;
+
+        case "graphml":
+          console.log(generateGraphML(repos));
+          break;
+
+        case "table":
+        default:
+          if (repos.length === 0) {
+            output.warning("No repositories found");
+            return;
+          }
+
+          output.heading(`Repositories (${repos.length})`);
+          console.log();
+
+          const headers = ["Name", "Suffix", "Level", "Path"];
+          const rows = repos.map((repo) => [
+            repo.name,
+            repo.suffix ?? "-",
+            String(repo.level),
+            repo.path.replace(process.cwd() + "/", ""),
+          ]);
+
+          printTable(headers, rows, [30, 12, 6, 50]);
+          break;
       }
-
-      if (repos.length === 0) {
-        output.warning("No repositories found");
-        return;
-      }
-
-      output.heading(`Repositories (${repos.length})`);
-      console.log();
-
-      const headers = ["Name", "Suffix", "Level", "Path"];
-      const rows = repos.map((repo) => [
-        repo.name,
-        repo.suffix ?? "-",
-        String(repo.level),
-        repo.path.replace(process.cwd() + "/", ""),
-      ]);
-
-      printTable(headers, rows, [30, 12, 6, 50]);
     }
   );
 
@@ -99,25 +193,7 @@ orgCommand
     output.heading(config?.name ?? "Organization");
     console.log();
 
-    // Group by level
-    const byLevel = new Map<number, typeof repos>();
-    for (const repo of repos) {
-      const level = byLevel.get(repo.level) ?? [];
-      level.push(repo);
-      byLevel.set(repo.level, level);
-    }
-
-    // Display tree
-    const levels = Array.from(byLevel.keys()).sort();
-    for (const level of levels) {
-      const levelRepos = byLevel.get(level) ?? [];
-      for (const repo of levelRepos) {
-        const indent = "  ".repeat(level);
-        const icon = repo.isTemplate ? "📦" : repo.suffix === ".topic" ? "📚" : "📁";
-        const suffix = repo.suffix ? chalk.dim(` (${repo.suffix})`) : "";
-        console.log(`${indent}${icon} ${repo.name}${suffix}`);
-      }
-    }
+    generateTreeOutput(repos);
   });
 
 /**

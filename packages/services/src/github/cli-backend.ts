@@ -10,6 +10,7 @@ import type {
   GitHubBackend,
   IssueListOptions,
   IssueCreateOptions,
+  IssueUpdateOptions,
 } from "./backend.js";
 import { GitHubBackendError } from "./backend.js";
 
@@ -110,7 +111,7 @@ export class GitHubCLIBackend implements GitHubBackend {
 
   async updateIssue(
     number: number,
-    updates: Partial<IssueCreateOptions>
+    updates: IssueUpdateOptions
   ): Promise<IssueModel> {
     const args = ["issue", "edit", String(number)];
 
@@ -128,6 +129,13 @@ export class GitHubCLIBackend implements GitHubBackend {
     }
     if (updates.assignees?.length) {
       args.push("--add-assignee", updates.assignees.join(","));
+    }
+
+    // Handle state change separately
+    if (updates.state === "closed") {
+      this.runGh(["issue", "close", String(number)]);
+    } else if (updates.state === "open") {
+      this.runGh(["issue", "reopen", String(number)]);
     }
 
     this.runGh(args);

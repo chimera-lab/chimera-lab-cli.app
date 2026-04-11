@@ -445,3 +445,302 @@ repoConfigCommand
   });
 
 configCommand.addCommand(repoConfigCommand);
+
+// ============================================================================
+// Settings subgroup - Zod-validated settings management
+// ============================================================================
+
+/**
+ * config settings - Settings file management with validation
+ */
+const settingsCommand = new Command("settings").description(
+  "Settings file management with schema validation"
+);
+
+settingsCommand
+  .command("validate")
+  .description("Validate settings.json against schema")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const result = service.validateSettings();
+
+    if (options.json) {
+      console.log(JSON.stringify(result, null, 2));
+      process.exit(result.valid ? 0 : 1);
+    }
+
+    if (result.valid) {
+      output.success("settings.json is valid");
+    } else {
+      output.error("settings.json validation failed:");
+      console.log();
+      for (const err of result.errors) {
+        console.log(`  ${icons.cross} ${chalk.yellow(err.path)}: ${err.message}`);
+      }
+      process.exit(1);
+    }
+  });
+
+settingsCommand
+  .command("minimize")
+  .description("Remove default/empty values from settings.json")
+  .option("--dry-run", "Show changes without applying")
+  .action(async (options: { dryRun?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const current = service.loadSettings();
+
+    if (!current) {
+      output.warning("No settings.json found");
+      return;
+    }
+
+    const minimized = service.minimizeSettings(current);
+
+    if (options.dryRun) {
+      output.heading("Minimized settings (dry-run)");
+      console.log(JSON.stringify(minimized, null, 2));
+      return;
+    }
+
+    service.saveSettings(minimized);
+    output.success("Settings minimized");
+  });
+
+settingsCommand
+  .command("expand")
+  .description("Add all default options to settings.json")
+  .option("--dry-run", "Show changes without applying")
+  .action(async (options: { dryRun?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const current = service.loadSettings() ?? {};
+    const expanded = service.expandSettings(current);
+
+    if (options.dryRun) {
+      output.heading("Expanded settings (dry-run)");
+      console.log(JSON.stringify(expanded, null, 2));
+      return;
+    }
+
+    service.saveSettings(expanded);
+    output.success("Settings expanded with defaults");
+  });
+
+settingsCommand
+  .command("init")
+  .description("Initialize settings.json")
+  .option("-t, --template <name>", "Template reference")
+  .action(async (options: { template?: string }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+
+    if (service.loadSettings()) {
+      output.warning("settings.json already exists");
+      return;
+    }
+
+    service.initSettings({ template: options.template });
+    output.success("Created settings.json");
+  });
+
+configCommand.addCommand(settingsCommand);
+
+// ============================================================================
+// Meta subgroup - Zod-validated metadata management
+// ============================================================================
+
+/**
+ * config meta - Metadata file management with validation
+ */
+const metaCommand = new Command("meta").description(
+  "Metadata file management with schema validation"
+);
+
+metaCommand
+  .command("validate")
+  .description("Validate meta.json against schema")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const result = service.validateMetadata();
+
+    if (options.json) {
+      console.log(JSON.stringify(result, null, 2));
+      process.exit(result.valid ? 0 : 1);
+    }
+
+    if (result.valid) {
+      output.success("meta.json is valid");
+    } else {
+      output.error("meta.json validation failed:");
+      console.log();
+      for (const err of result.errors) {
+        console.log(`  ${icons.cross} ${chalk.yellow(err.path)}: ${err.message}`);
+      }
+      process.exit(1);
+    }
+  });
+
+metaCommand
+  .command("minimize")
+  .description("Remove empty values from meta.json")
+  .option("--dry-run", "Show changes without applying")
+  .action(async (options: { dryRun?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const current = service.loadMetadata();
+
+    if (!current) {
+      output.warning("No meta.json found");
+      return;
+    }
+
+    const minimized = service.minimizeMetadata(current);
+
+    if (options.dryRun) {
+      output.heading("Minimized metadata (dry-run)");
+      console.log(JSON.stringify(minimized, null, 2));
+      return;
+    }
+
+    service.saveMetadata(minimized);
+    output.success("Metadata minimized");
+  });
+
+metaCommand
+  .command("expand")
+  .description("Add all default options to meta.json")
+  .option("--dry-run", "Show changes without applying")
+  .action(async (options: { dryRun?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const current = service.loadMetadata() ?? {};
+    const expanded = service.expandMetadata(current);
+
+    if (options.dryRun) {
+      output.heading("Expanded metadata (dry-run)");
+      console.log(JSON.stringify(expanded, null, 2));
+      return;
+    }
+
+    service.saveMetadata(expanded);
+    output.success("Metadata expanded with defaults");
+  });
+
+metaCommand
+  .command("init")
+  .description("Initialize meta.json")
+  .option("-d, --description <text>", "Repository description")
+  .option("-a, --author <name>", "Author name")
+  .action(async (options: { description?: string; author?: string }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+
+    if (service.loadMetadata()) {
+      output.warning("meta.json already exists");
+      return;
+    }
+
+    service.initMetadata({
+      description: options.description,
+      authors: options.author ? [options.author] : undefined,
+    });
+    output.success("Created meta.json");
+  });
+
+metaCommand
+  .command("show")
+  .description("Show current metadata")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const metadata = service.loadMetadata();
+
+    if (!metadata) {
+      output.warning("No meta.json found. Run: cmr config meta init");
+      return;
+    }
+
+    if (options.json) {
+      console.log(JSON.stringify(metadata, null, 2));
+      return;
+    }
+
+    output.heading("Repository Metadata");
+    console.log();
+    console.log(`  ${icons.bullet} Description: ${metadata.description || chalk.dim("(none)")}`);
+    console.log(`  ${icons.bullet} Tags: ${metadata.tags?.join(", ") || chalk.dim("(none)")}`);
+    console.log(`  ${icons.bullet} Authors: ${metadata.authors?.join(", ") || chalk.dim("(none)")}`);
+    console.log(`  ${icons.bullet} Created: ${metadata.createdAt ?? chalk.dim("(unknown)")}`);
+    console.log(`  ${icons.bullet} Updated: ${metadata.updatedAt ?? chalk.dim("(unknown)")}`);
+  });
+
+configCommand.addCommand(metaCommand);

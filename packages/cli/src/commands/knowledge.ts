@@ -199,3 +199,159 @@ knowledgeCommand
       process.exit(1);
     }
   });
+
+/**
+ * knowledge install - Install knowledge from org templates
+ */
+knowledgeCommand
+  .command("install <name>")
+  .description("Install knowledge document from organization templates")
+  .option("--force", "Overwrite existing knowledge")
+  .action(async (name: string, options: { force?: boolean }) => {
+    const spinner = ora(`Installing knowledge: ${name}...`).start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      if (!orgPath) {
+        spinner.fail("Could not find organization root");
+        process.exit(1);
+      }
+
+      const { existsSync, copyFileSync, mkdirSync, readdirSync } = await import("fs");
+      const { join, basename } = await import("path");
+
+      // Look for knowledge in org .github/knowledge or docs/knowledge
+      const orgKnowledgeDirs = [
+        join(orgPath, ".github", "knowledge"),
+        join(orgPath, "docs", "knowledge"),
+      ].filter(existsSync);
+
+      if (orgKnowledgeDirs.length === 0) {
+        spinner.fail("No organization knowledge directory found");
+        process.exit(1);
+      }
+
+      // Find the knowledge file
+      let sourceFile: string | null = null;
+      for (const dir of orgKnowledgeDirs) {
+        const files = readdirSync(dir);
+        const match = files.find(
+          (f) =>
+            f.toLowerCase().includes(name.toLowerCase()) &&
+            f.endsWith(".knowledge.md")
+        );
+        if (match) {
+          sourceFile = join(dir, match);
+          break;
+        }
+      }
+
+      if (!sourceFile) {
+        spinner.fail(`Knowledge document not found: ${name}`);
+        process.exit(1);
+      }
+
+      // Ensure target directory exists
+      const targetDir = join(repoPath, ".github", "knowledge");
+      mkdirSync(targetDir, { recursive: true });
+
+      const targetFile = join(targetDir, basename(sourceFile));
+
+      if (existsSync(targetFile) && !options.force) {
+        spinner.warn(`Knowledge already exists: ${basename(targetFile)}`);
+        output.info("Use --force to overwrite");
+        return;
+      }
+
+      copyFileSync(sourceFile, targetFile);
+      spinner.succeed(`Installed knowledge: ${basename(targetFile)}`);
+    } catch (error) {
+      spinner.fail("Failed to install knowledge");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * knowledge update - Update knowledge from org templates
+ */
+knowledgeCommand
+  .command("update <name>")
+  .description("Update knowledge document from organization templates")
+  .action(async (name: string) => {
+    const spinner = ora(`Updating knowledge: ${name}...`).start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      if (!orgPath) {
+        spinner.fail("Could not find organization root");
+        process.exit(1);
+      }
+
+      const { existsSync, copyFileSync, readdirSync } = await import("fs");
+      const { join, basename } = await import("path");
+
+      // Find current knowledge file in repo
+      const repoKnowledgeDir = join(repoPath, ".github", "knowledge");
+      if (!existsSync(repoKnowledgeDir)) {
+        spinner.fail("No knowledge directory in repository");
+        process.exit(1);
+      }
+
+      const repoFiles = readdirSync(repoKnowledgeDir);
+      const currentFile = repoFiles.find(
+        (f) =>
+          f.toLowerCase().includes(name.toLowerCase()) &&
+          f.endsWith(".knowledge.md")
+      );
+
+      if (!currentFile) {
+        spinner.fail(`Knowledge not found in repository: ${name}`);
+        process.exit(1);
+      }
+
+      // Look for source in org
+      const orgKnowledgeDirs = [
+        join(orgPath, ".github", "knowledge"),
+        join(orgPath, "docs", "knowledge"),
+      ].filter(existsSync);
+
+      let sourceFile: string | null = null;
+      for (const dir of orgKnowledgeDirs) {
+        const source = join(dir, currentFile);
+        if (existsSync(source)) {
+          sourceFile = source;
+          break;
+        }
+      }
+
+      if (!sourceFile) {
+        spinner.fail(`Source not found in organization: ${currentFile}`);
+        process.exit(1);
+      }
+
+      const targetFile = join(repoKnowledgeDir, currentFile);
+      copyFileSync(sourceFile, targetFile);
+      spinner.succeed(`Updated knowledge: ${currentFile}`);
+    } catch (error) {
+      spinner.fail("Failed to update knowledge");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });

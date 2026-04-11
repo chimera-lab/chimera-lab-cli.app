@@ -21,6 +21,7 @@ import { skillsCommand } from "./commands/skills.js";
 import { utilsCommand } from "./commands/utils.js";
 import { wdCommand } from "./commands/wd.js";
 import { lsCommand } from "./commands/ls.js";
+import { cdCommand } from "./commands/cd.js";
 
 const program = new Command();
 
@@ -55,6 +56,7 @@ program.addCommand(utilsCommand);
 // Top-level commands
 program.addCommand(wdCommand);
 program.addCommand(lsCommand);
+program.addCommand(cdCommand);
 
 // Parse and execute
 program.parse();

@@ -28,6 +28,18 @@ export interface IssueCreateOptions {
 }
 
 /**
+ * Issue update options
+ */
+export interface IssueUpdateOptions {
+  title?: string;
+  body?: string;
+  state?: "open" | "closed";
+  labels?: string[];
+  milestone?: string;
+  assignees?: string[];
+}
+
+/**
  * GitHub Backend Interface
  */
 export interface GitHubBackend {
@@ -41,7 +53,7 @@ export interface GitHubBackend {
   listIssues(options?: IssueListOptions): Promise<IssueModel[]>;
   getIssue(number: number): Promise<IssueModel | null>;
   createIssue(options: IssueCreateOptions): Promise<IssueModel>;
-  updateIssue(number: number, updates: Partial<IssueCreateOptions>): Promise<IssueModel>;
+  updateIssue(number: number, updates: IssueUpdateOptions): Promise<IssueModel>;
   closeIssue(number: number): Promise<void>;
 
   // Labels
