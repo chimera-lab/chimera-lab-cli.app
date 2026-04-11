@@ -433,7 +433,7 @@ export class SettingsService {
     const current = this.loadSettings();
     if (current) {
       const minimized = this.minimizeSettings(current);
-      this.saveSettings(minimized as RepoSettings);
+      this.saveSettings(minimized);
     }
   }
 
@@ -451,7 +451,7 @@ export class SettingsService {
     const current = this.loadMetadata();
     if (current) {
       const minimized = this.minimizeMetadata(current);
-      this.saveMetadata(minimized as RepoMetadata);
+      this.saveMetadata(minimized);
     }
   }
 }

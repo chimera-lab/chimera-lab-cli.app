@@ -4,8 +4,8 @@
  * Extracts YAML frontmatter from markdown documents.
  */
 
-import { parse as parseYaml } from "yaml";
-import type { Frontmatter } from "../types/markdown.js";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { FrontmatterSchema, type Frontmatter } from "../types/markdown.js";
 
 /**
  * Frontmatter extraction result
@@ -45,11 +45,21 @@ export function parseFrontmatter(content: string): FrontmatterResult {
   const fullMatch = match[0];
 
   try {
-    const parsed = parseYaml(raw) as Record<string, unknown>;
+    const parsed: unknown = parseYaml(raw);
+    const validated = FrontmatterSchema.safeParse(parsed);
     const contentStartLine = fullMatch.split("\n").length;
 
+    if (!validated.success) {
+      return {
+        frontmatter: null,
+        content: content.slice(fullMatch.length),
+        raw,
+        contentStartLine,
+      };
+    }
+
     return {
-      frontmatter: parsed as Frontmatter,
+      frontmatter: validated.data,
       content: content.slice(fullMatch.length),
       raw,
       contentStartLine,
@@ -76,6 +86,5 @@ export function hasFrontmatter(content: string): boolean {
  * Serialize frontmatter to YAML string
  */
 export function serializeFrontmatter(frontmatter: Frontmatter): string {
-  const { stringify } = require("yaml") as { stringify: (obj: unknown) => string };
-  return `---\n${stringify(frontmatter)}---\n`;
+  return `---\n${stringifyYaml(frontmatter)}---\n`;
 }

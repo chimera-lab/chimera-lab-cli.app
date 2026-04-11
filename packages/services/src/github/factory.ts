@@ -14,6 +14,10 @@ import { GitHubAPIBackend } from "./api-backend.js";
  */
 export type BackendType = "cli" | "api" | "auto";
 
+function isBackendType(value: string): value is BackendType {
+  return value === "cli" || value === "api" || value === "auto";
+}
+
 /**
  * Get GitHub backend for a repository
  *
@@ -30,7 +34,8 @@ export async function getGitHubBackend(
   preference?: BackendType
 ): Promise<GitHubBackend> {
   // Check environment override
-  const envBackend = process.env["CHIMERA_LAB_GITHUB_BACKEND"] as BackendType | undefined;
+  const envValue = process.env["CHIMERA_LAB_GITHUB_BACKEND"];
+  const envBackend = envValue && isBackendType(envValue) ? envValue : undefined;
   const backendType = preference ?? envBackend ?? "auto";
 
   if (backendType === "cli") {

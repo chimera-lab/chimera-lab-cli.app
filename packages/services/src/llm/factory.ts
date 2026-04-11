@@ -12,6 +12,10 @@ import { createGhCopilotBackend } from "./copilot-backend.js";
  */
 export type LLMProvider = "gh-copilot" | "auto";
 
+function isLLMProvider(value: string): value is LLMProvider {
+  return value === "gh-copilot" || value === "auto";
+}
+
 /**
  * Get the LLM backend
  *
@@ -26,8 +30,8 @@ export async function getLLMBackend(
 ): Promise<LLMBackend> {
   // Check environment override
   const envProvider = process.env.CHIMERA_LAB_LLM_PROVIDER;
-  if (envProvider) {
-    provider = envProvider as LLMProvider;
+  if (envProvider && isLLMProvider(envProvider)) {
+    provider = envProvider;
   }
 
   // Try gh-copilot

@@ -8,6 +8,7 @@ CLI for managing chimera-lab organizations, repositories, and documentation.
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:telescope: Overview](./#telescope-overview)
   - [:inbox_tray: Installation](./#inbox_tray-installation)
+  - [:construction: Migration Guide (v1 Config)](./#construction-migration-guide-v1-config)
   - [:rocket: Usage](./#rocket-usage)
   - [:building_construction: Architecture](./#building_construction-architecture)
   - [:books: References](./#books-references)
@@ -41,6 +42,33 @@ pnpm -r build
 
 # Run the CLI
 node packages/cli/dist/index.js --help
+```
+
+## :construction: Migration Guide (v1 Config)
+
+Recent hardening removed transitional backward compatibility paths from the Python to TypeScript refactor.
+
+Before using config migration and resolver commands, ensure your repository config files are already version 1.
+
+### Required
+
+1. Set `version: 1` in:
+   - `.chimera-lab/settings.json`
+   - `.chimera-lab/meta.json`
+2. Use `template` in `.chimera-lab/org.json`.
+
+### No Longer Supported
+
+- Automatic v0 to v1 migration for settings and metadata files.
+- Legacy organization fallback field `defaultTemplate` in resolver behavior.
+
+### Example
+
+```json
+{
+  "version": 1,
+  "template": "repository.template"
+}
 ```
 
 ## :rocket: Usage

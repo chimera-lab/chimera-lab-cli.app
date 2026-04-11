@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parseFrontmatter, type PromptDocument } from "@chimera-lab/core";
+import { getFrontmatterString } from "./type-guards.js";
 
 /**
  * Load a prompt document from file path
@@ -16,12 +17,11 @@ export function loadPrompt(filePath: string): PromptDocument {
   const { frontmatter, content } = parseFrontmatter(rawContent);
 
   // Extract name from frontmatter or filename
-  const name =
-    (frontmatter?.["name"] as string) ?? basename(filePath, ".prompt.md");
+  const name = getFrontmatterString(frontmatter, "name") ?? basename(filePath, ".prompt.md");
 
   // Extract description and agent reference
-  const description = frontmatter?.["description"] as string | undefined;
-  const agent = frontmatter?.["agent"] as string | undefined;
+  const description = getFrontmatterString(frontmatter, "description");
+  const agent = getFrontmatterString(frontmatter, "agent");
 
   return {
     type: "prompt",

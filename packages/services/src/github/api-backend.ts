@@ -6,7 +6,15 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { IssueModel, Milestone, Label } from "@chimera-lab/core";
+import {
+  type IssueModel,
+  type Milestone,
+  type Label,
+  IssueModelSchema,
+  MilestoneSchema,
+  LabelSchema,
+} from "@chimera-lab/core";
+import { z } from "zod";
 import type {
   GitHubBackend,
   IssueListOptions,
@@ -14,6 +22,33 @@ import type {
   IssueUpdateOptions,
 } from "./backend.js";
 import { GitHubBackendError } from "./backend.js";
+
+const IssueApiSchema = z
+  .object({
+    number: z.number().int().optional(),
+    title: z.string(),
+    body: z.string().nullable().optional(),
+    state: z.enum(["open", "closed"]).optional(),
+    labels: z.array(z.object({ name: z.string() })).optional(),
+    milestone: z.object({ title: z.string() }).nullable().optional(),
+    assignees: z.array(z.object({ login: z.string() })).optional(),
+    pull_request: z.unknown().optional(),
+  })
+  .passthrough();
+
+const LabelApiSchema = z.object({
+  name: z.string(),
+  color: z.string().optional(),
+  description: z.string().nullable().optional(),
+});
+
+const MilestoneApiSchema = z.object({
+  number: z.number().int().optional(),
+  title: z.string(),
+  description: z.string().nullable().optional(),
+  state: z.enum(["open", "closed"]).optional(),
+  due_on: z.string().nullable().optional(),
+});
 
 /**
  * GitHub API Backend
@@ -68,10 +103,14 @@ export class GitHubAPIBackend implements GitHubBackend {
       );
     }
 
-    const data = (await response.json()) as Array<Record<string, unknown>>;
+    const raw: unknown = await response.json();
+    const parsed = z.array(IssueApiSchema).safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid issue list payload from GitHub API", this.name);
+    }
 
     // Filter out pull requests (GitHub API returns PRs in issues endpoint)
-    const issues = data.filter((item) => !item["pull_request"]);
+    const issues = parsed.data.filter((item) => !item.pull_request);
 
     return issues.map((issue) => this.parseIssue(issue));
   }
@@ -95,8 +134,12 @@ export class GitHubAPIBackend implements GitHubBackend {
         );
       }
 
-      const data = (await response.json()) as Record<string, unknown>;
-      return this.parseIssue(data);
+      const raw: unknown = await response.json();
+      const parsed = IssueApiSchema.safeParse(raw);
+      if (!parsed.success) {
+        throw new GitHubBackendError("Invalid issue payload from GitHub API", this.name);
+      }
+      return this.parseIssue(parsed.data);
     } catch {
       return null;
     }
@@ -125,8 +168,12 @@ export class GitHubAPIBackend implements GitHubBackend {
       );
     }
 
-    const data = (await response.json()) as Record<string, unknown>;
-    return this.parseIssue(data);
+    const raw: unknown = await response.json();
+    const parsed = IssueApiSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid created issue payload from GitHub API", this.name);
+    }
+    return this.parseIssue(parsed.data);
   }
 
   async updateIssue(
@@ -147,8 +194,12 @@ export class GitHubAPIBackend implements GitHubBackend {
       );
     }
 
-    const data = (await response.json()) as Record<string, unknown>;
-    return this.parseIssue(data);
+    const raw: unknown = await response.json();
+    const parsed = IssueApiSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid updated issue payload from GitHub API", this.name);
+    }
+    return this.parseIssue(parsed.data);
   }
 
   async closeIssue(number: number): Promise<void> {
@@ -181,13 +232,19 @@ export class GitHubAPIBackend implements GitHubBackend {
       );
     }
 
-    const data = (await response.json()) as Array<Record<string, unknown>>;
+    const raw: unknown = await response.json();
+    const parsed = z.array(LabelApiSchema).safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid label list payload from GitHub API", this.name);
+    }
 
-    return data.map((label) => ({
-      name: label["name"] as string,
-      color: label["color"] as string | undefined,
-      description: label["description"] as string | undefined,
-    }));
+    return parsed.data.map((label) =>
+      LabelSchema.parse({
+        name: label.name,
+        color: label.color,
+        description: label.description ?? undefined,
+      })
+    );
   }
 
   async createLabel(label: Label): Promise<Label> {
@@ -209,12 +266,17 @@ export class GitHubAPIBackend implements GitHubBackend {
       );
     }
 
-    const data = (await response.json()) as Record<string, unknown>;
-    return {
-      name: data["name"] as string,
-      color: data["color"] as string | undefined,
-      description: data["description"] as string | undefined,
-    };
+    const raw: unknown = await response.json();
+    const parsed = LabelApiSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid created label payload from GitHub API", this.name);
+    }
+
+    return LabelSchema.parse({
+      name: parsed.data.name,
+      color: parsed.data.color,
+      description: parsed.data.description ?? undefined,
+    });
   }
 
   async deleteLabel(name: string): Promise<void> {
@@ -252,15 +314,21 @@ export class GitHubAPIBackend implements GitHubBackend {
       );
     }
 
-    const data = (await response.json()) as Array<Record<string, unknown>>;
+    const raw: unknown = await response.json();
+    const parsed = z.array(MilestoneApiSchema).safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid milestone list payload from GitHub API", this.name);
+    }
 
-    return data.map((m) => ({
-      number: m["number"] as number,
-      title: m["title"] as string,
-      description: m["description"] as string | undefined,
-      state: m["state"] as "open" | "closed",
-      dueOn: m["due_on"] as string | undefined,
-    }));
+    return parsed.data.map((m) =>
+      MilestoneSchema.parse({
+        number: m.number,
+        title: m.title,
+        description: m.description ?? undefined,
+        state: m.state,
+        dueOn: m.due_on ?? undefined,
+      })
+    );
   }
 
   async createMilestone(milestone: Milestone): Promise<Milestone> {
@@ -282,14 +350,19 @@ export class GitHubAPIBackend implements GitHubBackend {
       );
     }
 
-    const data = (await response.json()) as Record<string, unknown>;
-    return {
-      number: data["number"] as number,
-      title: data["title"] as string,
-      description: data["description"] as string | undefined,
-      state: data["state"] as "open" | "closed",
-      dueOn: data["due_on"] as string | undefined,
-    };
+    const raw: unknown = await response.json();
+    const parsed = MilestoneApiSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid created milestone payload from GitHub API", this.name);
+    }
+
+    return MilestoneSchema.parse({
+      number: parsed.data.number,
+      title: parsed.data.title,
+      description: parsed.data.description ?? undefined,
+      state: parsed.data.state,
+      dueOn: parsed.data.due_on ?? undefined,
+    });
   }
 
   async closeMilestone(number: number): Promise<void> {
@@ -338,19 +411,15 @@ export class GitHubAPIBackend implements GitHubBackend {
   /**
    * Parse issue from API response
    */
-  private parseIssue(data: Record<string, unknown>): IssueModel {
-    const labels = data["labels"] as Array<{ name: string }> | undefined;
-    const milestone = data["milestone"] as { title: string } | undefined;
-    const assignees = data["assignees"] as Array<{ login: string }> | undefined;
-
-    return {
-      number: data["number"] as number,
-      title: data["title"] as string,
-      body: data["body"] as string | undefined,
-      state: data["state"] as "open" | "closed",
-      labels: labels?.map((l) => l.name) ?? [],
-      milestone: milestone?.title,
-      assignees: assignees?.map((a) => a.login),
-    };
+  private parseIssue(data: z.infer<typeof IssueApiSchema>): IssueModel {
+    return IssueModelSchema.parse({
+      number: data.number,
+      title: data.title,
+      body: data.body ?? undefined,
+      state: data.state,
+      labels: data.labels?.map((l) => l.name) ?? [],
+      milestone: data.milestone?.title,
+      assignees: data.assignees?.map((a) => a.login),
+    });
   }
 }

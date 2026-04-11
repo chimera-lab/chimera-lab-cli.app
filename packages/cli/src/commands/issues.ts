@@ -7,10 +7,21 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "fs";
-import { join } from "path";
-import { getPathResolver, getGitHubBackend } from "@chimera-lab/services";
-import { output, printTable, icons } from "../utils/console.js";
+import {
+  getPathResolver,
+  getGitHubBackend,
+  loadMetaCollection,
+  saveMetaCollection,
+  writeRepoCacheJson,
+} from "@chimera-lab/services";
+import {
+  output,
+  printTable,
+  icons,
+  exitWithError,
+  failAndExit,
+} from "../utils/console.js";
+import { parseOpenClosedStateOption } from "../utils/state-options.js";
 
 /**
  * Issue state for local tracking
@@ -31,44 +42,35 @@ interface IssueCollection {
   synced: IssueState[];
 }
 
+function isIssueState(value: unknown): value is IssueState {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  const state = Reflect.get(value, "state");
+  const status = Reflect.get(value, "status");
+  const title = Reflect.get(value, "title");
+  const labels = Reflect.get(value, "labels");
+
+  return (
+    (state === "open" || state === "closed") &&
+    (status === "planned" || status === "synced" || status === "modified") &&
+    typeof title === "string" &&
+    Array.isArray(labels) &&
+    labels.every((item) => typeof item === "string")
+  );
+}
+
 function loadIssueCollection(repoPath: string): IssueCollection {
-  const metaPath = join(repoPath, ".chimera-lab", "meta.json");
-  if (!existsSync(metaPath)) {
-    return { local: [], synced: [] };
-  }
-  try {
-    const meta = JSON.parse(readFileSync(metaPath, "utf-8"));
-    return {
-      local: meta.repo?.issues?.repo ?? [],
-      synced: meta.repo?.issues?.synced ?? [],
-    };
-  } catch {
-    return { local: [], synced: [] };
-  }
+  const collection = loadMetaCollection(repoPath, "issues");
+  return {
+    local: collection.local.filter(isIssueState),
+    synced: collection.synced.filter(isIssueState),
+  };
 }
 
 function saveIssueCollection(repoPath: string, collection: IssueCollection): void {
-  const metaDir = join(repoPath, ".chimera-lab");
-  mkdirSync(metaDir, { recursive: true });
-  const metaPath = join(metaDir, "meta.json");
-
-  let meta: Record<string, unknown> = {};
-  if (existsSync(metaPath)) {
-    try {
-      meta = JSON.parse(readFileSync(metaPath, "utf-8"));
-    } catch {
-      meta = {};
-    }
-  }
-
-  if (!meta.repo) meta.repo = {};
-  const repo = meta.repo as Record<string, unknown>;
-  if (!repo.issues) repo.issues = {};
-  const issues = repo.issues as Record<string, unknown>;
-  issues.repo = collection.local;
-  issues.synced = collection.synced;
-
-  writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+  saveMetaCollection(repoPath, "issues", collection);
 }
 
 export const issuesCommand = new Command("issues").description(
@@ -96,8 +98,7 @@ issuesCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        output.error("Not in a git repository");
-        process.exit(1);
+        exitWithError("Not in a git repository");
       }
 
       if (options.local) {
@@ -132,7 +133,7 @@ issuesCommand
 
       try {
         const backend = await getGitHubBackend(repoPath);
-        const state = options.state === "all" ? undefined : (options.state as "open" | "closed");
+        const state = parseOpenClosedStateOption(options.state);
         const issues = await backend.listIssues({
           state,
           labels: options.labels,
@@ -164,8 +165,7 @@ issuesCommand
         printTable(headers, rows, [6, 50, 8, 30]);
       } catch (error) {
         spinner.fail("Failed to fetch issues");
-        output.error(String(error));
-        process.exit(1);
+        exitWithError(String(error));
       }
     }
   );
@@ -185,8 +185,7 @@ issuesCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
+        failAndExit(spinner, "Not in a git repository");
       }
 
       const backend = await getGitHubBackend(repoPath);
@@ -195,8 +194,7 @@ issuesCommand
       spinner.stop();
 
       if (!issue) {
-        output.error(`Issue #${number} not found`);
-        process.exit(1);
+        exitWithError(`Issue #${number} not found`);
       }
 
       if (options.json) {
@@ -219,8 +217,7 @@ issuesCommand
       }
     } catch (error) {
       spinner.fail("Failed to fetch issue");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -245,8 +242,7 @@ issuesCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        output.error("Not in a git repository");
-        process.exit(1);
+        exitWithError("Not in a git repository");
       }
 
       const collection = loadIssueCollection(repoPath);
@@ -295,8 +291,7 @@ issuesCommand
         const repoPath = await resolver.getRepoPath();
 
         if (!repoPath) {
-          spinner.fail("Not in a git repository");
-          process.exit(1);
+          failAndExit(spinner, "Not in a git repository");
         }
 
         const backend = await getGitHubBackend(repoPath);
@@ -310,8 +305,7 @@ issuesCommand
         spinner.succeed(`Created issue #${issue.number}`);
       } catch (error) {
         spinner.fail("Failed to create issue");
-        output.error(String(error));
-        process.exit(1);
+        exitWithError(String(error));
       }
     }
   );
@@ -329,8 +323,7 @@ issuesCommand
     const repoPath = await resolver.getRepoPath();
 
     if (!repoPath) {
-      output.error("Not in a git repository");
-      process.exit(1);
+      exitWithError("Not in a git repository");
     }
 
     const collection = loadIssueCollection(repoPath);
@@ -372,8 +365,7 @@ issuesCommand
       spinner.succeed(`Pushed ${toPush.length} issue(s) to GitHub`);
     } catch (error) {
       spinner.fail("Failed to push issues");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -392,12 +384,11 @@ issuesCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
+        failAndExit(spinner, "Not in a git repository");
       }
 
       const backend = await getGitHubBackend(repoPath);
-      const state = options.state === "all" ? undefined : (options.state as "open" | "closed");
+      const state = parseOpenClosedStateOption(options.state);
       const issues = await backend.listIssues({ state });
 
       const collection = loadIssueCollection(repoPath);
@@ -407,7 +398,7 @@ issuesCommand
         number: i.number,
         title: i.title,
         body: i.body,
-        state: i.state as "open" | "closed",
+        state: i.state ?? "open",
         labels: i.labels ?? [],
         milestone: i.milestone,
         status: "synced" as const,
@@ -417,8 +408,7 @@ issuesCommand
       spinner.succeed(`Pulled ${issues.length} issues from GitHub`);
     } catch (error) {
       spinner.fail("Failed to pull issues");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -449,23 +439,23 @@ issuesCommand
         const repoPath = await resolver.getRepoPath();
 
         if (!repoPath) {
-          spinner.fail("Not in a git repository");
-          process.exit(1);
+          failAndExit(spinner, "Not in a git repository");
         }
 
         const backend = await getGitHubBackend(repoPath);
+        const updateState =
+          options.state === "open" || options.state === "closed" ? options.state : undefined;
         await backend.updateIssue(parseInt(number, 10), {
           title: options.title,
           body: options.body,
-          state: options.state as "open" | "closed" | undefined,
+          state: updateState,
           labels: options.labels,
         });
 
         spinner.succeed(`Updated issue #${number}`);
       } catch (error) {
         spinner.fail("Failed to update issue");
-        output.error(String(error));
-        process.exit(1);
+        exitWithError(String(error));
       }
     }
   );
@@ -484,8 +474,7 @@ issuesCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
+        failAndExit(spinner, "Not in a git repository");
       }
 
       const backend = await getGitHubBackend(repoPath);
@@ -494,8 +483,7 @@ issuesCommand
       spinner.succeed(`Closed issue #${number}`);
     } catch (error) {
       spinner.fail("Failed to close issue");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -510,8 +498,7 @@ issuesCommand
     const repoPath = await resolver.getRepoPath();
 
     if (!repoPath) {
-      output.error("Not in a git repository");
-      process.exit(1);
+      exitWithError("Not in a git repository");
     }
 
     const collection = loadIssueCollection(repoPath);
@@ -543,24 +530,17 @@ issuesCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
+        failAndExit(spinner, "Not in a git repository");
       }
 
       const backend = await getGitHubBackend(repoPath);
       const issues = await backend.listIssues({ state: undefined }); // all states
 
-      // Save to local cache
-      const cacheDir = join(repoPath, ".chimera-lab");
-      mkdirSync(cacheDir, { recursive: true });
-
-      const cachePath = join(cacheDir, "issues.json");
-      writeFileSync(cachePath, JSON.stringify(issues, null, 2));
+      const cachePath = writeRepoCacheJson(repoPath, "issues.json", issues);
 
       spinner.succeed(`Synced ${issues.length} issues to ${cachePath}`);
     } catch (error) {
       spinner.fail("Failed to sync issues");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });

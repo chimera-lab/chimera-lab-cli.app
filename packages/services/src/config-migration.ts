@@ -12,6 +12,7 @@ import {
 } from "@chimera-lab/core";
 import { readJsonFile } from "./json-io.js";
 import { SettingsService } from "./settings-service.js";
+import { isRecord } from "./type-guards.js";
 
 const CURRENT_SETTINGS_VERSION = 1;
 const CURRENT_METADATA_VERSION = 1;
@@ -84,7 +85,7 @@ export class ConfigMigrationService {
     const raw = parsed.data;
     const notes: string[] = [];
 
-    const source = raw && typeof raw === "object" ? { ...(raw as Record<string, unknown>) } : {};
+    const source = isRecord(raw) ? { ...raw } : {};
     const fromVersion = this.extractVersion(source);
 
     if (fromVersion > CURRENT_SETTINGS_VERSION) {
@@ -94,8 +95,9 @@ export class ConfigMigrationService {
     }
 
     if (fromVersion < 1) {
-      source["version"] = 1;
-      notes.push("Added settings version field (v1)");
+      throw new Error(
+        "settings.json version 0 is no longer supported. Set `version: 1` and rerun migration."
+      );
     }
 
     const migrated = RepoSettingsSchema.parse(source);
@@ -113,7 +115,7 @@ export class ConfigMigrationService {
     const raw = parsed.data;
     const notes: string[] = [];
 
-    const source = raw && typeof raw === "object" ? { ...(raw as Record<string, unknown>) } : {};
+    const source = isRecord(raw) ? { ...raw } : {};
     const fromVersion = this.extractVersion(source);
 
     if (fromVersion > CURRENT_METADATA_VERSION) {
@@ -123,8 +125,9 @@ export class ConfigMigrationService {
     }
 
     if (fromVersion < 1) {
-      source["version"] = 1;
-      notes.push("Added metadata version field (v1)");
+      throw new Error(
+        "meta.json version 0 is no longer supported. Set `version: 1` and rerun migration."
+      );
     }
 
     const migrated = RepoMetadataSchema.parse(source);

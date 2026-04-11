@@ -69,7 +69,7 @@ export function readJsonFile(filePath: string): JsonReadResult<unknown> {
   }
 
   try {
-    const raw = JSON.parse(content) as unknown;
+    const raw: unknown = JSON.parse(content);
     return { data: raw, raw };
   } catch (error) {
     return {

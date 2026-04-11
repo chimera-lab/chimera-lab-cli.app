@@ -93,3 +93,17 @@ export const icons = {
   arrow: chalk.cyan("→"),
   bullet: chalk.dim("•"),
 };
+
+export function exitWithError(message: string, code = 1): never {
+  output.error(message);
+  process.exit(code);
+}
+
+export function failAndExit(
+  spinner: { fail: (message?: string) => unknown },
+  message: string,
+  code = 1
+): never {
+  spinner.fail(message);
+  process.exit(code);
+}

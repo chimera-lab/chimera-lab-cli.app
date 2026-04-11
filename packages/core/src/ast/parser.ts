@@ -209,7 +209,11 @@ export class MarkdownASTParser {
    */
   extractTables(tokens: Token[]): Table[] {
     const tables: Table[] = [];
-    let currentTable: { rows: TableRow[]; startLine: number; alignments?: string[] } | null = null;
+    let currentTable: {
+      rows: TableRow[];
+      startLine: number;
+      alignments?: Table["alignments"];
+    } | null = null;
     let inHeader = false;
 
     for (const token of tokens) {
@@ -223,7 +227,7 @@ export class MarkdownASTParser {
           rows: currentTable.rows,
           startLine: currentTable.startLine,
           endLine: token.map?.[1] ?? currentTable.startLine,
-          alignments: currentTable.alignments as Array<"left" | "center" | "right" | "none">,
+          alignments: currentTable.alignments,
         });
         currentTable = null;
       } else if (token.type === "thead_open") {

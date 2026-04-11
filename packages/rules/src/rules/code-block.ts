@@ -17,7 +17,8 @@ export class CodeBlockRule extends BaseRule {
     const issues: Issue[] = [];
     const { document, config } = context;
 
-    const requireLanguage = (config["requireLanguage"] as boolean) ?? true;
+    const requireLanguage =
+      typeof config["requireLanguage"] === "boolean" ? config["requireLanguage"] : true;
     if (!requireLanguage) return issues;
 
     for (const block of document.codeBlocks) {
@@ -49,7 +50,9 @@ export class CodeBlockRule extends BaseRule {
     if (issues.length === 0) return null;
 
     const defaultLanguage =
-      (context.config["defaultLanguage"] as string) ?? "text";
+      typeof context.config["defaultLanguage"] === "string"
+        ? context.config["defaultLanguage"]
+        : "text";
     const lines = context.document.content.split("\n");
 
     // Sort by line descending

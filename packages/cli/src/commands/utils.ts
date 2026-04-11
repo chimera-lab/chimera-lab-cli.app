@@ -496,7 +496,7 @@ schemaCommand
       }
 
       if (value && typeof value === "object") {
-        const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+        const entries = Object.entries(value).sort(([a], [b]) =>
           a.localeCompare(b)
         );
         return Object.fromEntries(entries.map(([k, v]) => [k, sortJsonKeys(v)]));
@@ -587,7 +587,12 @@ schemaCommand
       template: TemplateManifestSchema,
     } as const;
 
-    const selectedSchema = schemaType ? schemaMap[schemaType as keyof typeof schemaMap] : undefined;
+    const isSchemaType = (value: string): value is keyof typeof schemaMap => value in schemaMap;
+
+    const selectedSchema =
+      schemaType && isSchemaType(schemaType)
+        ? schemaMap[schemaType]
+        : undefined;
     if (!selectedSchema) {
       output.error("Could not determine schema type. Use --schema option.");
       process.exit(1);

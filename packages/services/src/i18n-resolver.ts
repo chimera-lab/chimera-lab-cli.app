@@ -11,6 +11,7 @@ import { readdirSync, statSync } from "node:fs";
 import type { I18nDirective } from "@chimera-lab/core";
 import { z } from "zod";
 import { readValidatedJsonFile } from "./json-io.js";
+import { isRecord } from "./type-guards.js";
 
 const I18N_SCHEMA = z.record(z.unknown());
 
@@ -191,10 +192,10 @@ export class I18nResolver {
       if (current === null || current === undefined) {
         return undefined;
       }
-      if (typeof current !== "object") {
+      if (!isRecord(current)) {
         return undefined;
       }
-      current = (current as Record<string, unknown>)[part];
+      current = current[part];
     }
 
     return current;
@@ -212,8 +213,8 @@ export class I18nResolver {
     for (const [key, value] of Object.entries(obj)) {
       const fullKey = prefix ? `${prefix}.${key}` : key;
 
-      if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-        keys.push(...this.flattenKeys(value as Record<string, unknown>, fullKey));
+      if (isRecord(value)) {
+        keys.push(...this.flattenKeys(value, fullKey));
       } else {
         keys.push(fullKey);
       }

@@ -7,12 +7,24 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { getPathResolver, getGitHubBackend } from "@chimera-lab/services";
-import { output, printTable, icons } from "../utils/console.js";
+import { getPathResolver, MilestonesService } from "@chimera-lab/services";
+import { output, printTable, icons, exitWithError } from "../utils/console.js";
+import { parseOpenClosedStateOption } from "../utils/state-options.js";
 
 export const milestonesCommand = new Command("milestones").description(
   "Manage repository milestones"
 );
+
+async function requireMilestonesService(): Promise<MilestonesService> {
+  const resolver = getPathResolver();
+  const repoPath = await resolver.getRepoPath();
+
+  if (!repoPath) {
+    throw new Error("Not in a git repository");
+  }
+
+  return new MilestonesService(repoPath);
+}
 
 /**
  * milestones list - List milestones
@@ -26,17 +38,9 @@ milestonesCommand
     const spinner = ora("Fetching milestones...").start();
 
     try {
-      const resolver = getPathResolver();
-      const repoPath = await resolver.getRepoPath();
-
-      if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
-      }
-
-      const backend = await getGitHubBackend(repoPath);
-      const state = options.state === "all" ? undefined : (options.state as "open" | "closed");
-      const milestones = await backend.listMilestones(state);
+      const state = parseOpenClosedStateOption(options.state);
+      const service = await requireMilestonesService();
+      const milestones = await service.list(state);
 
       spinner.stop();
 
@@ -67,8 +71,7 @@ milestonesCommand
       printTable(headers, rows, [6, 40, 8, 12]);
     } catch (error) {
       spinner.fail("Failed to fetch milestones");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -86,28 +89,13 @@ milestonesCommand
       const spinner = ora("Creating milestone...").start();
 
       try {
-        const resolver = getPathResolver();
-        const repoPath = await resolver.getRepoPath();
-
-        if (!repoPath) {
-          spinner.fail("Not in a git repository");
-          process.exit(1);
-        }
-
-        const backend = await getGitHubBackend(repoPath);
-        const milestone = await backend.createMilestone({
-          number: 0, // Will be assigned by API
-          title: options.title,
-          description: options.description,
-          dueOn: options.due,
-          state: "open",
-        });
+        const service = await requireMilestonesService();
+        const milestone = await service.create(options);
 
         spinner.succeed(`Created milestone #${milestone.number}: ${milestone.title}`);
       } catch (error) {
         spinner.fail("Failed to create milestone");
-        output.error(String(error));
-        process.exit(1);
+        exitWithError(String(error));
       }
     }
   );
@@ -122,22 +110,13 @@ milestonesCommand
     const spinner = ora(`Closing milestone #${number}...`).start();
 
     try {
-      const resolver = getPathResolver();
-      const repoPath = await resolver.getRepoPath();
-
-      if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
-      }
-
-      const backend = await getGitHubBackend(repoPath);
-      await backend.closeMilestone(parseInt(number, 10));
+      const service = await requireMilestonesService();
+      await service.close(parseInt(number, 10));
 
       spinner.succeed(`Closed milestone #${number}`);
     } catch (error) {
       spinner.fail("Failed to close milestone");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -163,7 +142,7 @@ milestonesCommand
 
         if (!repoPath) {
           spinner.fail("Not in a git repository");
-          process.exit(1);
+            exitWithError("Not in a git repository");
         }
 
         // Note: Backend doesn't have updateMilestone, would need to use GitHub API directly
@@ -174,8 +153,7 @@ milestonesCommand
         output.warning("Milestone update requires direct API call (not yet implemented)");
       } catch (error) {
         spinner.fail("Failed to update milestone");
-        output.error(String(error));
-        process.exit(1);
+        exitWithError(String(error));
       }
     }
   );
@@ -195,7 +173,7 @@ milestonesCommand
 
       if (!repoPath) {
         spinner.fail("Not in a git repository");
-        process.exit(1);
+            exitWithError("Not in a git repository");
       }
 
       // Note: Backend doesn't have deleteMilestone
@@ -203,8 +181,7 @@ milestonesCommand
       output.warning("Milestone delete requires direct API call (not yet implemented)");
     } catch (error) {
       spinner.fail("Failed to delete milestone");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -218,31 +195,11 @@ milestonesCommand
     const spinner = ora("Syncing milestones...").start();
 
     try {
-      const resolver = getPathResolver();
-      const repoPath = await resolver.getRepoPath();
-
-      if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
-      }
-
-      const backend = await getGitHubBackend(repoPath);
-      const milestones = await backend.listMilestones();
-
-      // Save to local cache
-      const { writeFileSync, mkdirSync } = await import("fs");
-      const { join } = await import("path");
-
-      const cacheDir = join(repoPath, ".chimera-lab");
-      mkdirSync(cacheDir, { recursive: true });
-
-      const cachePath = join(cacheDir, "milestones.json");
-      writeFileSync(cachePath, JSON.stringify(milestones, null, 2));
-
-      spinner.succeed(`Synced ${milestones.length} milestones to ${cachePath}`);
+      const service = await requireMilestonesService();
+      const result = await service.syncCache();
+      spinner.succeed(`Synced ${result.count} milestones to ${result.cachePath}`);
     } catch (error) {
       spinner.fail("Failed to sync milestones");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });

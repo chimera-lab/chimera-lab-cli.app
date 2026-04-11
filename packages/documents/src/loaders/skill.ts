@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { parseFrontmatter, type SkillDocument } from "@chimera-lab/core";
+import { getFrontmatterString } from "./type-guards.js";
 
 /**
  * Load a skill document from file path
@@ -17,11 +18,10 @@ export function loadSkill(filePath: string): SkillDocument {
 
   // Extract skill name from folder name or frontmatter
   const folderPath = dirname(filePath);
-  const name =
-    (frontmatter?.["name"] as string) ?? basename(folderPath);
+  const name = getFrontmatterString(frontmatter, "name") ?? basename(folderPath);
 
   // Extract description
-  const description = frontmatter?.["description"] as string | undefined;
+  const description = getFrontmatterString(frontmatter, "description");
 
   return {
     type: "skill",

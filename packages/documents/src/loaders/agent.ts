@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parseFrontmatter, type AgentDocument } from "@chimera-lab/core";
+import { getFrontmatterString, isRecord } from "./type-guards.js";
 
 /**
  * Load an agent document from file path
@@ -16,12 +17,10 @@ export function loadAgent(filePath: string): AgentDocument {
   const { frontmatter, content } = parseFrontmatter(rawContent);
 
   // Extract agent name from frontmatter or filename
-  const name =
-    (frontmatter?.["name"] as string) ??
-    basename(filePath, ".agent.md");
+  const name = getFrontmatterString(frontmatter, "name") ?? basename(filePath, ".agent.md");
 
   // Extract description
-  const description = frontmatter?.["description"] as string | undefined;
+  const description = getFrontmatterString(frontmatter, "description");
 
   // Extract embedded JSON config (if present in content)
   const config = extractEmbeddedConfig(content);
@@ -48,7 +47,11 @@ function extractEmbeddedConfig(
   if (!jsonMatch?.[1]) return undefined;
 
   try {
-    return JSON.parse(jsonMatch[1]) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(jsonMatch[1]);
+    if (isRecord(parsed)) {
+      return parsed;
+    }
+    return undefined;
   } catch {
     return undefined;
   }

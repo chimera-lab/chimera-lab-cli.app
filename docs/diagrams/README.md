@@ -7,7 +7,7 @@
   - [:book: 📖 How to Read These Diagrams](./#book-how-to-read-these-diagrams)
   - [:book: 📁 Diagram Files](./#book-diagram-files)
     - [:book: 1. **index.puml** - Architecture Overview 🗺️](./#book-1-indexpuml---architecture-overview)
-    - [:book: 2. **types.puml** - Data Models (Pydantic) 📦](./#book-2-typespuml---data-models-pydantic)
+    - [:book: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦](./#book-2-typespuml---data-models-zod--typescript-types)
     - [:book: 3. **core.puml** - Core Infrastructure ⚙️](./#book-3-corepuml---core-infrastructure)
     - [:book: 4. **services.puml** - Services Layer 🏗️](./#book-4-servicespuml---services-layer)
     - [:book: 5. **commands.puml** - CLI Layer 🖥️](./#book-5-commandspuml---cli-layer)
@@ -84,9 +84,9 @@ Shows:
 
 ______________________________________________________________________
 
-### :book: 2. **types.puml** - Data Models (Pydantic) 📦
+### :book: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦
 
-**All Pydantic models and data structures.**
+**All Zod schemas and TypeScript data models.**
 
 Covers **11 namespaces**:
 
@@ -105,7 +105,7 @@ Covers **11 namespaces**:
 **When to use**:
 
 - Understanding data structures
-- Adding new Pydantic models
+- Adding new Zod schemas/TypeScript types
 - Checking field names and types
 
 ______________________________________________________________________
@@ -168,7 +168,7 @@ ______________________________________________________________________
 
 ### :book: 5. **commands.puml** - CLI Layer 🖥️
 
-**Typer command groups (thin orchestration layer).**
+**Commander.js command groups (thin orchestration layer).**
 
 Covers **8 command groups** (60+ commands):
 
@@ -270,7 +270,7 @@ ______________________________________________________________________
 | ---------------------- | -------------------------- | ----------------------- |
 | **New CLI command**    | `commands.puml`            | CLI, \*Commands classes |
 | **New service**        | `services.puml`            | ServiceRegistry         |
-| **New Pydantic model** | `types.puml`               | -                       |
+| **New Zod schema/type** | `types.puml`               | -                       |
 | **New validator**      | `validators-fixers.puml`   | BaseValidator           |
 | **New core utility**   | `core.puml`                | -                       |
 | **GitHub operation**   | `services.puml` (backends) | GitHubOperationsService |
@@ -282,13 +282,13 @@ ______________________________________________________________________
 ### :book: Layered Architecture (Top-Down)
 
 ```carbon
-CLI Commands (Typer)          → Thin orchestration, Rich output
+CLI Commands (Commander.js)          → Thin orchestration, formatted output
     ↓ delegates to
 Services (Business Logic)      → GitHub sync, config merging, template sync
     ↓ uses utilities from
 Core Infrastructure           → AST parsing, path discovery, caching
     ↓ operates on
-Pydantic Models              → Data validation, type safety
+Type Models (Zod + TS)              → Data validation, type safety
 ```
 
 ### :book: Configuration Hierarchy
@@ -380,13 +380,13 @@ Paste `.puml` content at: <http://www.plantuml.com/plantuml/uml/>
 ### :book: Layered Architecture
 
 ```
-CLI Commands (Typer)
+CLI Commands (Commander.js)
     ↓
 Services (Business Logic)
     ↓
 Core Infrastructure (Utilities)
     ↓
-Pydantic Models (Data Validation)
+Type Models (Zod + TS) (Data Validation)
 ```
 
 ### :book: Configuration Hierarchy
@@ -427,7 +427,7 @@ Based on the architecture analysis, these components are well-designed for reuse
 
 ### :book: ✅ Definitely Keep (High Quality)
 
-1. **All Pydantic Models** (`types/`)
+1. **All Type Models (Zod + TS)** (`types/`)
 
    - `ConsolidatedMetadata`, `RepoMetadata`, `OrgMetadata`
    - `IssueModel`, `LabelModel`, `MilestoneModel`
@@ -454,7 +454,7 @@ Based on the architecture analysis, these components are well-designed for reuse
 
    - Extract business logic to services
    - Commands should be thin orchestrators
-   - Keep Typer structure but simplify
+   - Keep Commander structure but simplify
 
 2. **GitHub Backend Abstraction**
 

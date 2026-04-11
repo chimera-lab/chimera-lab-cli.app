@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parseFrontmatter, type KnowledgeDocument } from "@chimera-lab/core";
+import { getFrontmatterString } from "./type-guards.js";
 
 /**
  * Load a knowledge document from file path
@@ -16,12 +17,10 @@ export function loadKnowledge(filePath: string): KnowledgeDocument {
   const { frontmatter, content } = parseFrontmatter(rawContent);
 
   // Extract name from frontmatter or filename
-  const name =
-    (frontmatter?.["name"] as string) ??
-    basename(filePath, ".knowledge.md");
+  const name = getFrontmatterString(frontmatter, "name") ?? basename(filePath, ".knowledge.md");
 
   // Extract description
-  const description = frontmatter?.["description"] as string | undefined;
+  const description = getFrontmatterString(frontmatter, "description");
 
   return {
     type: "knowledge",

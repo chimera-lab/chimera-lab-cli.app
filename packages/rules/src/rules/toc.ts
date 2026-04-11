@@ -25,7 +25,8 @@ export class TocRule extends BaseRule {
 
     if (!tocHeader) {
       // No TOC, check if one is required
-      const requireToc = (context.config["required"] as boolean) ?? false;
+      const requireToc =
+        typeof context.config["required"] === "boolean" ? context.config["required"] : false;
       if (requireToc) {
         issues.push(
           this.createIssue("Document is missing Table of Contents section", 1)
@@ -49,7 +50,7 @@ export class TocRule extends BaseRule {
     );
 
     // Get headers that should be in TOC
-    const maxDepth = (context.config["maxDepth"] as number) ?? 3;
+    const maxDepth = typeof context.config["maxDepth"] === "number" ? context.config["maxDepth"] : 3;
     const headersForToc = document.headers.filter(
       (h) =>
         h.level >= 2 &&

@@ -12,17 +12,19 @@ import type { RepoMetadata, RepoSettings } from "@chimera-lab/core";
 import { SettingsService } from "./settings-service.js";
 import { getPathResolver } from "./path-resolver.js";
 import { readValidatedJsonFile } from "./json-io.js";
+import { isRecord } from "./type-guards.js";
 
 const ORG_CONFIG_SCHEMA = z
   .object({
     name: z.string().optional(),
     version: z.string().optional(),
-    defaultTemplate: z.string().optional(),
     template: z.string().optional(),
     rules: z.record(z.unknown()).optional(),
     templates: z.array(z.string()).optional(),
   })
-  .passthrough();
+  .strict();
+
+type OrgConfig = z.infer<typeof ORG_CONFIG_SCHEMA>;
 
 export type ConfigSource = "default" | "org" | "repo" | "cli";
 
@@ -47,7 +49,7 @@ export interface ResolveConfigOptions {
 export interface ResolvedConfig {
   repoPath: string | null;
   orgPath: string | null;
-  orgConfig: Record<string, unknown> | null;
+  orgConfig: OrgConfig | null;
   repoSettings: RepoSettings | null;
   repoMetadata: RepoMetadata | null;
   effective: EffectiveConfig;
@@ -122,7 +124,7 @@ export class ConfigResolver {
     };
   }
 
-  private loadOrgConfig(orgPath: string | null): Record<string, unknown> | null {
+  private loadOrgConfig(orgPath: string | null): OrgConfig | null {
     if (!orgPath) {
       return null;
     }
@@ -136,17 +138,12 @@ export class ConfigResolver {
     return parsed.data ?? null;
   }
 
-  private readOrgTemplate(orgConfig: Record<string, unknown> | null): string | undefined {
+  private readOrgTemplate(orgConfig: OrgConfig | null): string | undefined {
     if (!orgConfig) {
       return undefined;
     }
 
-    const defaultTemplate = orgConfig["defaultTemplate"];
-    if (typeof defaultTemplate === "string" && defaultTemplate.length > 0) {
-      return defaultTemplate;
-    }
-
-    const template = orgConfig["template"];
+    const template = orgConfig.template;
     if (typeof template === "string" && template.length > 0) {
       return template;
     }
@@ -155,26 +152,24 @@ export class ConfigResolver {
   }
 
   private readOrgValidation(
-    orgConfig: Record<string, unknown> | null
+    orgConfig: OrgConfig | null
   ): RepoSettings["validation"] | undefined {
     if (!orgConfig) {
       return undefined;
     }
 
-    const rules = orgConfig["rules"];
-    if (!rules || typeof rules !== "object" || Array.isArray(rules)) {
+    const rules = orgConfig.rules;
+    if (!isRecord(rules)) {
       return undefined;
     }
 
-    const ruleObject = rules as Record<string, unknown>;
+    const ruleObject = rules;
     const explicitRuleConfig = ruleObject["ruleConfig"];
     const explicitDisabledRules = ruleObject["disabledRules"];
 
     const ruleConfig =
-      explicitRuleConfig &&
-      typeof explicitRuleConfig === "object" &&
-      !Array.isArray(explicitRuleConfig)
-        ? (explicitRuleConfig as Record<string, unknown>)
+      isRecord(explicitRuleConfig)
+        ? explicitRuleConfig
         : this.omitKeys(ruleObject, ["disabledRules", "ruleConfig"]);
 
     const disabledRules = Array.isArray(explicitDisabledRules)

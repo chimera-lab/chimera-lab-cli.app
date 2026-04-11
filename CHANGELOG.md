@@ -5,10 +5,39 @@
 - [:file\_folder: Changelog](./#file_folder-changelog)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:notebook: Notes](./#notebook-notes)
+    - [:notebook: v0.5.0 - TypeScript Refactor Hardening](./#notebook-v050---typescript-refactor-hardening)
     - [:notebook: v0.0.1 – Chimera-LAB](./#notebook-v001-chimera-lab)
     - [:notebook: v0.0.2 – AI Usage](./#notebook-v002-ai-usage)
 
 ## :notebook: Notes
+
+### :notebook: v0.5.0 - TypeScript Refactor Hardening
+
+#### Added
+
+- Initial automated tests for:
+  - core markdown parser
+  - services config resolver
+  - cli submodule utility helpers
+- Audit reports for Python(main) to TypeScript command and output parity in `docs/audit/`.
+
+#### Changed
+
+- Refactored milestones command orchestration into `MilestonesService`.
+- Extracted shared repository data I/O helpers used by issues and labels workflows.
+- Reduced repeated command failure patterns by adding shared exit helpers in CLI console utilities.
+- Hardened YAML/frontmatter parsing with schema validation in core/documents loaders.
+
+#### Removed (Breaking)
+
+- Legacy organization config fallback field `defaultTemplate` is no longer used by resolver logic.
+- Permissive org config parsing in resolver (`passthrough`) was replaced with strict schema handling.
+- Automatic config migration from version 0 to 1 for `.chimera-lab/settings.json` and `.chimera-lab/meta.json` was removed.
+
+#### Migration Notes
+
+- Ensure `.chimera-lab/settings.json` and `.chimera-lab/meta.json` use `version: 1` before running migration commands.
+- Move any organization template default to the `template` field in `.chimera-lab/org.json`.
 
 ### :notebook: v0.0.1 – Chimera-LAB
 

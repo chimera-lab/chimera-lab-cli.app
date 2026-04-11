@@ -28,6 +28,26 @@ export const configCommand = new Command("config").description(
   "Configuration management"
 );
 
+interface ShowConfig {
+  repoPath: string | null;
+  orgPath: string | null;
+  env: Record<string, string | null>;
+  settings?: RepoSettings | null;
+  metadata?: RepoMetadata | null;
+  effective?: {
+    template?: string;
+    validation?: RepoSettings["validation"];
+    metadata?: RepoMetadata;
+  };
+  trace?: {
+    template: string;
+    validation: string;
+    validationRuleConfig: string;
+    validationDisabledRules: string;
+    metadata: string;
+  };
+}
+
 /**
  * config show - Show current configuration
  */
@@ -43,7 +63,7 @@ configCommand
     const repoPath = await resolver.getRepoPath();
     const orgPath = await resolver.getOrgPath();
 
-    const config: Record<string, unknown> = {
+    const config: ShowConfig = {
       repoPath,
       orgPath,
       env: {
@@ -84,7 +104,7 @@ configCommand
     console.log();
 
     output.heading("Environment");
-    for (const [key, value] of Object.entries(config["env"] as Record<string, string | null>)) {
+    for (const [key, value] of Object.entries(config.env)) {
       const display = value ?? chalk.dim("(not set)");
       console.log(`  ${icons.bullet} ${key}: ${display}`);
     }
@@ -92,32 +112,32 @@ configCommand
     if (options.effective || options.trace || options.template) {
       console.log();
       output.heading("Effective Configuration");
-      const effective = (config["effective"] ?? {}) as Record<string, unknown>;
-      console.log(`  ${icons.bullet} Template: ${String(effective["template"] ?? "(none)")}`);
+      const effective = config.effective;
+      console.log(`  ${icons.bullet} Template: ${String(effective?.template ?? "(none)")}`);
       console.log(
         `  ${icons.bullet} Validation: ${
-          effective["validation"] ? chalk.green("configured") : chalk.dim("(none)")
+          effective?.validation ? chalk.green("configured") : chalk.dim("(none)")
         }`
       );
       console.log(
         `  ${icons.bullet} Metadata: ${
-          effective["metadata"] ? chalk.green("configured") : chalk.dim("(none)")
+          effective?.metadata ? chalk.green("configured") : chalk.dim("(none)")
         }`
       );
 
       if (options.trace) {
         console.log();
         output.heading("Configuration Trace");
-        const trace = (config["trace"] ?? {}) as Record<string, string>;
-        console.log(`  ${icons.bullet} template: ${trace["template"] ?? "default"}`);
-        console.log(`  ${icons.bullet} validation: ${trace["validation"] ?? "default"}`);
+        const trace = config.trace;
+        console.log(`  ${icons.bullet} template: ${trace?.template ?? "default"}`);
+        console.log(`  ${icons.bullet} validation: ${trace?.validation ?? "default"}`);
         console.log(
-          `  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"] ?? "default"}`
+          `  ${icons.bullet} validation.ruleConfig: ${trace?.validationRuleConfig ?? "default"}`
         );
         console.log(
-          `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"] ?? "default"}`
+          `  ${icons.bullet} validation.disabledRules: ${trace?.validationDisabledRules ?? "default"}`
         );
-        console.log(`  ${icons.bullet} metadata: ${trace["metadata"] ?? "default"}`);
+        console.log(`  ${icons.bullet} metadata: ${trace?.metadata ?? "default"}`);
       }
     }
   });
@@ -363,10 +383,22 @@ configCommand.addCommand(orgConfigCommand);
 function buildSettingsFromEffective(
   effective: { template?: string; validation?: RepoSettings["validation"]; metadata?: RepoMetadata }
 ): RepoSettings {
+  const metadata = effective.metadata
+    ? Object.entries(effective.metadata).reduce<Record<string, unknown>>(
+        (acc, [key, value]) => {
+          if (value !== undefined) {
+            acc[key] = value;
+          }
+          return acc;
+        },
+        {}
+      )
+    : undefined;
+
   const parsed = RepoSettingsSchema.safeParse({
     ...(effective.template ? { template: effective.template } : {}),
     ...(effective.validation ? { validation: effective.validation } : {}),
-    ...(effective.metadata ? { metadata: effective.metadata as Record<string, unknown> } : {}),
+    ...(metadata ? { metadata } : {}),
   });
 
   return parsed.success ? parsed.data : {};
@@ -832,7 +864,7 @@ repoConfigCommand
           console.log(chalk.dim("# settings.json (minimized)"));
           console.log(JSON.stringify(minimized, null, 2));
         } else {
-          service.saveSettings(minimized as RepoSettings);
+          service.saveSettings(minimized);
           output.success("Minimized settings.json");
         }
       } else {
@@ -848,7 +880,7 @@ repoConfigCommand
           console.log(chalk.dim("# meta.json (minimized)"));
           console.log(JSON.stringify(minimized, null, 2));
         } else {
-          service.saveMetadata(minimized as RepoMetadata);
+          service.saveMetadata(minimized);
           output.success("Minimized meta.json");
         }
       } else {

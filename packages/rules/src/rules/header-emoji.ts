@@ -99,21 +99,25 @@ export class HeaderEmojiRule extends BaseRule {
       const line = lines[lineIndex];
       if (!line) continue;
 
-      const expected = issue.context["expected"] as string;
-      const headerName = issue.context["header"] as string;
-      const found = issue.context["found"] as string | undefined;
+      const expected = issue.context["expected"];
+      const headerName = issue.context["header"];
+      const found = issue.context["found"];
+      if (typeof expected !== "string" || typeof headerName !== "string") {
+        continue;
+      }
+      const foundEmoji = typeof found === "string" ? found : undefined;
 
       // Build fixed line
       const prefix = "## ";
       let fixedContent: string;
 
-      if (!found) {
+      if (!foundEmoji) {
         // Add missing emoji
         fixedContent = `${prefix}${expected} ${headerName}`;
       } else {
         // Replace wrong emoji
         const currentRaw = line.slice(prefix.length);
-        fixedContent = `${prefix}${currentRaw.replace(found, expected)}`;
+        fixedContent = `${prefix}${currentRaw.replace(foundEmoji, expected)}`;
       }
 
       lines[lineIndex] = fixedContent;

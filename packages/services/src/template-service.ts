@@ -15,7 +15,13 @@ import {
 } from "node:fs";
 import { join, basename, dirname, relative } from "node:path";
 import { createHash } from "node:crypto";
-import type { TemplateManifest, ValidationRulesConfig, RepoSuffix } from "@chimera-lab/core";
+import {
+  TemplateManifestSchema,
+  ValidationRulesConfigSchema,
+  type TemplateManifest,
+  type ValidationRulesConfig,
+  type RepoSuffix,
+} from "@chimera-lab/core";
 
 /**
  * Template detection result
@@ -174,7 +180,9 @@ export class TemplateService {
 
     try {
       const content = readFileSync(manifestPath, "utf-8");
-      return JSON.parse(content) as TemplateManifest;
+      const raw: unknown = JSON.parse(content);
+      const parsed = TemplateManifestSchema.safeParse(raw);
+      return parsed.success ? parsed.data : null;
     } catch {
       return null;
     }
@@ -189,7 +197,8 @@ export class TemplateService {
       return null;
     }
 
-    return manifest.validation as ValidationRulesConfig;
+    const parsed = ValidationRulesConfigSchema.safeParse(manifest.validation);
+    return parsed.success ? parsed.data : null;
   }
 
   /**

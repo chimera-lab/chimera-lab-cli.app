@@ -7,8 +7,12 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { getPathResolver, getGitHubBackend } from "@chimera-lab/services";
-import { output, printTable, icons } from "../utils/console.js";
+import {
+  getPathResolver,
+  getGitHubBackend,
+  writeRepoCacheJson,
+} from "@chimera-lab/services";
+import { output, printTable, icons, exitWithError, failAndExit } from "../utils/console.js";
 
 export const labelsCommand = new Command("labels").description(
   "Manage repository labels"
@@ -29,8 +33,7 @@ labelsCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
+        failAndExit(spinner, "Not in a git repository");
       }
 
       const backend = await getGitHubBackend(repoPath);
@@ -60,8 +63,7 @@ labelsCommand
       }
     } catch (error) {
       spinner.fail("Failed to fetch labels");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -83,8 +85,7 @@ labelsCommand
         const repoPath = await resolver.getRepoPath();
 
         if (!repoPath) {
-          spinner.fail("Not in a git repository");
-          process.exit(1);
+          failAndExit(spinner, "Not in a git repository");
         }
 
         const backend = await getGitHubBackend(repoPath);
@@ -97,8 +98,7 @@ labelsCommand
         spinner.succeed(`Created label: ${label.name}`);
       } catch (error) {
         spinner.fail("Failed to create label");
-        output.error(String(error));
-        process.exit(1);
+        exitWithError(String(error));
       }
     }
   );
@@ -117,8 +117,7 @@ labelsCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
+        failAndExit(spinner, "Not in a git repository");
       }
 
       const backend = await getGitHubBackend(repoPath);
@@ -127,8 +126,7 @@ labelsCommand
       spinner.succeed(`Deleted label: ${name}`);
     } catch (error) {
       spinner.fail("Failed to delete label");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });
 
@@ -153,8 +151,7 @@ labelsCommand
         const repoPath = await resolver.getRepoPath();
 
         if (!repoPath) {
-          spinner.fail("Not in a git repository");
-          process.exit(1);
+          failAndExit(spinner, "Not in a git repository");
         }
 
         const backend = await getGitHubBackend(repoPath);
@@ -164,8 +161,7 @@ labelsCommand
         const existing = labels.find((l) => l.name === name);
 
         if (!existing) {
-          spinner.fail(`Label not found: ${name}`);
-          process.exit(1);
+          failAndExit(spinner, `Label not found: ${name}`);
         }
 
         await backend.deleteLabel(name);
@@ -178,8 +174,7 @@ labelsCommand
         spinner.succeed(`Updated label: ${options.newName ?? name}`);
       } catch (error) {
         spinner.fail("Failed to update label");
-        output.error(String(error));
-        process.exit(1);
+        exitWithError(String(error));
       }
     }
   );
@@ -198,27 +193,17 @@ labelsCommand
       const repoPath = await resolver.getRepoPath();
 
       if (!repoPath) {
-        spinner.fail("Not in a git repository");
-        process.exit(1);
+        failAndExit(spinner, "Not in a git repository");
       }
 
       const backend = await getGitHubBackend(repoPath);
       const labels = await backend.listLabels();
 
-      // Save to local cache
-      const { writeFileSync, mkdirSync } = await import("fs");
-      const { join } = await import("path");
-
-      const cacheDir = join(repoPath, ".chimera-lab");
-      mkdirSync(cacheDir, { recursive: true });
-
-      const cachePath = join(cacheDir, "labels.json");
-      writeFileSync(cachePath, JSON.stringify(labels, null, 2));
+      const cachePath = writeRepoCacheJson(repoPath, "labels.json", labels);
 
       spinner.succeed(`Synced ${labels.length} labels to ${cachePath}`);
     } catch (error) {
       spinner.fail("Failed to sync labels");
-      output.error(String(error));
-      process.exit(1);
+      exitWithError(String(error));
     }
   });

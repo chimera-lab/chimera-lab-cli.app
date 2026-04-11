@@ -62,13 +62,13 @@ The CMR CLI (`cmr`) automates chimera-lab repositories managing documentation va
 
 ## :triangular_ruler: Technologies
 
-- Requires Python 3.8+ and an editable install from the CLI source.
-- After installation run `cmr --help` to verify entry points.
+- Requires Node.js 20+ and `pnpm` in the workspace.
+- Build the monorepo before using the CLI entrypoint.
 - Optional GitHub auth: prefer `gh auth login`; fallback token via `CHIMERA_LAB_CLI_GITHUB_API`.
 
 ```bash
-source chimera-lab-cli.app/.venv/bin/activate
-pip install -e .
+pnpm install
+pnpm build
 cmr --help
 cmr config github status
 ```

@@ -5,7 +5,15 @@
  */
 
 import { execSync, spawnSync } from "node:child_process";
-import type { IssueModel, Milestone, Label } from "@chimera-lab/core";
+import {
+  type IssueModel,
+  type Milestone,
+  type Label,
+  IssueModelSchema,
+  LabelSchema,
+  MilestoneSchema,
+} from "@chimera-lab/core";
+import { z } from "zod";
 import type {
   GitHubBackend,
   IssueListOptions,
@@ -13,6 +21,30 @@ import type {
   IssueUpdateOptions,
 } from "./backend.js";
 import { GitHubBackendError } from "./backend.js";
+
+const IssueCliSchema = z.object({
+  number: z.number().int().optional(),
+  title: z.string(),
+  body: z.string().nullable().optional(),
+  state: z.enum(["open", "closed"]).optional(),
+  labels: z.array(z.object({ name: z.string() })).optional(),
+  milestone: z.object({ title: z.string() }).nullable().optional(),
+  assignees: z.array(z.object({ login: z.string() })).optional(),
+});
+
+const LabelCliSchema = z.object({
+  name: z.string(),
+  color: z.string().optional(),
+  description: z.string().nullable().optional(),
+});
+
+const MilestoneCliSchema = z.object({
+  number: z.number().int().optional(),
+  title: z.string(),
+  description: z.string().nullable().optional(),
+  state: z.enum(["open", "closed"]).optional(),
+  due_on: z.string().nullable().optional(),
+});
 
 /**
  * GitHub CLI Backend
@@ -55,9 +87,13 @@ export class GitHubCLIBackend implements GitHubBackend {
     }
 
     const output = this.runGh(args);
-    const issues = JSON.parse(output) as Array<Record<string, unknown>>;
+    const parsedJson: unknown = JSON.parse(output);
+    const issuesParsed = z.array(IssueCliSchema).safeParse(parsedJson);
+    if (!issuesParsed.success) {
+      throw new GitHubBackendError("Invalid issue list payload from gh CLI", this.name);
+    }
 
-    return issues.map((issue) => this.parseIssue(issue));
+    return issuesParsed.data.map((issue) => this.parseIssue(issue));
   }
 
   async getIssue(number: number): Promise<IssueModel | null> {
@@ -69,8 +105,12 @@ export class GitHubCLIBackend implements GitHubBackend {
         "--json",
         "number,title,state,labels,milestone,assignees,body",
       ]);
-      const issue = JSON.parse(output) as Record<string, unknown>;
-      return this.parseIssue(issue);
+      const parsedJson: unknown = JSON.parse(output);
+      const issueParsed = IssueCliSchema.safeParse(parsedJson);
+      if (!issueParsed.success) {
+        return null;
+      }
+      return this.parseIssue(issueParsed.data);
     } catch {
       return null;
     }
@@ -154,13 +194,19 @@ export class GitHubCLIBackend implements GitHubBackend {
 
   async listLabels(): Promise<Label[]> {
     const output = this.runGh(["label", "list", "--json", "name,color,description"]);
-    const labels = JSON.parse(output) as Array<Record<string, unknown>>;
+    const parsedJson: unknown = JSON.parse(output);
+    const labelsParsed = z.array(LabelCliSchema).safeParse(parsedJson);
+    if (!labelsParsed.success) {
+      throw new GitHubBackendError("Invalid label list payload from gh CLI", this.name);
+    }
 
-    return labels.map((label) => ({
-      name: label["name"] as string,
-      color: label["color"] as string | undefined,
-      description: label["description"] as string | undefined,
-    }));
+    return labelsParsed.data.map((label) =>
+      LabelSchema.parse({
+        name: label.name,
+        color: label.color,
+        description: label.description ?? undefined,
+      })
+    );
   }
 
   async createLabel(label: Label): Promise<Label> {
@@ -183,34 +229,34 @@ export class GitHubCLIBackend implements GitHubBackend {
 
   async listMilestones(state?: "open" | "closed"): Promise<Milestone[]> {
     // gh doesn't have direct milestone list, use API
-    const args = ["api", "repos/{owner}/{repo}/milestones"];
-    if (state) {
-      args.push("--jq", `.[] | select(.state == "${state}")`);
-    }
+    const args = [
+      "api",
+      `repos/{owner}/{repo}/milestones${state ? `?state=${state}` : ""}`,
+    ];
 
     try {
       const output = this.runGh(args);
-      const milestones = JSON.parse(output) as Array<Record<string, unknown>>;
+      const parsedJson: unknown = JSON.parse(output);
+      const milestonesParsed = z.array(MilestoneCliSchema).safeParse(parsedJson);
+      if (!milestonesParsed.success) {
+        return [];
+      }
 
-      return milestones.map((m) => ({
-        number: m["number"] as number,
-        title: m["title"] as string,
-        description: m["description"] as string | undefined,
-        state: m["state"] as "open" | "closed",
-        dueOn: m["due_on"] as string | undefined,
-      }));
+      return milestonesParsed.data.map((m) =>
+        MilestoneSchema.parse({
+          number: m.number,
+          title: m.title,
+          description: m.description ?? undefined,
+          state: m.state,
+          dueOn: m.due_on ?? undefined,
+        })
+      );
     } catch {
       return [];
     }
   }
 
   async createMilestone(milestone: Milestone): Promise<Milestone> {
-    const body = JSON.stringify({
-      title: milestone.title,
-      description: milestone.description,
-      due_on: milestone.dueOn,
-    });
-
     const output = this.runGh([
       "api",
       "repos/{owner}/{repo}/milestones",
@@ -222,14 +268,19 @@ export class GitHubCLIBackend implements GitHubBackend {
       ...(milestone.dueOn ? ["-f", `due_on=${milestone.dueOn}`] : []),
     ]);
 
-    const created = JSON.parse(output) as Record<string, unknown>;
-    return {
-      number: created["number"] as number,
-      title: created["title"] as string,
-      description: created["description"] as string | undefined,
-      state: created["state"] as "open" | "closed",
-      dueOn: created["due_on"] as string | undefined,
-    };
+    const parsedJson: unknown = JSON.parse(output);
+    const createdParsed = MilestoneCliSchema.safeParse(parsedJson);
+    if (!createdParsed.success) {
+      throw new GitHubBackendError("Invalid created milestone payload from gh CLI", this.name);
+    }
+
+    return MilestoneSchema.parse({
+      number: createdParsed.data.number,
+      title: createdParsed.data.title,
+      description: createdParsed.data.description ?? undefined,
+      state: createdParsed.data.state,
+      dueOn: createdParsed.data.due_on ?? undefined,
+    });
   }
 
   async closeMilestone(number: number): Promise<void> {
@@ -263,19 +314,15 @@ export class GitHubCLIBackend implements GitHubBackend {
   /**
    * Parse issue from gh JSON output
    */
-  private parseIssue(data: Record<string, unknown>): IssueModel {
-    const labels = data["labels"] as Array<{ name: string }> | undefined;
-    const milestone = data["milestone"] as { title: string } | undefined;
-    const assignees = data["assignees"] as Array<{ login: string }> | undefined;
-
-    return {
-      number: data["number"] as number,
-      title: data["title"] as string,
-      body: data["body"] as string | undefined,
-      state: data["state"] as "open" | "closed",
-      labels: labels?.map((l) => l.name) ?? [],
-      milestone: milestone?.title,
-      assignees: assignees?.map((a) => a.login),
-    };
+  private parseIssue(data: z.infer<typeof IssueCliSchema>): IssueModel {
+    return IssueModelSchema.parse({
+      number: data.number,
+      title: data.title,
+      body: data.body ?? undefined,
+      state: data.state,
+      labels: data.labels?.map((l) => l.name) ?? [],
+      milestone: data.milestone?.title,
+      assignees: data.assignees?.map((a) => a.login),
+    });
   }
 }

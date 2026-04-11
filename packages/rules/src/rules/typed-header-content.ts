@@ -6,6 +6,7 @@
 
 import type { Issue } from "@chimera-lab/core";
 import { BaseRule, type DocumentContext } from "../base.js";
+import { isRecord } from "../type-guards.js";
 
 /**
  * Known typed headers with their emojis
@@ -106,20 +107,26 @@ export class TypedHeaderContentRule extends BaseRule {
   check(context: DocumentContext): Issue[] {
     const issues: Issue[] = [];
     const { document, config } = context;
-    const headers = document.headers;
+    const documentHeaders = document.headers;
 
     // Check if enforcement is enabled
-    const validationConfig = config as { validation?: { headers?: { enforceTypedHeaders?: boolean; allowCustomHeaders?: boolean } } };
+    const validation = isRecord(config["validation"]) ? config["validation"] : undefined;
+    const headerSettings = validation && isRecord(validation["headers"]) ? validation["headers"] : undefined;
+
     const enforceTypedHeaders =
-      validationConfig?.validation?.headers?.enforceTypedHeaders ?? true;
+      typeof headerSettings?.["enforceTypedHeaders"] === "boolean"
+        ? headerSettings["enforceTypedHeaders"]
+        : true;
     const allowCustomHeaders =
-      validationConfig?.validation?.headers?.allowCustomHeaders ?? false;
+      typeof headerSettings?.["allowCustomHeaders"] === "boolean"
+        ? headerSettings["allowCustomHeaders"]
+        : false;
 
     if (!enforceTypedHeaders || allowCustomHeaders) {
       return issues;
     }
 
-    for (const header of headers) {
+    for (const header of documentHeaders) {
       // Only validate H2 headers
       if (header.level !== 2) {
         continue;
