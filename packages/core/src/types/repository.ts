@@ -100,7 +100,18 @@ export const RepoMetadataSchema = z.object({
   createdAt: z.string().optional(),
   /** Last update timestamp */
   updatedAt: z.string().optional(),
-});
+  /** Repository configuration — source of truth for template (Python baseline) */
+  repo: z
+    .object({
+      template: z.string().nullable().optional(),
+      name: z.string().optional(),
+      type: z.string().optional(),
+    })
+    .passthrough()
+    .optional(),
+  /** Remote template URL */
+  remote_template: z.string().optional(),
+}).passthrough();
 
 export type RepoMetadata = z.infer<typeof RepoMetadataSchema>;
 

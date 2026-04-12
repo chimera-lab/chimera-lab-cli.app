@@ -129,7 +129,8 @@ templateCommand
       const settings = new SettingsService(repoPath);
       settings.ensureSettingsDir();
       const currentSettings = settings.loadSettings() ?? {};
-      const currentTemplate = currentSettings.template?.trim();
+      const currentMeta = settings.loadMetadata() ?? {};
+      const currentTemplate = (currentMeta.repo?.template ?? currentSettings.template)?.trim();
 
       if (currentTemplate && currentTemplate !== templateName && !options.force) {
         const answer = await inquirer.prompt<{ replace: boolean }>([
@@ -162,9 +163,14 @@ templateCommand
         submoduleSkippedReason = submoduleResult.reason ?? null;
       }
 
-      settings.saveSettings({
-        ...currentSettings,
-        template: templateName,
+      // Write to meta.json → repo.template (source of truth, Python baseline)
+      settings.saveMetadata({
+        ...currentMeta,
+        repo: {
+          ...(currentMeta.repo ?? {}),
+          template: templateName,
+        },
+        remote_template: remoteUrl,
       });
 
       let savedAsFile = false;
@@ -224,13 +230,22 @@ templateCommand
     settings.ensureSettingsDir();
 
     const currentSettings = settings.loadSettings() ?? {};
-    const currentTemplate = currentSettings.template;
+    const currentMeta = settings.loadMetadata() ?? {};
+    const currentTemplate = currentMeta.repo?.template ?? currentSettings.template;
     const templateRefPath = join(settings.getSettingsDir(), ".template");
 
     if (!currentTemplate && !existsSync(templateRefPath)) {
       output.warning("No template is configured for this repository");
       return;
     }
+
+    // Clear from meta.json → repo.template (source of truth)
+    const nextMeta = { ...currentMeta };
+    if (nextMeta.repo) {
+      nextMeta.repo = { ...nextMeta.repo, template: null };
+    }
+    delete (nextMeta as Record<string, unknown>).remote_template;
+    settings.saveMetadata(nextMeta);
 
     const nextSettings = { ...currentSettings };
     delete nextSettings.template;
