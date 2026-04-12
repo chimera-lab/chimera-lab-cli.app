@@ -1,27 +1,3 @@
 {
-  "patterns": {
-    "doc_patterns": [
-      "*.md",
-      "docs/*.md",
-      "CHANGELOG.md",
-      "README.md",
-      "LICENSE",
-      "CODE_OF_CONDUCT.md",
-      "CONTRIBUTING.md",
-      "SECURITY.md"
-    ],
-    "github_patterns": [
-      ".github/**/*"
-    ],
-    "agent_patterns": [
-      "**/*.agent.md"
-    ],
-    "prompt_patterns": [
-      "**/*.prompt.md"  
-    ],
-    "knowledge_patterns": [
-      "**/*.knowledge.md"
-    ],
-    "docs_default_pattern": "**/*.md"
-  }
+  "template": "fake.template"
 }
