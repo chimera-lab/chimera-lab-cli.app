@@ -157,3 +157,67 @@ export const TemplateManifestSchema = z.object({
 });
 
 export type TemplateManifest = z.infer<typeof TemplateManifestSchema>;
+
+/**
+ * Result of a single repair-origin checkpoint
+ */
+export const RepairOriginCheckpointSchema = z.object({
+  /** Unique checkpoint identifier */
+  id: z.string(),
+  /** Human-readable label */
+  label: z.string(),
+  /** Execution status */
+  status: z.enum(["pending", "running", "done", "failed", "skipped"]),
+  /** Error message if status is 'failed' */
+  error: z.string().optional(),
+});
+
+export type RepairOriginCheckpoint = z.infer<typeof RepairOriginCheckpointSchema>;
+
+/**
+ * Result of the repair-origin preflight checks
+ */
+export const RepairOriginPreflightResultSchema = z.object({
+  /** Whether the working tree is clean (no uncommitted changes) */
+  workingTreeClean: z.boolean(),
+  /** Whether the GitHub remote is reachable */
+  remoteReachable: z.boolean(),
+  /** Whether the GitHub repo currently lacks a template_repository link */
+  githubTemplateMissing: z.boolean(),
+  /** Detected owner from remote URL */
+  owner: z.string().nullable(),
+  /** Canonical repository name (from remote) */
+  repoName: z.string().nullable(),
+  /** Resolved template name (from .chimera-lab settings or suffix) */
+  templateName: z.string().nullable(),
+  /** List of human-readable issues that would block execution */
+  issues: z.array(z.string()),
+  /** Whether all checks passed and execution can proceed */
+  canProceed: z.boolean(),
+});
+
+export type RepairOriginPreflightResult = z.infer<typeof RepairOriginPreflightResultSchema>;
+
+/**
+ * Overall result of the repair-origin operation
+ */
+export const RepairOriginResultSchema = z.object({
+  /** Whether the full operation succeeded */
+  success: z.boolean(),
+  /** Executed checkpoints with their statuses */
+  checkpoints: z.array(RepairOriginCheckpointSchema),
+  /** Path to the local mirror backup */
+  backupMirrorPath: z.string().nullable(),
+  /** Path to the git bundle backup */
+  backupBundlePath: z.string().nullable(),
+  /** Name the old remote repo was archived as */
+  archivedRepoName: z.string().nullable(),
+  /** Name of the newly created repo */
+  newRepoName: z.string().nullable(),
+  /** New remote URL to use */
+  newRemoteUrl: z.string().nullable(),
+  /** Error message if success is false */
+  error: z.string().optional(),
+});
+
+export type RepairOriginResult = z.infer<typeof RepairOriginResultSchema>;

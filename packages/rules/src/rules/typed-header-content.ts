@@ -5,59 +5,15 @@
  */
 
 import type { Issue } from "@chimera-lab/core";
+import {
+  listTypedHeaders,
+  listVariableHeaders,
+  getTypedHeader,
+  matchVariableHeader,
+  stripEmoji,
+} from "@chimera-lab/core";
 import { BaseRule, type DocumentContext } from "../base.js";
 import { isRecord } from "../type-guards.js";
-
-/**
- * Known typed headers with their emojis
- */
-const TYPED_HEADERS: Record<string, string> = {
-  Overview: "🔭",
-  Requirements: "📋",
-  Installation: "📦",
-  Usage: "🚀",
-  Configuration: "⚙️",
-  Development: "🛠️",
-  Testing: "🧪",
-  Deployment: "🌐",
-  Contributing: "🤝",
-  License: "📄",
-  Guides: "🗺️",
-  References: "📚",
-  Troubleshooting: "🔧",
-  FAQ: "❓",
-  Changelog: "📝",
-  Roadmap: "🛣️",
-  Architecture: "🏗️",
-  API: "🔌",
-  Examples: "💡",
-  Tools: "🧰",
-  Resources: "🔗",
-  Dependencies: "📦",
-  Performance: "⚡",
-  Security: "🔒",
-  Appendix: "📎",
-  Glossary: "📖",
-  Index: "🔍",
-};
-
-/**
- * Variable header patterns (prefix: content)
- */
-const VARIABLE_HEADERS = new Set(["Step", "Chapter", "Guide"]);
-
-/**
- * Strip emoji from header text
- */
-function stripEmoji(text: string): string {
-  return text
-    .replace(
-      /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}]/gu,
-      ""
-    )
-    .replace(/^:\w+:\s*/, "")
-    .trim();
-}
 
 /**
  * Get suggestions for similar typed headers
@@ -66,7 +22,10 @@ function getSuggestions(text: string, maxSuggestions = 3): string[] {
   const textLower = text.toLowerCase();
   const suggestions: string[] = [];
 
-  for (const name of Object.keys(TYPED_HEADERS)) {
+  // Keep suggestions in sync with canonical typed registry
+  const knownHeaders = listTypedHeaders();
+
+  for (const name of knownHeaders) {
     // Check prefix match
     if (
       textLower.length >= 3 &&
@@ -87,7 +46,7 @@ function getSuggestions(text: string, maxSuggestions = 3): string[] {
   // Check for variable headers
   if (text.includes(":")) {
     const prefix = text.split(":")[0]?.trim().toLowerCase();
-    for (const varHeader of VARIABLE_HEADERS) {
+    for (const varHeader of listVariableHeaders()) {
       if (varHeader.toLowerCase() === prefix) {
         suggestions.push(`${varHeader}: <description>`);
         break;
@@ -142,17 +101,14 @@ export class TypedHeaderContentRule extends BaseRule {
         continue;
       }
 
-      // Check against typed headers
-      if (TYPED_HEADERS[cleanText]) {
+      // Check against fixed typed headers
+      if (getTypedHeader(cleanText)) {
         continue; // Valid typed header
       }
 
       // Check for variable headers (e.g., "Step: Configure")
-      if (cleanText.includes(":")) {
-        const prefix = cleanText.split(":")[0]?.trim();
-        if (prefix && VARIABLE_HEADERS.has(prefix)) {
-          continue; // Valid variable header
-        }
+      if (matchVariableHeader(cleanText)) {
+        continue; // Valid variable header
       }
 
       // Unknown header

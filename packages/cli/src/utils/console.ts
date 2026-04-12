@@ -5,6 +5,7 @@
  */
 
 import chalk from "chalk";
+import { renderEmojiText } from "@chimera-lab/core";
 
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
 
@@ -71,11 +72,12 @@ function fitColumnWidths(widths: number[], separator: string): number[] {
 }
 
 function formatCell(value: string, width: number): string {
-  const plainValue = stripAnsi(value);
+  const renderedValue = renderEmojiText(value);
+  const plainValue = stripAnsi(renderedValue);
   const plainLength = plainValue.length;
 
   if (plainLength <= width) {
-    return value + " ".repeat(width - plainLength);
+    return renderedValue + " ".repeat(width - plainLength);
   }
 
   if (width <= 1) {
@@ -90,32 +92,32 @@ function formatCell(value: string, width: number): string {
  */
 export const output = {
   success: (message: string): void => {
-    console.log(chalk.green("✓"), message);
+    console.log(chalk.green(renderEmojiText(":check_mark:")), renderEmojiText(message));
   },
 
   error: (message: string): void => {
-    console.error(chalk.red("✗"), message);
+    console.error(chalk.red(renderEmojiText(":cross_mark:")), renderEmojiText(message));
   },
 
   warning: (message: string): void => {
-    console.warn(chalk.yellow("⚠"), message);
+    console.warn(chalk.yellow(renderEmojiText(":warning:")), renderEmojiText(message));
   },
 
   info: (message: string): void => {
-    console.log(chalk.blue("ℹ"), message);
+    console.log(chalk.blue(renderEmojiText(":information_source:")), renderEmojiText(message));
   },
 
   heading: (message: string): void => {
-    console.log(chalk.bold.cyan(message));
+    console.log(chalk.bold.cyan(renderEmojiText(message)));
   },
 
   dim: (message: string): void => {
-    console.log(chalk.dim(message));
+    console.log(chalk.dim(renderEmojiText(message)));
   },
 
-  list: (items: string[], prefix = "•"): void => {
+  list: (items: string[], prefix = ":small_blue_diamond:"): void => {
     for (const item of items) {
-      console.log(chalk.dim(prefix), item);
+      console.log(chalk.dim(renderEmojiText(prefix)), renderEmojiText(item));
     }
   },
 };
@@ -170,12 +172,12 @@ export function printTable(
  * Status icons
  */
 export const icons = {
-  check: chalk.green("✓"),
-  cross: chalk.red("✗"),
-  warning: chalk.yellow("⚠"),
-  info: chalk.blue("ℹ"),
-  arrow: chalk.cyan("→"),
-  bullet: chalk.dim("•"),
+  check: chalk.green(renderEmojiText(":check_mark:")),
+  cross: chalk.red(renderEmojiText(":cross_mark:")),
+  warning: chalk.yellow(renderEmojiText(":warning:")),
+  info: chalk.blue(renderEmojiText(":information_source:")),
+  arrow: chalk.cyan(renderEmojiText(":arrow_right:")),
+  bullet: chalk.dim(renderEmojiText(":small_blue_diamond:")),
 };
 
 export function exitWithError(message: string, code = 1): never {

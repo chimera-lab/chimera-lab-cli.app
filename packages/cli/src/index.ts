@@ -13,7 +13,7 @@ import { repoCommand } from "./commands/repo.js";
 import { issuesCommand } from "./commands/issues.js";
 import { labelsCommand } from "./commands/labels.js";
 import { milestonesCommand } from "./commands/milestones.js";
-import { submodulesCommand } from "./commands/submodules.js";
+import { submoduleCommand } from "./commands/submodule.js";
 import { agentsCommand } from "./commands/agents.js";
 import { knowledgeCommand } from "./commands/knowledge.js";
 import { promptsCommand } from "./commands/prompts.js";
@@ -33,7 +33,7 @@ program
 // Tier 1: Organization & Repository
 program.addCommand(orgCommand);
 program.addCommand(repoCommand);
-program.addCommand(submodulesCommand);
+program.addCommand(submoduleCommand);
 
 // Add issues/labels/milestones under repo
 repoCommand.addCommand(issuesCommand);

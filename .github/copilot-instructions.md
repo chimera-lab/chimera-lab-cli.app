@@ -130,7 +130,7 @@ Current top-level and nested structure (v0.5.0):
   - `cmr repo issues`
   - `cmr repo labels`
   - `cmr repo milestones`
-- `cmr submodules`
+- `cmr submodule`
 - `cmr docs`
   - `cmr docs agents`
   - `cmr docs knowledge`

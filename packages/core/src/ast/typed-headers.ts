@@ -1,11 +1,17 @@
 /**
  * Typed Headers Registry
  *
- * Registry of 28 canonical H2 headers + 3 variable patterns.
- * Used for validation and enforcement of consistent header naming.
+ * Registry and helpers for canonical typed markdown headers.
+ *
+ * Ported from Python main branch semantics:
+ * - canonical fixed/variable header registry
+ * - case-insensitive lookup
+ * - emoji/shortcode-insensitive lookup
+ * - alias support for known variants
  */
 
 import { z } from "zod";
+import { stripEmoji as stripLeadingEmoji } from "../utils/emoji.js";
 
 /**
  * Typed header definition
@@ -19,194 +25,187 @@ export const TypedHeaderSchema = z.object({
   description: z.string().optional(),
   /** Whether this is a variable header (allows suffix) */
   variable: z.boolean().optional(),
+  /** Optional accepted aliases for lookup */
+  aliases: z.array(z.string()).optional(),
 });
 
 export type TypedHeader = z.infer<typeof TypedHeaderSchema>;
 
 /**
- * Fixed typed headers (28 total)
+ * Fixed typed headers.
+ *
+ * Matches the Python main registry.
  */
 export const TYPED_HEADERS: Record<string, TypedHeader> = {
-  // Meta headers
-  Overview: {
-    name: "Overview",
-    emoji: ":telescope:",
-    description: "High-level summary of document",
+  Appendix: {
+    name: "Appendix",
+    emoji: ":paperclip:",
+    description: "Supplementary material",
   },
-  "Table of Contents": {
-    name: "Table of Contents",
-    emoji: ":book:",
-    description: "Navigation index",
-  },
-
-  // Requirements & specs
-  Requirements: {
-    name: "Requirements",
-    emoji: ":clipboard:",
-    description: "Prerequisites and dependencies",
-  },
-  Specifications: {
-    name: "Specifications",
-    emoji: ":page_facing_up:",
-    description: "Technical specifications",
-  },
-
-  // Implementation
-  Implementation: {
-    name: "Implementation",
+  "Common Problems": {
+    name: "Common Problems",
     emoji: ":hammer_and_wrench:",
-    description: "Implementation details",
+    description: "Known issues and solutions",
   },
-  Architecture: {
-    name: "Architecture",
-    emoji: ":building_construction:",
-    description: "System architecture",
+  Components: {
+    name: "Components",
+    emoji: ":jigsaw:",
+    description: "System components description",
   },
   Configuration: {
     name: "Configuration",
-    emoji: ":gear:",
-    description: "Configuration options",
+    emoji: ":wrench:",
+    description: "Configuration options and settings",
   },
-
-  // Operations
+  Contributing: {
+    name: "Contributing",
+    emoji: ":busts_in_silhouette:",
+    description: "Contribution guidelines",
+  },
+  Credits: {
+    name: "Credits",
+    emoji: ":medal_sports:",
+    description: "Contributors and acknowledgments",
+  },
+  Customization: {
+    name: "Customization",
+    emoji: ":control_knobs:",
+    description: "Customization options",
+  },
+  Files: {
+    name: "Files",
+    emoji: ":page_facing_up:",
+    description: "File listings and descriptions",
+  },
+  Guides: {
+    name: "Guides",
+    emoji: ":world_map:",
+    description: "Step-by-step guides and tutorials",
+  },
   Installation: {
     name: "Installation",
     emoji: ":inbox_tray:",
     description: "Installation instructions",
   },
-  Usage: {
-    name: "Usage",
-    emoji: ":rocket:",
-    description: "Usage examples",
+  Introduction: {
+    name: "Introduction",
+    emoji: ":loudspeaker:",
+    description: "Introductory content",
   },
-  Commands: {
-    name: "Commands",
-    emoji: ":keyboard:",
-    description: "CLI commands reference",
+  License: {
+    name: "License",
+    emoji: ":scroll:",
+    description: "License information",
   },
-
-  // Documentation
-  Guides: {
-    name: "Guides",
-    emoji: ":world_map:",
-    description: "How-to guides",
+  Material: {
+    name: "Material",
+    emoji: ":package:",
+    description: "Materials and resources",
   },
-  Examples: {
-    name: "Examples",
-    emoji: ":bulb:",
-    description: "Code examples",
+  Notes: {
+    name: "Notes",
+    emoji: ":notebook:",
+    description: "Additional notes and remarks",
+  },
+  Overview: {
+    name: "Overview",
+    emoji: ":telescope:",
+    description: "High-level overview",
   },
   References: {
     name: "References",
     emoji: ":books:",
-    description: "External references",
+    description: "External references and links",
   },
-  FAQ: {
-    name: "FAQ",
-    emoji: ":question:",
-    description: "Frequently asked questions",
+  Requirements: {
+    name: "Requirements",
+    emoji: ":clipboard:",
+    description: "Prerequisites and requirements",
   },
-
-  // Development
-  Development: {
-    name: "Development",
-    emoji: ":hammer_and_wrench:",
-    description: "Development workflow",
+  "See Also": {
+    name: "See Also",
+    emoji: ":link:",
+    description: "Related topics and cross-references",
+    aliases: ["See also"],
   },
-  Testing: {
-    name: "Testing",
-    emoji: ":test_tube:",
-    description: "Testing instructions",
+  Skills: {
+    name: "Skills",
+    emoji: ":dart:",
+    description: "Agent skills and capabilities",
   },
-  Debugging: {
-    name: "Debugging",
-    emoji: ":bug:",
-    description: "Debugging tips",
+  Software: {
+    name: "Software",
+    emoji: ":gear:",
+    description: "Software dependencies",
   },
-
-  // Project management
-  Roadmap: {
-    name: "Roadmap",
-    emoji: ":compass:",
-    description: "Future plans",
+  Sources: {
+    name: "Sources",
+    emoji: ":newspaper:",
+    description: "Source materials and citations",
   },
-  Changelog: {
-    name: "Changelog",
+  Structure: {
+    name: "Structure",
+    emoji: ":building_construction:",
+    description: "Structural information",
+  },
+  Submodule: {
+    name: "Submodule",
+    emoji: ":card_file_box:",
+    description: "Git submodule information",
+  },
+  "Table Of Contents": {
+    name: "Table Of Contents",
+    emoji: ":book:",
+    description: "Document navigation section",
+    aliases: ["Table of Contents", "TOC"],
+  },
+  Technologies: {
+    name: "Technologies",
+    emoji: ":triangular_ruler:",
+    description: "Technologies used",
+  },
+  Terminology: {
+    name: "Terminology",
+    emoji: ":mag:",
+    description: "Terms and definitions",
+  },
+  "To-Do List": {
+    name: "To-Do List",
     emoji: ":memo:",
-    description: "Version history",
-  },
-  Contributing: {
-    name: "Contributing",
-    emoji: ":handshake:",
-    description: "Contribution guidelines",
-  },
-
-  // Support
-  Support: {
-    name: "Support",
-    emoji: ":sos:",
-    description: "Support resources",
-  },
-  Troubleshooting: {
-    name: "Troubleshooting",
-    emoji: ":wrench:",
-    description: "Problem solving",
-  },
-
-  // Misc
-  Security: {
-    name: "Security",
-    emoji: ":shield:",
-    description: "Security information",
-  },
-  License: {
-    name: "License",
-    emoji: ":balance_scale:",
-    description: "License information",
-  },
-  Credits: {
-    name: "Credits",
-    emoji: ":clap:",
-    description: "Acknowledgments",
-  },
-  Glossary: {
-    name: "Glossary",
-    emoji: ":abc:",
-    description: "Term definitions",
+    description: "Planned tasks and future work",
   },
   Tools: {
     name: "Tools",
     emoji: ":toolbox:",
     description: "Tools and utilities",
   },
-  Resources: {
-    name: "Resources",
-    emoji: ":link:",
-    description: "Additional resources",
+  Usage: {
+    name: "Usage",
+    emoji: ":keyboard:",
+    description: "Usage instructions and examples",
+  },
+  Warnings: {
+    name: "Warnings",
+    emoji: ":warning:",
+    description: "Important warnings and cautions",
   },
 };
 
 /**
- * Variable header patterns (3 total)
+ * Variable header patterns.
  * These headers allow a suffix after the colon.
  */
 export const VARIABLE_HEADERS: Record<string, TypedHeader> = {
   Step: {
     name: "Step",
-    emoji: ":footprints:",
-    description: "Step in a sequence (e.g., 'Step: Configure Environment')",
+    emoji: ":compass:",
+    description: "Individual step in guide/chapter",
     variable: true,
   },
   Chapter: {
     name: "Chapter",
-    emoji: ":closed_book:",
-    description: "Document chapter (e.g., 'Chapter: Introduction')",
-    variable: true,
-  },
-  Guide: {
-    name: "Guide",
-    emoji: ":world_map:",
-    description: "Specific guide (e.g., 'Guide: Getting Started')",
+    emoji: ":book:",
+    description: "Major document section",
     variable: true,
   },
 };
@@ -219,18 +218,30 @@ export const ALL_TYPED_HEADERS: Record<string, TypedHeader> = {
   ...VARIABLE_HEADERS,
 };
 
+function normalizeHeaderName(name: string): string {
+  return stripLeadingEmoji(name).replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+const FIXED_TYPED_HEADER_INDEX = new Map<string, TypedHeader>();
+for (const [name, header] of Object.entries(TYPED_HEADERS)) {
+  FIXED_TYPED_HEADER_INDEX.set(normalizeHeaderName(name), header);
+  for (const alias of header.aliases ?? []) {
+    FIXED_TYPED_HEADER_INDEX.set(normalizeHeaderName(alias), header);
+  }
+}
+
 /**
  * Check if a header name is a typed header
  */
 export function isTypedHeader(name: string): boolean {
-  return name in TYPED_HEADERS;
+  return getTypedHeader(name) !== undefined;
 }
 
 /**
  * Get typed header definition
  */
 export function getTypedHeader(name: string): TypedHeader | undefined {
-  return TYPED_HEADERS[name];
+  return FIXED_TYPED_HEADER_INDEX.get(normalizeHeaderName(name));
 }
 
 /**
@@ -238,8 +249,15 @@ export function getTypedHeader(name: string): TypedHeader | undefined {
  * @returns The base header if matches, undefined otherwise
  */
 export function matchVariableHeader(headerText: string): TypedHeader | undefined {
+  const normalized = normalizeHeaderName(headerText);
+  const colonIndex = normalized.indexOf(":");
+  if (colonIndex < 0) {
+    return undefined;
+  }
+
+  const variablePrefix = normalized.slice(0, colonIndex).trim();
   for (const [prefix, header] of Object.entries(VARIABLE_HEADERS)) {
-    if (headerText.startsWith(`${prefix}:`)) {
+    if (variablePrefix === prefix.toLowerCase()) {
       return header;
     }
   }

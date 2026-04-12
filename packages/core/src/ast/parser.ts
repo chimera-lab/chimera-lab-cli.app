@@ -18,6 +18,7 @@ import type {
 } from "../types/markdown.js";
 import { slugify } from "../utils/slugify.js";
 import { extractEmoji } from "../utils/emoji.js";
+import { parseFrontmatter } from "./frontmatter.js";
 
 /**
  * Markdown AST Parser
@@ -46,14 +47,16 @@ export class MarkdownASTParser {
    * Parse markdown and extract all elements
    */
   parseDocument(content: string, filePath?: string): ParsedDocument {
-    const tokens = this.parse(content);
+    const { content: markdownContent, contentStartLine } = parseFrontmatter(content);
+    const lineOffset = Math.max(0, contentStartLine - 1);
+    const tokens = this.parse(markdownContent);
 
     return {
-      headers: this.extractHeaders(tokens),
-      codeBlocks: this.extractCodeBlocks(tokens),
-      links: this.extractLinks(tokens),
-      listItems: this.extractListItems(tokens),
-      tables: this.extractTables(tokens),
+      headers: this.extractHeaders(tokens, lineOffset),
+      codeBlocks: this.extractCodeBlocks(tokens, lineOffset),
+      links: this.extractLinks(tokens, lineOffset),
+      listItems: this.extractListItems(tokens, lineOffset),
+      tables: this.extractTables(tokens, lineOffset),
       content,
       filePath,
     };
@@ -62,14 +65,16 @@ export class MarkdownASTParser {
   /**
    * Extract all headers from tokens
    */
-  extractHeaders(tokens: Token[]): Header[] {
+  extractHeaders(tokens: Token[], lineOffset = 0): Header[] {
     const headers: Header[] = [];
 
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];
       if (token?.type === "heading_open") {
         const level = parseInt(token.tag.slice(1), 10);
-        const line = token.map?.[0] ? token.map[0] + 1 : 1;
+        const tokenLine = token.map?.[0];
+        const line =
+          typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
 
         // Get inline content from next token
         const inlineToken = tokens[i + 1];
@@ -95,13 +100,16 @@ export class MarkdownASTParser {
   /**
    * Extract all code blocks from tokens
    */
-  extractCodeBlocks(tokens: Token[]): CodeBlock[] {
+  extractCodeBlocks(tokens: Token[], lineOffset = 0): CodeBlock[] {
     const codeBlocks: CodeBlock[] = [];
 
     for (const token of tokens) {
       if (token.type === "fence" || token.type === "code_block") {
-        const startLine = token.map?.[0] ? token.map[0] + 1 : 1;
-        const endLine = token.map?.[1] ? token.map[1] : startLine;
+        const tokenStart = token.map?.[0];
+        const tokenEnd = token.map?.[1];
+        const startLine =
+          typeof tokenStart === "number" ? tokenStart + 1 + lineOffset : 1 + lineOffset;
+        const endLine = typeof tokenEnd === "number" ? tokenEnd + lineOffset : startLine;
 
         codeBlocks.push({
           language: token.info?.trim() || undefined,
@@ -118,7 +126,7 @@ export class MarkdownASTParser {
   /**
    * Extract all links from tokens
    */
-  extractLinks(tokens: Token[]): Link[] {
+  extractLinks(tokens: Token[], lineOffset = 0): Link[] {
     const links: Link[] = [];
 
     const processTokens = (tokenList: Token[], parentLine?: number): void => {
@@ -128,7 +136,10 @@ export class MarkdownASTParser {
 
         if (token.type === "link_open") {
           const href = token.attrGet("href") ?? "";
-          const line = parentLine ?? (token.map?.[0] ? token.map[0] + 1 : 1);
+          const tokenLine = token.map?.[0];
+          const line =
+            parentLine ??
+            (typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset);
 
           // Get link text from next inline token
           const textToken = tokenList[i + 1];
@@ -148,7 +159,9 @@ export class MarkdownASTParser {
 
         // Recurse into children
         if (token.children) {
-          const line = token.map?.[0] ? token.map[0] + 1 : parentLine;
+          const tokenLine = token.map?.[0];
+          const line =
+            typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : parentLine;
           processTokens(token.children, line);
         }
       }
@@ -161,7 +174,7 @@ export class MarkdownASTParser {
   /**
    * Extract all list items from tokens
    */
-  extractListItems(tokens: Token[]): ListItem[] {
+  extractListItems(tokens: Token[], lineOffset = 0): ListItem[] {
     const listItems: ListItem[] = [];
     let currentLevel = 0;
     let orderedStack: boolean[] = [];
@@ -180,7 +193,9 @@ export class MarkdownASTParser {
         orderedStack.pop();
         currentLevel = Math.max(0, currentLevel - 1);
       } else if (token.type === "list_item_open") {
-        const line = token.map?.[0] ? token.map[0] + 1 : 1;
+        const tokenLine = token.map?.[0];
+        const line =
+          typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
         const ordered = orderedStack[orderedStack.length - 1] ?? false;
 
         // Find inline content
@@ -207,7 +222,7 @@ export class MarkdownASTParser {
   /**
    * Extract all tables from tokens
    */
-  extractTables(tokens: Token[]): Table[] {
+  extractTables(tokens: Token[], lineOffset = 0): Table[] {
     const tables: Table[] = [];
     let currentTable: {
       rows: TableRow[];
@@ -220,13 +235,19 @@ export class MarkdownASTParser {
       if (token.type === "table_open") {
         currentTable = {
           rows: [],
-          startLine: token.map?.[0] ? token.map[0] + 1 : 1,
+          startLine:
+            typeof token.map?.[0] === "number"
+              ? token.map[0] + 1 + lineOffset
+              : 1 + lineOffset,
         };
       } else if (token.type === "table_close" && currentTable) {
         tables.push({
           rows: currentTable.rows,
           startLine: currentTable.startLine,
-          endLine: token.map?.[1] ?? currentTable.startLine,
+          endLine:
+            typeof token.map?.[1] === "number"
+              ? token.map[1] + lineOffset
+              : currentTable.startLine,
           alignments: currentTable.alignments,
         });
         currentTable = null;
@@ -235,7 +256,9 @@ export class MarkdownASTParser {
       } else if (token.type === "thead_close") {
         inHeader = false;
       } else if (token.type === "tr_open" && currentTable) {
-        const line = token.map?.[0] ? token.map[0] + 1 : 1;
+        const tokenLine = token.map?.[0];
+        const line =
+          typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
         currentTable.rows.push({
           cells: [],
           isHeader: inHeader,

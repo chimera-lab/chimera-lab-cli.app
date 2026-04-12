@@ -15,6 +15,7 @@ import {
   SettingsService,
   TemplateService,
   GitClient,
+  RepairOriginService,
 } from "@chimera-lab/services";
 import { discoverAll, getDocumentCounts } from "@chimera-lab/documents";
 import { output, printTable, icons } from "../utils/console.js";
@@ -116,94 +117,94 @@ templateCommand
         force?: boolean;
       }
     ) => {
-    const resolver = getPathResolver();
-    const repoPath = await resolver.getRepoPath();
-    const orgPath = await resolver.getOrgPath();
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
 
-    if (!repoPath) {
-      output.error("Not in a git repository");
-      process.exit(1);
-    }
-
-    const settings = new SettingsService(repoPath);
-    settings.ensureSettingsDir();
-    const currentSettings = settings.loadSettings() ?? {};
-    const currentTemplate = currentSettings.template?.trim();
-
-    if (currentTemplate && currentTemplate !== templateName && !options.force) {
-      const answer = await inquirer.prompt<{ replace: boolean }>([
-        {
-          type: "confirm",
-          name: "replace",
-          message: `Repository already has template '${currentTemplate}'. Replace it?`,
-          default: false,
-        },
-      ]);
-
-      if (!answer.replace) {
-        output.warning("Cancelled by user");
-        return;
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
       }
-    }
 
-    const remoteUrl = options.remote ?? buildTemplateRemoteUrl(templateName, !!options.ssh);
+      const settings = new SettingsService(repoPath);
+      settings.ensureSettingsDir();
+      const currentSettings = settings.loadSettings() ?? {};
+      const currentTemplate = currentSettings.template?.trim();
 
-    const templateService = orgPath ? new TemplateService(orgPath) : null;
-    const templatePath = templateService?.findTemplatePath(templateName) ?? null;
-    const templateRefPath = join(settings.getSettingsDir(), ".template");
+      if (currentTemplate && currentTemplate !== templateName && !options.force) {
+        const answer = await inquirer.prompt<{ replace: boolean }>([
+          {
+            type: "confirm",
+            name: "replace",
+            message: `Repository already has template '${currentTemplate}'. Replace it?`,
+            default: false,
+          },
+        ]);
 
-    let submoduleAdded = false;
-    let submoduleSkippedReason: string | null = null;
+        if (!answer.replace) {
+          output.warning("Cancelled by user");
+          return;
+        }
+      }
 
-    if (options.submodule !== false && remoteUrl) {
-      const submoduleResult = await installTemplateSubmodule(repoPath, remoteUrl, templateRefPath);
-      submoduleAdded = submoduleResult.added;
-      submoduleSkippedReason = submoduleResult.reason ?? null;
-    }
+      const remoteUrl = options.remote ?? buildTemplateRemoteUrl(templateName, !!options.ssh);
 
-    settings.saveSettings({
-      ...currentSettings,
-      template: templateName,
-    });
+      const templateService = orgPath ? new TemplateService(orgPath) : null;
+      const templatePath = templateService?.findTemplatePath(templateName) ?? null;
+      const templateRefPath = join(settings.getSettingsDir(), ".template");
 
-    let savedAsFile = false;
-    const templateRefIsDirectory = safeIsDirectory(templateRefPath);
-    if (!templateRefIsDirectory) {
-      writeFileSync(templateRefPath, `${templateName}\n`);
-      savedAsFile = true;
-    }
+      let submoduleAdded = false;
+      let submoduleSkippedReason: string | null = null;
 
-    output.heading("Template Install");
-    console.log();
-    console.log(`  ${icons.check} Installed template reference: ${chalk.bold(templateName)}`);
-    console.log(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}`);
-    console.log(
-      `  ${icons.bullet} Saved: ${savedAsFile ? chalk.cyan(relativePathFromRepo(repoPath, templateRefPath)) : chalk.dim("settings.json only (.template is a directory)")}`
-    );
+      if (options.submodule !== false && remoteUrl) {
+        const submoduleResult = await installTemplateSubmodule(repoPath, remoteUrl, templateRefPath);
+        submoduleAdded = submoduleResult.added;
+        submoduleSkippedReason = submoduleResult.reason ?? null;
+      }
 
-    if (submoduleAdded) {
-      console.log(`  ${icons.check} Submodule: ${chalk.cyan(".chimera-lab/.template")}`);
-    } else if (options.submodule !== false) {
-      console.log(`  ${icons.info} Submodule: ${chalk.dim(submoduleSkippedReason ?? "not added")}`);
-    }
-
-    if (templatePath) {
-      console.log(`  ${icons.bullet} Resolved: ${templatePath}`);
-    } else {
-      console.log(`  ${icons.warning} Saved as fake template reference (template not resolved in organization)`);
-    }
-
-    if (options.copyDocs && templatePath) {
-      const result = templateService?.reset(repoPath, templatePath, {
-        overwrite: false,
+      settings.saveSettings({
+        ...currentSettings,
+        template: templateName,
       });
 
-      if (result) {
-        console.log();
-        console.log(`  ${icons.check} Copied template files: ${result.resetFiles.length}`);
+      let savedAsFile = false;
+      const templateRefIsDirectory = safeIsDirectory(templateRefPath);
+      if (!templateRefIsDirectory) {
+        writeFileSync(templateRefPath, `${templateName}\n`);
+        savedAsFile = true;
       }
-    }
-  });
+
+      output.heading("Template Install");
+      console.log();
+      console.log(`  ${icons.check} Installed template reference: ${chalk.bold(templateName)}`);
+      console.log(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}`);
+      console.log(
+        `  ${icons.bullet} Saved: ${savedAsFile ? chalk.cyan(relativePathFromRepo(repoPath, templateRefPath)) : chalk.dim("settings.json only (.template is a directory)")}`
+      );
+
+      if (submoduleAdded) {
+        console.log(`  ${icons.check} Submodule: ${chalk.cyan(".chimera-lab/.template")}`);
+      } else if (options.submodule !== false) {
+        console.log(`  ${icons.info} Submodule: ${chalk.dim(submoduleSkippedReason ?? "not added")}`);
+      }
+
+      if (templatePath) {
+        console.log(`  ${icons.bullet} Resolved: ${templatePath}`);
+      } else {
+        console.log(`  ${icons.warning} Saved as fake template reference (template not resolved in organization)`);
+      }
+
+      if (options.copyDocs && templatePath) {
+        const result = templateService?.reset(repoPath, templatePath, {
+          overwrite: false,
+        });
+
+        if (result) {
+          console.log();
+          console.log(`  ${icons.check} Copied template files: ${result.resetFiles.length}`);
+        }
+      }
+    });
 
 templateCommand
   .command("uninstall")
@@ -570,6 +571,226 @@ templateCommand
       console.log(`  ${icons.info} No updates needed - repository is up to date`);
     }
   });
+
+templateCommand
+  .command("repair-origin")
+  .description(
+    "Repair GitHub template origin for a repository created without a template.\n\n" +
+      "Creates a local backup, archives the old remote repo, creates a new repo from\n" +
+      "the correct template, and pushes the existing history to the new repo."
+  )
+  .option("--dry-run", "Show preflight results and checkpoint plan without making any changes")
+  .option("--template <name>", "Explicit template name to use (e.g. org.template) — overrides auto-detection")
+  .option("--backup-dir <path>", "Directory for local backups (default: ~/.chimera-lab/backups/<date>)")
+  .option("--skip-backup", "Skip local backup step (requires --force)")
+  .option("--force", "Skip safety guards (required for --skip-backup)")
+  .option("-y, --yes", "Skip interactive confirmation prompts")
+  .action(
+    async (options: {
+      dryRun?: boolean;
+      template?: string;
+      backupDir?: string;
+      skipBackup?: boolean;
+      force?: boolean;
+      yes?: boolean;
+    }) => {
+      if (options.skipBackup && !options.force) {
+        output.error("--skip-backup requires --force");
+        process.exit(1);
+      }
+
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
+
+      // ── Preflight ──────────────────────────────────────────────────────────
+      const spinner = ora("Running preflight checks...").start();
+      const service = new RepairOriginService(orgPath ?? repoPath);
+      const preflight = await service.runPreflight(repoPath, options.template);
+      spinner.stop();
+
+      output.heading("Repair Origin — Preflight");
+      console.log();
+      console.log(
+        `  ${preflight.workingTreeClean ? icons.check : icons.cross} Working tree: ${
+          preflight.workingTreeClean ? chalk.green("clean") : chalk.red("dirty")
+        }`
+      );
+      console.log(
+        `  ${preflight.remoteReachable ? icons.check : icons.cross} GitHub remote: ${
+          preflight.remoteReachable ? chalk.green("reachable") : chalk.red("unreachable")
+        }`
+      );
+      console.log(
+        `  ${preflight.githubTemplateMissing ? icons.check : icons.warning} Template origin: ${
+          preflight.githubTemplateMissing ? chalk.green("missing (repair needed)") : chalk.yellow("already set")
+        }`
+      );
+      if (preflight.owner && preflight.repoName) {
+        console.log(
+          `  ${icons.bullet} Repository: ${chalk.cyan(`${preflight.owner}/${preflight.repoName}`)}`
+        );
+      }
+      if (preflight.templateName) {
+        console.log(`  ${icons.bullet} Template: ${chalk.cyan(preflight.templateName)}`);
+      }
+      console.log();
+
+      if (preflight.issues.length > 0) {
+        output.warning("Preflight issues found:");
+        for (const issue of preflight.issues) {
+          console.log(`  ${icons.cross} ${chalk.red(issue)}`);
+        }
+        console.log();
+      }
+
+      if (!preflight.canProceed) {
+        output.error("Preflight failed — resolve issues above before retrying");
+        process.exit(1);
+      }
+
+      // ── Checkpoint plan (dry-run) ──────────────────────────────────────────
+      const plan = service.buildCheckpointPlan(preflight);
+
+      if (options.dryRun) {
+        output.info("Dry-run mode: no changes will be made");
+        console.log();
+        output.heading("Execution Plan");
+        console.log();
+        for (let i = 0; i < plan.length; i++) {
+          console.log(`  ${chalk.dim(`${i + 1}.`)} ${plan[i]!.label}`);
+        }
+        console.log();
+        return;
+      }
+
+      // ── Confirmation ───────────────────────────────────────────────────────
+      if (!options.yes) {
+        console.log(
+          chalk.yellow(
+            `  ${icons.warning} This operation will archive the remote repo and create a new one.`
+          )
+        );
+        console.log(
+          chalk.dim(
+            `     A local backup will be created before any remote changes are made.`
+          )
+        );
+        console.log();
+
+        const { confirmed } = await inquirer.prompt<{ confirmed: boolean }>([
+          {
+            type: "confirm",
+            name: "confirmed",
+            message: `Proceed with repair-origin for ${preflight.owner}/${preflight.repoName}?`,
+            default: false,
+          },
+        ]);
+
+        if (!confirmed) {
+          output.warning("Cancelled by user");
+          process.exit(0);
+        }
+        console.log();
+      }
+
+      // ── Execute checkpoints ────────────────────────────────────────────────
+      output.heading("Repair Origin — Executing");
+      console.log();
+
+      const checkpointSpinners = new Map<string, ReturnType<typeof ora>>();
+      for (const cp of plan) {
+        const s = ora(`  ${cp.label}`).start();
+        checkpointSpinners.set(cp.id, s);
+        s.stop(); // we'll manage state via result
+      }
+
+      // Run with single overall spinner (ora doesn't support multi-line well)
+      const execSpinner = ora("Starting...").start();
+
+      const result = await service.execute(repoPath, preflight, {
+        backupDir: options.backupDir,
+        skipBackup: options.skipBackup,
+        force: options.force,
+        dryRun: false,
+      });
+
+      execSpinner.stop();
+      console.log();
+
+      // Print checkpoint results
+      for (const cp of result.checkpoints) {
+        const statusIcon =
+          cp.status === "done"
+            ? icons.check
+            : cp.status === "skipped"
+              ? icons.info
+              : cp.status === "failed"
+                ? icons.cross
+                : icons.bullet;
+        const statusColor =
+          cp.status === "done"
+            ? chalk.green
+            : cp.status === "skipped"
+              ? chalk.dim
+              : cp.status === "failed"
+                ? chalk.red
+                : chalk.white;
+        console.log(`  ${statusIcon} ${statusColor(cp.label)}`);
+        if (cp.error) {
+          console.log(`    ${chalk.red(cp.error)}`);
+        }
+      }
+      console.log();
+
+      if (!result.success) {
+        output.error(result.error ?? "Repair failed");
+        console.log();
+        console.log(chalk.yellow("  Rollback instructions are included in the error message above."));
+        if (result.backupBundlePath) {
+          console.log(
+            `  ${icons.bullet} Local backup bundle: ${chalk.cyan(result.backupBundlePath)}`
+          );
+        }
+        if (result.backupMirrorPath) {
+          console.log(
+            `  ${icons.bullet} Local mirror backup: ${chalk.cyan(result.backupMirrorPath)}`
+          );
+        }
+        process.exit(1);
+      }
+
+      // ── Success summary ───────────────────────────────────────────────────
+      output.success("Repair complete!");
+      console.log();
+      if (result.archivedRepoName) {
+        console.log(
+          `  ${icons.bullet} Archived old repo as: ${chalk.dim(result.archivedRepoName)}`
+        );
+      }
+      if (result.newRemoteUrl) {
+        console.log(
+          `  ${icons.check} New remote URL: ${chalk.cyan(result.newRemoteUrl)}`
+        );
+      }
+      if (result.backupBundlePath) {
+        console.log(
+          `  ${icons.bullet} Bundle backup: ${chalk.cyan(result.backupBundlePath)}`
+        );
+      }
+      if (result.backupMirrorPath) {
+        console.log(
+          `  ${icons.bullet} Mirror backup: ${chalk.cyan(result.backupMirrorPath)}`
+        );
+      }
+      console.log();
+    }
+  );
 
 repoCommand.addCommand(templateCommand);
 

@@ -57,4 +57,25 @@ describe("MarkdownASTParser", () => {
     expect(doc.listItems).toHaveLength(0);
     expect(doc.tables).toHaveLength(0);
   });
+
+  it("ignores YAML frontmatter when extracting headings", () => {
+    const markdown = [
+      "---",
+      "name: automation",
+      "description: Example",
+      "---",
+      "",
+      "# :file_folder: Automation Knowledge",
+      "",
+      "## :book: Table of Contents",
+    ].join("\n");
+
+    const doc = parser.parseDocument(markdown, "docs/knowledge/automation.knowledge.md");
+
+    expect(doc.headers).toHaveLength(2);
+    expect(doc.headers[0]?.text).toBe("Automation Knowledge");
+    expect(doc.headers[0]?.line).toBe(6);
+    expect(doc.headers[1]?.text).toBe("Table of Contents");
+    expect(doc.headers[1]?.line).toBe(8);
+  });
 });

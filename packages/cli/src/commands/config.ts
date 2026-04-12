@@ -20,6 +20,7 @@ import {
   RepoMetadataSchema,
   type RepoSettings,
   type RepoMetadata,
+  renderEmojiText,
 } from "@chimera-lab/core";
 import { listRuleNames, getRuleMetadata } from "@chimera-lab/rules";
 import { output, printTable, icons } from "../utils/console.js";
@@ -232,7 +233,7 @@ headersCommand
     const tableHeaders = ["Name", "Emoji", "Variable", "Description"];
     const rows = headers.map((h) => [
       h.name,
-      h.emoji,
+      renderEmojiText(h.emoji, "emoji"),
       h.variable ? "yes" : "no",
       h.description ?? "",
     ]);

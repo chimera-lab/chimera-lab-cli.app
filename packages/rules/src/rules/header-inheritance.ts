@@ -6,6 +6,12 @@
  */
 
 import type { Issue } from "@chimera-lab/core";
+import {
+  extractEmoji,
+  getTypedHeader,
+  matchVariableHeader,
+  stripEmoji,
+} from "@chimera-lab/core";
 import { BaseRule, type DocumentContext } from "../base.js";
 
 /**
@@ -15,77 +21,6 @@ import { BaseRule, type DocumentContext } from "../base.js";
 const PARENT_REQUIREMENTS: Record<string, Set<string>> = {
   Step: new Set(["Guides"]),
 };
-
-/**
- * Strip emoji from header text
- */
-function stripEmoji(text: string): string {
-  // Remove emoji characters and variation selectors
-  return text
-    .replace(
-      /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}]/gu,
-      ""
-    )
-    .replace(/^:\w+:\s*/, "") // Remove :emoji: shortcodes
-    .trim();
-}
-
-/**
- * Extract emoji from header text
- */
-function extractEmoji(text: string): string | null {
-  // Match native emoji
-  const emojiMatch = text.match(
-    /^([\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}][\u{FE00}-\u{FE0F}]?)/u
-  );
-  if (emojiMatch) {
-    return emojiMatch[1] ?? null;
-  }
-
-  // Match :emoji: shortcode
-  const shortcodeMatch = text.match(/^(:\w+:)/);
-  if (shortcodeMatch) {
-    return shortcodeMatch[1] ?? null;
-  }
-
-  return null;
-}
-
-/**
- * Known typed headers
- */
-const TYPED_HEADERS = new Set([
-  "Overview",
-  "Requirements",
-  "Installation",
-  "Usage",
-  "Configuration",
-  "Development",
-  "Testing",
-  "Deployment",
-  "Contributing",
-  "License",
-  "Guides",
-  "References",
-  "Troubleshooting",
-  "FAQ",
-  "Changelog",
-  "Roadmap",
-  "Architecture",
-  "API",
-  "Examples",
-  "Tools",
-  "Resources",
-  "Dependencies",
-  "Performance",
-  "Security",
-  "Appendix",
-  "Glossary",
-  "Index",
-  "Step",
-  "Chapter",
-  "Guide",
-]);
 
 export class HeaderInheritanceRule extends BaseRule {
   readonly name = "header-inheritance";
@@ -106,7 +41,8 @@ export class HeaderInheritanceRule extends BaseRule {
       new Map();
 
     for (const header of headers) {
-      const headerEmoji = extractEmoji(header.text);
+      const extracted = extractEmoji(header.text);
+      const headerEmoji = extracted.emoji ?? null;
       const cleanText = stripEmoji(header.text);
 
       // Update parent tracking
@@ -130,11 +66,11 @@ export class HeaderInheritanceRule extends BaseRule {
         continue; // No parent H2 - hierarchy issue (handled by hierarchy rule)
       }
 
-      // Check if this is a typed header (e.g., "Step: Something")
-      const typedMatch = cleanText.match(/^(\w+):/);
-      const headerName = typedMatch ? typedMatch[1] ?? null : null;
+      const typedHeader = getTypedHeader(cleanText);
+      const variableHeader = matchVariableHeader(cleanText);
+      const headerName = typedHeader?.name ?? variableHeader?.name;
 
-      if (headerName && TYPED_HEADERS.has(headerName)) {
+      if (headerName) {
         // Check typed header placement
         const allowedParents = PARENT_REQUIREMENTS[headerName];
         if (allowedParents) {

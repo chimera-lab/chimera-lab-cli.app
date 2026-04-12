@@ -16,10 +16,16 @@ import {
   DocumentProcessor,
   type DocumentRule,
 } from "@chimera-lab/rules";
-import { findI18nDirectives } from "@chimera-lab/core";
+import {
+  ALL_TYPED_HEADERS,
+  findI18nDirectives,
+  normalizeToShortcodes,
+  renderEmojiText,
+} from "@chimera-lab/core";
 import {
   I18nResolver,
   ContextBuilder,
+  getConfigResolver,
   getLLMBackend,
   getLLMBackendStatus,
 } from "@chimera-lab/services";
@@ -29,6 +35,39 @@ import { getIgnorePatterns } from "../utils/submodules.js";
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
 );
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+async function resolveDocsValidationConfig(): Promise<{
+  processorConfig: Record<string, unknown>;
+  disabledRules: Set<string>;
+}> {
+  try {
+    const resolvedConfig = await getConfigResolver().resolve();
+    const validation = resolvedConfig.effective.validation;
+    const ruleConfig = asRecord(validation?.ruleConfig);
+    const disabledRules = new Set(validation?.disabledRules ?? []);
+
+    return {
+      // Keep rule settings available in both top-level and validation namespace
+      // for compatibility with legacy and current rule implementations.
+      processorConfig: {
+        ...ruleConfig,
+        validation: ruleConfig,
+      },
+      disabledRules,
+    };
+  } catch {
+    return {
+      processorConfig: {},
+      disabledRules: new Set<string>(),
+    };
+  }
+}
 
 /**
  * docs list - List markdown files
@@ -81,6 +120,7 @@ docsCommand
       const cwd = process.cwd();
       const spinner = ora("Validating documentation...").start();
       const ignore = await getIgnorePatterns(cwd);
+      const { processorConfig, disabledRules } = await resolveDocsValidationConfig();
 
       // Find files to check
       let targetFiles = files;
@@ -107,15 +147,18 @@ docsCommand
       if (options.rule?.length) {
         rules = createAllRules().filter((r) => options.rule!.includes(r.name));
       } else if (options.exclude?.length) {
-        rules = createRulesExcept(options.exclude);
+        rules = createRulesExcept([
+          ...options.exclude,
+          ...Array.from(disabledRules),
+        ]);
       } else {
-        rules = createAllRules();
+        rules = createAllRules().filter((rule) => !disabledRules.has(rule.name));
       }
 
       // Process files
       const processor = new DocumentProcessor(rules, {
         repoRoot: cwd,
-        config: {},
+        config: processorConfig,
       });
 
       const result = processor.processFiles(targetFiles);
@@ -169,7 +212,9 @@ docsCommand
                 ? icons.warning
                 : icons.info;
           const line = issue.line ? chalk.dim(`:${issue.line}`) : "";
-          console.log(`  ${icon} ${chalk.dim(`[${issue.rule}]`)}${line} ${issue.message}`);
+          console.log(
+            `  ${icon} ${chalk.dim(`[${issue.rule}]`)}${line} ${renderEmojiText(issue.message)}`
+          );
         }
         console.log();
       }
@@ -190,14 +235,27 @@ docsCommand
   .argument("[files...]", "Files to fix (default: all .md files)")
   .option("--dry-run", "Show what would be fixed without making changes")
   .option("-r, --rule <rules...>", "Run only specific rules")
+  .option("--emoji", "Write markdown with rendered emoji")
+  .option("--emoji-shortcode", "Write markdown with shortcode emoji")
   .action(
     async (
       files: string[],
-      options: { dryRun?: boolean; rule?: string[] }
+      options: {
+        dryRun?: boolean;
+        rule?: string[];
+        emoji?: boolean;
+        emojiShortcode?: boolean;
+      }
     ) => {
       const cwd = process.cwd();
       const spinner = ora("Finding fixable issues...").start();
       const ignore = await getIgnorePatterns(cwd);
+      const { processorConfig, disabledRules } = await resolveDocsValidationConfig();
+
+      if (options.emoji && options.emojiShortcode) {
+        spinner.fail("Choose only one format option: --emoji or --emoji-shortcode");
+        process.exit(1);
+      }
 
       // Find files
       let targetFiles = files;
@@ -222,28 +280,39 @@ docsCommand
       let rules = createAllRules().filter((r) => r.fix !== undefined);
       if (options.rule?.length) {
         rules = rules.filter((r) => options.rule!.includes(r.name));
+      } else {
+        rules = rules.filter((rule) => !disabledRules.has(rule.name));
       }
 
       const processor = new DocumentProcessor(rules, {
         repoRoot: cwd,
-        config: {},
+        config: processorConfig,
         fix: true,
       });
 
       let fixedCount = 0;
 
       for (const file of targetFiles) {
+        const original = readFileSync(file, "utf-8");
         const fixed = processor.fixFile(file);
-        if (fixed !== null) {
+        let outputContent = fixed ?? original;
+
+        if (options.emojiShortcode) {
+          outputContent = normalizeToShortcodes(outputContent);
+        } else if (options.emoji) {
+          outputContent = renderEmojiText(outputContent, "emoji");
+        }
+
+        if (outputContent !== original) {
           const relativePath = file.replace(cwd + "/", "");
           if (options.dryRun) {
-            console.log(`Would fix: ${relativePath}`);
+            console.log(renderEmojiText(`Would fix: ${relativePath}`));
           } else {
             const { writeFileSync } = await import("node:fs");
-            writeFileSync(file, fixed);
-            console.log(`Fixed: ${relativePath}`);
+            writeFileSync(file, outputContent);
+            console.log(renderEmojiText(`Fixed: ${relativePath}`));
           }
-          fixedCount++;
+          fixedCount += 1;
         }
       }
 
@@ -285,8 +354,15 @@ headersCommand
 
     targetFiles = targetFiles.filter((f) => existsSync(f));
 
-    const rules = createAllRules().filter((r) => r.name.includes("header"));
-    const processor = new DocumentProcessor(rules, { repoRoot: cwd, config: {} });
+    const { processorConfig, disabledRules } = await resolveDocsValidationConfig();
+
+    const rules = createAllRules().filter(
+      (r) => r.name.includes("header") && !disabledRules.has(r.name)
+    );
+    const processor = new DocumentProcessor(rules, {
+      repoRoot: cwd,
+      config: processorConfig,
+    });
     const result = processor.processFiles(targetFiles);
 
     spinner.stop();
@@ -315,7 +391,7 @@ headersCommand
             : issue.severity === "warning"
               ? icons.warning
               : icons.check;
-        console.log(`  ${icon} ${issue.message}`);
+        console.log(`  ${icon} ${renderEmojiText(issue.message)}`);
       }
       console.log();
     }
@@ -328,24 +404,14 @@ headersCommand
     output.heading("Typed Headers");
     console.log();
 
-    // Standard H2 headers from the typed header system
-    const typedHeaders = [
-      { emoji: "🔭", name: "Overview" },
-      { emoji: "⚠️", name: "Requirements" },
-      { emoji: "📦", name: "Installation" },
-      { emoji: "🔧", name: "Configuration" },
-      { emoji: "📖", name: "Usage" },
-      { emoji: "🌍", name: "Examples" },
-      { emoji: "📚", name: "References" },
-      { emoji: "📝", name: "Changelog" },
-      { emoji: "📄", name: "License" },
-      { emoji: "🗺️", name: "Guides" },
-      { emoji: "🛠️", name: "Tools" },
-      { emoji: "🧪", name: "Testing" },
-    ];
+    const typedHeaders = Object.values(ALL_TYPED_HEADERS).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
 
-    for (const h of typedHeaders) {
-      console.log(`  ${h.emoji} ${h.name}`);
+    for (const header of typedHeaders) {
+      const emoji = renderEmojiText(header.emoji, "emoji");
+      const variableSuffix = header.variable ? " (variable)" : "";
+      console.log(`  ${emoji} ${header.name}${variableSuffix}`);
     }
   });
 

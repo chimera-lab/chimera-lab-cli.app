@@ -9,9 +9,13 @@ import type { DocumentRule } from "./base.js";
 import { BrokenLinkRule } from "./rules/broken-link.js";
 import { HeaderEmojiRule } from "./rules/header-emoji.js";
 import { HeaderHierarchyRule } from "./rules/header-hierarchy.js";
+import { HeaderInheritanceRule } from "./rules/header-inheritance.js";
 import { CodeBlockRule } from "./rules/code-block.js";
 import { TocRule } from "./rules/toc.js";
 import { LinkFormatRule } from "./rules/link-format.js";
+import { OrderedListRule } from "./rules/ordered-list.js";
+import { TableFormatRule } from "./rules/table-format.js";
+import { TypedHeaderContentRule } from "./rules/typed-header-content.js";
 
 /**
  * All available rules
@@ -20,9 +24,13 @@ const ALL_RULES: Array<new () => DocumentRule> = [
   BrokenLinkRule,
   HeaderEmojiRule,
   HeaderHierarchyRule,
+  HeaderInheritanceRule,
+  TypedHeaderContentRule,
   CodeBlockRule,
   TocRule,
   LinkFormatRule,
+  OrderedListRule,
+  TableFormatRule,
 ];
 
 /**

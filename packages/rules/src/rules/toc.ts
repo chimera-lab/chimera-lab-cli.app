@@ -1,143 +1,164 @@
 /**
  * TOC (Table of Contents) Rule
  *
- * Validates that TOC matches document headers.
+ * Validates and fixes Table of Contents from document headers.
  */
 
 import type { Issue, Header } from "@chimera-lab/core";
-import { slugify } from "@chimera-lab/core";
+import { emojiToShortcode } from "@chimera-lab/core";
 import { BaseRule, type DocumentContext } from "../base.js";
 
 export class TocRule extends BaseRule {
   readonly name = "toc";
-  readonly description = "Check that Table of Contents matches document headers";
+  readonly description = "Generate and validate Table of Contents";
   readonly category = "structure" as const;
-  readonly defaultSeverity = "error" as const;
+  readonly defaultSeverity = "warning" as const;
 
   check(context: DocumentContext): Issue[] {
-    const issues: Issue[] = [];
     const { document } = context;
-
-    // Find TOC section (H2 header named "Table of Contents")
-    const tocHeader = document.headers.find(
-      (h) => h.level === 2 && /table of contents/i.test(h.text)
-    );
-
-    if (!tocHeader) {
-      // No TOC, check if one is required
-      const requireToc =
-        typeof context.config["required"] === "boolean" ? context.config["required"] : false;
-      if (requireToc) {
-        issues.push(
-          this.createIssue("Document is missing Table of Contents section", 1)
-        );
-      }
-      return issues;
+    if (document.headers.length === 0) {
+      return [];
     }
 
-    // Find TOC content (list items after TOC header, before next H2)
-    const tocStartLine = tocHeader.line;
-    const nextH2 = document.headers.find(
-      (h) => h.level === 2 && h.line > tocStartLine
-    );
-    const tocEndLine = nextH2?.line ?? Infinity;
+    const lines = document.content.split("\n");
+    const expectedTocLines = this.generateToc(document.headers, context.config);
+    const [tocStart, tocEnd] = this.findTocRange(lines);
 
-    const tocLinks = document.links.filter(
-      (link) =>
-        link.line > tocStartLine &&
-        link.line < tocEndLine &&
-        link.href.startsWith("#")
-    );
-
-    // Get headers that should be in TOC
-    const maxDepth = typeof context.config["maxDepth"] === "number" ? context.config["maxDepth"] : 3;
-    const headersForToc = document.headers.filter(
-      (h) =>
-        h.level >= 2 &&
-        h.level <= maxDepth &&
-        h.line > tocStartLine &&
-        !/table of contents/i.test(h.text)
-    );
-
-    // Check each header has a TOC entry
-    for (const header of headersForToc) {
-      const expectedSlug = `#${slugify(header.text)}`;
-      const hasTocEntry = tocLinks.some(
-        (link) =>
-          link.href === expectedSlug ||
-          link.href === `#${header.slug}` ||
-          this.normalizeAnchor(link.href) === this.normalizeAnchor(expectedSlug)
-      );
-
-      if (!hasTocEntry) {
-        issues.push(
-          this.createIssue(
-            `Header "${header.text}" is missing from Table of Contents`,
-            header.line,
-            {
-              fix: `Add TOC entry: - [${header.text}](${expectedSlug})`,
-              context: {
-                header: header.text,
-                expectedSlug,
-              },
-            }
-          )
-        );
-      }
+    if (tocStart < 0) {
+      return [
+        this.createIssue("Table of Contents is missing", 1, {
+          fix: "Generate Table of Contents",
+        }),
+      ];
     }
 
-    // Check for stale TOC entries (links to non-existent headers)
-    for (const link of tocLinks) {
-      const anchor = link.href.slice(1); // Remove #
-      const headerExists = document.headers.some(
-        (h) =>
-          h.slug === anchor ||
-          slugify(h.text) === anchor ||
-          this.normalizeAnchor(`#${h.slug}`) === this.normalizeAnchor(link.href)
-      );
-
-      if (!headerExists) {
-        issues.push(
-          this.createIssue(
-            `Stale TOC entry: "${link.text}" links to non-existent header "${link.href}"`,
-            link.line,
-            {
-              fix: `Remove or update TOC entry for "${link.text}"`,
-              context: {
-                href: link.href,
-                text: link.text,
-              },
-            }
-          )
-        );
-      }
+    const existingTocLines = lines.slice(tocStart, tocEnd);
+    if (!this.linesEqual(existingTocLines, expectedTocLines)) {
+      return [
+        this.createIssue("Table of Contents is outdated", tocStart + 1, {
+          fix: "Update Table of Contents",
+        }),
+      ];
     }
 
-    return issues;
+    return [];
   }
 
-  /**
-   * Normalize anchor for comparison
-   */
-  private normalizeAnchor(anchor: string): string {
-    return anchor.toLowerCase().replace(/[^a-z0-9-]/g, "");
+  fix(context: DocumentContext): string | null {
+    const { document } = context;
+    if (document.headers.length === 0) {
+      return null;
+    }
+
+    const lines = document.content.split("\n");
+    const tocLines = this.generateToc(document.headers, context.config);
+    const updatedLines = this.updateToc(lines, tocLines);
+    const fixedContent = updatedLines.join("\n");
+
+    return fixedContent === document.content ? null : fixedContent;
   }
 
-  /**
-   * Generate TOC content for headers
-   */
-  generateToc(headers: Header[], maxDepth = 3): string {
-    const tocHeaders = headers.filter(
-      (h) => h.level >= 2 && h.level <= maxDepth && !/table of contents/i.test(h.text)
-    );
+  generateToc(headers: Header[], config: Record<string, unknown>): string[] {
+    const headerFormat =
+      typeof config["headerFormat"] === "string"
+        ? config["headerFormat"]
+        : "## :book: Table of Contents";
 
-    const lines: string[] = [];
+    const tocHeaders = headers.filter((header) => !/table of contents?/i.test(header.text));
+    if (tocHeaders.length === 0) {
+      return [headerFormat, ""];
+    }
+
+    const firstLevel = tocHeaders[0]?.level ?? 1;
+    const lines = [headerFormat, ""];
+
     for (const header of tocHeaders) {
-      const indent = "  ".repeat(header.level - 2);
-      const slug = slugify(header.text);
-      lines.push(`${indent}- [${header.rawText}](#${slug})`);
+      const indent = "  ".repeat(Math.max(0, header.level - firstLevel));
+      const displayText = header.rawText || header.text;
+      const anchor = this.buildAnchor(header);
+      lines.push(`${indent}- [${displayText}](${anchor})`);
     }
 
-    return lines.join("\n");
+    lines.push("");
+    return lines;
+  }
+
+  private buildAnchor(header: Header): string {
+    if (!header.emoji) {
+      return `./#${header.slug}`;
+    }
+
+    const shortcode = header.emoji.startsWith(":")
+      ? header.emoji
+      : emojiToShortcode(header.emoji);
+    const emojiSlug = shortcode.replace(/^:/, "").replace(/:$/, "");
+
+    return `./#${emojiSlug}-${header.slug}`;
+  }
+
+  private findTocRange(lines: string[]): [number, number] {
+    const tocHeaderPattern =
+      /^##\s+(?:(?::[a-z_]+:|[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}][\u{FE00}-\u{FE0F}]?)\s+)?table\s+of\s+contents?/iu;
+
+    let tocStart = -1;
+    let tocEnd = -1;
+
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
+      if (!line || !tocHeaderPattern.test(line.trim())) {
+        continue;
+      }
+
+      tocStart = index;
+      for (let cursor = index + 1; cursor < lines.length; cursor++) {
+        const current = lines[cursor]?.trim() ?? "";
+        if (current === "---" || current.startsWith("## ")) {
+          tocEnd = cursor;
+          break;
+        }
+      }
+
+      if (tocEnd < 0) {
+        tocEnd = lines.length;
+      }
+      break;
+    }
+
+    return [tocStart, tocEnd];
+  }
+
+  private updateToc(lines: string[], tocLines: string[]): string[] {
+    const [tocStart, tocEnd] = this.findTocRange(lines);
+    if (tocStart >= 0) {
+      return [...lines.slice(0, tocStart), ...tocLines, ...lines.slice(tocEnd)];
+    }
+
+    const h1Index = lines.findIndex((line) => /^#\s+/.test(line.trim()));
+    if (h1Index < 0) {
+      return [...tocLines, ...lines];
+    }
+
+    let insertIndex = h1Index + 1;
+    if ((lines[insertIndex] ?? "").trim() === "") {
+      insertIndex += 1;
+    }
+
+    return [...lines.slice(0, insertIndex), ...tocLines, ...lines.slice(insertIndex)];
+  }
+
+  private linesEqual(left: string[], right: string[]): boolean {
+    if (left.length !== right.length) {
+      return false;
+    }
+
+    for (let index = 0; index < left.length; index++) {
+      const lhs = (left[index] ?? "").trimEnd();
+      const rhs = (right[index] ?? "").trimEnd();
+      if (lhs !== rhs) {
+        return false;
+      }
+    }
+
+    return true;
   }
 }

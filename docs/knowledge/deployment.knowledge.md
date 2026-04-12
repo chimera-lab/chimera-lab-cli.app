@@ -7,15 +7,14 @@ description: Deployment strategies and continuous delivery
 
 ## :book: Table of Contents
 
-- [:file\_folder: Deployment Knowledge](./#file_folder-deployment-knowledge)
-  - [:book: Table of Contents](./#book-table-of-contents)
+- [:file_folder: Deployment Knowledge](./#file_folder-deployment-knowledge)
   - [:telescope: Overview](./#telescope-overview)
   - [:package: Material](./#package-material)
     - [:package: Version Numbering](./#package-version-numbering)
     - [:package: Release Workflow](./#package-release-workflow)
-  - [:world\_map: Guides](./#world_map-guides)
-    - [:world\_map: GitHub Actions](./#world_map-github-actions)
-    - [:world\_map: Deployment Targets](./#world_map-deployment-targets)
+  - [:world_map: Guides](./#world_map-guides)
+    - [:world_map: GitHub Actions](./#world_map-github-actions)
+    - [:world_map: Deployment Targets](./#world_map-deployment-targets)
   - [:clipboard: Requirements](./#clipboard-requirements)
     - [:clipboard: Pre-deployment Checks](./#clipboard-pre-deployment-checks)
     - [:clipboard: Post-deployment](./#clipboard-post-deployment)
