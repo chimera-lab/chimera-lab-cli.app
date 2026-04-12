@@ -339,15 +339,15 @@ submoduleCommand
           return;
         }
 
-        // Count groups (top-level parents)
-        const groups = new Set(submodules.map((s) => s.path.split("/")[0]));
-        const effectiveJobs = Math.min(jobs, groups.size);
+        // Count actual execution groups (accounts for per-parent chunking at `jobs` size)
+        const groupCount = jobs > 1 ? executor.countGroups(submodules, jobs) : 1;
+        const effectiveJobs = Math.min(jobs, groupCount);
 
         if (!options.quiet) {
           output.heading(`Executing in ${submodules.length} submodule(s)`);
           if (jobs > 1) {
             console.log(
-              chalk.dim(`  ${groups.size} group(s), ${effectiveJobs} parallel, sequential within groups`)
+              chalk.dim(`  ${groupCount} group(s), ${effectiveJobs} parallel, sequential within groups`)
             );
           }
           console.log();
