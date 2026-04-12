@@ -159,21 +159,25 @@ export class TemplateService {
       }
     }
 
-    const settingsPath = join(repoPath, ".chimera-lab", "settings.json");
-    if (existsSync(settingsPath)) {
+    // Read from meta.json → repo.template (Python baseline, source of truth)
+    const metaPath = join(repoPath, ".chimera-lab", "meta.json");
+    if (existsSync(metaPath)) {
       try {
-        const raw: unknown = JSON.parse(readFileSync(settingsPath, "utf-8"));
-        if (
-          typeof raw === "object" &&
-          raw !== null &&
-          "template" in raw &&
-          typeof raw.template === "string" &&
-          raw.template.trim().length > 0
-        ) {
-          return raw.template.trim();
+        const raw: unknown = JSON.parse(readFileSync(metaPath, "utf-8"));
+        if (typeof raw === "object" && raw !== null) {
+          const repo = (raw as Record<string, unknown>).repo;
+          if (
+            typeof repo === "object" &&
+            repo !== null &&
+            "template" in repo &&
+            typeof (repo as Record<string, unknown>).template === "string" &&
+            ((repo as Record<string, unknown>).template as string).trim().length > 0
+          ) {
+            return ((repo as Record<string, unknown>).template as string).trim();
+          }
         }
       } catch {
-        // Ignore malformed settings here; validation belongs elsewhere.
+        // Ignore malformed meta.json
       }
     }
 
