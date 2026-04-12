@@ -1,0 +1,519 @@
+/**
+ * Submodule command group
+ *
+ * Manage git submodules in the repository.
+ */
+
+import { Command } from "commander";
+import chalk from "chalk";
+import ora from "ora";
+import { getPathResolver, GitClient, ForeachExecutor } from "@chimera-lab/services";
+import { output, printTable, icons } from "../utils/console.js";
+
+export const submoduleCommand = new Command("submodule").description(
+  "Manage git submodules"
+);
+
+/**
+ * submodule list - List submodules
+ */
+submoduleCommand
+  .command("list")
+  .description("List repository submodules")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const spinner = ora("Loading submodules...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const git = new GitClient(repoPath);
+      const submodules = await git.listSubmodules();
+
+      spinner.stop();
+
+      if (options.json) {
+        console.log(JSON.stringify(submodules, null, 2));
+        return;
+      }
+
+      if (submodules.length === 0) {
+        output.info("No submodules found");
+        return;
+      }
+
+      output.heading(`Submodules (${submodules.length})`);
+      console.log();
+
+      for (const sub of submodules) {
+        console.log(`  ${icons.bullet} ${chalk.cyan(sub.name)}`);
+        console.log(`    ${chalk.dim("Path:")} ${sub.path}`);
+        console.log(`    ${chalk.dim("URL:")} ${sub.url}`);
+        if (sub.branch) {
+          console.log(`    ${chalk.dim("Branch:")} ${sub.branch}`);
+        }
+        console.log();
+      }
+    } catch (error) {
+      spinner.fail("Failed to list submodules");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * submodule update - Update submodules
+ */
+submoduleCommand
+  .command("update")
+  .description("Update all submodules")
+  .option("--init", "Initialize submodules if needed")
+  .option("--recursive", "Update submodules recursively")
+  .action(async (options: { init?: boolean; recursive?: boolean }) => {
+    const spinner = ora("Updating submodules...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const git = new GitClient(repoPath);
+      await git.updateSubmodules(options.init, options.recursive);
+
+      spinner.succeed("Submodules updated");
+    } catch (error) {
+      spinner.fail("Failed to update submodules");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * submodule status - Show submodule status
+ */
+submoduleCommand
+  .command("status")
+  .description("Show submodule status")
+  .action(async () => {
+    const spinner = ora("Checking submodule status...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const git = new GitClient(repoPath);
+      const status = await git.submoduleStatus();
+
+      spinner.stop();
+
+      if (status.length === 0) {
+        output.info("No submodules found");
+        return;
+      }
+
+      output.heading("Submodule Status");
+      console.log();
+
+      for (const sub of status) {
+        const icon = sub.initialized
+          ? sub.upToDate
+            ? icons.check
+            : icons.warning
+          : icons.cross;
+        const state = sub.initialized
+          ? sub.upToDate
+            ? chalk.green("up to date")
+            : chalk.yellow("needs update")
+          : chalk.red("not initialized");
+
+        console.log(`  ${icon} ${chalk.cyan(sub.name)} - ${state}`);
+        if (sub.commit) {
+          console.log(`    ${chalk.dim(sub.commit.substring(0, 8))}`);
+        }
+      }
+    } catch (error) {
+      spinner.fail("Failed to check submodule status");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * submodule sync - Sync submodule URLs
+ */
+submoduleCommand
+  .command("sync")
+  .description("Sync submodule URLs from .gitmodules")
+  .option("--recursive", "Sync recursively")
+  .action(async (options: { recursive?: boolean }) => {
+    const spinner = ora("Syncing submodules...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const { execSync } = await import("child_process");
+
+      const args = ["submodule", "sync"];
+      if (options.recursive) {
+        args.push("--recursive");
+      }
+
+      execSync(`git ${args.join(" ")}`, {
+        cwd: repoPath,
+        stdio: "pipe",
+      });
+
+      spinner.succeed("Submodule URLs synced");
+    } catch (error) {
+      spinner.fail("Failed to sync submodules");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * submodule commit - Commit submodule changes
+ */
+submoduleCommand
+  .command("commit")
+  .description("Stage and commit all submodule pointer changes")
+  .option("-m, --message <message>", "Commit message", "chore: update submodules")
+  .option("--dry-run", "Show what would be committed without committing")
+  .action(async (options: { message: string; dryRun?: boolean }) => {
+    const spinner = ora("Checking submodule changes...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        spinner.fail("Not in a git repository");
+        process.exit(1);
+      }
+
+      const { execSync } = await import("child_process");
+
+      // Get list of modified submodules
+      const status = execSync("git status --porcelain", {
+        cwd: repoPath,
+        encoding: "utf-8",
+      });
+
+      const modifiedSubmodules = status
+        .split("\n")
+        .filter((line) => line.trim())
+        .filter((line) => line.includes(" M ") || line.startsWith("M "))
+        .map((line) => line.replace(/^.{3}/, "").trim())
+        .filter((path) => {
+          // Check if it's a submodule by looking at .gitmodules or checking if it's a directory with .git
+          try {
+            const gitmodules = execSync("cat .gitmodules 2>/dev/null || true", {
+              cwd: repoPath,
+              encoding: "utf-8",
+            });
+            return gitmodules.includes(`path = ${path}`);
+          } catch {
+            return false;
+          }
+        });
+
+      spinner.stop();
+
+      if (modifiedSubmodules.length === 0) {
+        output.info("No submodule changes to commit");
+        return;
+      }
+
+      output.heading(`Modified Submodules (${modifiedSubmodules.length})`);
+      console.log();
+      for (const sub of modifiedSubmodules) {
+        console.log(`  ${icons.bullet} ${sub}`);
+      }
+      console.log();
+
+      if (options.dryRun) {
+        output.info("Dry run - no changes made");
+        return;
+      }
+
+      // Stage and commit
+      const stageSpinner = ora("Staging submodule changes...").start();
+
+      for (const sub of modifiedSubmodules) {
+        execSync(`git add "${sub}"`, { cwd: repoPath, stdio: "pipe" });
+      }
+
+      execSync(`git commit -m "${options.message}"`, {
+        cwd: repoPath,
+        stdio: "pipe",
+      });
+
+      stageSpinner.succeed(`Committed ${modifiedSubmodules.length} submodule update(s)`);
+    } catch (error) {
+      spinner.fail("Failed to commit submodule changes");
+      output.error(String(error));
+      process.exit(1);
+    }
+  });
+
+/**
+ * submodule foreach - Execute command in each submodule
+ */
+submoduleCommand
+  .command("foreach")
+  .description("Execute a shell command in each submodule")
+  .argument("<command>", "Shell command to execute")
+  .option("-j, --jobs <n>", "Parallel groups (submodules within groups run sequentially)", "1")
+  .option("--recursive", "Include nested submodules")
+  .option(
+    "--continue-on-error [code]",
+    "Continue after failures (optionally only if exit code <= code)"
+  )
+  .option("--include-templates", "Include template submodules (.chimera-lab/.template)")
+  .option("--ignore-pattern <regex>", "Ignore submodules matching regex pattern (against path)")
+  .option("-q, --quiet", "Suppress submodule headers")
+  .action(
+    async (
+      command: string,
+      options: {
+        jobs: string;
+        recursive?: boolean;
+        continueOnError?: boolean | string;
+        includeTemplates?: boolean;
+        ignorePattern?: string;
+        quiet?: boolean;
+      }
+    ) => {
+      try {
+        const resolver = getPathResolver();
+        const repoPath = await resolver.getRepoPath();
+
+        if (!repoPath) {
+          output.error("Not in a git repository");
+          process.exit(1);
+        }
+
+        const executor = new ForeachExecutor(repoPath);
+        const jobs = parseInt(options.jobs, 10) || 1;
+
+        // Parse continueOnError: true if flag present without value, number if value provided
+        let continueOnError: boolean | number | undefined;
+        if (options.continueOnError === true || options.continueOnError === "") {
+          continueOnError = true;
+        } else if (typeof options.continueOnError === "string") {
+          continueOnError = parseInt(options.continueOnError, 10);
+          if (isNaN(continueOnError)) {
+            continueOnError = true;
+          }
+        }
+
+        // Check for submodules first
+        const submodules = await executor.listSubmodules(
+          options.recursive ?? false,
+          options.includeTemplates ?? false,
+          options.ignorePattern
+        );
+        if (submodules.length === 0) {
+          output.info("No submodules found");
+          return;
+        }
+
+        // Count groups (top-level parents)
+        const groups = new Set(submodules.map((s) => s.path.split("/")[0]));
+        const effectiveJobs = Math.min(jobs, groups.size);
+
+        if (!options.quiet) {
+          output.heading(`Executing in ${submodules.length} submodule(s)`);
+          if (jobs > 1) {
+            console.log(
+              chalk.dim(`  ${groups.size} group(s), ${effectiveJobs} parallel, sequential within groups`)
+            );
+          }
+          console.log();
+        }
+
+        const startTime = Date.now();
+        let completedCount = 0;
+        const totalCount = submodules.length;
+        const completedResults: Array<{
+          path: string;
+          success: boolean;
+          skipped: boolean;
+          exitCode: number;
+          duration: number;
+          elapsed: number;
+          stderr: string;
+        }> = [];
+
+        // Progress bar helper
+        const renderProgress = (current: number, total: number, width = 30): string => {
+          const filled = Math.round((current / total) * width);
+          const empty = width - filled;
+          const bar = chalk.green("█".repeat(filled)) + chalk.gray("░".repeat(empty));
+          const percent = Math.round((current / total) * 100);
+          const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+          return `${bar} ${percent}% (${current}/${total}) ${chalk.dim(`${elapsed}s`)}`;
+        };
+
+        // Clear line helper
+        const clearLine = (): void => {
+          process.stdout.write("\r\x1b[K");
+        };
+
+        // Show initial progress bar for parallel execution
+        if (jobs > 1 && !options.quiet) {
+          process.stdout.write(renderProgress(0, totalCount));
+        }
+
+        const result = await executor.execute(
+          {
+            command,
+            cwd: repoPath,
+            recursive: options.recursive,
+            jobs,
+            continueOnError,
+            includeTemplates: options.includeTemplates,
+            ignorePattern: options.ignorePattern,
+            quiet: options.quiet,
+          },
+          (event, sub, data) => {
+            if (options.quiet) return;
+
+            switch (event) {
+              case "start":
+                if (jobs === 1) {
+                  // Sequential: show header
+                  console.log(chalk.cyan(`Entering '${sub.path}'`));
+                }
+                break;
+              case "stdout":
+                if (jobs === 1) {
+                  process.stdout.write(String(data));
+                }
+                break;
+              case "stderr":
+                if (jobs === 1) {
+                  process.stderr.write(chalk.yellow(String(data)));
+                }
+                break;
+              case "done": {
+                completedCount++;
+                const r = data as import("@chimera-lab/services").SubmoduleExecResult;
+                const duration = r.duration / 1000;
+                const elapsed = (Date.now() - startTime) / 1000;
+                const timing = `${duration.toFixed(1)}s / ${elapsed.toFixed(1)}s`;
+
+                // Store result for later display
+                completedResults.push({
+                  path: sub.path,
+                  success: r.success,
+                  skipped: r.skipped,
+                  exitCode: r.exitCode,
+                  duration,
+                  elapsed,
+                  stderr: r.stderr,
+                });
+
+                // Format result line
+                const num = chalk.dim(`[${completedCount}/${totalCount}]`);
+                let resultLine: string;
+                if (r.skipped) {
+                  resultLine = `${num} ${chalk.gray(`${icons.bullet} ${sub.path} (skipped)`)}`;
+                } else if (r.success) {
+                  resultLine = `${num} ${chalk.green(`${icons.check} ${sub.path}`)} ${chalk.dim(`(${timing})`)}`;
+                } else {
+                  resultLine = `${num} ${chalk.red(`${icons.cross} ${sub.path} (exit ${r.exitCode})`)} ${chalk.dim(`(${timing})`)}`;
+                }
+
+                if (jobs === 1) {
+                  // Sequential: show result immediately
+                  console.log(resultLine);
+                  console.log();
+                } else {
+                  // Parallel: clear progress bar, print result + buffered output, re-render progress bar
+                  clearLine();
+                  console.log(resultLine);
+                  if (!r.skipped) {
+                    if (r.stdout.trim()) {
+                      process.stdout.write(r.stdout.endsWith("\n") ? r.stdout : r.stdout + "\n");
+                    }
+                    if (r.stderr.trim()) {
+                      process.stderr.write(chalk.yellow(r.stderr.endsWith("\n") ? r.stderr : r.stderr + "\n"));
+                    }
+                  }
+                  process.stdout.write(renderProgress(completedCount, totalCount));
+                }
+                break;
+              }
+            }
+          }
+        );
+
+        // Clear progress bar for parallel mode
+        if (jobs > 1 && !options.quiet) {
+          clearLine();
+          console.log(renderProgress(completedCount, totalCount));
+        }
+
+        const totalElapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+
+        // Summary
+        console.log();
+        if (result.failedCount === 0 && result.skippedCount === 0) {
+          output.success(`All ${result.successCount} submodule(s) completed successfully in ${totalElapsed}s`);
+        } else {
+          const parts = [`${result.successCount}/${result.totalCount} succeeded`];
+          if (result.failedCount > 0) {
+            parts.push(`${result.failedCount} failed`);
+          }
+          if (result.skippedCount > 0) {
+            parts.push(`${result.skippedCount} skipped`);
+          }
+          output.warning(`${parts.join(", ")} (${totalElapsed}s)`);
+
+          // List failed repos (output already shown inline per submodule)
+          const failedResults = completedResults.filter((r) => !r.success && !r.skipped);
+          if (failedResults.length > 0) {
+            console.log();
+            output.error("Failed repositories:");
+            for (const f of failedResults) {
+              console.log(`  ${icons.cross} ${f.path} (exit ${f.exitCode})`);
+            }
+          }
+        }
+
+        if (result.aborted) {
+          output.error("Execution aborted due to error");
+          process.exit(1);
+        }
+
+        if (result.failedCount > 0) {
+          process.exit(1);
+        }
+      } catch (error) {
+        output.error(String(error));
+        process.exit(1);
+      }
+    }
+  );
