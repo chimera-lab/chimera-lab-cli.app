@@ -6,7 +6,7 @@
 
 import { Command } from "commander";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { resolve, join, basename } from "node:path";
 import { globSync } from "glob";
 import ora from "ora";
 import chalk from "chalk";
@@ -26,11 +26,14 @@ import {
   I18nResolver,
   ContextBuilder,
   getConfigResolver,
+  GitClient,
+  SettingsService,
+  getPathResolver,
   getLLMBackend,
   getLLMBackendStatus,
 } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
-import { getIgnorePatterns } from "../utils/submodules.js";
+import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
 
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
@@ -40,6 +43,43 @@ function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+function interpolateTemplateVariables(
+  content: string,
+  variables: Record<string, string>
+): string {
+  return content.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (full, key) => {
+    const value = variables[key];
+    return value !== undefined ? value : full;
+  });
+}
+
+async function resolveRenderVariables(repoRoot: string): Promise<Record<string, string>> {
+  const vars: Record<string, string> = {};
+
+  try {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+    const repoPath = (await resolver.getRepoPath()) ?? repoRoot;
+
+    vars["org.name"] = orgPath ? basename(orgPath) : basename(repoRoot);
+    vars["repo.name"] = basename(repoPath);
+
+    const settingsService = new SettingsService(repoPath);
+    const metadata = settingsService.loadMetadata();
+    if (metadata?.repo?.name) {
+      vars["repo.name"] = metadata.repo.name;
+    }
+    if (metadata?.repo?.type) {
+      vars["repo.type"] = metadata.repo.type;
+    }
+
+  } catch {
+    // Keep render resilient: unresolved vars stay as {{var}}
+  }
+
+  return vars;
 }
 
 async function resolveDocsValidationConfig(): Promise<{
@@ -54,7 +94,7 @@ async function resolveDocsValidationConfig(): Promise<{
 
     return {
       // Keep rule settings available in both top-level and validation namespace
-      // for compatibility with legacy and current rule implementations.
+      // so rule processors can read either shape consistently.
       processorConfig: {
         ...ruleConfig,
         validation: ruleConfig,
@@ -67,6 +107,72 @@ async function resolveDocsValidationConfig(): Promise<{
       disabledRules: new Set<string>(),
     };
   }
+}
+
+export interface RenderLLMOptions {
+  overwriteApplied?: boolean;
+  onUnresolved?: (message: string, error?: string) => void;
+}
+
+export interface RenderLLMResult {
+  content: string;
+  hasUnresolved: boolean;
+}
+
+export async function renderLLMDirectives(
+  input: string,
+  cwd: string,
+  options: RenderLLMOptions = {}
+): Promise<RenderLLMResult> {
+  const { findLLMDirectives, buildAppliedLLMDirective } = await import("@chimera-lab/core");
+  const directives = findLLMDirectives(input);
+
+  if (directives.length === 0) {
+    return { content: input, hasUnresolved: false };
+  }
+
+  let backend;
+  try {
+    backend = await getLLMBackend();
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    options.onUnresolved?.("LLM backend unavailable", errorMessage);
+    return {
+      content: input,
+      hasUnresolved: true,
+    };
+  }
+
+  const builder = new ContextBuilder(cwd);
+  let content = input;
+  let hasUnresolved = false;
+
+  for (const directive of directives) {
+    if (directive.applied && !options.overwriteApplied) {
+      continue;
+    }
+
+    const context = builder.buildContext(directive);
+    const result = await backend.complete({
+      prompt: directive.prompt,
+      context: context.combinedContext,
+    });
+
+    if (result.success && result.content) {
+      const appliedDirective = buildAppliedLLMDirective(directive.prompt);
+      const replacement = `${appliedDirective}\n\n${result.content}`;
+      content = content.replace(directive.raw, replacement);
+      continue;
+    }
+
+    hasUnresolved = true;
+    options.onUnresolved?.(
+      `Unresolved LLM directive: ${directive.raw.slice(0, 60)}`,
+      result.error
+    );
+  }
+
+  return { content, hasUnresolved };
 }
 
 /**
@@ -107,6 +213,7 @@ docsCommand
   .option("-x, --exclude <rules...>", "Exclude specific rules")
   .option("--json", "Output as JSON")
   .option("-v, --verbose", "Show all issues including info")
+  .option("--tags", "Check tag generation directives across submodules")
   .action(
     async (
       files: string[],
@@ -115,10 +222,69 @@ docsCommand
         exclude?: string[];
         json?: boolean;
         verbose?: boolean;
+        tags?: boolean;
       }
     ) => {
       const cwd = process.cwd();
       const spinner = ora("Validating documentation...").start();
+
+      // --- tags mode: report tag directive status per submodule ---
+      if (options.tags) {
+        spinner.text = "Reading submodules...";
+        const submodulePaths = await getSubmodulePaths(cwd);
+
+        if (submodulePaths.length === 0) {
+          spinner.warn("No submodules found");
+          return;
+        }
+
+        const { findLLMDirectives, isTagDirective } = await import("@chimera-lab/core");
+
+        const rows: string[][] = [];
+        let missingCount = 0;
+        let pendingCount = 0;
+
+        for (const subPath of submodulePaths) {
+          const name = subPath.split("/").pop() ?? subPath;
+          const readmePath = join(cwd, subPath, "README.md");
+          const relReadme = join(subPath, "README.md");
+
+          if (!existsSync(readmePath)) {
+            rows.push([name, relReadme, chalk.dim("no readme")]);
+            continue;
+          }
+
+          const content = readFileSync(readmePath, "utf-8");
+          const tagDirectives = findLLMDirectives(content).filter(isTagDirective);
+
+          if (tagDirectives.length === 0) {
+            rows.push([name, relReadme, chalk.yellow("missing")]);
+            missingCount++;
+          } else if (tagDirectives.every((d) => d.applied)) {
+            rows.push([name, relReadme, chalk.green("applied")]);
+          } else {
+            rows.push([name, relReadme, chalk.yellow("pending")]);
+            pendingCount++;
+          }
+        }
+
+        spinner.stop();
+        console.log();
+        output.heading("Tag Directive Status");
+        console.log();
+        printTable(["submodule", "file", "status"], rows);
+        console.log();
+
+        if (missingCount > 0 || pendingCount > 0) {
+          output.info("Run 'cmr docs fix --tags' to generate missing/pending tags");
+          if (missingCount > 0) process.exit(1);
+        } else {
+          output.success("All submodules have applied tag directives");
+        }
+        return;
+      }
+      // --- end tags mode ---
+
       const ignore = await getIgnorePatterns(cwd);
       const { processorConfig, disabledRules } = await resolveDocsValidationConfig();
 
@@ -237,6 +403,8 @@ docsCommand
   .option("-r, --rule <rules...>", "Run only specific rules")
   .option("--emoji", "Write markdown with rendered emoji")
   .option("--emoji-shortcode", "Write markdown with shortcode emoji")
+  .option("--tags", "Generate tag directives for submodules")
+  .option("--overwrite", "Overwrite already-applied tag directives (use with --tags)")
   .action(
     async (
       files: string[],
@@ -245,10 +413,109 @@ docsCommand
         rule?: string[];
         emoji?: boolean;
         emojiShortcode?: boolean;
+        tags?: boolean;
+        overwrite?: boolean;
       }
     ) => {
       const cwd = process.cwd();
       const spinner = ora("Finding fixable issues...").start();
+
+      // --- tags mode: generate and apply tag directives per submodule ---
+      if (options.tags) {
+        spinner.text = "Reading submodules...";
+        const submodulePaths = await getSubmodulePaths(cwd);
+
+        if (submodulePaths.length === 0) {
+          spinner.warn("No submodules found");
+          return;
+        }
+
+        const {
+          findLLMDirectives,
+          isTagDirective,
+          buildAppliedLLMDirective,
+        } = await import("@chimera-lab/core");
+        const { SubmoduleTagGenerator } = await import("@chimera-lab/services");
+        const { writeFileSync } = await import("node:fs");
+
+        const generator = new SubmoduleTagGenerator(cwd);
+        let appliedCount = 0;
+        let skippedCount = 0;
+
+        for (const subPath of submodulePaths) {
+          const name = subPath.split("/").pop() ?? subPath;
+          const readmePath = join(cwd, subPath, "README.md");
+
+          if (!existsSync(readmePath)) {
+            output.warning(`No README.md in submodule: ${name}`);
+            continue;
+          }
+
+          let content = readFileSync(readmePath, "utf-8");
+          const tagDirectives = findLLMDirectives(content).filter(isTagDirective);
+          const relReadme = join(subPath, "README.md");
+
+          const allApplied =
+            tagDirectives.length > 0 && tagDirectives.every((d) => d.applied);
+
+          if (allApplied && !options.overwrite) {
+            skippedCount++;
+            continue;
+          }
+
+          // Generate fresh tag content for this submodule
+          const tagResult = generator.generate(subPath, name);
+          const appliedDirective = buildAppliedLLMDirective(`tags:${name}`);
+          const newBlock = `${appliedDirective}\n\n${tagResult.content}`;
+
+          if (allApplied && options.overwrite) {
+            // Replace the existing applied directive + tag list with fresh content
+            const applied = tagDirectives.find((d) => d.applied)!;
+            const escapedRaw = applied.raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const blockPattern = new RegExp(
+              `${escapedRaw}(?:\\n+(?:- [^\\n]*\\n?)*)?`
+            );
+            content = content.replace(blockPattern, newBlock);
+          } else if (tagDirectives.length > 0) {
+            // Pending directive: mark as applied and insert content after it
+            const pending = tagDirectives.find((d) => !d.applied)!;
+            content = content.replace(pending.raw, newBlock);
+          } else {
+            // Missing: append directive block to end of file
+            content = content.trimEnd() + `\n\n${newBlock}\n`;
+          }
+
+          if (options.dryRun) {
+            console.log(renderEmojiText(`Would apply tags: ${relReadme}`));
+          } else {
+            writeFileSync(readmePath, content);
+            console.log(renderEmojiText(`Applied tags: ${relReadme}`));
+          }
+          appliedCount++;
+        }
+
+        spinner.stop();
+        console.log();
+
+        if (appliedCount === 0 && skippedCount > 0) {
+          output.success(
+            `All submodule tags already applied (${skippedCount} skipped)`
+          );
+          output.info("Use --overwrite to regenerate existing tags");
+        } else if (options.dryRun) {
+          output.info(`Would apply tags to ${appliedCount} submodule(s)`);
+        } else {
+          output.success(`Applied tags to ${appliedCount} submodule(s)`);
+          if (skippedCount > 0) {
+            output.info(
+              `${skippedCount} already applied (use --overwrite to regenerate)`
+            );
+          }
+        }
+        return;
+      }
+      // --- end tags mode ---
+
       const ignore = await getIgnorePatterns(cwd);
       const { processorConfig, disabledRules } = await resolveDocsValidationConfig();
 
@@ -1010,11 +1277,16 @@ docsCommand.addCommand(llmCommand);
  */
 docsCommand
   .command("render")
-  .description("Render markdown with resolved directives (i18n, fragments)")
+  .description("Render markdown with resolved directives (i18n, fragments, llm)")
   .argument("<file>", "Markdown file to render")
   .option("-o, --output <file>", "Output file (defaults to stdout)")
   .option("--fragments", "Resolve fragment directives", true)
   .option("--i18n", "Resolve i18n directives", true)
+  .option("--llm", "Resolve LLM directives", true)
+  .option(
+    "--llm-overwrite",
+    "Re-run already applied LLM directives and replace generated content"
+  )
   .option("-l, --locale <locale>", "Default locale for i18n", "en")
   .option("--fail-on-unresolved", "Exit with error if any directive cannot be resolved")
   .action(
@@ -1024,6 +1296,8 @@ docsCommand
         output?: string;
         fragments?: boolean;
         i18n?: boolean;
+        llm?: boolean;
+        llmOverwrite?: boolean;
         locale?: string;
         failOnUnresolved?: boolean;
       }
@@ -1041,6 +1315,10 @@ docsCommand
       const spinner = ora("Rendering document...").start();
       let content = readFileSync(filePath, "utf-8");
       let hasUnresolved = false;
+
+      // Resolve template variables from current org/repo context
+      const renderVariables = await resolveRenderVariables(cwd);
+      content = interpolateTemplateVariables(content, renderVariables);
 
       // Resolve i18n directives
       if (options.i18n !== false) {
@@ -1068,22 +1346,76 @@ docsCommand
       if (options.fragments !== false) {
         const directives = findFragments(content);
         if (directives.length > 0) {
-          const resolver = new FragmentResolver(cwd);
+          const git = new GitClient(cwd);
+          const submoduleState = await git.submoduleStatus();
+          const previouslyUninitialized = submoduleState
+            .filter((submodule) => !submodule.initialized)
+            .map((submodule) => submodule.path);
+          let attemptedInit = false;
 
-          for (const directive of directives) {
-            const result = await resolver.resolve(directive);
-            if (result.success && result.content) {
-              // Replace directive with content
-              content = content.replace(directive.raw, result.content);
-            } else {
-              hasUnresolved = true;
+          if (previouslyUninitialized.length > 0) {
+            spinner.text = "Initializing submodules for fragment resolution...";
+            attemptedInit = true;
+            try {
+              await git.initSubmodules(previouslyUninitialized, true);
+            } catch (error) {
               spinner.stop();
-              output.warning(`Unresolved fragment directive: ${directive.raw.slice(0, 60)}`);
-              if (result.error) output.warning(`  └─ ${result.error}`);
+              output.warning("Failed to initialize some submodules for fragment resolution");
+              output.warning(
+                `  └─ ${error instanceof Error ? error.message : String(error)}`
+              );
+              output.warning("Continuing render with currently available submodules");
               spinner.start();
             }
           }
+
+          try {
+            const resolver = new FragmentResolver(cwd);
+
+            for (const directive of directives) {
+              const result = await resolver.resolve(directive);
+              if (result.success && result.content) {
+                // Replace directive with content
+                content = content.replace(directive.raw, result.content);
+              } else {
+                hasUnresolved = true;
+                spinner.stop();
+                output.warning(`Unresolved fragment directive: ${directive.raw.slice(0, 60)}`);
+                if (result.error) output.warning(`  └─ ${result.error}`);
+                spinner.start();
+              }
+            }
+          } finally {
+            if (attemptedInit && previouslyUninitialized.length > 0) {
+              spinner.text = "Restoring submodule state...";
+              try {
+                await git.deinitSubmodules(previouslyUninitialized);
+              } catch (error) {
+                spinner.stop();
+                output.warning("Failed to restore some submodules to previous state");
+                output.warning(
+                  `  └─ ${error instanceof Error ? error.message : String(error)}`
+                );
+                spinner.start();
+              }
+            }
+          }
         }
+      }
+
+      // Resolve LLM directives
+      if (options.llm !== false) {
+        const llmResult = await renderLLMDirectives(content, cwd, {
+          overwriteApplied: options.llmOverwrite,
+          onUnresolved: (message, error) => {
+            spinner.stop();
+            output.warning(message);
+            if (error) output.warning(`  └─ ${error}`);
+            spinner.start();
+          },
+        });
+        content = llmResult.content;
+        hasUnresolved = hasUnresolved || llmResult.hasUnresolved;
       }
 
       spinner.stop();
