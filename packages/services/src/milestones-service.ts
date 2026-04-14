@@ -1,9 +1,10 @@
 import type { Milestone } from "@chimera-lab/core";
+import { join } from "node:path";
 import { getGitHubBackend } from "./github/factory.js";
-import { writeRepoCacheJson } from "./repo-data-io.js";
+import { SettingsService } from "./settings-service.js";
 
 export class MilestonesService {
-  constructor(private readonly repoPath: string) {}
+  constructor(private readonly repoPath: string) { }
 
   async list(state?: "open" | "closed"): Promise<Milestone[]> {
     const backend = await getGitHubBackend(this.repoPath);
@@ -30,13 +31,28 @@ export class MilestonesService {
     await backend.closeMilestone(number);
   }
 
-  async syncCache(): Promise<{ cachePath: string; count: number }> {
+  async syncDefinitions(
+    group = "synced"
+  ): Promise<{ settingsPath: string; count: number; group: string }> {
     const milestones = await this.list();
-    const cachePath = writeRepoCacheJson(
-      this.repoPath,
-      "milestones.json",
-      milestones
-    );
-    return { cachePath, count: milestones.length };
+    const settingsService = new SettingsService(this.repoPath);
+    const current = settingsService.loadSettings() ?? {};
+    const definitions = milestones.map((milestone) => ({
+      title: milestone.title,
+      ...(milestone.description ? { description: milestone.description } : {}),
+      ...(milestone.dueOn ? { dueOn: milestone.dueOn } : {}),
+    }));
+
+    const msGroups = current.milestones ?? {};
+    settingsService.saveSettings({
+      ...current,
+      milestones: { ...msGroups, [group]: definitions },
+    });
+
+    return {
+      settingsPath: join(this.repoPath, ".chimera-lab", "settings.json"),
+      count: definitions.length,
+      group,
+    };
   }
 }
