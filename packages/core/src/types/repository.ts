@@ -55,11 +55,37 @@ export const OrgConfigSchema = z.object({
   rootPath: z.string(),
   /** GitHub organization owner */
   githubOwner: z.string().optional(),
-  /** Default template for new repos */
-  defaultTemplate: z.string().optional(),
 });
 
 export type OrgConfig = z.infer<typeof OrgConfigSchema>;
+
+/**
+ * Label definition (stored in settings.json under `labels`)
+ */
+export const LabelDefinitionSchema = z.object({
+  /** Label name */
+  name: z.string(),
+  /** Hex color without # (e.g. "ededed") */
+  color: z.string().regex(/^[0-9a-fA-F]{6}$/, "Must be 6 hex digits"),
+  /** Optional description */
+  description: z.string().optional(),
+});
+
+export type LabelDefinition = z.infer<typeof LabelDefinitionSchema>;
+
+/**
+ * Milestone definition (stored in settings.json under `milestones`)
+ */
+export const MilestoneDefinitionSchema = z.object({
+  /** Milestone title */
+  title: z.string(),
+  /** Optional description */
+  description: z.string().optional(),
+  /** Optional due date (ISO date string, e.g. "2026-06-01") */
+  dueOn: z.string().optional(),
+});
+
+export type MilestoneDefinition = z.infer<typeof MilestoneDefinitionSchema>;
 
 /**
  * Repository settings (from .chimera-lab/settings.json)
@@ -80,6 +106,16 @@ export const RepoSettingsSchema = z.object({
     .optional(),
   /** Repository-specific metadata */
   metadata: z.record(z.unknown()).optional(),
+  /**
+   * Label definitions grouped by name (e.g. "default", "app", "infra").
+   * Org-level groups are inherited by repos; repos may override entries or add groups.
+   */
+  labels: z.record(z.array(LabelDefinitionSchema)).optional(),
+  /**
+   * Milestone definitions grouped by name (e.g. "default").
+   * Org-level groups are inherited by repos; repos may override entries or add groups.
+   */
+  milestones: z.record(z.array(MilestoneDefinitionSchema)).optional(),
 });
 
 export type RepoSettings = z.infer<typeof RepoSettingsSchema>;
