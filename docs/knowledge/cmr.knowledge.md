@@ -71,6 +71,12 @@ description: CMR CLI tool knowledge and usage patterns
 
 The CMR CLI (`cmr`) automates chimera-lab repositories managing documentation validation, milestones, issues, labels, and git operations for submodules and templates. It unifies discovery, GitHub resources, and template workflows.
 
+Current development phase prioritizes the local-first planning workflow:
+
+- `settings.json` is the source of truth for label and milestone definitions (grouped by key).
+- `meta.json` is the source of truth for repository metadata and issue planning state.
+- GitHub synchronization is explicit via `check`, `apply`, `push`, `pull`, and `sync` commands.
+
 ## :triangular_ruler: Technologies
 
 - Requires Node.js 20+ and `pnpm` in the workspace.
@@ -209,15 +215,36 @@ Manage prompt templates: `list`, `show`, `install`, `update`.
 
 ##### :building_construction: cmr repo issues
 
-- Manage GitHub issues via the selected backend (list/create/etc.).
+- Manage planned and synced issues with a two-state model:
+  - Local planned issues grouped by milestone in `meta.json -> repo.issues.{milestone}`.
+  - Synced GitHub snapshot in `meta.json -> repo.issues.synced`.
+- Main lifecycle commands:
+  - `list --local [-m <milestone>]` inspect local grouped issues.
+  - `plan` create local planned issue records.
+  - `check` diff local planned issues against live GitHub issues.
+  - `push` create missing planned issues on GitHub.
+  - `pull` refresh synced cache from GitHub.
+  - `sync` synchronize full GitHub issue state to synced cache.
 
 ##### :building_construction: cmr repo milestones
 
-- List or create milestones for planning.
+- Manage milestone definitions and GitHub milestone state.
+- Main lifecycle commands:
+  - `list --local [-g <group>]` inspect effective definitions from settings.
+  - `plan [-g <group>]` define milestones locally in settings.
+  - `check [-g <group>]` compare effective definitions with GitHub.
+  - `apply [-g <group>]` create missing milestones on GitHub.
+  - `sync [-g <group>]` import GitHub milestones into settings definitions.
 
 ##### :building_construction: cmr repo labels
 
-- List or manage labels defined for the repository.
+- Manage label definitions and GitHub label state.
+- Main lifecycle commands:
+  - `list --local [-g <group>]` inspect effective definitions from settings.
+  - `plan [-g <group>]` define labels locally in settings.
+  - `check [-g <group>]` compare effective definitions with GitHub.
+  - `apply [-g <group>]` create missing labels on GitHub.
+  - `sync [-g <group>]` import GitHub labels into settings definitions.
 
 ##### :building_construction: cmr repo template
 
@@ -298,9 +325,11 @@ cmr org tree # Tree hierarchy
 
 ```bash
 cmr docs list -c agents     # List agents
-cmr docs validate           # Validate all
-cmr docs validate README.md # Validate file
+cmr docs check              # Validate all
+cmr docs check README.md    # Validate file
 cmr docs fix --dry-run      # Preview fixes
+cmr docs check --tags       # Verify tag directives across submodules
+cmr docs fix --tags         # Generate/apply tag directives
 cmr meta show               # Inspect metadata
 cmr meta infer --apply      # Infer and persist metadata
 ```
@@ -364,9 +393,21 @@ cmr docs check README.md
 ### :compass: Step: GitHub resources
 
 ```bash
-cmr repo issues list
-cmr repo milestones list
-cmr repo labels list
+# Issues: local planning and GitHub reconciliation
+cmr repo issues list --local
+cmr repo issues plan -t "Define API contract" -m "3 - Building"
+cmr repo issues check
+cmr repo issues push
+
+# Milestones: settings definitions -> GitHub
+cmr repo milestones list --local
+cmr repo milestones check
+cmr repo milestones apply
+
+# Labels: settings definitions -> GitHub
+cmr repo labels list --local
+cmr repo labels check
+cmr repo labels apply
 ```
 
 ## :hammer_and_wrench: Common Problems
