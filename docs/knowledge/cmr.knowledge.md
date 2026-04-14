@@ -17,6 +17,10 @@ description: CMR CLI tool knowledge and usage patterns
         - [:building_construction: cmr config org](./#building_construction-cmr-config-org)
         - [:building_construction: cmr config repo](./#building_construction-cmr-config-repo)
         - [:building_construction: cmr config github status](./#building_construction-cmr-config-github-status)
+      - [:building_construction: cmr meta](./#building_construction-cmr-meta)
+        - [:building_construction: cmr meta show](./#building_construction-cmr-meta-show)
+        - [:building_construction: cmr meta validate](./#building_construction-cmr-meta-validate)
+        - [:building_construction: cmr meta infer](./#building_construction-cmr-meta-infer)
       - [:building_construction: cmr docs](./#building_construction-cmr-docs)
         - [:building_construction: cmr docs list](./#building_construction-cmr-docs-list)
         - [:building_construction: cmr docs validate](./#building_construction-cmr-docs-validate)
@@ -24,6 +28,8 @@ description: CMR CLI tool knowledge and usage patterns
         - [:building_construction: cmr docs agents](./#building_construction-cmr-docs-agents)
         - [:building_construction: cmr docs knowledge](./#building_construction-cmr-docs-knowledge)
         - [:building_construction: cmr docs prompts](./#building_construction-cmr-docs-prompts)
+        - [:building_construction: cmr docs render](./#building_construction-cmr-docs-render)
+        - [:building_construction: cmr docs templates](./#building_construction-cmr-docs-templates)
       - [:building_construction: cmr ls](./#building_construction-cmr-ls)
       - [:building_construction: cmr org](./#building_construction-cmr-org)
         - [:building_construction: cmr org list](./#building_construction-cmr-org-list)
@@ -37,6 +43,10 @@ description: CMR CLI tool knowledge and usage patterns
         - [:building_construction: cmr repo milestones](./#building_construction-cmr-repo-milestones)
         - [:building_construction: cmr repo labels](./#building_construction-cmr-repo-labels)
         - [:building_construction: cmr repo template](./#building_construction-cmr-repo-template)
+        - [:building_construction: cmr repo template available](./#building_construction-cmr-repo-template-available)
+        - [:building_construction: cmr repo template install](./#building_construction-cmr-repo-template-install)
+        - [:building_construction: cmr repo template uninstall](./#building_construction-cmr-repo-template-uninstall)
+        - [:building_construction: cmr repo template detect](./#building_construction-cmr-repo-template-detect)
         - [:building_construction: cmr repo template list](./#building_construction-cmr-repo-template-list)
         - [:building_construction: cmr repo template validate](./#building_construction-cmr-repo-template-validate)
         - [:building_construction: cmr repo template update](./#building_construction-cmr-repo-template-update)
@@ -51,6 +61,8 @@ description: CMR CLI tool knowledge and usage patterns
   - [:world_map: Guides](./#world_map-guides)
     - [:compass: Step: Discover repositories](./#compass-step-discover-repositories)
     - [:compass: Step: Manage documentation](./#compass-step-manage-documentation)
+    - [:compass: Step: Manage templates](./#compass-step-manage-templates)
+    - [:compass: Step: Render a template document](./#compass-step-render-a-template-document)
     - [:compass: Step: GitHub resources](./#compass-step-github-resources)
   - [:hammer_and_wrench: Common Problems](./#hammer_and_wrench-common-problems)
   - [:books: References](./#books-references)
@@ -76,7 +88,8 @@ cmr config github status
 
 ### :building_construction: Command Groups
 
-- `config` repository and organization configuration.
+- `config` repository and organization settings configuration.
+- `meta` repository metadata management (`meta.json`).
 - `docs` unified documentation: list, validate, fix, agents, knowledge, prompts.
 - `ls` list files by documentation status.
 - `org` organization-wide discovery (table, json, tree, graphml).
@@ -95,11 +108,30 @@ cmr config github status
 
 ##### :building_construction: cmr config repo
 
-- Manage repository-level configuration and metadata.
+- Manage repository-level settings (`settings.json`).
 
 ##### :building_construction: cmr config github status
 
 - Show GitHub backend selection and authentication status.
+
+#### :building_construction: cmr meta
+
+- Manage repository metadata in `meta.json`.
+
+##### :building_construction: cmr meta show
+
+- Show repository metadata (table output or `--json`).
+
+##### :building_construction: cmr meta validate
+
+- Validate `meta.json` against the repository metadata schema.
+
+##### :building_construction: cmr meta infer
+
+- Infer metadata from repository context.
+- Default mode is dry-run preview.
+- Use `--apply` to persist inferred metadata to `meta.json`.
+- Use `--json` for structured output in dry-run or apply mode.
 
 #### :building_construction: cmr docs
 
@@ -126,6 +158,22 @@ Manage knowledge base: `list`, `show`, `install`, `update`.
 ##### :building_construction: cmr docs prompts
 
 Manage prompt templates: `list`, `show`, `install`, `update`.
+
+##### :building_construction: cmr docs render
+
+- Render a markdown file by resolving all directives in order: `{{variables}}`, i18n, fragments, llm.
+- Output goes to stdout by default; use `-o <file>` to write in-place or to another path.
+- Options:
+  - `--fragments` (default: true) resolve `<!-- fragment<...> -->` directives via submodules.
+  - `--i18n` (default: true) resolve `<!-- i18n<key> -->` directives.
+  - `--llm` (default: true) resolve pending `<!-- llm<prompt> -->` directives and mark them as `<!--llm<prompt;applied>-->`.
+  - `--llm-overwrite` re-run already-applied LLM directives and replace generated content.
+  - `--fail-on-unresolved` exit with error if any directive cannot be resolved.
+
+##### :building_construction: cmr docs templates
+
+- Template-based documentation operations (stub commands for future use).
+- Subcommands: `format`, `preview`, `validate`, `apply-rules`.
 
 #### :building_construction: cmr ls
 
@@ -175,13 +223,33 @@ Manage prompt templates: `list`, `show`, `install`, `update`.
 
 - Access template operations for the current repository.
 
+##### :building_construction: cmr repo template available
+
+- List all templates available in the local organization checkout.
+
+##### :building_construction: cmr repo template install
+
+- Install a template reference for the current repository.
+- Options: `--submodule` (add as git submodule), `--ssh` (use SSH URL), `--copy-docs` (copy template files on install), `-f/--force` (replace without prompt).
+- Writes template name to `meta.json → repo.template` (source of truth).
+
+##### :building_construction: cmr repo template uninstall
+
+- Remove the template reference from the current repository.
+- Options: `--submodule` (also remove the submodule from disk).
+
+##### :building_construction: cmr repo template detect
+
+- Detect the template for the current repository from installed reference or repo name suffix.
+
 ##### :building_construction: cmr repo template list
 
-- Show template files for the current repository (local and remote info).
+- Show template files available in the resolved template for the current repository.
 
 ##### :building_construction: cmr repo template validate
 
 - Check synchronization between repository files and template sources.
+- Reports missing files and outdated (diverged) files.
 
 ##### :building_construction: cmr repo template update
 
@@ -233,6 +301,64 @@ cmr docs list -c agents     # List agents
 cmr docs validate           # Validate all
 cmr docs validate README.md # Validate file
 cmr docs fix --dry-run      # Preview fixes
+cmr meta show               # Inspect metadata
+cmr meta infer --apply      # Infer and persist metadata
+```
+
+### :compass: Step: Manage templates
+
+Full lifecycle to set up and maintain a template reference in a repository.
+
+```bash
+# 1. Discover available templates
+cmr repo template available
+
+# 2. Install template (as submodule; copies initial docs)
+cmr repo template install app.template --submodule --copy-docs
+
+# 3. Confirm installation
+cmr repo template detect
+cmr meta infer --apply   # persist inferred repo.type and repo.template
+
+# 4. Check synchronization against upstream template
+cmr repo template validate
+
+# 5. Pull latest changes from the template
+cmr repo template update
+
+# 6. Reset a specific file back to template source
+cmr repo template reset --overwrite
+```
+
+### :compass: Step: Render a template document
+
+Ideal flow to fully instantiate a source document that uses directives and template variables.
+
+Directives are resolved in this fixed order:
+
+1. Template variables `{{org.name}}`, `{{repo.name}}`, `{{repo.type}}`, etc. — resolved from org/repo config.
+2. i18n directives (`<!-- i18n<key> -->`) — swapped for locale-specific content.
+3. Fragment directives (`<!-- fragment<submodule.content@path#Section> -->`) — inlined from submodule files.
+4. LLM directives (`<!-- llm<prompt> -->`) — generated and marked as `<!--llm<prompt;applied>-->`.
+
+```bash
+# Preview to stdout (non-destructive)
+cmr docs render README.md
+
+# Write the rendered output back to the same file
+cmr docs render README.md -o README.md
+
+# Render to stdout, skip llm phase
+cmr docs render README.md --no-llm
+
+# Re-run and overwrite already-applied llm blocks
+cmr docs render README.md -o README.md --llm-overwrite
+
+# Fail explicitly if any directive cannot be resolved
+cmr docs render README.md -o README.md --fail-on-unresolved
+
+# Validate result after render
+cmr docs check README.md
 ```
 
 ### :compass: Step: GitHub resources

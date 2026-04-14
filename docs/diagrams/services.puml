@@ -32,19 +32,21 @@ package "services.config" #LightGreen {
     --
     9 methods for hierarchical config resolution
   }
-  
+
   class SettingsService <<static>> {
     {static} load_settings_raw(repo_path: Path) -> Dict[str, Any]
     {static} load_settings_strict(repo_path: Path, clean: bool) -> SettingsModel
     {static} _clean_settings_file(repo_path: Path, clean_settings: SettingsModel) -> None
     {static} save_settings(repo_path: Path, settings: SettingsModel) -> None
-    {static} get_custom_variables(repo_path: Path) -> Dict[str, Any]
-    {static} get_skip_files(repo_path: Path) -> List[str]
-    {static} get_patterns_config(repo_path: Path) -> Dict[str, Any]
+    {static} load_settings_raw(repo_path: Path) -> Dict[str, Any]
+    {static} load_settings_strict(repo_path: Path, clean: bool) -> SettingsModel
+    {static} save_settings(repo_path: Path, settings: SettingsModel) -> None
+    {static} load_metadata(repo_path: Path) -> Dict[str, Any]
+    {static} save_metadata(repo_path: Path, metadata: Dict[str, Any]) -> None
     --
-    7 static methods for .chimera-lab/settings.json
+    Methods for .chimera-lab/settings.json and .chimera-lab/meta.json
   }
-  
+
   class MetadataService {
     - repo_path: Path
     --
@@ -63,7 +65,7 @@ package "services.config" #LightGreen {
     --
     19 methods for metadata.json/groups.json
   }
-  
+
   note right of ConfigService
     **Hierarchy**:
     org config (defaults)
@@ -92,17 +94,17 @@ package "services.template" #LightGreen {
     --
     7 methods for template operations
   }
-  
+
   note right of TemplateService
     **Template Discovery**:
     1. Check meta.json (template field)
     2. Look for .template/ submodule
     3. Check org defaults
     4. Detect from repo name suffix
-    
+
     **Variable Substitution**:
     - ${VAR_NAME} format
-    - Custom variables from settings.json
+    - Settings/validation-driven values
     - Metadata-based variables
   end note
 }
@@ -128,7 +130,7 @@ package "services.github" #LightGreen {
     --
     ABC with 11 abstract methods
   }
-  
+
   package "backends" {
     class GitHubCLIBackend {
       + create_issue(...) -> Dict
@@ -140,7 +142,7 @@ package "services.github" #LightGreen {
       Uses: gh CLI subprocess calls
       No token management needed
     }
-    
+
     class GitHubAPIBackend {
       - token: str
       - base_url: str
@@ -155,11 +157,11 @@ package "services.github" #LightGreen {
       Uses: requests + REST API
       Requires: CHIMERA_LAB_CLI_GITHUB_API token
     }
-    
+
     GitHubOperationsService <|-- GitHubCLIBackend
     GitHubOperationsService <|-- GitHubAPIBackend
   }
-  
+
   class IssueService {
     - github_operations: GitHubOperationsService
     --
@@ -170,9 +172,9 @@ package "services.github" #LightGreen {
     + sync_issues_from_github(...) -> SyncResult
     + update_issue(...) -> LocalIssueModel
     --
-    12 methods for issues.json sync
+Methods for issue planning/sync against metadata-backed state
   }
-  
+
   class LabelService {
     - github_operations: GitHubOperationsService
     --
@@ -182,9 +184,9 @@ package "services.github" #LightGreen {
     + create_labels_on_github(...) -> SyncResult
     + sync_labels_from_github(...) -> SyncResult
     --
-    12 methods for labels.json sync
+Methods for label planning/sync using settings definitions
   }
-  
+
   class MilestoneService {
     - github_operations: GitHubOperationsService
     --
@@ -194,20 +196,20 @@ package "services.github" #LightGreen {
     + create_milestones_on_github(...) -> SyncResult
     + sync_milestones_from_github(...) -> SyncResult
     --
-    12 methods for milestones.json sync
+Methods for milestone planning/sync using settings definitions
   }
-  
+
   IssueService --> GitHubOperationsService
   LabelService --> GitHubOperationsService
   MilestoneService --> GitHubOperationsService
-  
+
   note right of GitHubCLIBackend
     **Backend Selection (v0.3.0+)**:
     1. CHIMERA_LAB_GITHUB_BACKEND env
     2. gh CLI if authenticated
     3. API token fallback
     4. RuntimeError if none
-    
+
     **Factory**: get_github_backend(repo_path)
   end note
 }
@@ -229,7 +231,7 @@ package "services.repository" #LightGreen {
     --
     10 methods for organization-level operations
   }
-  
+
   class RepositoryService {
     - _git_client: GitClient
     --
@@ -243,7 +245,7 @@ package "services.repository" #LightGreen {
     --
     11 methods for repository operations
   }
-  
+
   class GitClient {
     - default_timeout: int
     --
@@ -261,7 +263,7 @@ package "services.repository" #LightGreen {
     --
     15 methods for Git/GitHub CLI operations
   }
-  
+
   note right of OrgService
     **Repository Discovery**:
     - Uses PathResolver
@@ -291,7 +293,7 @@ package "services.documents" #LightGreen {
     --
     14 methods for agents/prompts/knowledge
   }
-  
+
   class GroupResolutionService {
     - org_root: Optional[Path]
     --
@@ -302,7 +304,7 @@ package "services.documents" #LightGreen {
     --
     7 methods for group resolution
   }
-  
+
   class SubmoduleService {
     - git_client: GitClient
     --
@@ -314,13 +316,13 @@ package "services.documents" #LightGreen {
     --
     5 methods for submodule operations
   }
-  
+
   note right of KnowledgeService
     **Document Types**:
     - Agents (.agent.md)
     - Prompts (.prompt.md)
     - Knowledge (.knowledge.md)
-    
+
     **Locations**:
     - Org: .github/agents/, .github/prompts/
     - Repo: .github/agents/, .github/prompts/
@@ -346,7 +348,7 @@ package "services.registry" #LightGreen {
     --
     Singleton registry for DI
   }
-  
+
   note right of ServiceRegistry
     **Dependency Injection**:
     - Singleton pattern
@@ -358,18 +360,18 @@ package "services.registry" #LightGreen {
 
 legend right
   **Services Summary**
-  
+
   **Namespaces**: 6
   **Services**: 15+
   **Methods**: 100+
-  
+
   **Key Patterns**:
   - Backend abstraction (GitHub)
   - Configuration hierarchy
   - Template synchronization
   - Dependency injection
   - Service composition
-  
+
   **See Also**:
   - index.puml (overview)
   - types.puml (data models)

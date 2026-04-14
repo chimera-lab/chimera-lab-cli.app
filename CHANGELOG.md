@@ -38,14 +38,13 @@ System design, architecture, core logic, and final implementation decisions rema
 
 #### Removed (Breaking)
 
-- Legacy organization config fallback field `defaultTemplate` is no longer used by resolver logic.
 - Permissive org config parsing in resolver (`passthrough`) was replaced with strict schema handling.
 - Automatic config migration from version 0 to 1 for `.chimera-lab/settings.json` and `.chimera-lab/meta.json` was removed.
 
 #### Migration Notes
 
-- Ensure `.chimera-lab/settings.json` and `.chimera-lab/meta.json` use `version: 1` before running migration commands.
-- Move any organization template default to the `template` field in `.chimera-lab/org.json`.
+- Ensure `.chimera-lab/settings.json` and `.chimera-lab/meta.json` use `version: 1`.
+- Move any organization template default to the `template` field in organization `.chimera-lab/settings.json`.
 
 ### :notebook: v0.0.0 - Chimera-LAB Foundation
 

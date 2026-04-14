@@ -45,11 +45,15 @@ Configuration and metadata:
 ├── meta.json               # Repository metadata
 │   ├── description         # Short description
 │   ├── tags                # Category tags
-│   ├── template            # Template name
+│   ├── repo.template       # Template name
+│   ├── repo.issues.repo    # Local/planned issues
+│   ├── repo.issues.synced  # Last synced GitHub issues
 │   └── remote_template     # Template repository info
 └── settings.json           # Configuration
-    ├── custom_variables    # Template variables
-    └── validation_rules    # Documentation rules
+  ├── template            # Template manifest reference
+  ├── labels              # Label definitions (org/repo)
+  ├── milestones          # Milestone definitions (org/repo)
+  └── validation          # Documentation rules
 ```
 
 ### :building_construction: `.github/` Directory
@@ -91,7 +95,7 @@ README.md (entry point)
 ```text
 .chimera-lab/meta.json (metadata)
 └── .chimera-lab/settings.json (configuration)
-    └── custom_variables (template overrides)
+  └── labels/milestones/validation/template
 ```
 
 ## :books: References

@@ -69,7 +69,7 @@ The CMR CLI (`cmr`) automates chimera-lab repositories managing documentation va
 # List all open/closed/planned issues
 cmr repo issue list
 
-# Edit `.chimera-lab/issues.json`
+# Edit `.chimera-lab/meta.json` (`repo.issues.repo`)
 # Filter by label/milestone
 gh issue list
 ```
