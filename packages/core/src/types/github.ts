@@ -67,7 +67,7 @@ export const IssueModelSchema = z.object({
 export type IssueModel = z.infer<typeof IssueModelSchema>;
 
 /**
- * Local issue definition (from .chimera-lab/issues.json)
+ * Local issue definition (from .chimera-lab/meta.json repo.issues)
  */
 export const LocalIssueSchema = z.object({
   /** Local issue ID */

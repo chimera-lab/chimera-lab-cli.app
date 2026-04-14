@@ -10,9 +10,8 @@ import ora from "ora";
 import {
   getPathResolver,
   getGitHubBackend,
-  loadMetaCollection,
-  saveMetaCollection,
-  writeRepoCacheJson,
+  loadGroupedMetaSection,
+  saveGroupedMetaSection,
 } from "@chimera-lab/services";
 import {
   output,
@@ -37,9 +36,41 @@ interface IssueState {
   status: "planned" | "synced" | "modified";
 }
 
+/**
+ * Local issues keyed by milestone name; "synced" holds GitHub-pulled issues.
+ */
 interface IssueCollection {
-  local: IssueState[];
+  groups: Record<string, IssueState[]>;
   synced: IssueState[];
+}
+
+function allLocalIssues(collection: IssueCollection): IssueState[] {
+  return Object.values(collection.groups).flat();
+}
+
+function getGroupEntries(collection: IssueCollection, milestone?: string): Array<[string, IssueState[]]> {
+  return Object.entries(collection.groups).filter(([g]) => !milestone || g === milestone);
+}
+
+function getPlannedByGroup(
+  collection: IssueCollection,
+  options?: { includeEmpty?: boolean }
+): Array<[string, IssueState[]]> {
+  const includeEmpty = options?.includeEmpty ?? false;
+  return getGroupEntries(collection)
+    .map(([group, issues]) => [group, issues.filter((i) => i.status === "planned")] as [string, IssueState[]])
+    .filter(([, planned]) => includeEmpty || planned.length > 0);
+}
+
+function splitByGitHubPresence(planned: IssueState[], githubByTitle: Map<string, unknown>): {
+  pushed: IssueState[];
+  notPushed: IssueState[];
+} {
+  const hasGitHubMatch = (issue: IssueState): boolean => githubByTitle.has(issue.title.toLowerCase());
+  return {
+    pushed: planned.filter(hasGitHubMatch),
+    notPushed: planned.filter((i) => !hasGitHubMatch(i)),
+  };
 }
 
 function isIssueState(value: unknown): value is IssueState {
@@ -62,15 +93,17 @@ function isIssueState(value: unknown): value is IssueState {
 }
 
 function loadIssueCollection(repoPath: string): IssueCollection {
-  const collection = loadMetaCollection(repoPath, "issues");
+  const raw = loadGroupedMetaSection(repoPath, "issues");
   return {
-    local: collection.local.filter(isIssueState),
-    synced: collection.synced.filter(isIssueState),
+    groups: Object.fromEntries(
+      Object.entries(raw.groups).map(([k, v]) => [k, v.filter(isIssueState)])
+    ),
+    synced: raw.synced.filter(isIssueState),
   };
 }
 
 function saveIssueCollection(repoPath: string, collection: IssueCollection): void {
-  saveMetaCollection(repoPath, "issues", collection);
+  saveGroupedMetaSection(repoPath, "issues", collection.groups, collection.synced);
 }
 
 export const issuesCommand = new Command("issues").description(
@@ -86,12 +119,14 @@ issuesCommand
   .option("-s, --state <state>", "Filter by state (open, closed, all)", "open")
   .option("-l, --labels <labels...>", "Filter by labels")
   .option("--local", "Show local planned issues only")
+  .option("-m, --milestone <milestone>", "Filter --local by milestone group")
   .option("--json", "Output as JSON")
   .action(
     async (options: {
       state: string;
       labels?: string[];
       local?: boolean;
+      milestone?: string;
       json?: boolean;
     }) => {
       const resolver = getPathResolver();
@@ -103,29 +138,36 @@ issuesCommand
 
       if (options.local) {
         const collection = loadIssueCollection(repoPath);
+        const groupEntries = getGroupEntries(collection, options.milestone);
 
         if (options.json) {
-          console.log(JSON.stringify(collection.local, null, 2));
+          console.log(JSON.stringify(Object.fromEntries(groupEntries), null, 2));
           return;
         }
 
-        if (collection.local.length === 0) {
-          output.info("No local issues found");
+        if (groupEntries.length === 0) {
+          output.info(
+            options.milestone
+              ? `No local issues found for milestone '${options.milestone}'`
+              : "No local issues found"
+          );
           return;
         }
 
-        output.heading(`Local Issues (${collection.local.length})`);
-        console.log();
+        const total = groupEntries.reduce((sum, [, issues]) => sum + issues.length, 0);
+        output.heading(`Local Issues \u2014 ${groupEntries.length} milestone(s), ${total} issue(s)`);
 
-        const headers = ["ID", "Title", "Status", "Labels"];
-        const rows = collection.local.map((issue) => [
-          String(issue.localId ?? "-"),
-          issue.title.substring(0, 50) + (issue.title.length > 50 ? "..." : ""),
-          chalk.yellow(issue.status),
-          issue.labels.join(", "),
-        ]);
-
-        printTable(headers, rows, [6, 50, 10, 30]);
+        for (const [ms, issues] of groupEntries) {
+          console.log();
+          console.log(`  ${chalk.bold(chalk.cyan(ms))} ${chalk.dim(`(${issues.length})`)}`);
+          const rows = issues.map((issue) => [
+            String(issue.localId ?? "-"),
+            issue.title.substring(0, 45) + (issue.title.length > 45 ? "..." : ""),
+            chalk.yellow(issue.status),
+            issue.labels.join(", "),
+          ]);
+          printTable(["ID", "Title", "Status", "Labels"], rows, [5, 47, 10, 30]);
+        }
         return;
       }
 
@@ -247,7 +289,9 @@ issuesCommand
 
       const collection = loadIssueCollection(repoPath);
 
-      const nextId = collection.local.reduce((max, i) => Math.max(max, i.localId ?? 0), 0) + 1;
+      const group = options.milestone ?? "unassigned";
+      if (!collection.groups[group]) collection.groups[group] = [];
+      const nextId = allLocalIssues(collection).reduce((max, i) => Math.max(max, i.localId ?? 0), 0) + 1;
 
       const issue: IssueState = {
         localId: nextId,
@@ -255,14 +299,14 @@ issuesCommand
         body: options.body,
         state: "open",
         labels: options.labels ? options.labels.split(",").map(l => l.trim()) : [],
-        milestone: options.milestone,
+        milestone: group,
         status: "planned",
       };
 
-      collection.local.push(issue);
+      collection.groups[group].push(issue);
       saveIssueCollection(repoPath, collection);
 
-      output.success(`Planned issue #${nextId}: ${options.title}`);
+      output.success(`Planned issue #${nextId}: ${options.title} ${chalk.dim(`[${group}]`)}`);
       output.info("Use 'cmr repo issues push' to create on GitHub");
     }
   );
@@ -327,7 +371,7 @@ issuesCommand
     }
 
     const collection = loadIssueCollection(repoPath);
-    const planned = collection.local.filter(i => i.status === "planned");
+    const planned = allLocalIssues(collection).filter(i => i.status === "planned");
 
     if (planned.length === 0) {
       output.info("No planned issues to push");
@@ -502,18 +546,112 @@ issuesCommand
     }
 
     const collection = loadIssueCollection(repoPath);
-    const index = collection.local.findIndex(i => String(i.localId) === id);
+    let deletedIssue: IssueState | undefined;
 
-    if (index === -1) {
+    for (const [group, issues] of Object.entries(collection.groups)) {
+      const index = issues.findIndex(i => String(i.localId) === id);
+      if (index !== -1) {
+        deletedIssue = issues[index]!;
+        collection.groups[group] = issues.filter((_, i) => i !== index);
+        break;
+      }
+    }
+
+    if (!deletedIssue) {
       output.warning(`No local issue found with ID ${id}`);
       return;
     }
 
-    const issue = collection.local[index]!;
-    collection.local.splice(index, 1);
     saveIssueCollection(repoPath, collection);
+    output.success(`Deleted local issue #${id}: ${deletedIssue.title}`);
+  });
 
-    output.success(`Deleted local issue #${id}: ${issue.title}`);
+/**
+ * issues check - Diff local planned issues vs GitHub live state
+ */
+issuesCommand
+  .command("check")
+  .description("Show diff between locally planned issues and GitHub")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const spinner = ora("Loading local issues...").start();
+
+    try {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+
+      if (!repoPath) {
+        failAndExit(spinner, "Not in a git repository");
+      }
+
+      const collection = loadIssueCollection(repoPath);
+      const allPlanned = allLocalIssues(collection).filter((i) => i.status === "planned");
+
+      spinner.text = "Fetching issues from GitHub...";
+      const backend = await getGitHubBackend(repoPath);
+      const githubIssues = await backend.listIssues({ state: undefined });
+
+      spinner.stop();
+
+      const githubByTitle = new Map(
+        githubIssues.map((i) => [i.title.toLowerCase(), i])
+      );
+      const plannedByGroup = getPlannedByGroup(collection);
+
+      if (options.json) {
+        const plannedByGroupForJson = getPlannedByGroup(collection, { includeEmpty: true });
+        const result = Object.fromEntries(
+          plannedByGroupForJson.map(([ms, planned]) => {
+            const split = splitByGitHubPresence(planned, githubByTitle);
+            return [ms, {
+              notPushed: split.notPushed,
+              pushed: split.pushed,
+            }];
+          })
+        );
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+
+      output.heading(`Issues Check — ${allPlanned.length} planned, ${githubIssues.length} on GitHub`);
+
+      if (allPlanned.length === 0) {
+        console.log();
+        output.info("No locally planned issues. Use 'cmr repo issues plan' to define issues.");
+        return;
+      }
+
+      for (const [ms, planned] of plannedByGroup) {
+        const { notPushed, pushed } = splitByGitHubPresence(planned, githubByTitle);
+
+        console.log();
+        console.log(`  ${chalk.bold(chalk.cyan(ms))} ${chalk.dim(`(${planned.length})`)}`);
+        for (const i of pushed) {
+          const gh = githubByTitle.get(i.title.toLowerCase());
+          console.log(`    ${icons.check} ${chalk.green(i.title)} ${chalk.dim(`#${gh?.number}`)}`);
+        }
+        for (const i of notPushed) {
+          console.log(`    ${icons.cross} ${chalk.yellow(i.title)}`);
+          if (i.labels.length > 0) {
+            console.log(`      ${chalk.dim("labels: " + i.labels.join(", "))}`);
+          }
+        }
+      }
+
+      console.log();
+      const totalNotPushed = plannedByGroup.reduce(
+        (total, [, planned]) => total + splitByGitHubPresence(planned, githubByTitle).notPushed.length,
+        0
+      );
+      if (totalNotPushed > 0) {
+        output.info(`${totalNotPushed} issue(s) not yet pushed. Run 'cmr repo issues push' to create them.`);
+      } else {
+        output.success("All planned issues are already on GitHub.");
+      }
+    } catch (error) {
+      spinner.fail("Failed to check issues");
+      exitWithError(String(error));
+    }
   });
 
 /**
@@ -521,7 +659,7 @@ issuesCommand
  */
 issuesCommand
   .command("sync")
-  .description("Sync issues to local .chimera-lab/issues.json cache")
+  .description("Sync issues from GitHub into .chimera-lab/meta.json")
   .action(async () => {
     const spinner = ora("Syncing issues...").start();
 
@@ -535,10 +673,21 @@ issuesCommand
 
       const backend = await getGitHubBackend(repoPath);
       const issues = await backend.listIssues({ state: undefined }); // all states
+      const collection = loadIssueCollection(repoPath);
 
-      const cachePath = writeRepoCacheJson(repoPath, "issues.json", issues);
+      collection.synced = issues.map((issue) => ({
+        number: issue.number,
+        title: issue.title,
+        body: issue.body,
+        state: issue.state ?? "open",
+        labels: issue.labels ?? [],
+        milestone: issue.milestone,
+        status: "synced" as const,
+      }));
 
-      spinner.succeed(`Synced ${issues.length} issues to ${cachePath}`);
+      saveIssueCollection(repoPath, collection);
+
+      spinner.succeed("Synced issues to .chimera-lab/meta.json (repo.issues.synced)");
     } catch (error) {
       spinner.fail("Failed to sync issues");
       exitWithError(String(error));

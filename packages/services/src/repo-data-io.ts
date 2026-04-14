@@ -77,24 +77,77 @@ export function saveMetaCollection<T>(
   }
 }
 
-export function writeRepoCacheJson(
-  repoPath: string,
-  fileName: string,
-  data: unknown
-): string {
-  const cacheDir = join(repoPath, CHIMERA_LAB_DIR);
-  mkdirSync(cacheDir, { recursive: true });
+/**
+ * Reserved key inside a grouped section that holds GitHub-synced items.
+ */
+const SYNCED_KEY = "synced";
 
-  const cachePath = join(cacheDir, fileName);
-  const result = writeJsonFile(cachePath, data, {
+/**
+ * Load a meta section where local items are stored as groups (Record<groupName, T[]>)
+ * and a "synced" key holds items pulled from GitHub.
+ */
+export function loadGroupedMetaSection(
+  repoPath: string,
+  section: string
+): { groups: Record<string, unknown[]>; synced: unknown[] } {
+  const metaPath = join(repoPath, CHIMERA_LAB_DIR, META_FILE);
+  if (!existsSync(metaPath)) return { groups: {}, synced: [] };
+
+  const parsed = readJsonFile(metaPath);
+  if (!parsed.data || typeof parsed.data !== "object" || Array.isArray(parsed.data)) {
+    return { groups: {}, synced: [] };
+  }
+
+  const meta = asRecord(parsed.data);
+  if (!meta) return { groups: {}, synced: [] };
+
+  const repo = asRecord(meta["repo"]);
+  const sectionData = repo ? asRecord(repo[section]) : null;
+  if (!sectionData) return { groups: {}, synced: [] };
+
+  const synced = Array.isArray(sectionData[SYNCED_KEY])
+    ? (sectionData[SYNCED_KEY] as unknown[])
+    : [];
+
+  const groups: Record<string, unknown[]> = {};
+  for (const [key, value] of Object.entries(sectionData)) {
+    if (key === SYNCED_KEY) continue;
+    if (Array.isArray(value)) groups[key] = value as unknown[];
+  }
+
+  return { groups, synced };
+}
+
+/**
+ * Save a meta section using the grouped structure.
+ */
+export function saveGroupedMetaSection<T>(
+  repoPath: string,
+  section: string,
+  groups: Record<string, T[]>,
+  synced: T[]
+): void {
+  const metaDir = join(repoPath, CHIMERA_LAB_DIR);
+  mkdirSync(metaDir, { recursive: true });
+  const metaPath = join(metaDir, META_FILE);
+
+  const existing = readJsonFile(metaPath).data;
+  const existingMeta = asRecord(existing);
+  const meta: Record<string, unknown> = existingMeta ? { ...existingMeta } : {};
+
+  const existingRepo = asRecord(meta["repo"]);
+  const repo: Record<string, unknown> = existingRepo ? { ...existingRepo } : {};
+
+  repo[section] = { ...groups, [SYNCED_KEY]: synced };
+  meta["repo"] = repo;
+
+  const result = writeJsonFile(metaPath, meta, {
     pretty: true,
     trailingNewline: true,
     atomic: true,
   });
 
   if (!result.success) {
-    throw new Error(result.error?.message ?? `Failed to write ${cachePath}`);
+    throw new Error(result.error?.message ?? `Failed to write ${metaPath}`);
   }
-
-  return cachePath;
 }
