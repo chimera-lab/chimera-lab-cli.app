@@ -34,7 +34,7 @@ describe("ConfigResolver", () => {
     expect(result.trace.template).toBe("repo");
   });
 
-  it("ignores legacy defaultTemplate field", async () => {
+  it("uses org template when repo template is not set", async () => {
     vi.resetModules();
 
     vi.doMock("node:fs", () => ({ existsSync: () => true }));
@@ -56,7 +56,7 @@ describe("ConfigResolver", () => {
     }));
     vi.doMock("./json-io.js", () => ({
       readValidatedJsonFile: () => ({
-        data: { defaultTemplate: "legacy.template" },
+        data: { template: "org.template" },
       }),
     }));
 
@@ -65,7 +65,7 @@ describe("ConfigResolver", () => {
 
     const result = await resolver.resolve();
 
-    expect(result.effective.template).toBeUndefined();
-    expect(result.trace.template).toBe("default");
+    expect(result.effective.template).toBe("org.template");
+    expect(result.trace.template).toBe("org");
   });
 });

@@ -627,7 +627,7 @@ schemaCommand
     const schemas = [
       { name: "settings", description: "Repository settings (.chimera-lab/settings.json)" },
       { name: "metadata", description: "Repository metadata (.chimera-lab/meta.json)" },
-      { name: "org", description: "Organization config (.chimera-lab/org.json)" },
+      { name: "org", description: "Organization settings (.chimera-lab/settings.json)" },
       { name: "template", description: "Template manifest (manifest.json)" },
     ];
 

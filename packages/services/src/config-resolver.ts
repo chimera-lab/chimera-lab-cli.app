@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import type { RepoMetadata, RepoSettings } from "@chimera-lab/core";
+import type { RepoSettings } from "@chimera-lab/core";
 import { SettingsService } from "./settings-service.js";
 import { getPathResolver } from "./path-resolver.js";
 import { readValidatedJsonFile } from "./json-io.js";
@@ -33,13 +33,11 @@ export interface ConfigTrace {
   validation: ConfigSource;
   validationRuleConfig: ConfigSource;
   validationDisabledRules: ConfigSource;
-  metadata: ConfigSource;
 }
 
 export interface EffectiveConfig {
   template?: string;
   validation?: RepoSettings["validation"];
-  metadata?: RepoMetadata;
 }
 
 export interface ResolveConfigOptions {
@@ -51,7 +49,6 @@ export interface ResolvedConfig {
   orgPath: string | null;
   orgConfig: OrgConfig | null;
   repoSettings: RepoSettings | null;
-  repoMetadata: RepoMetadata | null;
   effective: EffectiveConfig;
   trace: ConfigTrace;
 }
@@ -72,8 +69,6 @@ export class ConfigResolver {
 
     const settings = repoPath ? new SettingsService(repoPath) : null;
     const repoSettings = settings?.loadSettings() ?? null;
-    const repoMetadata = settings?.loadMetadata() ?? null;
-
     const orgTemplate = this.readOrgTemplate(orgConfig);
     const orgValidation = this.readOrgValidation(orgConfig);
     const repoValidation = repoSettings?.validation;
@@ -81,8 +76,6 @@ export class ConfigResolver {
     const effectiveTemplate =
       options.template ?? repoSettings?.template ?? orgTemplate;
     const effectiveValidation = this.mergeValidation(orgValidation, repoValidation);
-    const effectiveMetadata = repoMetadata ?? undefined;
-
     const trace: ConfigTrace = {
       template: options.template
         ? "cli"
@@ -106,7 +99,6 @@ export class ConfigResolver {
         : orgValidation?.disabledRules
           ? "org"
           : "default",
-      metadata: repoMetadata ? "repo" : "default",
     };
 
     return {
@@ -114,11 +106,9 @@ export class ConfigResolver {
       orgPath,
       orgConfig,
       repoSettings,
-      repoMetadata,
       effective: {
         ...(effectiveTemplate ? { template: effectiveTemplate } : {}),
         ...(effectiveValidation ? { validation: effectiveValidation } : {}),
-        ...(effectiveMetadata ? { metadata: effectiveMetadata } : {}),
       },
       trace,
     };
@@ -129,7 +119,7 @@ export class ConfigResolver {
       return null;
     }
 
-    const orgConfigPath = join(orgPath, ".chimera-lab", "org.json");
+    const orgConfigPath = join(orgPath, ".chimera-lab", "settings.json");
     if (!existsSync(orgConfigPath)) {
       return null;
     }

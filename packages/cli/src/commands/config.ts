@@ -11,15 +11,12 @@ import {
   checkBackendStatus,
   getPathResolver,
   getConfigResolver,
-  ConfigMigrationService,
 } from "@chimera-lab/services";
 import {
   listTypedHeaders,
   ALL_TYPED_HEADERS,
   RepoSettingsSchema,
-  RepoMetadataSchema,
   type RepoSettings,
-  type RepoMetadata,
   renderEmojiText,
 } from "@chimera-lab/core";
 import { listRuleNames, getRuleMetadata } from "@chimera-lab/rules";
@@ -34,18 +31,15 @@ interface ShowConfig {
   orgPath: string | null;
   env: Record<string, string | null>;
   settings?: RepoSettings | null;
-  metadata?: RepoMetadata | null;
   effective?: {
     template?: string;
     validation?: RepoSettings["validation"];
-    metadata?: RepoMetadata;
   };
   trace?: {
     template: string;
     validation: string;
     validationRuleConfig: string;
     validationDisabledRules: string;
-    metadata: string;
   };
 }
 
@@ -80,7 +74,6 @@ configCommand
     if (repoPath) {
       const settings = new SettingsService(repoPath);
       config["settings"] = settings.loadSettings();
-      config["metadata"] = settings.loadMetadata();
     }
 
     if (options.effective || options.trace || options.template) {
@@ -116,14 +109,11 @@ configCommand
       const effective = config.effective;
       console.log(`  ${icons.bullet} Template: ${String(effective?.template ?? "(none)")}`);
       console.log(
-        `  ${icons.bullet} Validation: ${
-          effective?.validation ? chalk.green("configured") : chalk.dim("(none)")
+        `  ${icons.bullet} Validation: ${effective?.validation ? chalk.green("configured") : chalk.dim("(none)")
         }`
       );
       console.log(
-        `  ${icons.bullet} Metadata: ${
-          effective?.metadata ? chalk.green("configured") : chalk.dim("(none)")
-        }`
+        `  ${icons.bullet} Settings: ${chalk.green("configured")}`
       );
 
       if (options.trace) {
@@ -138,7 +128,6 @@ configCommand
         console.log(
           `  ${icons.bullet} validation.disabledRules: ${trace?.validationDisabledRules ?? "default"}`
         );
-        console.log(`  ${icons.bullet} metadata: ${trace?.metadata ?? "default"}`);
       }
     }
   });
@@ -159,13 +148,11 @@ configCommand
     console.log();
 
     console.log(
-      `  ${status.cli ? icons.check : icons.cross} CLI backend (gh): ${
-        status.cli ? chalk.green("available") : chalk.red("not available")
+      `  ${status.cli ? icons.check : icons.cross} CLI backend (gh): ${status.cli ? chalk.green("available") : chalk.red("not available")
       }`
     );
     console.log(
-      `  ${status.api ? icons.check : icons.cross} API backend: ${
-        status.api ? chalk.green("token set") : chalk.red("not configured")
+      `  ${status.api ? icons.check : icons.cross} API backend: ${status.api ? chalk.green("token set") : chalk.red("not configured")
       }`
     );
     console.log();
@@ -252,7 +239,7 @@ const orgConfigCommand = new Command("org").description(
 
 orgConfigCommand
   .command("init")
-  .description("Initialize organization configuration")
+  .description("Initialize organization settings")
   .action(async () => {
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
@@ -266,7 +253,7 @@ orgConfigCommand
     const { join } = await import("path");
 
     const configDir = join(orgPath, ".chimera-lab");
-    const configFile = join(configDir, "org.json");
+    const configFile = join(configDir, "settings.json");
 
     if (existsSync(configFile)) {
       output.warning("Organization config already exists");
@@ -288,7 +275,7 @@ orgConfigCommand
 
 orgConfigCommand
   .command("show")
-  .description("Show organization configuration")
+  .description("Show organization settings")
   .option("--json", "Output as JSON")
   .action(async (options: { json?: boolean }) => {
     const resolver = getPathResolver();
@@ -302,10 +289,10 @@ orgConfigCommand
     const { existsSync, readFileSync } = await import("fs");
     const { join } = await import("path");
 
-    const configFile = join(orgPath, ".chimera-lab", "org.json");
+    const configFile = join(orgPath, ".chimera-lab", "settings.json");
 
     if (!existsSync(configFile)) {
-      output.warning("No organization config found. Run: cmr config org init");
+      output.warning("No organization settings found. Run: cmr config org init");
       return;
     }
 
@@ -316,7 +303,7 @@ orgConfigCommand
       return;
     }
 
-    output.heading("Organization Configuration");
+    output.heading("Organization Settings");
     console.log();
     console.log(`  ${icons.bullet} Name: ${config.name ?? "(unknown)"}`);
     console.log(`  ${icons.bullet} Version: ${config.version ?? "(unknown)"}`);
@@ -325,7 +312,7 @@ orgConfigCommand
 
 orgConfigCommand
   .command("edit")
-  .description("Edit organization configuration")
+  .description("Edit organization settings")
   .action(async () => {
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
@@ -336,7 +323,7 @@ orgConfigCommand
     }
 
     const { join } = await import("path");
-    const configFile = join(orgPath, ".chimera-lab", "org.json");
+    const configFile = join(orgPath, ".chimera-lab", "settings.json");
 
     const editor = process.env["EDITOR"] ?? "nano";
     const { execSync } = await import("child_process");
@@ -350,7 +337,7 @@ orgConfigCommand
 
 orgConfigCommand
   .command("validate")
-  .description("Validate organization configuration")
+  .description("Validate organization settings")
   .action(async () => {
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
@@ -363,16 +350,16 @@ orgConfigCommand
     const { existsSync, readFileSync } = await import("fs");
     const { join } = await import("path");
 
-    const configFile = join(orgPath, ".chimera-lab", "org.json");
+    const configFile = join(orgPath, ".chimera-lab", "settings.json");
 
     if (!existsSync(configFile)) {
-      output.error("No organization config found");
+      output.error("No organization settings found");
       process.exit(1);
     }
 
     try {
       JSON.parse(readFileSync(configFile, "utf-8"));
-      output.success("Organization configuration is valid JSON");
+      output.success("Organization settings are valid JSON");
     } catch (e) {
       output.error(`Invalid JSON: ${e}`);
       process.exit(1);
@@ -382,24 +369,11 @@ orgConfigCommand
 configCommand.addCommand(orgConfigCommand);
 
 function buildSettingsFromEffective(
-  effective: { template?: string; validation?: RepoSettings["validation"]; metadata?: RepoMetadata }
+  effective: { template?: string; validation?: RepoSettings["validation"] }
 ): RepoSettings {
-  const metadata = effective.metadata
-    ? Object.entries(effective.metadata).reduce<Record<string, unknown>>(
-        (acc, [key, value]) => {
-          if (value !== undefined) {
-            acc[key] = value;
-          }
-          return acc;
-        },
-        {}
-      )
-    : undefined;
-
   const parsed = RepoSettingsSchema.safeParse({
     ...(effective.template ? { template: effective.template } : {}),
     ...(effective.validation ? { validation: effective.validation } : {}),
-    ...(metadata ? { metadata } : {}),
   });
 
   return parsed.success ? parsed.data : {};
@@ -472,7 +446,6 @@ repoConfigCommand
 
     const settings = new SettingsService(repoPath);
     const config = settings.loadSettings();
-    const metadata = settings.loadMetadata();
     const shouldResolveEffective = options.effective || options.trace || options.template;
     const resolved = shouldResolveEffective
       ? await getConfigResolver().resolve({ template: options.template })
@@ -483,7 +456,6 @@ repoConfigCommand
         JSON.stringify(
           {
             settings: config,
-            metadata,
             ...(resolved ? { effective: resolved.effective } : {}),
             ...(options.trace && resolved ? { trace: resolved.trace } : {}),
           },
@@ -500,12 +472,9 @@ repoConfigCommand
     const { basename } = await import("path");
     const repoName = basename(repoPath);
 
-    if (config || metadata) {
+    if (config) {
       console.log(`  ${icons.bullet} Name: ${repoName}`);
       console.log(`  ${icons.bullet} Template: ${config?.template ?? "(none)"}`);
-      if (metadata?.description) {
-        console.log(`  ${icons.bullet} Description: ${metadata.description}`);
-      }
 
       if (resolved) {
         console.log();
@@ -513,14 +482,11 @@ repoConfigCommand
         const effective = resolved.effective;
         console.log(`  ${icons.bullet} Template: ${String(effective.template ?? "(none)")}`);
         console.log(
-          `  ${icons.bullet} Validation: ${
-            effective.validation ? chalk.green("configured") : chalk.dim("(none)")
+          `  ${icons.bullet} Validation: ${effective.validation ? chalk.green("configured") : chalk.dim("(none)")
           }`
         );
         console.log(
-          `  ${icons.bullet} Metadata: ${
-            effective.metadata ? chalk.green("configured") : chalk.dim("(none)")
-          }`
+          `  ${icons.bullet} Settings: ${chalk.green("configured")}`
         );
 
         if (options.trace) {
@@ -534,7 +500,6 @@ repoConfigCommand
           console.log(
             `  ${icons.bullet} validation.disabledRules: ${resolved.trace.validationDisabledRules}`
           );
-          console.log(`  ${icons.bullet} metadata: ${resolved.trace.metadata}`);
         }
       }
     } else {
@@ -588,37 +553,25 @@ repoConfigCommand
 
     let effectiveValidation:
       | {
-          settings: { valid: boolean; errors: Array<{ path: string; message: string }> };
-          metadata: { valid: boolean; errors: Array<{ path: string; message: string }> };
-        }
+        settings: { valid: boolean; errors: Array<{ path: string; message: string }> };
+      }
       | null = null;
     let trace: Record<string, string> | null = null;
 
     if (options.effective || options.trace || options.template) {
       const resolved = await getConfigResolver().resolve({ template: options.template });
       const effectiveSettingsInput = buildSettingsFromEffective(resolved.effective);
-      const effectiveMetadataInput = resolved.effective.metadata ?? {};
-
       const parsedSettings = RepoSettingsSchema.safeParse(effectiveSettingsInput);
-      const parsedMetadata = RepoMetadataSchema.safeParse(effectiveMetadataInput);
 
       effectiveValidation = {
         settings: parsedSettings.success
           ? { valid: true, errors: [] }
           : formatValidationFromIssues(
-              parsedSettings.error.issues.map((issue) => ({
-                path: issue.path.join("."),
-                message: issue.message,
-              }))
-            ),
-        metadata: parsedMetadata.success
-          ? { valid: true, errors: [] }
-          : formatValidationFromIssues(
-              parsedMetadata.error.issues.map((issue) => ({
-                path: issue.path.join("."),
-                message: issue.message,
-              }))
-            ),
+            parsedSettings.error.issues.map((issue) => ({
+              path: issue.path.join("."),
+              message: issue.message,
+            }))
+          ),
       };
 
       if (options.trace) {
@@ -627,7 +580,6 @@ repoConfigCommand
           validation: resolved.trace.validation,
           validationRuleConfig: resolved.trace.validationRuleConfig,
           validationDisabledRules: resolved.trace.validationDisabledRules,
-          metadata: resolved.trace.metadata,
         };
       }
     }
@@ -644,10 +596,8 @@ repoConfigCommand
           2
         )
       );
-      const baseValid = validation.settings.valid && validation.metadata.valid;
-      const effectiveValid =
-        !effectiveValidation ||
-        (effectiveValidation.settings.valid && effectiveValidation.metadata.valid);
+      const baseValid = validation.settings.valid;
+      const effectiveValid = !effectiveValidation || effectiveValidation.settings.valid;
       process.exit(baseValid && effectiveValid ? 0 : 1);
     }
 
@@ -661,18 +611,6 @@ repoConfigCommand
     } else {
       console.log(`    ${icons.cross} ${chalk.red("Invalid")}`);
       for (const err of validation.settings.errors) {
-        const path = err.path ? `[${err.path}] ` : "";
-        console.log(`      ${chalk.red("-")} ${path}${err.message}`);
-      }
-    }
-
-    // Metadata validation
-    console.log(`  ${icons.bullet} meta.json:`);
-    if (validation.metadata.valid) {
-      console.log(`    ${icons.check} ${chalk.green("Valid")}`);
-    } else {
-      console.log(`    ${icons.cross} ${chalk.red("Invalid")}`);
-      for (const err of validation.metadata.errors) {
         const path = err.path ? `[${err.path}] ` : "";
         console.log(`      ${chalk.red("-")} ${path}${err.message}`);
       }
@@ -693,17 +631,6 @@ repoConfigCommand
         }
       }
 
-      console.log(`  ${icons.bullet} effective metadata:`);
-      if (effectiveValidation.metadata.valid) {
-        console.log(`    ${icons.check} ${chalk.green("Valid")}`);
-      } else {
-        console.log(`    ${icons.cross} ${chalk.red("Invalid")}`);
-        for (const err of effectiveValidation.metadata.errors) {
-          const path = err.path ? `[${err.path}] ` : "";
-          console.log(`      ${chalk.red("-")} ${path}${err.message}`);
-        }
-      }
-
       if (trace) {
         console.log();
         output.heading("Configuration Trace");
@@ -713,14 +640,11 @@ repoConfigCommand
         console.log(
           `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
         );
-        console.log(`  ${icons.bullet} metadata: ${trace["metadata"]}`);
       }
     }
 
-    const baseValid = validation.settings.valid && validation.metadata.valid;
-    const effectiveValid =
-      !effectiveValidation ||
-      (effectiveValidation.settings.valid && effectiveValidation.metadata.valid);
+    const baseValid = validation.settings.valid;
+    const effectiveValid = !effectiveValidation || effectiveValidation.settings.valid;
 
     if (!baseValid || !effectiveValid) {
       process.exit(1);
@@ -729,14 +653,13 @@ repoConfigCommand
 
 repoConfigCommand
   .command("expand")
-  .description("Expand settings/metadata with all default values")
+  .description("Expand settings with all default values")
   .option("--settings", "Expand settings.json only")
-  .option("--metadata", "Expand meta.json only")
   .option("--dry-run", "Show expanded content without saving")
   .option("--effective", "Use effective merged config as expansion input")
   .option("--trace", "Show field source trace when using --effective")
   .option("--template <template>", "Override template for effective expansion preview")
-  .action(async (options: { settings?: boolean; metadata?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
+  .action(async (options: { settings?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
 
@@ -746,23 +669,20 @@ repoConfigCommand
     }
 
     const service = new SettingsService(repoPath);
-    const expandBoth = !options.settings && !options.metadata;
+    const expandBoth = !options.settings;
 
     let effectiveBaseSettings: RepoSettings | undefined;
-    let effectiveBaseMetadata: RepoMetadata | undefined;
     let trace: Record<string, string> | null = null;
 
     if (options.effective) {
       const resolved = await getConfigResolver().resolve({ template: options.template });
       effectiveBaseSettings = buildSettingsFromEffective(resolved.effective);
-      effectiveBaseMetadata = resolved.effective.metadata ?? {};
       if (options.trace) {
         trace = {
           template: resolved.trace.template,
           validation: resolved.trace.validation,
           validationRuleConfig: resolved.trace.validationRuleConfig,
           validationDisabledRules: resolved.trace.validationDisabledRules,
-          metadata: resolved.trace.metadata,
         };
       }
     }
@@ -786,24 +706,6 @@ repoConfigCommand
       }
     }
 
-    if (options.metadata || expandBoth) {
-      const base = effectiveBaseMetadata ?? service.loadMetadata() ?? {};
-      const expanded = RepoMetadataSchema.parse({
-        description: base.description ?? "",
-        tags: base.tags ?? [],
-        authors: base.authors ?? [],
-        createdAt: base.createdAt ?? new Date().toISOString(),
-        updatedAt: base.updatedAt ?? new Date().toISOString(),
-      });
-      if (options.dryRun) {
-        console.log(chalk.dim("# meta.json (expanded)"));
-        console.log(JSON.stringify(expanded, null, 2));
-      } else {
-        service.saveMetadata(expanded);
-        output.success("Expanded meta.json");
-      }
-    }
-
     if (trace) {
       console.log();
       output.heading("Configuration Trace");
@@ -813,20 +715,18 @@ repoConfigCommand
       console.log(
         `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
       );
-      console.log(`  ${icons.bullet} metadata: ${trace["metadata"]}`);
     }
   });
 
 repoConfigCommand
   .command("minimize")
-  .description("Remove empty/default values from settings/metadata")
+  .description("Remove empty/default values from settings")
   .option("--settings", "Minimize settings.json only")
-  .option("--metadata", "Minimize meta.json only")
   .option("--dry-run", "Show minimized content without saving")
   .option("--effective", "Use effective merged config as minimization input")
   .option("--trace", "Show field source trace when using --effective")
   .option("--template <template>", "Override template for effective minimization preview")
-  .action(async (options: { settings?: boolean; metadata?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
+  .action(async (options: { settings?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
 
@@ -836,23 +736,20 @@ repoConfigCommand
     }
 
     const service = new SettingsService(repoPath);
-    const minimizeBoth = !options.settings && !options.metadata;
+    const minimizeBoth = !options.settings;
 
     let effectiveBaseSettings: RepoSettings | undefined;
-    let effectiveBaseMetadata: RepoMetadata | undefined;
     let trace: Record<string, string> | null = null;
 
     if (options.effective) {
       const resolved = await getConfigResolver().resolve({ template: options.template });
       effectiveBaseSettings = buildSettingsFromEffective(resolved.effective);
-      effectiveBaseMetadata = resolved.effective.metadata ?? {};
       if (options.trace) {
         trace = {
           template: resolved.trace.template,
           validation: resolved.trace.validation,
           validationRuleConfig: resolved.trace.validationRuleConfig,
           validationDisabledRules: resolved.trace.validationDisabledRules,
-          metadata: resolved.trace.metadata,
         };
       }
     }
@@ -873,22 +770,6 @@ repoConfigCommand
       }
     }
 
-    if (options.metadata || minimizeBoth) {
-      const current = effectiveBaseMetadata ?? service.loadMetadata();
-      if (current) {
-        const minimized = service.minimizeMetadata(current);
-        if (options.dryRun) {
-          console.log(chalk.dim("# meta.json (minimized)"));
-          console.log(JSON.stringify(minimized, null, 2));
-        } else {
-          service.saveMetadata(minimized);
-          output.success("Minimized meta.json");
-        }
-      } else {
-        output.warning("No meta.json found");
-      }
-    }
-
     if (trace) {
       console.log();
       output.heading("Configuration Trace");
@@ -898,91 +779,7 @@ repoConfigCommand
       console.log(
         `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
       );
-      console.log(`  ${icons.bullet} metadata: ${trace["metadata"]}`);
     }
   });
-
-repoConfigCommand
-  .command("migrate")
-  .description("Migrate repository settings/meta to current schema versions")
-  .option("--apply", "Apply migration changes (default is dry-run)")
-  .option("--json", "Output migration report as JSON")
-  .option("--backup-suffix <suffix>", "Backup suffix for apply mode", ".bak")
-  .action(
-    async (options: { apply?: boolean; json?: boolean; backupSuffix?: string }) => {
-      const resolver = getPathResolver();
-      const repoPath = await resolver.getRepoPath();
-
-      if (!repoPath) {
-        output.error("Not in a git repository");
-        process.exit(1);
-      }
-
-      const migration = new ConfigMigrationService(repoPath);
-      const result = migration.migrate({
-        apply: options.apply,
-        backupSuffix: options.backupSuffix,
-      });
-
-      if (options.json) {
-        console.log(JSON.stringify(result, null, 2));
-        return;
-      }
-
-      output.heading("Repository Migration");
-      console.log();
-      console.log(
-        `  ${icons.bullet} Mode: ${result.dryRun ? chalk.yellow("dry-run") : chalk.green("apply")}`
-      );
-
-      if (!result.settings && !result.metadata) {
-        console.log(`  ${icons.bullet} No settings/meta files found to migrate`);
-      }
-
-      if (result.settings) {
-        console.log();
-        console.log(`  ${icons.bullet} settings.json`);
-        console.log(
-          `    ${icons.arrow} ${result.settings.fromVersion} -> ${result.settings.toVersion}`
-        );
-        console.log(
-          `    ${icons.bullet} Changed: ${result.settings.changed ? chalk.yellow("yes") : chalk.dim("no")}`
-        );
-        for (const note of result.settings.notes) {
-          console.log(`    ${icons.bullet} ${note}`);
-        }
-      }
-
-      if (result.metadata) {
-        console.log();
-        console.log(`  ${icons.bullet} meta.json`);
-        console.log(
-          `    ${icons.arrow} ${result.metadata.fromVersion} -> ${result.metadata.toVersion}`
-        );
-        console.log(
-          `    ${icons.bullet} Changed: ${result.metadata.changed ? chalk.yellow("yes") : chalk.dim("no")}`
-        );
-        for (const note of result.metadata.notes) {
-          console.log(`    ${icons.bullet} ${note}`);
-        }
-      }
-
-      if (!result.dryRun && result.backups.length > 0) {
-        console.log();
-        output.heading("Backups");
-        for (const backup of result.backups) {
-          console.log(`  ${icons.bullet} ${backup}`);
-        }
-      }
-
-      if (result.dryRun) {
-        console.log();
-        output.warning("Dry-run only. Use --apply to write migrated files.");
-      } else {
-        console.log();
-        output.success("Migration applied.");
-      }
-    }
-  );
 
 configCommand.addCommand(repoConfigCommand);
