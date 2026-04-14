@@ -9,6 +9,7 @@ import { Command } from "commander";
 import { docsCommand } from "./commands/docs.js";
 import { orgCommand } from "./commands/org.js";
 import { configCommand } from "./commands/config.js";
+import { metaCommand } from "./commands/meta.js";
 import { repoCommand } from "./commands/repo.js";
 import { issuesCommand } from "./commands/issues.js";
 import { labelsCommand } from "./commands/labels.js";
@@ -51,6 +52,7 @@ docsCommand.addCommand(skillsCommand);
 
 // Tier 3: Configuration & Utilities
 program.addCommand(configCommand);
+program.addCommand(metaCommand);
 program.addCommand(utilsCommand);
 
 // Top-level commands
