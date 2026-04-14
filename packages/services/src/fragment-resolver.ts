@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   type FragmentDirective,
+  type FragmentSelectionMode,
   buildGitHubRawUrl,
   getASTParser,
 } from "@chimera-lab/core";
@@ -92,7 +93,11 @@ export class FragmentResolver {
 
       // Extract section if anchor is specified
       if (parsed.fragment) {
-        const section = this.extractSection(fullContent, parsed.fragment);
+        const section = this.extractSection(
+          fullContent,
+          parsed.fragment,
+          parsed.mode ?? "section"
+        );
         if (section === null) {
           return {
             success: false,
@@ -286,7 +291,11 @@ export class FragmentResolver {
    * Extract a section from markdown content based on anchor
    * Returns content from the anchor header to the next header of same or higher level
    */
-  private extractSection(content: string, anchor: string): string | null {
+  private extractSection(
+    content: string,
+    anchor: string,
+    mode: FragmentSelectionMode
+  ): string | null {
     const document = this.parser.parseDocument(content);
     const headers = document.headers;
 
@@ -301,10 +310,10 @@ export class FragmentResolver {
       if (altIndex === -1) {
         return null;
       }
-      return this.extractSectionContent(content, headers, altIndex);
+      return this.extractSectionContent(content, headers, altIndex, mode);
     }
 
-    return this.extractSectionContent(content, headers, targetIndex);
+    return this.extractSectionContent(content, headers, targetIndex, mode);
   }
 
   /**
@@ -313,7 +322,8 @@ export class FragmentResolver {
   private extractSectionContent(
     content: string,
     headers: Array<{ line: number; level: number }>,
-    targetIndex: number
+    targetIndex: number,
+    mode: FragmentSelectionMode
   ): string {
     const lines = content.split("\n");
     const targetHeader = headers[targetIndex]!;
@@ -328,11 +338,20 @@ export class FragmentResolver {
       }
     }
 
-    // Extract and trim trailing whitespace
-    return lines
-      .slice(startLine, endLine)
-      .join("\n")
-      .trimEnd();
+    if (mode === "header") {
+      return lines[startLine]!.trimEnd();
+    }
+
+    if (mode === "content") {
+      return lines
+        .slice(startLine + 1, endLine)
+        .join("\n")
+        .replace(/^\n+/, "")
+        .trimEnd();
+    }
+
+    // section mode: include header + body
+    return lines.slice(startLine, endLine).join("\n").trimEnd();
   }
 }
 

@@ -6,9 +6,13 @@
  * Supported formats:
  * - `<!-- fragment<url> -->` - Include content from another file
  * - `<!-- fragment<submodule@name/path/to/file.md#section> -->` - Include content from a submodule file
+ * - `<!-- fragment<submodule.content@name/path/to/file.md#section> -->` - Include section content without header
+ * - `<!-- fragment<file.header@./path/to/file.md#section> -->` - Include only section header
  * - `<!-- llm<prompt> -->` - AI-generated content placeholder
  * - `<!-- i18n<locale.file.key> -->` - Internationalized content from JSON
  */
+
+export type FragmentSelectionMode = "section" | "content" | "header";
 
 /**
  * Fragment directive for including external content
@@ -33,6 +37,8 @@ export interface FragmentDirective {
     path: string;
     /** Fragment/anchor identifier */
     fragment?: string;
+    /** Which part of an anchored section to include */
+    mode?: FragmentSelectionMode;
     /** Parse validation error for invalid directives */
     parseError?: string;
   };
@@ -146,16 +152,17 @@ function parseGitHubUrl(url: string): FragmentDirective["parsed"] | null {
  * longest configured submodule name or path prefix.
  */
 function parseSubmodulePath(url: string): FragmentDirective["parsed"] | null {
-  const match = url.match(/^submodule@(.+?)(?:#(.+))?$/);
+  const match = url.match(/^submodule(?:\.(section|content|header))?@(.+?)(?:#(.+))?$/);
   if (!match) {
     return null;
   }
 
-  const [, path, fragment] = match;
+  const [, mode, path, fragment] = match;
   return {
     provider: "submodule",
     path: path!,
     fragment,
+    mode: (mode as FragmentSelectionMode | undefined) ?? "section",
   };
 }
 
@@ -163,6 +170,20 @@ function parseSubmodulePath(url: string): FragmentDirective["parsed"] | null {
  * Parse a local file path
  */
 function parseLocalPath(url: string): FragmentDirective["parsed"] | null {
+  // file.mode@./path/to/file#fragment or local.mode@./path/to/file#fragment
+  const typedMatch = url.match(
+    /^(?:file|local)(?:\.(section|content|header))?@(\.?\/[^#]+)(?:#(.+))?$/
+  );
+  if (typedMatch) {
+    const [, mode, path, fragment] = typedMatch;
+    return {
+      provider: "local",
+      path: path!,
+      fragment,
+      mode: (mode as FragmentSelectionMode | undefined) ?? "section",
+    };
+  }
+
   // ./path/to/file#fragment or /path/to/file#fragment
   const match = url.match(/^(\.?\/[^#]+)(?:#(.+))?$/);
   if (match) {
@@ -171,6 +192,7 @@ function parseLocalPath(url: string): FragmentDirective["parsed"] | null {
       provider: "local",
       path: path!,
       fragment,
+      mode: "section",
     };
   }
   return null;
@@ -333,6 +355,22 @@ export function findPendingLLMDirectives(content: string): LLMDirective[] {
  */
 export function buildAppliedLLMDirective(prompt: string): string {
   return `<!-- llm<${prompt};applied> -->`;
+}
+
+/**
+ * Check if an LLM directive is a submodule tag-generation directive.
+ * Tag directives use the `tags:{submodule-name}` prompt convention.
+ */
+export function isTagDirective(directive: LLMDirective): boolean {
+  return directive.prompt.startsWith("tags:");
+}
+
+/**
+ * Build a pending tag-generation directive for a submodule.
+ * Format: <!-- llm<tags:{submoduleName}> -->
+ */
+export function buildTagDirective(submoduleName: string): string {
+  return `<!-- llm<tags:${submoduleName}> -->`;
 }
 
 /**

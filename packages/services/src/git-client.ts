@@ -187,11 +187,34 @@ export class GitClient {
   }
 
   /**
+   * Initialize specific submodules (or all when omitted)
+   */
+  async initSubmodules(paths?: string[], recursive = false): Promise<void> {
+    const args = ["submodule", "update", "--init"];
+    if (recursive) args.push("--recursive");
+    if (paths && paths.length > 0) {
+      args.push("--", ...paths);
+    }
+    await this.git.raw(args);
+  }
+
+  /**
+   * Deinitialize specific submodules
+   */
+  async deinitSubmodules(paths: string[]): Promise<void> {
+    if (paths.length === 0) {
+      return;
+    }
+    await this.git.raw(["submodule", "deinit", "-f", "--", ...paths]);
+  }
+
+  /**
    * Get submodule status
    */
   async submoduleStatus(): Promise<
     Array<{
       name: string;
+      path: string;
       initialized: boolean;
       upToDate: boolean;
       commit?: string;
@@ -210,6 +233,7 @@ export class GitClient {
 
         return {
           name,
+          path,
           initialized: prefix !== "-",
           upToDate: prefix === " " || !prefix.match(/[-+]/),
           commit,
