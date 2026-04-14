@@ -1,3 +1,6 @@
 {
-  "template": "fake.template"
+  "version": 1,
+  "template": "fake.template",
+  "labels": [],
+  "milestones": []
 }

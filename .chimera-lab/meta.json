@@ -1,7 +1,12 @@
 {
+  "version": 1,
   "name": "test",
   "repo": {
-    "template": "app.template"
+    "template": "app.template",
+    "issues": {
+      "repo": [],
+      "synced": []
+    }
   },
   "remote_template": "https://github.com/chimera-lab/app.template"
 }
