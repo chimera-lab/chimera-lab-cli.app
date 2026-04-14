@@ -19,6 +19,12 @@ describe("typed headers registry parity", () => {
     expect(getExpectedEmoji("Table of Contents")).toBe(":book:");
   });
 
+  it("supports plural alias for submodule", () => {
+    expect(isTypedHeader("Submodules")).toBe(true);
+    expect(getTypedHeader("Submodules")?.name).toBe("Submodule");
+    expect(getExpectedEmoji("Submodules")).toBe(":card_file_box:");
+  });
+
   it("matches variable headers with prefixes", () => {
     expect(matchVariableHeader("Step: Configure environment")?.name).toBe("Step");
     expect(matchVariableHeader(":book: Chapter: Intro")?.name).toBe("Chapter");

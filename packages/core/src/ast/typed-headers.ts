@@ -152,6 +152,7 @@ export const TYPED_HEADERS: Record<string, TypedHeader> = {
     name: "Submodule",
     emoji: ":card_file_box:",
     description: "Git submodule information",
+    aliases: ["Submodules"],
   },
   "Table Of Contents": {
     name: "Table Of Contents",

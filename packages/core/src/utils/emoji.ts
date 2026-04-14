@@ -17,7 +17,7 @@ const LEADING_SHORTCODE_REGEX = /^:([a-z0-9_+-]+):\s*/i;
 export type EmojiRenderMode = "emoji" | "shortcode";
 
 /**
- * Legacy aliases mapped to node-emoji canonical names.
+ * Compatibility aliases mapped to node-emoji canonical names.
  */
 const SHORTCODE_ALIASES: Record<string, string> = {
   book: "open_book",
