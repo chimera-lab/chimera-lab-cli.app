@@ -53,12 +53,12 @@ description: CMR CLI tool knowledge and usage patterns
         - [:building_construction: cmr repo milestones](./#building_construction-cmr-repo-milestones)
         - [:building_construction: cmr repo labels](./#building_construction-cmr-repo-labels)
         - [:building_construction: cmr repo template](./#building_construction-cmr-repo-template)
-        - [:building_construction: cmr repo template available](./#building_construction-cmr-repo-template-available)
+        - [:building_construction: cmr repo template list](./#building_construction-cmr-repo-template-list)
+        - [:building_construction: cmr repo template show](./#building_construction-cmr-repo-template-show)
         - [:building_construction: cmr repo template install](./#building_construction-cmr-repo-template-install)
         - [:building_construction: cmr repo template uninstall](./#building_construction-cmr-repo-template-uninstall)
         - [:building_construction: cmr repo template detect](./#building_construction-cmr-repo-template-detect)
-        - [:building_construction: cmr repo template list](./#building_construction-cmr-repo-template-list)
-        - [:building_construction: cmr repo template validate](./#building_construction-cmr-repo-template-validate)
+        - [:building_construction: cmr repo template diff](./#building_construction-cmr-repo-template-diff)
         - [:building_construction: cmr repo template update](./#building_construction-cmr-repo-template-update)
         - [:building_construction: cmr repo template reset](./#building_construction-cmr-repo-template-reset)
       - [:building_construction: cmr submodules](./#building_construction-cmr-submodules)
@@ -347,9 +347,11 @@ Manage prompt templates: `list`, `show`, `install`, `update`.
 
 - Access template operations for the current repository.
 
-##### :building_construction: cmr repo template available
+##### :building_construction: cmr repo template list
 
 - List all templates available in the local organization checkout.
+- Shows template name and location for each template.
+- Options: none.
 
 ##### :building_construction: cmr repo template install
 
@@ -366,14 +368,27 @@ Manage prompt templates: `list`, `show`, `install`, `update`.
 
 - Detect the template for the current repository from installed reference or repo name suffix.
 
-##### :building_construction: cmr repo template list
+##### :building_construction: cmr repo template show
 
 - Show template files available in the resolved template for the current repository.
+- Displays managed files (README, CHANGELOG, .github/, docs/, etc.) that are tracked by the template.
+- Options: none.
 
-##### :building_construction: cmr repo template validate
+##### :building_construction: cmr repo template diff
 
-- Check synchronization between repository files and template sources.
-- Reports missing files and outdated (diverged) files.
+- Show differences between repository and template.
+- Reports missing files (in template but not in repo) and outdated files (diverged).
+- New files (in repo but not in template) can be listed with options compatible with the Python flow.
+- Options:
+  - `--summary` (show summary only without file listing)
+  - `--list-new-files` (list files in repository that do not exist in template)
+  - `--list-new-files-pattern <glob>` (filter listed new files by glob, for example `*.md` or `docs/**`)
+- Exit code 1 if managed files diverged, or when new files are listed and matches are found.
+
+##### :building_construction: cmr repo template validate (deprecated)
+
+- DEPRECATED: use `cmr repo template diff` instead.
+- Keeps backward compatibility and accepts the same options as `diff`: `--summary`, `--list-new-files`, `--list-new-files-pattern <glob>`.
 
 ##### :building_construction: cmr repo template update
 
@@ -560,7 +575,7 @@ Full lifecycle to set up and maintain a template reference in a repository.
 
 ```bash
 # 1. Discover available templates
-cmr repo template available
+cmr repo template list
 
 # 2. Install template (as submodule; copies initial docs)
 cmr repo template install app.template --submodule --copy-docs
@@ -569,13 +584,22 @@ cmr repo template install app.template --submodule --copy-docs
 cmr repo template detect
 cmr meta infer --apply   # persist inferred repo.type and repo.template
 
-# 4. Check synchronization against upstream template
-cmr repo template validate
+# 4. Show template files in current repository
+cmr repo template show
 
-# 5. Pull latest changes from the template
+# 5. Check differences between repo and template
+cmr repo template diff
+
+# 5a. List new files not present in template
+cmr repo template diff --list-new-files
+
+# 5b. List only matching new files
+cmr repo template diff --list-new-files-pattern "docs/**"
+
+# 6. Pull latest changes from the template
 cmr repo template update
 
-# 6. Reset a specific file back to template source
+# 7. Reset a specific file back to template source
 cmr repo template reset --overwrite
 ```
 

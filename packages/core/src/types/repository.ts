@@ -180,6 +180,7 @@ export const RepoMetadataSchema = z.object({
   repo: z
     .object({
       template: z.string().nullable().optional(),
+      templateHash: z.string().nullable().optional(),
       name: z.string().optional(),
       type: z.string().optional(),
       /** Project this repo belongs to */

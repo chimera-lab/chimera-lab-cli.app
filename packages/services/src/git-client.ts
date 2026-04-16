@@ -15,6 +15,13 @@ export interface GitCommandResult {
   error?: string;
 }
 
+export interface GitListFilesOptions {
+  cached?: boolean;
+  others?: boolean;
+  modified?: boolean;
+  excludeStandard?: boolean;
+}
+
 /**
  * Git Client
  */
@@ -259,6 +266,64 @@ export class GitClient {
   async getSubmoduleIgnorePatterns(): Promise<string[]> {
     const submodules = await this.listSubmodules();
     return submodules.map((s) => `${s.path}/**`);
+  }
+
+  /**
+   * Get plain submodule paths.
+   */
+  async getSubmodulePaths(): Promise<string[]> {
+    const submodules = await this.listSubmodules();
+    return submodules.map((s) => s.path).sort((left, right) => left.localeCompare(right));
+  }
+
+  /**
+   * List repository files using git ls-files.
+   */
+  async listFiles(options: GitListFilesOptions = {}): Promise<string[]> {
+    const args = ["ls-files", "-z"];
+    const {
+      cached = true,
+      others = true,
+      modified = false,
+      excludeStandard = true,
+    } = options;
+
+    if (cached) {
+      args.push("--cached");
+    }
+
+    if (others) {
+      args.push("--others");
+    }
+
+    if (modified) {
+      args.push("--modified");
+    }
+
+    if (excludeStandard && others) {
+      args.push("--exclude-standard");
+    }
+
+    const output = await this.git.raw(args);
+    return Array.from(
+      new Set(
+        output
+          .split("\0")
+          .map((entry) => entry.trim())
+          .filter(Boolean)
+      )
+    ).sort((left, right) => left.localeCompare(right));
+  }
+
+  /**
+   * Resolve a git revision hash.
+   */
+  async getRevisionHash(revision = "HEAD"): Promise<string | null> {
+    try {
+      return (await this.git.revparse([revision])).trim();
+    } catch {
+      return null;
+    }
   }
 
   /**

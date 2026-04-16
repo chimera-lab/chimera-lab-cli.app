@@ -20,6 +20,7 @@
   "dependencies": {
     "@chimera-lab/core": "workspace:*",
     "glob": "^10.3.0",
+    "minimatch": "^10.2.5",
     "simple-git": "^3.22.0",
     "yaml": "^2.3.0",
     "zod": "^3.22.0"

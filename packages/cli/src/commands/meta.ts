@@ -100,8 +100,15 @@ metaCommand
       typeof repo["template"] === "string" || repo["template"] === null
         ? repo["template"]
         : undefined;
+    const repoTemplateHash =
+      typeof repo["templateHash"] === "string" || repo["templateHash"] === null
+        ? repo["templateHash"]
+        : undefined;
 
     console.log(`  ${icons.bullet} Template: ${String(repoTemplate ?? "(none)")}`);
+    if (repoTemplateHash) {
+      console.log(`  ${icons.bullet} Template hash: ${repoTemplateHash}`);
+    }
     if (metadata.description) {
       console.log(`  ${icons.bullet} Description: ${metadata.description}`);
     }

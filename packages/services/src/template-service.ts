@@ -12,9 +12,11 @@ import {
   mkdirSync,
   writeFileSync,
   statSync,
+  rmSync,
 } from "node:fs";
 import { join, basename, dirname, relative } from "node:path";
 import { createHash } from "node:crypto";
+import { minimatch } from "minimatch";
 import {
   TemplateManifestSchema,
   ValidationRulesConfigSchema,
@@ -22,6 +24,12 @@ import {
   type ValidationRulesConfig,
   type RepoSuffix,
 } from "@chimera-lab/core";
+import {
+  DEFAULT_TEMPLATE_DIRS,
+  DEFAULT_TEMPLATE_FILES,
+  RepoFileSelectionService,
+} from "./repo-file-selection-service.js";
+import { GitClient } from "./git-client.js";
 
 /**
  * Template detection result
@@ -61,6 +69,8 @@ export interface TemplateOperationResult {
   updatedFiles: string[];
   /** Files that were skipped */
   skippedFiles: string[];
+  /** Files that were deleted (removed from template) */
+  deletedFiles: string[];
 }
 
 /**
@@ -73,6 +83,10 @@ export interface TemplateApplyOptions {
   dryRun?: boolean;
   /** Overwrite existing files */
   overwrite?: boolean;
+  /** Glob pattern to restrict which managed files are processed (reset only) */
+  pattern?: string;
+  /** Delete repo files that were removed from template (update only) */
+  delete?: boolean;
 }
 
 /**
@@ -92,23 +106,12 @@ const SUFFIX_TO_TEMPLATE: Record<RepoSuffix, string> = {
 /**
  * Files to always copy from template
  */
-const TEMPLATE_FILES = [
-  "README.md",
-  "CHANGELOG.md",
-  "CONTRIBUTING.md",
-  "CODE_OF_CONDUCT.md",
-  "SECURITY.md",
-  "SUPPORT.md",
-  "LICENSE",
-  "Makefile",
-  ".gitignore",
-  ".editorconfig",
-];
+const TEMPLATE_FILES = DEFAULT_TEMPLATE_FILES;
 
 /**
  * Directories to sync from template
  */
-const TEMPLATE_DIRS = [".github", "docs"];
+const TEMPLATE_DIRS = DEFAULT_TEMPLATE_DIRS;
 
 /**
  * Template Service
@@ -272,30 +275,8 @@ export class TemplateService {
    * List managed files available from a template.
    */
   listTemplateFiles(templatePath: string): Array<{ name: string; path: string }> {
-    const files: Array<{ name: string; path: string }> = [];
-
-    for (const file of TEMPLATE_FILES) {
-      const filePath = join(templatePath, file);
-      if (existsSync(filePath) && statSync(filePath).isFile()) {
-        files.push({ name: basename(file), path: dirname(file) === "." ? "." : dirname(file) });
-      }
-    }
-
-    for (const dir of TEMPLATE_DIRS) {
-      const dirPath = join(templatePath, dir);
-      if (!existsSync(dirPath) || !statSync(dirPath).isDirectory()) {
-        continue;
-      }
-
-      this.collectDirectoryFiles(dirPath, dir, files);
-    }
-
-    files.sort((left, right) => {
-      const pathCompare = left.path.localeCompare(right.path);
-      return pathCompare !== 0 ? pathCompare : left.name.localeCompare(right.name);
-    });
-
-    return files;
+    const selector = new RepoFileSelectionService(templatePath);
+    return selector.listManagedTemplateEntries(templatePath, TEMPLATE_FILES, TEMPLATE_DIRS);
   }
 
   /**
@@ -308,22 +289,23 @@ export class TemplateService {
   /**
    * Validate repository against template
    */
-  validate(repoPath: string, templatePath: string): TemplateValidationResult {
+  async validate(repoPath: string, templatePath: string): Promise<TemplateValidationResult> {
     const result: TemplateValidationResult = {
       isValid: true,
       missingFiles: [],
       outdatedFiles: [],
       extraFiles: [],
     };
+    const selector = new RepoFileSelectionService(repoPath);
+    const managedFiles = selector.listManagedTemplateFiles(
+      templatePath,
+      TEMPLATE_FILES,
+      TEMPLATE_DIRS
+    );
 
-    // Check template files
-    for (const file of TEMPLATE_FILES) {
+    for (const file of managedFiles) {
       const templateFile = join(templatePath, file);
       const repoFile = join(repoPath, file);
-
-      if (!existsSync(templateFile)) {
-        continue; // Template doesn't have this file
-      }
 
       if (!existsSync(repoFile)) {
         result.missingFiles.push(file);
@@ -338,76 +320,14 @@ export class TemplateService {
       }
     }
 
-    // Check template directories
-    for (const dir of TEMPLATE_DIRS) {
-      const templateDir = join(templatePath, dir);
-      const repoDir = join(repoPath, dir);
-
-      if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
-        continue;
-      }
-
-      this.validateDirectory(templateDir, repoDir, dir, result);
-    }
+    const repoFiles = await selector.listRepositoryFiles({
+      cached: true,
+      others: true,
+      excludeStandard: true,
+    });
+    result.extraFiles = selector.getExtraRepositoryFiles(repoFiles, managedFiles);
 
     return result;
-  }
-
-  /**
-   * Validate a directory recursively
-   */
-  private validateDirectory(
-    templateDir: string,
-    repoDir: string,
-    relativePath: string,
-    result: TemplateValidationResult
-  ): void {
-    if (!existsSync(templateDir)) {
-      return;
-    }
-
-    const entries = readdirSync(templateDir, { withFileTypes: true });
-
-    for (const entry of entries) {
-      const templateEntry = join(templateDir, entry.name);
-      const repoEntry = join(repoDir, entry.name);
-      const entryRelPath = join(relativePath, entry.name);
-
-      if (entry.isDirectory()) {
-        this.validateDirectory(templateEntry, repoEntry, entryRelPath, result);
-      } else {
-        if (!existsSync(repoEntry)) {
-          result.missingFiles.push(entryRelPath);
-          result.isValid = false;
-        } else if (!this.filesMatch(templateEntry, repoEntry)) {
-          result.outdatedFiles.push(entryRelPath);
-          result.isValid = false;
-        }
-      }
-    }
-  }
-
-  private collectDirectoryFiles(
-    sourceDir: string,
-    relativeDir: string,
-    files: Array<{ name: string; path: string }>
-  ): void {
-    const entries = readdirSync(sourceDir, { withFileTypes: true });
-
-    for (const entry of entries) {
-      const entryPath = join(sourceDir, entry.name);
-      const entryRelativePath = join(relativeDir, entry.name);
-
-      if (entry.isDirectory()) {
-        this.collectDirectoryFiles(entryPath, entryRelativePath, files);
-        continue;
-      }
-
-      files.push({
-        name: entry.name,
-        path: dirname(entryRelativePath) === "." ? "." : dirname(entryRelativePath),
-      });
-    }
   }
 
   /**
@@ -423,16 +343,25 @@ export class TemplateService {
       addedFiles: [],
       updatedFiles: [],
       skippedFiles: [],
+      deletedFiles: [],
     };
 
-    // Reset template files
-    for (const file of TEMPLATE_FILES) {
+    const selector = new RepoFileSelectionService(repoPath);
+    let managedFiles = selector.listManagedTemplateFiles(
+      templatePath,
+      TEMPLATE_FILES,
+      TEMPLATE_DIRS
+    );
+
+    if (options.pattern) {
+      managedFiles = managedFiles.filter((file) =>
+        minimatch(file, options.pattern!, { dot: true })
+      );
+    }
+
+    for (const file of managedFiles) {
       const templateFile = join(templatePath, file);
       const repoFile = join(repoPath, file);
-
-      if (!existsSync(templateFile)) {
-        continue;
-      }
 
       if (options.dryRun) {
         result.resetFiles.push(file);
@@ -451,61 +380,7 @@ export class TemplateService {
       result.resetFiles.push(file);
     }
 
-    // Reset template directories
-    for (const dir of TEMPLATE_DIRS) {
-      const templateDir = join(templatePath, dir);
-
-      if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
-        continue;
-      }
-
-      this.resetDirectory(templateDir, join(repoPath, dir), dir, options, result);
-    }
-
     return result;
-  }
-
-  /**
-   * Reset a directory recursively
-   */
-  private resetDirectory(
-    templateDir: string,
-    repoDir: string,
-    relativePath: string,
-    options: TemplateApplyOptions,
-    result: TemplateOperationResult
-  ): void {
-    if (!existsSync(templateDir)) {
-      return;
-    }
-
-    if (!options.dryRun) {
-      mkdirSync(repoDir, { recursive: true });
-    }
-
-    const entries = readdirSync(templateDir, { withFileTypes: true });
-
-    for (const entry of entries) {
-      const templateEntry = join(templateDir, entry.name);
-      const repoEntry = join(repoDir, entry.name);
-      const entryRelPath = join(relativePath, entry.name);
-
-      if (entry.isDirectory()) {
-        this.resetDirectory(templateEntry, repoEntry, entryRelPath, options, result);
-      } else {
-        if (options.dryRun) {
-          result.resetFiles.push(entryRelPath);
-          continue;
-        }
-
-        const content = this.processContent(
-          readFileSync(templateEntry, "utf-8"),
-          options.variables ?? {}
-        );
-        writeFileSync(repoEntry, content);
-        result.resetFiles.push(entryRelPath);
-      }
-    }
   }
 
   /**
@@ -521,16 +396,41 @@ export class TemplateService {
       addedFiles: [],
       updatedFiles: [],
       skippedFiles: [],
+      deletedFiles: [],
     };
 
-    // Update template files
-    for (const file of TEMPLATE_FILES) {
+    const selector = new RepoFileSelectionService(repoPath);
+    const managedFiles = selector.listManagedTemplateFiles(
+      templatePath,
+      TEMPLATE_FILES,
+      TEMPLATE_DIRS
+    );
+
+    // Delete files from repo that are no longer in the template
+    if (options.delete === true) {
+      const managedSet = new Set(managedFiles);
+      // All files that could be template-managed (match same file/dir structure)
+      const repoManagedCandidates = selector.listManagedTemplateFiles(
+        repoPath,
+        TEMPLATE_FILES,
+        TEMPLATE_DIRS
+      );
+      for (const file of repoManagedCandidates) {
+        if (!managedSet.has(file)) {
+          const repoFile = join(repoPath, file);
+          if (existsSync(repoFile)) {
+            if (!options.dryRun) {
+              rmSync(repoFile);
+            }
+            result.deletedFiles.push(file);
+          }
+        }
+      }
+    }
+
+    for (const file of managedFiles) {
       const templateFile = join(templatePath, file);
       const repoFile = join(repoPath, file);
-
-      if (!existsSync(templateFile)) {
-        continue;
-      }
 
       const exists = existsSync(repoFile);
       const changed = exists && !this.filesMatch(templateFile, repoFile);
@@ -563,79 +463,23 @@ export class TemplateService {
       }
     }
 
-    // Update template directories
-    for (const dir of TEMPLATE_DIRS) {
-      const templateDir = join(templatePath, dir);
-
-      if (!existsSync(templateDir) || !statSync(templateDir).isDirectory()) {
-        continue;
-      }
-
-      this.updateDirectory(templateDir, join(repoPath, dir), dir, options, result);
-    }
-
     return result;
   }
 
-  /**
-   * Update a directory recursively
-   */
-  private updateDirectory(
-    templateDir: string,
-    repoDir: string,
-    relativePath: string,
-    options: TemplateApplyOptions,
-    result: TemplateOperationResult
-  ): void {
-    if (!existsSync(templateDir)) {
-      return;
-    }
-
-    if (!options.dryRun && !existsSync(repoDir)) {
-      mkdirSync(repoDir, { recursive: true });
-    }
-
-    const entries = readdirSync(templateDir, { withFileTypes: true });
-
-    for (const entry of entries) {
-      const templateEntry = join(templateDir, entry.name);
-      const repoEntry = join(repoDir, entry.name);
-      const entryRelPath = join(relativePath, entry.name);
-
-      if (entry.isDirectory()) {
-        this.updateDirectory(templateEntry, repoEntry, entryRelPath, options, result);
-      } else {
-        const exists = existsSync(repoEntry);
-        const changed = exists && !this.filesMatch(templateEntry, repoEntry);
-
-        if (!exists) {
-          if (options.dryRun) {
-            result.addedFiles.push(entryRelPath);
-          } else {
-            mkdirSync(dirname(repoEntry), { recursive: true });
-            const content = this.processContent(
-              readFileSync(templateEntry, "utf-8"),
-              options.variables ?? {}
-            );
-            writeFileSync(repoEntry, content);
-            result.addedFiles.push(entryRelPath);
-          }
-        } else if (changed && options.overwrite !== false) {
-          if (options.dryRun) {
-            result.updatedFiles.push(entryRelPath);
-          } else {
-            const content = this.processContent(
-              readFileSync(templateEntry, "utf-8"),
-              options.variables ?? {}
-            );
-            writeFileSync(repoEntry, content);
-            result.updatedFiles.push(entryRelPath);
-          }
-        } else if (changed) {
-          result.skippedFiles.push(entryRelPath);
-        }
+  async resolveTemplateHash(templatePath: string): Promise<string | null> {
+    const templateGit = new GitClient(templatePath);
+    if (await templateGit.isRepo()) {
+      const revision = await templateGit.getRevisionHash();
+      if (revision) {
+        return revision;
       }
     }
+
+    const selector = new RepoFileSelectionService(templatePath);
+    return selector.buildTemplateContentHash(
+      templatePath,
+      selector.listManagedTemplateFiles(templatePath, TEMPLATE_FILES, TEMPLATE_DIRS)
+    );
   }
 
   /**
@@ -659,6 +503,7 @@ export class TemplateService {
       addedFiles: [],
       updatedFiles: [],
       skippedFiles: [],
+      deletedFiles: [],
     };
 
     // Build variable map from manifest defaults and overrides

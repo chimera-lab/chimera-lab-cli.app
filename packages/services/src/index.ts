@@ -13,6 +13,7 @@ export * from "./type-guards.js";
 export * from "./config-resolver.js";
 export * from "./github/index.js";
 export * from "./git-client.js";
+export * from "./repo-file-selection-service.js";
 export * from "./foreach-executor.js";
 export * from "./i18n-resolver.js";
 export * from "./fragment-resolver.js";
