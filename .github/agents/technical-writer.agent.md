@@ -7,19 +7,7 @@ description: Creates and maintains documentation for the chimera-lab-cli Python 
 
 ## :book: Table of Contents
 
-- [:file\_folder: Technical Writer](./#file_folder-technical-writer)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:wrench: Configuration](./#wrench-configuration)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:clipboard: Requirements](./#clipboard-requirements)
-    - [:clipboard: Documentation](./#clipboard-documentation)
-    - [:clipboard: LLM Knowledge](./#clipboard-llm-knowledge)
-  - [:books: References](./#books-references)
-  - [:toolbox: Tools](./#toolbox-tools)
-    - [:toolbox: `cmr`](./#toolbox-cmr)
-  - [:warning: Warnings](./#warning-warnings)
-  - [:memo: To-Do List](./#memo-to-do-list)
-  - [:notebook: Notes](./#notebook-notes)
+<!-- toc -->
 
 ## :wrench: Configuration
 

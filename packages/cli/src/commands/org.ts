@@ -7,8 +7,9 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { getOrgService, getPathResolver } from "@chimera-lab/services";
+import { getOrgService, getPathResolver, SettingsService } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
+import { renderMarkdownTable, renderMarkdownTree, renderMarkdownStats } from "../utils/markdown-formatter.js";
 
 export const orgCommand = new Command("org").description(
   "Organization and repository management"
@@ -41,8 +42,8 @@ function generateGraphML(repos: Array<{ name: string; suffix?: string; level: nu
     // Find parent (repo whose path is a prefix of this repo's path)
     for (const potentialParent of sortedRepos) {
       if (potentialParent.path !== repo.path &&
-          repo.path.startsWith(potentialParent.path + "/") &&
-          repo.level === potentialParent.level + 1) {
+        repo.path.startsWith(potentialParent.path + "/") &&
+        repo.level === potentialParent.level + 1) {
         lines.push(`    <edge source="${potentialParent.name}" target="${repo.name}"/>`);
         break;
       }
@@ -93,7 +94,7 @@ orgCommand
   .description("List all repositories in organization")
   .option("-s, --suffix <suffix>", "Filter by suffix (.topic, .app, etc.)")
   .option("-p, --pattern <pattern>", "Filter by name pattern")
-  .option("-o, --output <format>", "Output format: table, json, tree, graphml", "table")
+  .option("-o, --output <format>", "Output format: table, json, tree, graphml, md", "table")
   .option("--json", "Output as JSON (shorthand for -o json)")
   .option("-t, --templates", "Include template repositories")
   .action(
@@ -145,6 +146,22 @@ orgCommand
         case "graphml":
           console.log(generateGraphML(repos));
           break;
+
+        case "md": {
+          if (repos.length === 0) {
+            console.log("_No repositories found._");
+            return;
+          }
+          const headers = ["Name", "Suffix", "Level", "Path"];
+          const rows = repos.map((repo) => [
+            repo.name,
+            repo.suffix ?? "-",
+            String(repo.level),
+            repo.path.replace(process.cwd() + "/", ""),
+          ]);
+          console.log(renderMarkdownTable(headers, rows));
+          break;
+        }
 
         case "table":
         default:
@@ -202,8 +219,9 @@ orgCommand
 orgCommand
   .command("topic")
   .description("List topic repositories with hierarchy")
-  .option("--json", "Output as JSON")
-  .action(async (options: { json?: boolean }) => {
+  .option("-o, --output <format>", "Output format: table, json, md", "table")
+  .option("--json", "Output as JSON (shorthand for -o json)")
+  .action(async (options: { output?: string; json?: boolean }) => {
     const spinner = ora("Discovering topic repositories...").start();
 
     const service = getOrgService();
@@ -212,27 +230,48 @@ orgCommand
 
     spinner.stop();
 
-    if (options.json) {
-      console.log(JSON.stringify(topicRepos, null, 2));
-      return;
+    const format = options.json ? "json" : (options.output ?? "table");
+
+    switch (format) {
+      case "json":
+        console.log(JSON.stringify(topicRepos, null, 2));
+        break;
+
+      case "md": {
+        if (topicRepos.length === 0) {
+          console.log("_No topic repositories found._");
+          break;
+        }
+        const headers = ["Name", "Level", "Path"];
+        const rows = topicRepos.map((repo) => [
+          repo.name.replace(".topic", ""),
+          String(repo.level),
+          repo.path.replace(process.cwd() + "/", ""),
+        ]);
+        console.log(renderMarkdownTable(headers, rows));
+        break;
+      }
+
+      case "table":
+      default:
+        if (topicRepos.length === 0) {
+          output.warning("No topic repositories found");
+          break;
+        }
+
+        output.heading(`Topic Repositories (${topicRepos.length})`);
+        console.log();
+
+        const headers = ["Name", "Level", "Path"];
+        const rows = topicRepos.map((repo) => [
+          repo.name.replace(".topic", ""),
+          String(repo.level),
+          repo.path.replace(process.cwd() + "/", ""),
+        ]);
+
+        printTable(headers, rows, [40, 6, 50]);
+        break;
     }
-
-    if (topicRepos.length === 0) {
-      output.warning("No topic repositories found");
-      return;
-    }
-
-    output.heading(`Topic Repositories (${topicRepos.length})`);
-    console.log();
-
-    const headers = ["Name", "Level", "Path"];
-    const rows = topicRepos.map((repo) => [
-      repo.name.replace(".topic", ""),
-      String(repo.level),
-      repo.path.replace(process.cwd() + "/", ""),
-    ]);
-
-    printTable(headers, rows, [40, 6, 50]);
   });
 
 /**
@@ -241,8 +280,9 @@ orgCommand
 orgCommand
   .command("stats")
   .description("Show organization statistics")
-  .option("--json", "Output as JSON")
-  .action(async (options: { json?: boolean }) => {
+  .option("-o, --output <format>", "Output format: table, json, md", "table")
+  .option("--json", "Output as JSON (shorthand for -o json)")
+  .action(async (options: { output?: string; json?: boolean }) => {
     const spinner = ora("Calculating statistics...").start();
 
     const service = getOrgService();
@@ -250,28 +290,130 @@ orgCommand
 
     spinner.stop();
 
-    if (options.json) {
-      console.log(JSON.stringify(stats, null, 2));
-      return;
-    }
+    const format = options.json ? "json" : (options.output ?? "table");
 
-    output.heading("Organization Statistics");
-    console.log();
+    switch (format) {
+      case "json":
+        console.log(JSON.stringify(stats, null, 2));
+        break;
 
-    console.log(`  ${icons.bullet} Total repositories: ${chalk.bold(stats.totalRepos)}`);
-    console.log(`  ${icons.bullet} Templates: ${chalk.bold(stats.templateCount)}`);
-    console.log();
+      case "md": {
+        const entries: Record<string, string | number> = {
+          "Total repositories": stats.totalRepos,
+          "Templates": stats.templateCount,
+        };
+        for (const [suffix, count] of Object.entries(stats.bySuffix)) {
+          entries[suffix] = count;
+        }
+        for (const [level, count] of Object.entries(stats.byLevel)) {
+          entries[`Level ${level}`] = count;
+        }
+        console.log(renderMarkdownStats(entries));
+        break;
+      }
 
-    // By suffix
-    output.heading("By Suffix");
-    for (const [suffix, count] of Object.entries(stats.bySuffix)) {
-      console.log(`  ${icons.bullet} ${suffix}: ${count}`);
-    }
-    console.log();
+      case "table":
+      default:
+        output.heading("Organization Statistics");
+        console.log();
 
-    // By level
-    output.heading("By Level");
-    for (const [level, count] of Object.entries(stats.byLevel)) {
-      console.log(`  ${icons.bullet} Level ${level}: ${count}`);
+        console.log(`  ${icons.bullet} Total repositories: ${chalk.bold(stats.totalRepos)}`);
+        console.log(`  ${icons.bullet} Templates: ${chalk.bold(stats.templateCount)}`);
+        console.log();
+
+        // By suffix
+        output.heading("By Suffix");
+        for (const [suffix, count] of Object.entries(stats.bySuffix)) {
+          console.log(`  ${icons.bullet} ${suffix}: ${count}`);
+        }
+        console.log();
+
+        // By level
+        output.heading("By Level");
+        for (const [level, count] of Object.entries(stats.byLevel)) {
+          console.log(`  ${icons.bullet} Level ${level}: ${count}`);
+        }
+        break;
     }
   });
+
+/**
+ * org export - Export full organization snapshot as JSON
+ */
+orgCommand
+  .command("export")
+  .description("Export full organization snapshot as JSON")
+  .option("-s, --section <name>", "Export specific section only (repos, projects, topics, stats)")
+  .option("-o, --output <file>", "Write to file instead of stdout")
+  .action(
+    async (options: { section?: string; output?: string }) => {
+      const spinner = ora("Exporting organization data...").start();
+
+      const service = getOrgService();
+      const allRepos = await service.getAllRepos();
+      const stats = await service.getStats();
+      const config = await service.getOrgConfig();
+
+      // Build project data
+      const projectRepos = allRepos.filter((r) => r.suffix === ".project");
+      const projects = projectRepos.map((repo) => {
+        const meta = new SettingsService(repo.path).loadMetadata();
+        const members = allRepos.filter(
+          (r) => r.path !== repo.path && r.path.startsWith(repo.path + "/")
+        );
+        return {
+          name: repo.name.replace(/\.project$/, ""),
+          description: meta?.description ?? null,
+          tags: meta?.tags ?? [],
+          path: repo.path.replace(process.cwd() + "/", ""),
+          members: members.map((m) => m.name),
+        };
+      });
+
+      // Build topic data
+      const topicRepos = allRepos.filter((r) => r.suffix === ".topic");
+      const topics = topicRepos.map((repo) => ({
+        name: repo.name.replace(".topic", ""),
+        level: repo.level,
+        path: repo.path.replace(process.cwd() + "/", ""),
+      }));
+
+      // Build full export
+      const exportData: Record<string, unknown> = {
+        org: config,
+        repos: allRepos.map((r) => ({
+          ...r,
+          path: r.path.replace(process.cwd() + "/", ""),
+        })),
+        projects,
+        topics,
+        stats,
+        exportedAt: new Date().toISOString(),
+      };
+
+      spinner.stop();
+
+      // Section filter
+      let outputData: unknown = exportData;
+      if (options.section) {
+        const section = exportData[options.section];
+        if (section === undefined) {
+          output.error(`Unknown section: ${options.section}. Available: ${Object.keys(exportData).join(", ")}`);
+          process.exit(1);
+        }
+        outputData = section;
+      }
+
+      const json = JSON.stringify(outputData, null, 2);
+
+      // Output
+      if (options.output) {
+        const { writeFileSync } = await import("node:fs");
+        const { resolve } = await import("node:path");
+        writeFileSync(resolve(process.cwd(), options.output), json);
+        output.success(`Exported to ${options.output}`);
+      } else {
+        console.log(json);
+      }
+    }
+  );

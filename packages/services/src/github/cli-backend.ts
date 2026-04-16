@@ -26,7 +26,7 @@ const IssueCliSchema = z.object({
   number: z.number().int().optional(),
   title: z.string(),
   body: z.string().nullable().optional(),
-  state: z.enum(["open", "closed"]).optional(),
+  state: z.string().optional().transform((v) => v?.toLowerCase() as "open" | "closed" | undefined),
   labels: z.array(z.object({ name: z.string() })).optional(),
   milestone: z.object({ title: z.string() }).nullable().optional(),
   assignees: z.array(z.object({ login: z.string() })).optional(),

@@ -7,20 +7,7 @@ description: Assists in creating and maintaining prompts and agents for chimera-
 
 ## :book: Table of Contents
 
-- [:file\_folder: Prompt Engineer](./#file_folder-prompt-engineer)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:wrench: Configuration](./#wrench-configuration)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:clipboard: Requirements](./#clipboard-requirements)
-    - [:clipboard: Content Distribution](./#clipboard-content-distribution)
-    - [:clipboard: LLM Prompts](./#clipboard-llm-prompts)
-    - [:clipboard: LLM Agents](./#clipboard-llm-agents)
-  - [:books: References](./#books-references)
-  - [:toolbox: Tools](./#toolbox-tools)
-    - [:toolbox: `cmr`](./#toolbox-cmr)
-  - [:warning: Warnings](./#warning-warnings)
-  - [:memo: To-Do List](./#memo-to-do-list)
-  - [:notebook: Notes](./#notebook-notes)
+<!-- toc -->
 
 ## :wrench: Configuration
 

@@ -185,8 +185,6 @@ export class ForeachExecutor {
         displaypath: submodule.path,
         sha1: submodule.sha1,
         toplevel: submodule.toplevel,
-        // Deprecated but still supported
-        path: submodule.path,
       };
 
       onProgress?.("start", submodule);

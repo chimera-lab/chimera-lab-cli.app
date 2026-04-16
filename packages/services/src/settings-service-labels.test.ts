@@ -1,18 +1,17 @@
 /**
- * Tests for SettingsService label/milestone inheritance logic.
+ * Tests for ResourceStore label/milestone inheritance logic.
  *
- * resolveEffectiveLabels / resolveEffectiveMilestones merge org-level
- * definitions with repo-level overrides.
- * upsertLabelDefinition / upsertMilestoneDefinition persist definitions
+ * ResourceStore.resolveEffective() merges org-level definitions with
+ * repo-level overrides. ResourceStore.upsertItem() persists definitions
  * into settings.json.
  */
 
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SettingsService } from "./settings-service.js";
-import type { RepoSettings } from "@chimera-lab/core";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ResourceStore } from "./resource-store.js";
+import type { LabelDefinition, MilestoneDefinition, RepoSettings } from "@chimera-lab/core";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -27,14 +26,29 @@ function write(dir: string, settings: Partial<RepoSettings>): void {
   );
 }
 
-const makeSettings = (partial: Partial<RepoSettings>): RepoSettings =>
-  partial as RepoSettings;
+function flatValues<T>(groups: Record<string, T[]>): T[] {
+  return Object.values(groups).flat();
+}
+
+const labelStore = new ResourceStore<LabelDefinition>({
+  file: "settings",
+  section: "labels",
+  orgInheritance: true,
+  matchKey: (l) => l.name.toLowerCase(),
+});
+
+const milestoneStore = new ResourceStore<MilestoneDefinition>({
+  file: "settings",
+  section: "milestones",
+  orgInheritance: true,
+  matchKey: (m) => m.title.toLowerCase(),
+});
 
 // ---------------------------------------------------------------------------
-// resolveEffectiveLabels — uses real tmp files for org/repo inheritance
+// resolveEffective (labels) — uses real tmp files for org/repo inheritance
 // ---------------------------------------------------------------------------
 
-describe("SettingsService.resolveEffectiveLabels", () => {
+describe("ResourceStore (labels) resolveEffective", () => {
   let orgDir: string;
   let repoDir: string;
 
@@ -59,12 +73,12 @@ describe("SettingsService.resolveEffectiveLabels", () => {
     });
     write(repoDir, {});
 
-    const svc = new SettingsService(repoDir);
-    const result = svc.resolveEffectiveLabels(orgDir);
+    const result = labelStore.resolveEffective(repoDir, orgDir);
+    const flat = flatValues(result);
 
-    expect(result).toHaveLength(2);
-    expect(result.map((l) => l.name)).toContain("bug");
-    expect(result.map((l) => l.name)).toContain("enhancement");
+    expect(flat).toHaveLength(2);
+    expect(flat.map((l) => l.name)).toContain("bug");
+    expect(flat.map((l) => l.name)).toContain("enhancement");
   });
 
   it("repo label overrides org label with same name", () => {
@@ -75,12 +89,12 @@ describe("SettingsService.resolveEffectiveLabels", () => {
       labels: { default: [{ name: "bug", color: "ee0701", description: "Critical bug" }] },
     });
 
-    const svc = new SettingsService(repoDir);
-    const result = svc.resolveEffectiveLabels(orgDir);
+    const result = labelStore.resolveEffective(repoDir, orgDir);
+    const flat = flatValues(result);
 
-    expect(result).toHaveLength(1);
-    expect(result[0].color).toBe("ee0701");
-    expect(result[0].description).toBe("Critical bug");
+    expect(flat).toHaveLength(1);
+    expect(flat[0]!.color).toBe("ee0701");
+    expect(flat[0]!.description).toBe("Critical bug");
   });
 
   it("repo-only labels are added alongside org labels", () => {
@@ -91,22 +105,22 @@ describe("SettingsService.resolveEffectiveLabels", () => {
       labels: { default: [{ name: "feature", color: "0075ca" }] },
     });
 
-    const svc = new SettingsService(repoDir);
-    const result = svc.resolveEffectiveLabels(orgDir);
+    const result = labelStore.resolveEffective(repoDir, orgDir);
+    const flat = flatValues(result);
 
-    expect(result).toHaveLength(2);
-    expect(result.map((l) => l.name)).toContain("bug");
-    expect(result.map((l) => l.name)).toContain("feature");
+    expect(flat).toHaveLength(2);
+    expect(flat.map((l) => l.name)).toContain("bug");
+    expect(flat.map((l) => l.name)).toContain("feature");
   });
 
-  it("returns empty array when neither org nor repo has definitions", () => {
+  it("returns empty when neither org nor repo has definitions", () => {
     write(orgDir, {});
     write(repoDir, {});
 
-    const svc = new SettingsService(repoDir);
-    const result = svc.resolveEffectiveLabels(orgDir);
+    const result = labelStore.resolveEffective(repoDir, orgDir);
+    const flat = flatValues(result);
 
-    expect(result).toHaveLength(0);
+    expect(flat).toHaveLength(0);
   });
 
   it("works with orgPath = null (repo-only mode)", () => {
@@ -114,99 +128,108 @@ describe("SettingsService.resolveEffectiveLabels", () => {
       labels: { default: [{ name: "docs", color: "0075ca" }] },
     });
 
-    const svc = new SettingsService(repoDir);
-    const result = svc.resolveEffectiveLabels(null);
+    const result = labelStore.resolveEffective(repoDir, null);
+    const flat = flatValues(result);
 
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe("docs");
+    expect(flat).toHaveLength(1);
+    expect(flat[0]!.name).toBe("docs");
   });
 });
 
 // ---------------------------------------------------------------------------
-// upsertLabelDefinition — spies on loadSettings/saveSettings
+// upsertItem (labels) — uses real tmp files
 // ---------------------------------------------------------------------------
 
-describe("SettingsService.upsertLabelDefinition", () => {
+describe("ResourceStore (labels) upsertItem", () => {
+  let repoDir: string;
+
+  beforeEach(() => {
+    repoDir = join(tmpdir(), `cl-test-repo-${Date.now()}`);
+  });
+
+  afterEach(() => {
+    rmSync(repoDir, { recursive: true, force: true });
+  });
+
   it("adds a new label when none exist", () => {
-    const saved: RepoSettings[] = [];
-    const svc = new SettingsService("/fake/repo");
-    vi.spyOn(svc, "loadSettings").mockReturnValue(makeSettings({ labels: {} }));
-    vi.spyOn(svc, "saveSettings").mockImplementation((s) => { saved.push(s); });
+    write(repoDir, { labels: {} });
 
-    svc.upsertLabelDefinition({ name: "bug", color: "d73a4a" });
+    labelStore.upsertItem(repoDir, { name: "bug", color: "d73a4a" }, "default");
 
-    expect(saved).toHaveLength(1);
-    expect(saved[0].labels!["default"]).toHaveLength(1);
-    expect(saved[0].labels!["default"][0].name).toBe("bug");
+    const groups = labelStore.loadGroups(repoDir);
+    expect(groups["default"]).toHaveLength(1);
+    expect(groups["default"]![0]!.name).toBe("bug");
   });
 
   it("replaces an existing label with the same name", () => {
-    const saved: RepoSettings[] = [];
-    const svc = new SettingsService("/fake/repo");
-    vi.spyOn(svc, "loadSettings").mockReturnValue(
-      makeSettings({ labels: { default: [{ name: "bug", color: "d73a4a", description: "old" }] } })
-    );
-    vi.spyOn(svc, "saveSettings").mockImplementation((s) => { saved.push(s); });
+    write(repoDir, {
+      labels: { default: [{ name: "bug", color: "d73a4a", description: "old" }] },
+    });
 
-    svc.upsertLabelDefinition({ name: "bug", color: "ee0701", description: "new" });
+    labelStore.upsertItem(repoDir, { name: "bug", color: "ee0701", description: "new" }, "default");
 
-    expect(saved[0].labels!["default"]).toHaveLength(1);
-    expect(saved[0].labels!["default"][0].color).toBe("ee0701");
-    expect(saved[0].labels!["default"][0].description).toBe("new");
+    const groups = labelStore.loadGroups(repoDir);
+    expect(groups["default"]).toHaveLength(1);
+    expect(groups["default"]![0]!.color).toBe("ee0701");
+    expect(groups["default"]![0]!.description).toBe("new");
   });
 
   it("name match is case-insensitive", () => {
-    const saved: RepoSettings[] = [];
-    const svc = new SettingsService("/fake/repo");
-    vi.spyOn(svc, "loadSettings").mockReturnValue(
-      makeSettings({ labels: { default: [{ name: "Bug", color: "d73a4a" }] } })
-    );
-    vi.spyOn(svc, "saveSettings").mockImplementation((s) => { saved.push(s); });
+    write(repoDir, {
+      labels: { default: [{ name: "Bug", color: "d73a4a" }] },
+    });
 
-    svc.upsertLabelDefinition({ name: "bug", color: "ffffff" });
+    labelStore.upsertItem(repoDir, { name: "bug", color: "ffffff" }, "default");
 
-    expect(saved[0].labels!["default"]).toHaveLength(1);
-    expect(saved[0].labels!["default"][0].color).toBe("ffffff");
+    const groups = labelStore.loadGroups(repoDir);
+    expect(groups["default"]).toHaveLength(1);
+    expect(groups["default"]![0]!.color).toBe("ffffff");
   });
 });
 
 // ---------------------------------------------------------------------------
-// upsertMilestoneDefinition
+// upsertItem (milestones)
 // ---------------------------------------------------------------------------
 
-describe("SettingsService.upsertMilestoneDefinition", () => {
+describe("ResourceStore (milestones) upsertItem", () => {
+  let repoDir: string;
+
+  beforeEach(() => {
+    repoDir = join(tmpdir(), `cl-test-repo-${Date.now()}`);
+  });
+
+  afterEach(() => {
+    rmSync(repoDir, { recursive: true, force: true });
+  });
+
   it("adds a new milestone when none exist", () => {
-    const saved: RepoSettings[] = [];
-    const svc = new SettingsService("/fake/repo");
-    vi.spyOn(svc, "loadSettings").mockReturnValue(makeSettings({ milestones: {} }));
-    vi.spyOn(svc, "saveSettings").mockImplementation((s) => { saved.push(s); });
+    write(repoDir, { milestones: {} });
 
-    svc.upsertMilestoneDefinition({ title: "v1.0" });
+    milestoneStore.upsertItem(repoDir, { title: "v1.0" }, "default");
 
-    expect(saved[0].milestones!["default"]).toHaveLength(1);
-    expect(saved[0].milestones!["default"][0].title).toBe("v1.0");
+    const groups = milestoneStore.loadGroups(repoDir);
+    expect(groups["default"]).toHaveLength(1);
+    expect(groups["default"]![0]!.title).toBe("v1.0");
   });
 
   it("replaces an existing milestone with the same title", () => {
-    const saved: RepoSettings[] = [];
-    const svc = new SettingsService("/fake/repo");
-    vi.spyOn(svc, "loadSettings").mockReturnValue(
-      makeSettings({ milestones: { default: [{ title: "v1.0", description: "old" }] } })
-    );
-    vi.spyOn(svc, "saveSettings").mockImplementation((s) => { saved.push(s); });
+    write(repoDir, {
+      milestones: { default: [{ title: "v1.0", description: "old" }] },
+    });
 
-    svc.upsertMilestoneDefinition({ title: "v1.0", description: "updated" });
+    milestoneStore.upsertItem(repoDir, { title: "v1.0", description: "updated" }, "default");
 
-    expect(saved[0].milestones!["default"]).toHaveLength(1);
-    expect(saved[0].milestones!["default"][0].description).toBe("updated");
+    const groups = milestoneStore.loadGroups(repoDir);
+    expect(groups["default"]).toHaveLength(1);
+    expect(groups["default"]![0]!.description).toBe("updated");
   });
 });
 
 // ---------------------------------------------------------------------------
-// resolveEffectiveMilestones — uses real tmp files
+// resolveEffective (milestones) — uses real tmp files
 // ---------------------------------------------------------------------------
 
-describe("SettingsService.resolveEffectiveMilestones", () => {
+describe("ResourceStore (milestones) resolveEffective", () => {
   let orgDir: string;
   let repoDir: string;
 
@@ -228,23 +251,23 @@ describe("SettingsService.resolveEffectiveMilestones", () => {
       milestones: { default: [{ title: "v1.0", description: "Internal release", dueOn: "2024-05-01" }] },
     });
 
-    const svc = new SettingsService(repoDir);
-    const result = svc.resolveEffectiveMilestones(orgDir);
+    const result = milestoneStore.resolveEffective(repoDir, orgDir);
+    const flat = flatValues(result);
 
-    expect(result).toHaveLength(1);
-    expect(result[0].description).toBe("Internal release");
-    expect(result[0].dueOn).toBe("2024-05-01");
+    expect(flat).toHaveLength(1);
+    expect(flat[0]!.description).toBe("Internal release");
+    expect(flat[0]!.dueOn).toBe("2024-05-01");
   });
 
   it("combines distinct org and repo milestones", () => {
     write(orgDir, { milestones: { default: [{ title: "v1.0" }] } });
     write(repoDir, { milestones: { default: [{ title: "v2.0-beta" }] } });
 
-    const svc = new SettingsService(repoDir);
-    const result = svc.resolveEffectiveMilestones(orgDir);
+    const result = milestoneStore.resolveEffective(repoDir, orgDir);
+    const flat = flatValues(result);
 
-    expect(result).toHaveLength(2);
-    expect(result.map((m) => m.title)).toContain("v1.0");
-    expect(result.map((m) => m.title)).toContain("v2.0-beta");
+    expect(flat).toHaveLength(2);
+    expect(flat.map((m) => m.title)).toContain("v1.0");
+    expect(flat.map((m) => m.title)).toContain("v2.0-beta");
   });
 });

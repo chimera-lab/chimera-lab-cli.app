@@ -17,12 +17,18 @@ import { isRecord } from "./type-guards.js";
 const ORG_CONFIG_SCHEMA = z
   .object({
     name: z.string().optional(),
-    version: z.string().optional(),
+    version: z.union([z.string(), z.number()]).optional(),
     template: z.string().optional(),
     rules: z.record(z.unknown()).optional(),
     templates: z.array(z.string()).optional(),
+    llm: z.object({
+      headerPrompts: z.record(z.string()).optional(),
+    }).optional(),
+    display: z.object({
+      colors: z.record(z.string()).optional(),
+    }).optional(),
   })
-  .strict();
+  .passthrough();
 
 type OrgConfig = z.infer<typeof ORG_CONFIG_SCHEMA>;
 
@@ -33,11 +39,15 @@ export interface ConfigTrace {
   validation: ConfigSource;
   validationRuleConfig: ConfigSource;
   validationDisabledRules: ConfigSource;
+  llmHeaderPrompts: ConfigSource;
+  displayColors: ConfigSource;
 }
 
 export interface EffectiveConfig {
   template?: string;
   validation?: RepoSettings["validation"];
+  llm?: RepoSettings["llm"];
+  display?: RepoSettings["display"];
 }
 
 export interface ResolveConfigOptions {
@@ -76,6 +86,10 @@ export class ConfigResolver {
     const effectiveTemplate =
       options.template ?? repoSettings?.template ?? orgTemplate;
     const effectiveValidation = this.mergeValidation(orgValidation, repoValidation);
+    const orgLlm = this.readOrgLlm(orgConfig);
+    const orgDisplay = this.readOrgDisplay(orgConfig);
+    const effectiveLlm = this.mergeLlm(orgLlm, repoSettings?.llm);
+    const effectiveDisplay = this.mergeDisplay(orgDisplay, repoSettings?.display);
     const trace: ConfigTrace = {
       template: options.template
         ? "cli"
@@ -99,6 +113,16 @@ export class ConfigResolver {
         : orgValidation?.disabledRules
           ? "org"
           : "default",
+      llmHeaderPrompts: repoSettings?.llm?.headerPrompts
+        ? "repo"
+        : orgLlm?.headerPrompts
+          ? "org"
+          : "default",
+      displayColors: repoSettings?.display?.colors
+        ? "repo"
+        : orgDisplay?.colors
+          ? "org"
+          : "default",
     };
 
     return {
@@ -109,6 +133,8 @@ export class ConfigResolver {
       effective: {
         ...(effectiveTemplate ? { template: effectiveTemplate } : {}),
         ...(effectiveValidation ? { validation: effectiveValidation } : {}),
+        ...(effectiveLlm ? { llm: effectiveLlm } : {}),
+        ...(effectiveDisplay ? { display: effectiveDisplay } : {}),
       },
       trace,
     };
@@ -139,6 +165,24 @@ export class ConfigResolver {
     }
 
     return undefined;
+  }
+
+  private readOrgLlm(
+    orgConfig: OrgConfig | null
+  ): RepoSettings["llm"] | undefined {
+    if (!orgConfig?.llm?.headerPrompts) {
+      return undefined;
+    }
+    return { headerPrompts: orgConfig.llm.headerPrompts };
+  }
+
+  private readOrgDisplay(
+    orgConfig: OrgConfig | null
+  ): RepoSettings["display"] | undefined {
+    if (!orgConfig?.display?.colors) {
+      return undefined;
+    }
+    return { colors: orgConfig.display.colors };
   }
 
   private readOrgValidation(
@@ -187,6 +231,34 @@ export class ConfigResolver {
       mergedRuleConfig,
       [...new Set(mergedDisabledRules)]
     );
+  }
+
+  private mergeLlm(
+    orgLlm: RepoSettings["llm"] | undefined,
+    repoLlm: RepoSettings["llm"] | undefined
+  ): RepoSettings["llm"] | undefined {
+    const merged = {
+      ...(orgLlm?.headerPrompts ?? {}),
+      ...(repoLlm?.headerPrompts ?? {}),
+    };
+    if (Object.keys(merged).length === 0) {
+      return undefined;
+    }
+    return { headerPrompts: merged };
+  }
+
+  private mergeDisplay(
+    orgDisplay: RepoSettings["display"] | undefined,
+    repoDisplay: RepoSettings["display"] | undefined
+  ): RepoSettings["display"] | undefined {
+    const merged = {
+      ...(orgDisplay?.colors ?? {}),
+      ...(repoDisplay?.colors ?? {}),
+    };
+    if (Object.keys(merged).length === 0) {
+      return undefined;
+    }
+    return { colors: merged };
   }
 
   private buildValidation(

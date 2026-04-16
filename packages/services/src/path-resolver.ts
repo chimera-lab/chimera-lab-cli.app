@@ -20,6 +20,7 @@ const KNOWN_SUFFIXES: RepoSuffix[] = [
   ".scaffold",
   ".template",
   ".overview",
+  ".diy",
 ];
 
 /**

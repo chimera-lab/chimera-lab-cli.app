@@ -1,8 +1,11 @@
 {
   "version": 1,
-  "name": "test",
+  "createdAt": "2026-04-15T22:03:30.582Z",
+  "updatedAt": "2026-04-15T23:31:49.161Z",
   "repo": {
     "template": "app.template",
+    "name": "chimera-lab-cli.app",
+    "type": "app",
     "issues": {
       "repo": [],
       "synced": []

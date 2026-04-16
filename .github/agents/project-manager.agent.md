@@ -7,19 +7,7 @@ description: Coordinates CLI feature development, versioning, release planning, 
 
 ## :book: Table of Contents
 
-- [:file\_folder: Project Manager](./#file_folder-project-manager)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:wrench: Configuration](./#wrench-configuration)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:clipboard: Requirements](./#clipboard-requirements)
-  - [:books: References](./#books-references)
-  - [:toolbox: Tools](./#toolbox-tools)
-    - [:toolbox: `cmr` CLI](./#toolbox-cmr-cli)
-      - [:toolbox: Issue Management](./#toolbox-issue-management)
-    - [:toolbox: `gh` CLI](./#toolbox-gh-cli)
-  - [:warning: Warnings](./#warning-warnings)
-  - [:memo: To-Do List](./#memo-to-do-list)
-  - [:notebook: Notes](./#notebook-notes)
+<!-- toc -->
 
 ## :wrench: Configuration
 

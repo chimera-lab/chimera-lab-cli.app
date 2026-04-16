@@ -34,6 +34,7 @@ import {
 } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
+import { renderMarkdownToTerminal } from "../utils/markdown-renderer.js";
 
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
@@ -75,6 +76,16 @@ async function resolveRenderVariables(repoRoot: string): Promise<Record<string, 
       vars["repo.type"] = metadata.repo.type;
     }
 
+    // Custom variables from settings.json → metadata section
+    const settings = settingsService.loadSettings();
+    if (settings?.metadata) {
+      for (const [key, value] of Object.entries(settings.metadata)) {
+        if (value !== null && value !== undefined) {
+          vars[`var.${key}`] = String(value);
+        }
+      }
+    }
+
   } catch {
     // Keep render resilient: unresolved vars stay as {{var}}
   }
@@ -109,8 +120,50 @@ async function resolveDocsValidationConfig(): Promise<{
   }
 }
 
+/**
+ * Extract a section from markdown content by header name
+ */
+function extractSection(content: string, headerName: string): string | null {
+  const lines = content.split("\n");
+  const normalizedTarget = headerName.toLowerCase().trim();
+  let startLine = -1;
+  let startLevel = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const headerMatch = line.match(/^(#{1,6})\s+(.+)$/);
+    if (!headerMatch) continue;
+
+    const level = headerMatch[1]!.length;
+    const text = headerMatch[2]!.trim();
+
+    // Strip emoji shortcodes for matching
+    const cleanText = text.replace(/:[a-z0-9_+-]+:/gi, "").trim().toLowerCase();
+
+    if (startLine === -1) {
+      // Looking for start
+      if (cleanText === normalizedTarget || cleanText.includes(normalizedTarget)) {
+        startLine = i;
+        startLevel = level;
+      }
+    } else {
+      // Found start, looking for end (same or higher level header)
+      if (level <= startLevel) {
+        return lines.slice(startLine, i).join("\n");
+      }
+    }
+  }
+
+  if (startLine !== -1) {
+    return lines.slice(startLine).join("\n");
+  }
+
+  return null;
+}
+
 export interface RenderLLMOptions {
   overwriteApplied?: boolean;
+  headerPrompts?: Record<string, string>;
   onUnresolved?: (message: string, error?: string) => void;
 }
 
@@ -152,9 +205,18 @@ export async function renderLLMDirectives(
       continue;
     }
 
-    const context = builder.buildContext(directive);
+    // Resolve header prompt from settings if the prompt matches a typed header name
+    let effectivePrompt = directive.prompt;
+    if (options.headerPrompts) {
+      const headerPrompt = options.headerPrompts[directive.prompt];
+      if (headerPrompt) {
+        effectivePrompt = headerPrompt;
+      }
+    }
+
+    const context = builder.buildContext({ ...directive, prompt: effectivePrompt });
     const result = await backend.complete({
-      prompt: directive.prompt,
+      prompt: effectivePrompt,
       context: context.combinedContext,
     });
 
@@ -201,6 +263,61 @@ docsCommand
     output.heading(`Markdown files (${files.length})`);
     output.list(files);
   });
+
+/**
+ * docs show - Render markdown file with styled terminal output
+ */
+docsCommand
+  .command("show")
+  .description("Render a markdown file with styled terminal output")
+  .argument("<file>", "Markdown file to display")
+  .option("--raw", "Output plain markdown (no ANSI, pipeable)")
+  .option("--section <header>", "Show specific section only")
+  .option("--no-directives", "Hide directive highlights")
+  .action(
+    async (
+      file: string,
+      options: {
+        raw?: boolean;
+        section?: string;
+        directives?: boolean;
+      }
+    ) => {
+      const cwd = process.cwd();
+      const filePath = resolve(cwd, file);
+
+      if (!existsSync(filePath)) {
+        output.error(`File not found: ${file}`);
+        process.exit(1);
+      }
+
+      let content = readFileSync(filePath, "utf-8");
+
+      // Extract section if requested
+      if (options.section) {
+        const section = extractSection(content, options.section);
+        if (!section) {
+          output.error(`Section not found: ${options.section}`);
+          process.exit(1);
+        }
+        content = section;
+      }
+
+      if (options.raw) {
+        console.log(content);
+        return;
+      }
+
+      const settingsService = new SettingsService(process.cwd());
+      const displayColors = settingsService.getDisplayColors();
+
+      const rendered = renderMarkdownToTerminal(content, {
+        showDirectives: options.directives !== false,
+        colors: displayColors,
+      });
+      console.log(rendered);
+    }
+  );
 
 /**
  * docs check - Validate documentation
@@ -382,6 +499,33 @@ docsCommand
             `  ${icon} ${chalk.dim(`[${issue.rule}]`)}${line} ${renderEmojiText(issue.message)}`
           );
         }
+        console.log();
+      }
+
+      // Check for pending tag directives (<!-- tag<...> -->)
+      const { findPendingTocDirectives } = await import("@chimera-lab/core");
+      let pendingTagCount = 0;
+
+      for (const filePath of targetFiles) {
+        const fileContent = readFileSync(filePath, "utf-8");
+        const pendingTocs = findPendingTocDirectives(fileContent);
+        if (pendingTocs.length > 0) {
+          const relativePath = filePath.replace(cwd + "/", "");
+          console.log(chalk.bold(relativePath));
+          for (const toc of pendingTocs) {
+            console.log(
+              `  ${icons.warning} ${chalk.dim("[toc]")}${chalk.dim(`:${toc.line}`)} Pending toc directive: <!-- toc -->`
+            );
+          }
+          console.log();
+          pendingTagCount += pendingTocs.length;
+        }
+      }
+
+      if (pendingTagCount > 0) {
+        output.info(
+          `${pendingTagCount} pending toc directive(s). Run 'cmr docs render <file>' to resolve.`
+        );
         console.log();
       }
 
@@ -683,97 +827,6 @@ headersCommand
   });
 
 docsCommand.addCommand(headersCommand);
-
-/**
- * docs templates - Template operations subgroup
- */
-const templatesCommand = new Command("templates").description(
-  "Template-based documentation operations"
-);
-
-templatesCommand
-  .command("format")
-  .description("Format documentation according to template standards")
-  .argument("[files...]", "Files to format")
-  .option("--dry-run", "Show what would be formatted")
-  .action(async (files: string[], options: { dryRun?: boolean }) => {
-    const cwd = process.cwd();
-    const spinner = ora("Formatting documentation...").start();
-    const ignore = await getIgnorePatterns(cwd);
-
-    let targetFiles = files;
-    if (targetFiles.length === 0) {
-      targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
-    } else {
-      targetFiles = targetFiles.map((f) => resolve(cwd, f));
-    }
-
-    spinner.stop();
-
-    if (options.dryRun) {
-      output.heading("Files to format (dry-run)");
-      output.list(targetFiles.map((f) => f.replace(cwd + "/", "")));
-    } else {
-      output.info(`Would format ${targetFiles.length} files`);
-      output.warning("Template formatting not yet implemented");
-    }
-  });
-
-templatesCommand
-  .command("preview")
-  .description("Preview how a file would look after template application")
-  .argument("<file>", "File to preview")
-  .action(async (file: string) => {
-    const cwd = process.cwd();
-    const filePath = resolve(cwd, file);
-
-    if (!existsSync(filePath)) {
-      output.error(`File not found: ${file}`);
-      process.exit(1);
-    }
-
-    const content = readFileSync(filePath, "utf-8");
-    output.heading(`Preview: ${file}`);
-    console.log();
-    console.log(chalk.dim("(Template preview not yet implemented)"));
-    console.log();
-    console.log(content.substring(0, 500) + "...");
-  });
-
-templatesCommand
-  .command("validate")
-  .description("Validate files against template requirements")
-  .argument("[files...]", "Files to validate")
-  .action(async (files: string[]) => {
-    const cwd = process.cwd();
-    const spinner = ora("Validating against template...").start();
-    const ignore = await getIgnorePatterns(cwd);
-
-    let targetFiles = files;
-    if (targetFiles.length === 0) {
-      targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
-    } else {
-      targetFiles = targetFiles.map((f) => resolve(cwd, f));
-    }
-
-    spinner.stop();
-    output.info(`Checked ${targetFiles.length} files against template`);
-    output.warning("Template validation not yet fully implemented");
-  });
-
-templatesCommand
-  .command("apply-rules")
-  .description("Apply template rules to documentation")
-  .option("--dry-run", "Show what would be changed")
-  .action(async (options: { dryRun?: boolean }) => {
-    output.heading("Apply Template Rules");
-    if (options.dryRun) {
-      output.info("Dry-run mode: no changes will be made");
-    }
-    output.warning("Template rule application not yet implemented");
-  });
-
-docsCommand.addCommand(templatesCommand);
 
 /**
  * docs i18n - Internationalization commands
@@ -1287,6 +1340,16 @@ docsCommand
     "--llm-overwrite",
     "Re-run already applied LLM directives and replace generated content"
   )
+  .option("--no-cmr", "Skip CMR directive resolution")
+  .option(
+    "--cmr-overwrite",
+    "Re-run already applied CMR directives and replace generated content"
+  )
+  .option("--no-toc", "Skip TOC directive resolution")
+  .option(
+    "--toc-overwrite",
+    "Re-run already applied TOC directives and replace generated content"
+  )
   .option("-l, --locale <locale>", "Default locale for i18n", "en")
   .option("--fail-on-unresolved", "Exit with error if any directive cannot be resolved")
   .action(
@@ -1298,11 +1361,17 @@ docsCommand
         i18n?: boolean;
         llm?: boolean;
         llmOverwrite?: boolean;
+        cmr?: boolean;
+        cmrOverwrite?: boolean;
+        toc?: boolean;
+        tocOverwrite?: boolean;
         locale?: string;
         failOnUnresolved?: boolean;
       }
     ) => {
       const cwd = process.cwd();
+      const settingsService = new SettingsService(cwd);
+      const headerPrompts = settingsService.loadSettings()?.llm?.headerPrompts;
       const filePath = resolve(cwd, file);
       const { findFragments } = await import("@chimera-lab/core");
       const { FragmentResolver } = await import("@chimera-lab/services");
@@ -1407,6 +1476,7 @@ docsCommand
       if (options.llm !== false) {
         const llmResult = await renderLLMDirectives(content, cwd, {
           overwriteApplied: options.llmOverwrite,
+          headerPrompts,
           onUnresolved: (message, error) => {
             spinner.stop();
             output.warning(message);
@@ -1416,6 +1486,70 @@ docsCommand
         });
         content = llmResult.content;
         hasUnresolved = hasUnresolved || llmResult.hasUnresolved;
+      }
+
+      // Resolve CMR directives (5th pass)
+      if (options.cmr !== false) {
+        const { findCmrDirectives, buildAppliedCmrDirective } = await import("@chimera-lab/core");
+        const { CmrDirectiveResolver } = await import("@chimera-lab/services");
+        const cmrDirectives = findCmrDirectives(content);
+
+        if (cmrDirectives.length > 0) {
+          const cmrResolver = new CmrDirectiveResolver();
+          for (const directive of cmrDirectives) {
+            if (directive.applied && !options.cmrOverwrite) {
+              continue;
+            }
+
+            const result = await cmrResolver.resolve(directive);
+            if (result.success && result.content) {
+              const appliedTag = buildAppliedCmrDirective(directive.command);
+              const replacement = `${appliedTag}\n\n${result.content}`;
+              content = content.replace(directive.raw, replacement);
+            } else {
+              hasUnresolved = true;
+              spinner.stop();
+              output.warning(`Unresolved cmr directive: ${directive.raw.slice(0, 60)}`);
+              if (result.error) output.warning(`  └─ ${result.error}`);
+              spinner.start();
+            }
+          }
+        }
+      }
+
+      // Resolve toc directives (6th pass — last, since TOC needs final headers)
+      if (options.toc !== false) {
+        const { findTocDirectives, buildAppliedTocDirective, replaceAppliedTocBlock } = await import("@chimera-lab/core");
+        const { TocDirectiveResolver } = await import("@chimera-lab/services");
+        const tocDirectives = findTocDirectives(content);
+
+        if (tocDirectives.length > 0) {
+          const tocResolver = new TocDirectiveResolver();
+          for (const directive of tocDirectives) {
+            if (directive.applied && !options.tocOverwrite) {
+              continue;
+            }
+
+            const result = tocResolver.resolve(directive, content);
+            if (result.success && result.content) {
+              const appliedTag = buildAppliedTocDirective();
+              const replacement = `${appliedTag}\n\n${result.content}`;
+
+              if (directive.applied) {
+                // Overwrite: replace toc + old content block
+                content = replaceAppliedTocBlock(content, directive, replacement);
+              } else {
+                content = content.replace(directive.raw, replacement);
+              }
+            } else {
+              hasUnresolved = true;
+              spinner.stop();
+              output.warning(`Unresolved toc directive: ${directive.raw.slice(0, 60)}`);
+              if (result.error) output.warning(`  └─ ${result.error}`);
+              spinner.start();
+            }
+          }
+        }
       }
 
       spinner.stop();

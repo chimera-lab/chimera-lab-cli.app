@@ -86,6 +86,7 @@ const SUFFIX_TO_TEMPLATE: Record<RepoSuffix, string> = {
   ".scaffold": "scaffold.template",
   ".template": "repository.template",
   ".overview": "overview.template",
+  ".diy": "diy.template",
 };
 
 /**
@@ -202,6 +203,12 @@ export class TemplateService {
     const directPath = join(this.orgPath, templateName);
     if (existsSync(directPath)) {
       return directPath;
+    }
+
+    // Look in template.topic (organization default layout)
+    const topicPath = join(this.orgPath, "template.topic", templateName);
+    if (existsSync(topicPath)) {
+      return topicPath;
     }
 
     // Look in .templates directory

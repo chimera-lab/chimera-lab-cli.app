@@ -23,6 +23,7 @@ import { utilsCommand } from "./commands/utils.js";
 import { wdCommand } from "./commands/wd.js";
 import { lsCommand } from "./commands/ls.js";
 import { cdCommand } from "./commands/cd.js";
+import { projectCommand } from "./commands/project.js";
 
 const program = new Command();
 
@@ -34,6 +35,7 @@ program
 // Tier 1: Organization & Repository
 program.addCommand(orgCommand);
 program.addCommand(repoCommand);
+program.addCommand(projectCommand);
 program.addCommand(submoduleCommand);
 
 // Add issues/labels/milestones under repo

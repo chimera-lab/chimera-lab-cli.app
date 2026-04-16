@@ -7,18 +7,7 @@ description: Structures the documentation for chimera-lab.org multi-repository o
 
 ## :book: Table of Contents
 
-- [:file\_folder: Template Architect](./#file_folder-template-architect)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:wrench: Configuration](./#wrench-configuration)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:clipboard: Requirements](./#clipboard-requirements)
-  - [:books: References](./#books-references)
-  - [:toolbox: Tools](./#toolbox-tools)
-    - [:toolbox: cmr CLI](./#toolbox-cmr-cli)
-  - [:warning: Warnings](./#warning-warnings)
-  - [:memo: To-Do List](./#memo-to-do-list)
-  - [:notebook: Notes](./#notebook-notes)
-    - [:notebook: Small Example of correct output](./#notebook-small-example-of-correct-output)
+<!-- toc -->
 
 ## :wrench: Configuration
 

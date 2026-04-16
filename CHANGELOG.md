@@ -2,12 +2,15 @@
 
 ## :book: Table of Contents
 
-- [:file\_folder: Changelog](./#file_folder-changelog)
-  - [:book: Table of Contents](./#book-table-of-contents)
+- [:file_folder: Changelog](./#file_folder-changelog)
   - [:notebook: Notes](./#notebook-notes)
-    - [:notebook: v0.0.2 - AI Usage](./#notebook-v002---ai-usage)
-    - [:notebook: v0.0.1 - TypeScript Refactor Hardening](./#notebook-v001---typescript-refactor-hardening)
-    - [:notebook: v0.0.0 - Chimera-LAB Foundation](./#notebook-v000---chimera-lab-foundation)
+    - [:notebook: v0.0.2 - AI Usage](./#notebook-v002-ai-usage)
+    - [:notebook: v0.0.1 - TypeScript Refactor Hardening](./#notebook-v001-typescript-refactor-hardening)
+      - [Added](./#added)
+      - [Changed](./#changed)
+      - [Removed (Breaking)](./#removed-breaking)
+      - [Migration Notes](./#migration-notes)
+    - [:notebook: v0.0.0 - Chimera-LAB Foundation](./#notebook-v000-chimera-lab-foundation)
 
 ## :notebook: Notes
 

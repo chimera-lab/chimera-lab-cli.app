@@ -4,13 +4,12 @@ CLI for managing chimera-lab organizations, repositories, and documentation.
 
 ## :book: Table of Contents
 
-- [:file\_folder: chimera-lab-cli](./#file_folder-chimera-lab-cli)
-  - [:book: Table of Contents](./#book-table-of-contents)
+- [:file_folder: chimera-lab-cli](./#file_folder-chimera-lab-cli)
   - [:telescope: Overview](./#telescope-overview)
+  - [:clipboard: Requirements](./#clipboard-requirements)
   - [:inbox_tray: Installation](./#inbox_tray-installation)
-  - [:construction: Migration Guide (v1 Config)](./#construction-migration-guide-v1-config)
-  - [:rocket: Usage](./#rocket-usage)
-  - [:building_construction: Architecture](./#building_construction-architecture)
+  - [:keyboard: Usage](./#keyboard-usage)
+  - [:building_construction: Structure](./#building_construction-structure)
   - [:books: References](./#books-references)
   - [:scroll: License](./#scroll-license)
 
@@ -18,81 +17,76 @@ CLI for managing chimera-lab organizations, repositories, and documentation.
 
 **chimera-lab-cli** is a TypeScript CLI tool for managing chimera-lab organizations, repositories, documentation, templates, and automation rules. It provides a unified interface to work with multi-repository projects organized by semantic suffixes.
 
+chimera-lab-cli is not tied to the chimera-lab organization — it works with any multi-repository GitHub organization that adopts the semantic suffix convention and template system.
+
 The project is structured as a pnpm monorepo with shared packages that can be consumed by:
 
 - **CLI** (`@chimera-lab/cli`) - The command-line interface
 - **Web App** - Document presentation and validation UI
 - **VS Code Extension** - Editor integration for rules and documentation
 
+## :clipboard: Requirements
+
+- Node.js 20+
+- pnpm (for development) or npm (for global install)
+- Git
+
 ## :inbox_tray: Installation
 
+**Global install** (recommended for users):
+
 ```bash
-# Clone the repository
+npm i -g @chimera-lab/cli
+cmr --help
+```
+
+**From source** (for development):
+
+```bash
 git clone https://github.com/chimera-lab/chimera-lab-cli.git
 cd chimera-lab-cli
-
-# Use Node.js 20+
 nvm use 20
-
-# Install dependencies
 pnpm install
-
-# Build all packages
 pnpm -r build
-
-# Run the CLI
 node packages/cli/dist/index.js --help
 ```
 
-## :construction: Migration Guide (v1 Config)
+## :keyboard: Usage
 
-Recent hardening removed transitional backward compatibility paths from the Python to TypeScript refactor.
-
-Before using resolver commands, ensure your repository config files are already version 1.
-
-### Required
-
-1. Set `version: 1` in:
-   - `.chimera-lab/settings.json`
-   - `.chimera-lab/meta.json`
-2. Use `template` in organization `.chimera-lab/settings.json`.
-
-### No Longer Supported
-
-- Automatic v0 to v1 migration for settings and metadata files.
-
-### Example
-
-```json
-{
-  "version": 1,
-  "template": "repository.template"
-}
-```
-
-## :rocket: Usage
+**Documentation**:
 
 ```bash
-# List markdown files
-cmr docs list
-
-# Validate documentation
-cmr docs check
-
-# Fix documentation issues
-cmr docs fix
-
-# List validation rules
-cmr config rules
-
-# Show organization repositories
-cmr org list
-
-# Show repository info
-cmr repo info
+cmr docs list            # List markdown files
+cmr docs check           # Validate documentation
+cmr docs fix             # Fix auto-fixable issues
+cmr docs fix -r toc      # Fix only table of contents
+cmr docs render          # Render template variables
+cmr docs headers list-typed  # Show available typed headers
 ```
 
-## :building_construction: Architecture
+**Organization**:
+
+```bash
+cmr org list             # List organization repositories
+cmr org tree             # Show repository hierarchy
+```
+
+**Repository**:
+
+```bash
+cmr repo init            # Initialize chimera-lab structure
+cmr repo status          # Show repository status
+cmr repo template validate  # Check template synchronization
+cmr repo template update    # Apply template updates
+```
+
+**Configuration**:
+
+```bash
+cmr config rules         # List validation rules
+```
+
+## :building_construction: Structure
 
 ```text
 packages/

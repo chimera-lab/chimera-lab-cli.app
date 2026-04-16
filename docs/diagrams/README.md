@@ -2,46 +2,45 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Architecture Diagrams - chimera-lab-cli](./#file_folder-architecture-diagrams---chimera-lab-cli)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:book: 📖 How to Read These Diagrams](./#book-how-to-read-these-diagrams)
-  - [:book: 📁 Diagram Files](./#book-diagram-files)
-    - [:book: 1. **index.puml** - Architecture Overview 🗺️](./#book-1-indexpuml---architecture-overview)
-    - [:book: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦](./#book-2-typespuml---data-models-zod--typescript-types)
-    - [:book: 3. **core.puml** - Core Infrastructure ⚙️](./#book-3-corepuml---core-infrastructure)
-    - [:book: 4. **services.puml** - Services Layer 🏗️](./#book-4-servicespuml---services-layer)
-    - [:book: 5. **commands.puml** - CLI Layer 🖥️](./#book-5-commandspuml---cli-layer)
-    - [:book: 6. **validators-fixers.puml** - Validation & Fixing 🔍](./#book-6-validators-fixerspuml---validation-fixing)
-  - [:book: 🚀 Usage](./#book-usage)
+- [:file_folder: Architecture Diagrams - chimera-lab-cli](./#file_folder-architecture-diagrams-chimera-lab-cli)
+  - [:loudspeaker: 📖 Introduction](./#loudspeaker-introduction)
+  - [:page_facing_up: Files](./#page_facing_up-files)
+    - [:book: 1. **index.puml** - Architecture Overview 🗺️](./#book-1-indexpuml-architecture-overview)
+    - [:book: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦](./#book-2-typespuml-data-models-zod-typescript-types)
+    - [:book: 3. **core.puml** - Core Infrastructure ⚙️](./#book-3-corepuml-core-infrastructure)
+    - [:book: 4. **services.puml** - Services Layer 🏗️](./#book-4-servicespuml-services-layer)
+    - [:book: 5. **commands.puml** - CLI Layer 🖥️](./#book-5-commandspuml-cli-layer)
+    - [:book: 6. **validators-fixers.puml** - Validation & Fixing 🔍](./#book-6-validators-fixerspuml-validation-fixing)
+  - [:keyboard: Usage](./#keyboard-usage)
     - [:book: Generate PNG/SVG](./#book-generate-pngsvg)
     - [:book: View in VS Code](./#book-view-in-vs-code)
     - [:book: Online Viewer](./#book-online-viewer)
-  - [:book: 🎯 Quick Reference](./#book-quick-reference)
+  - [:books: References](./#books-references)
     - [:book: I want to understand](./#book-i-want-to-understand)
     - [:book: I want to add](./#book-i-want-to-add)
-  - [:book: 🏛️ Key Architecture Insights](./#book-key-architecture-insights)
+  - [:telescope: Overview](./#telescope-overview)
     - [:book: Layered Architecture (Top-Down)](./#book-layered-architecture-top-down)
     - [:book: Configuration Hierarchy](./#book-configuration-hierarchy)
     - [:book: Template System](./#book-template-system)
     - [:book: Markdown Processing (AST-based)](./#book-markdown-processing-ast-based)
-  - [:book: 📊 Architecture Statistics](./#book-architecture-statistics)
-  - [:book: 🔗 Cross-References](./#book-cross-references)
-  - [:book: Usage](./#book-usage-1)
-    - [:book: Generate PNG/SVG](./#book-generate-pngsvg-1)
-    - [:book: View in VS Code](./#book-view-in-vs-code-1)
-    - [:book: Online Viewer](./#book-online-viewer-1)
-  - [:book: Key Architecture Insights](./#book-key-architecture-insights-1)
+  - [:notebook: Notes](./#notebook-notes)
+  - [:books: 🔗 References](./#books-references)
+  - [:keyboard: Usage](./#keyboard-usage)
+    - [:book: Generate PNG/SVG](./#book-generate-pngsvg)
+    - [:book: View in VS Code](./#book-view-in-vs-code)
+    - [:book: Online Viewer](./#book-online-viewer)
+  - [:telescope: Overview](./#telescope-overview)
     - [:book: Layered Architecture](./#book-layered-architecture)
-    - [:book: Configuration Hierarchy](./#book-configuration-hierarchy-1)
-    - [:book: Template System](./#book-template-system-1)
+    - [:book: Configuration Hierarchy](./#book-configuration-hierarchy)
+    - [:book: Template System](./#book-template-system)
     - [:book: Markdown Processing](./#book-markdown-processing)
-  - [:book: Components Ready for Reuse](./#book-components-ready-for-reuse)
+  - [:jigsaw: Components](./#jigsaw-components)
     - [:book: ✅ Definitely Keep (High Quality)](./#book-definitely-keep-high-quality)
     - [:book: 🔄 Refactor with Caution](./#book-refactor-with-caution)
     - [:book: ❌ Consider Replacing](./#book-consider-replacing)
-  - [:book: Reflection Quality: ~85-90%](./#book-reflection-quality-85-90)
+  - [:notebook: Notes](./#notebook-notes)
 
-## :book: 📖 How to Read These Diagrams
+## :loudspeaker: 📖 Introduction
 
 This is a **modular architecture documentation** split into 7 diagrams:
 
@@ -63,7 +62,7 @@ This is a **modular architecture documentation** split into 7 diagrams:
 
 ______________________________________________________________________
 
-## :book: 📁 Diagram Files
+## :page_facing_up: Files
 
 ### :book: 1. **index.puml** - Architecture Overview 🗺️
 
@@ -222,7 +221,7 @@ Covers:
 
 ______________________________________________________________________
 
-## :book: 🚀 Usage
+## :keyboard: Usage
 
 ### :book: Generate PNG/SVG
 
@@ -248,7 +247,7 @@ Paste `.puml` content at: <http://www.plantuml.com/plantuml/uml/>
 
 ______________________________________________________________________
 
-## :book: 🎯 Quick Reference
+## :books: References
 
 ### :book: I want to understand
 
@@ -277,7 +276,7 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-## :book: 🏛️ Key Architecture Insights
+## :telescope: Overview
 
 ### :book: Layered Architecture (Top-Down)
 
@@ -313,21 +312,19 @@ Repository root             (template files copied)
 
 ### :book: Markdown Processing (AST-based)
 
-```
+```text
 Content → MarkdownASTParser.parse()
     ↓
 Tokens (cached by SHA256)
-    ↓
+    ## :book: 🔗 References
 Extract: Headers, Links, CodeBlocks
-    ↓
+    ## :book: Notes
 Validators use extracted elements
     ↓
 Fixers modify content (AST-aware)
 ```
 
-______________________________________________________________________
-
-## :book: 📊 Architecture Statistics
+## :notebook: Notes
 
 - **Namespaces**: 28
 - **Classes**: 150+
@@ -341,7 +338,7 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
-## :book: 🔗 Cross-References
+## :books: 🔗 References
 
 Each diagram includes **"See Also"** notes linking to related diagrams. Follow these to understand connections between layers.
 
@@ -353,7 +350,7 @@ Each diagram includes **"See Also"** notes linking to related diagrams. Follow t
 4. Understand data: `types.puml` (models)
 5. Check utilities: `core.puml` (infrastructure)
 
-## :book: Usage
+## :keyboard: Usage
 
 ### :book: Generate PNG/SVG
 
@@ -375,17 +372,17 @@ Install extension: `jebbs.plantuml`
 
 Paste `.puml` content at: <http://www.plantuml.com/plantuml/uml/>
 
-## :book: Key Architecture Insights
+## :telescope: Overview
 
 ### :book: Layered Architecture
 
-```
+```text
 CLI Commands (Commander.js)
     ↓
 Services (Business Logic)
-    ↓
+    ## :book: Components
 Core Infrastructure (Utilities)
-    ↓
+    ## :book: 📊 Notes
 Type Models (Zod + TS) (Data Validation)
 ```
 
@@ -395,7 +392,7 @@ Type Models (Zod + TS) (Data Validation)
 .chimera-lab/settings.json  (org level - defaults)
     ↓
 .chimera-lab/settings.json  (repo level - overrides)
-    ↓
+## :book: Overview
 Effective Configuration (runtime merge)
 ```
 
@@ -411,17 +408,17 @@ template files synced to repo root
 
 ### :book: Markdown Processing
 
-```
+```text
 Content → MarkdownASTParser.parse()
     ↓
 Tokens (cached by SHA256)
     ↓
 Extract: Headers, Links, CodeBlocks
-    ↓
+    ## :book: Components
 Validators use extracted elements
 ```
 
-## :book: Components Ready for Reuse
+## :jigsaw: Components
 
 Based on the architecture analysis, these components are well-designed for reuse in a refactor:
 
@@ -466,7 +463,7 @@ Based on the architecture analysis, these components are well-designed for reuse
 1. **Validators** (if redesigning validation system)
 2. **Old configuration patterns** (already being replaced)
 
-## :book: Reflection Quality: ~85-90%
+## :notebook: Notes
 
 This represents the actual codebase with:
 

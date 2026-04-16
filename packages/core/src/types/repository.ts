@@ -15,9 +15,24 @@ export const RepoSuffixSchema = z.enum([
   ".scaffold",
   ".template",
   ".overview",
+  ".diy",
 ]);
 
 export type RepoSuffix = z.infer<typeof RepoSuffixSchema>;
+
+/**
+ * Suffix descriptions for documentation
+ */
+export const SUFFIX_DESCRIPTIONS: Record<RepoSuffix, string> = {
+  ".topic": "Knowledge organization",
+  ".project": "Dedicated projects",
+  ".app": "Applications and tools",
+  ".package": "Libraries and packages",
+  ".scaffold": "Boilerplates and generators",
+  ".template": "Repository templates",
+  ".overview": "Learning material and guides",
+  ".diy": "DIY and hardware projects",
+};
 
 /**
  * Repository model
@@ -116,6 +131,26 @@ export const RepoSettingsSchema = z.object({
    * Org-level groups are inherited by repos; repos may override entries or add groups.
    */
   milestones: z.record(z.array(MilestoneDefinitionSchema)).optional(),
+  /**
+   * LLM settings.
+   * headerPrompts maps typed header names to default prompts for `<!-- llm<HeaderName> -->`.
+   */
+  llm: z
+    .object({
+      /** Default prompts keyed by typed header name (e.g. "Overview", "Technologies") */
+      headerPrompts: z.record(z.string()).optional(),
+    })
+    .optional(),
+  /**
+   * Display settings for terminal output customization.
+   * colors maps element names to chalk method chains (e.g. "bold.cyan").
+   */
+  display: z
+    .object({
+      /** Color overrides keyed by element name (h1, h2, code, directive.cmr, etc.) */
+      colors: z.record(z.string()).optional(),
+    })
+    .optional(),
 });
 
 export type RepoSettings = z.infer<typeof RepoSettingsSchema>;
@@ -125,7 +160,12 @@ export type RepoSettings = z.infer<typeof RepoSettingsSchema>;
  */
 export const RepoMetadataSchema = z.object({
   /** Metadata schema version */
-  version: z.number().int().min(1).optional(),
+  version: z
+    .union([
+      z.number().int().min(1),
+      z.string().regex(/^\d+\.\d+\.\d+$/, "Must be semantic version (e.g. 1.0.0)"),
+    ])
+    .optional(),
   /** Repository description */
   description: z.string().optional(),
   /** Tags/keywords */
@@ -142,6 +182,8 @@ export const RepoMetadataSchema = z.object({
       template: z.string().nullable().optional(),
       name: z.string().optional(),
       type: z.string().optional(),
+      /** Project this repo belongs to */
+      project: z.string().optional(),
     })
     .passthrough()
     .optional(),

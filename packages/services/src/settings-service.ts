@@ -9,8 +9,6 @@ import { join } from "node:path";
 import {
   type RepoSettings,
   type RepoMetadata,
-  type LabelDefinition,
-  type MilestoneDefinition,
   RepoSettingsSchema,
   RepoMetadataSchema,
 } from "@chimera-lab/core";
@@ -334,6 +332,12 @@ export class SettingsService {
         ruleConfig: current.validation?.ruleConfig ?? {},
       },
       metadata: current.metadata ?? {},
+      llm: {
+        headerPrompts: current.llm?.headerPrompts ?? {},
+      },
+      display: {
+        colors: current.display?.colors ?? {},
+      },
     });
   }
 
@@ -387,6 +391,32 @@ export class SettingsService {
 
     if (settings.metadata && Object.keys(settings.metadata).length > 0) {
       result.metadata = settings.metadata;
+    }
+
+    if (settings.llm) {
+      const llm: NonNullable<RepoSettings["llm"]> = {};
+      if (
+        settings.llm.headerPrompts &&
+        Object.keys(settings.llm.headerPrompts).length > 0
+      ) {
+        llm.headerPrompts = settings.llm.headerPrompts;
+      }
+      if (Object.keys(llm).length > 0) {
+        result.llm = llm;
+      }
+    }
+
+    if (settings.display) {
+      const display: NonNullable<RepoSettings["display"]> = {};
+      if (
+        settings.display.colors &&
+        Object.keys(settings.display.colors).length > 0
+      ) {
+        display.colors = settings.display.colors;
+      }
+      if (Object.keys(display).length > 0) {
+        result.display = display;
+      }
     }
 
     return result;
@@ -457,139 +487,19 @@ export class SettingsService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Org → Repo inheritance helpers
-  // ---------------------------------------------------------------------------
-
   /**
-   * Resolve effective label definitions for this repository.
-   *
-   * Inheritance rule (per group):
-   *   1. Start with org-level labels for the group (if orgPath provided).
-   *   2. Merge repo-level labels on top (same name → override, new → append).
-   *
-   * @param orgPath - Absolute path to the organization root (optional).
-   * @param group   - Group name to resolve. When omitted, all groups are merged.
+   * Get header prompt from LLM settings
    */
-  resolveEffectiveLabels(
-    orgPath?: string | null,
-    group?: string
-  ): LabelDefinition[] {
-    const orgGroups: Record<string, LabelDefinition[]> =
-      (orgPath ? new SettingsService(orgPath).loadSettings()?.labels : undefined) ?? {};
-    const repoGroups: Record<string, LabelDefinition[]> =
-      this.loadSettings()?.labels ?? {};
-
-    const mergeGroup = (
-      orgList: LabelDefinition[],
-      repoList: LabelDefinition[]
-    ): LabelDefinition[] => {
-      const map = new Map(orgList.map((l) => [l.name.toLowerCase(), l]));
-      for (const l of repoList) map.set(l.name.toLowerCase(), l);
-      return Array.from(map.values());
-    };
-
-    if (group !== undefined) {
-      return mergeGroup(orgGroups[group] ?? [], repoGroups[group] ?? []);
-    }
-
-    // Flatten all groups; de-duplicate by name across groups (last group wins)
-    const allGroupNames = [
-      ...new Set([...Object.keys(orgGroups), ...Object.keys(repoGroups)]),
-    ];
-    const all = new Map<string, LabelDefinition>();
-    for (const g of allGroupNames) {
-      const merged = mergeGroup(orgGroups[g] ?? [], repoGroups[g] ?? []);
-      for (const l of merged) all.set(l.name.toLowerCase(), l);
-    }
-    return Array.from(all.values());
+  getHeaderPrompt(headerName: string): string | undefined {
+    const settings = this.loadSettings();
+    return settings?.llm?.headerPrompts?.[headerName];
   }
 
   /**
-   * Resolve effective milestone definitions for this repository.
-   *
-   * Inheritance rule (per group):
-   *   1. Start with org-level milestones for the group (if orgPath provided).
-   *   2. Merge repo-level milestones on top (same title → override, new → append).
-   *
-   * @param orgPath - Absolute path to the organization root (optional).
-   * @param group   - Group name to resolve. When omitted, all groups are merged.
+   * Get display color overrides
    */
-  resolveEffectiveMilestones(
-    orgPath?: string | null,
-    group?: string
-  ): MilestoneDefinition[] {
-    const orgGroups: Record<string, MilestoneDefinition[]> =
-      (orgPath ? new SettingsService(orgPath).loadSettings()?.milestones : undefined) ?? {};
-    const repoGroups: Record<string, MilestoneDefinition[]> =
-      this.loadSettings()?.milestones ?? {};
-
-    const mergeGroup = (
-      orgList: MilestoneDefinition[],
-      repoList: MilestoneDefinition[]
-    ): MilestoneDefinition[] => {
-      const map = new Map(orgList.map((m) => [m.title.toLowerCase(), m]));
-      for (const m of repoList) map.set(m.title.toLowerCase(), m);
-      return Array.from(map.values());
-    };
-
-    if (group !== undefined) {
-      return mergeGroup(orgGroups[group] ?? [], repoGroups[group] ?? []);
-    }
-
-    // Flatten all groups; de-duplicate by title across groups (last group wins)
-    const allGroupNames = [
-      ...new Set([...Object.keys(orgGroups), ...Object.keys(repoGroups)]),
-    ];
-    const all = new Map<string, MilestoneDefinition>();
-    for (const g of allGroupNames) {
-      const merged = mergeGroup(orgGroups[g] ?? [], repoGroups[g] ?? []);
-      for (const m of merged) all.set(m.title.toLowerCase(), m);
-    }
-    return Array.from(all.values());
-  }
-
-  /**
-   * Add or update a label definition in this repository's settings.json.
-   * If a label with the same name already exists in the group it is replaced.
-   *
-   * @param label - Label definition to upsert.
-   * @param group - Target group name (defaults to "default").
-   */
-  upsertLabelDefinition(label: LabelDefinition, group = "default"): void {
-    const settings = this.loadSettings() ?? {};
-    const labelGroups: Record<string, LabelDefinition[]> = settings.labels ?? {};
-    const groupLabels = [...(labelGroups[group] ?? [])];
-    const idx = groupLabels.findIndex(
-      (l) => l.name.toLowerCase() === label.name.toLowerCase()
-    );
-    if (idx >= 0) {
-      groupLabels[idx] = label;
-    } else {
-      groupLabels.push(label);
-    }
-    this.saveSettings({ ...settings, labels: { ...labelGroups, [group]: groupLabels } });
-  }
-
-  /**
-   * Add or update a milestone definition in this repository's settings.json.
-   * If a milestone with the same title already exists in the group it is replaced.
-   *
-   * @param milestone - Milestone definition to upsert.
-   * @param group     - Target group name (defaults to "default").
-   */
-  upsertMilestoneDefinition(milestone: MilestoneDefinition, group = "default"): void {
-    const settings = this.loadSettings() ?? {};
-    const msGroups: Record<string, MilestoneDefinition[]> = settings.milestones ?? {};
-    const groupMs = [...(msGroups[group] ?? [])];
-    const idx = groupMs.findIndex(
-      (m) => m.title.toLowerCase() === milestone.title.toLowerCase()
-    );
-    if (idx >= 0) {
-      groupMs[idx] = milestone;
-    } else {
-      groupMs.push(milestone);
-    }
-    this.saveSettings({ ...settings, milestones: { ...msGroups, [group]: groupMs } });
+  getDisplayColors(): Record<string, string> {
+    const settings = this.loadSettings();
+    return settings?.display?.colors ?? {};
   }
 }

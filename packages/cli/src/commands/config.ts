@@ -22,6 +22,15 @@ import {
 import { listRuleNames, getRuleMetadata } from "@chimera-lab/rules";
 import { output, printTable, icons } from "../utils/console.js";
 
+/**
+ * Detect keys in raw data that are not defined in a Zod schema shape.
+ */
+function detectUnknownKeys(raw: unknown, schemaShape: Record<string, unknown>): string[] {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return [];
+  const schemaKeys = new Set(Object.keys(schemaShape));
+  return Object.keys(raw).filter(k => !schemaKeys.has(k));
+}
+
 export const configCommand = new Command("config").description(
   "Configuration management"
 );
@@ -228,6 +237,42 @@ headersCommand
     printTable(tableHeaders, rows, [25, 20, 10, 40]);
   });
 
+headersCommand
+  .command("prompts")
+  .description("Show configured header prompt mappings from settings")
+  .option("--json", "Output as JSON")
+  .action((options: { json?: boolean }) => {
+    const cwd = process.cwd();
+    const service = new SettingsService(cwd);
+    const headerPrompts = service.loadSettings()?.llm?.headerPrompts ?? {};
+
+    if (options.json) {
+      console.log(JSON.stringify(headerPrompts, null, 2));
+      return;
+    }
+
+    const entries = Object.entries(headerPrompts);
+
+    if (entries.length === 0) {
+      output.warning("No header prompts configured");
+      console.log();
+      console.log(chalk.dim("Add to settings.json:"));
+      console.log(chalk.dim('  { "llm": { "headerPrompts": { "Overview": "Write a concise overview..." } } }'));
+      return;
+    }
+
+    output.heading(`Header Prompts (${entries.length})`);
+    console.log();
+
+    const tableHeaders = ["Header", "Prompt"];
+    const rows = entries.map(([header, prompt]) => [
+      header,
+      prompt.length > 60 ? prompt.slice(0, 57) + "..." : prompt,
+    ]);
+
+    printTable(tableHeaders, rows, [25, 70]);
+  });
+
 configCommand.addCommand(headersCommand);
 
 /**
@@ -337,8 +382,9 @@ orgConfigCommand
 
 orgConfigCommand
   .command("validate")
-  .description("Validate organization settings")
-  .action(async () => {
+  .description("Validate organization settings against schema")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
 
@@ -347,23 +393,76 @@ orgConfigCommand
       process.exit(1);
     }
 
-    const { existsSync, readFileSync } = await import("fs");
-    const { join } = await import("path");
+    const service = new SettingsService(orgPath);
+    const { validation, raw } = service.loadSettingsWithValidation();
+    const unknownKeys = detectUnknownKeys(raw, RepoSettingsSchema.shape);
 
-    const configFile = join(orgPath, ".chimera-lab", "settings.json");
+    if (options.json) {
+      console.log(JSON.stringify({
+        valid: validation.valid,
+        errors: validation.errors,
+        unknownKeys,
+      }, null, 2));
+      process.exit(validation.valid ? 0 : 1);
+    }
 
-    if (!existsSync(configFile)) {
-      output.error("No organization settings found");
+    output.heading("Organization Settings Validation");
+    console.log();
+
+    if (validation.valid) {
+      output.success("Organization settings are valid");
+    } else {
+      output.error("Organization settings are invalid");
+      for (const err of validation.errors) {
+        const path = err.path ? `[${err.path}] ` : "";
+        console.log(`  ${icons.bullet} ${path}${err.message}`);
+      }
+    }
+
+    if (unknownKeys.length > 0) {
+      console.log();
+      output.warning(`Unknown keys detected: ${unknownKeys.join(", ")}`);
+      console.log(`  ${icons.info} These keys are not defined in the settings schema`);
+    }
+
+    if (!validation.valid) {
+      process.exit(1);
+    }
+  });
+
+orgConfigCommand
+  .command("reset")
+  .description("Reset organization settings to defaults")
+  .option("--force", "Skip confirmation prompt")
+  .action(async (options: { force?: boolean }) => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
       process.exit(1);
     }
 
-    try {
-      JSON.parse(readFileSync(configFile, "utf-8"));
-      output.success("Organization settings are valid JSON");
-    } catch (e) {
-      output.error(`Invalid JSON: ${e}`);
-      process.exit(1);
+    if (!options.force) {
+      output.warning("This will overwrite organization settings.json with defaults");
+      const readline = await import("readline");
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await new Promise<string>(resolve => rl.question("  Are you sure? [y/N] ", resolve));
+      rl.close();
+      if (answer.toLowerCase() !== "y") {
+        output.info("Cancelled");
+        return;
+      }
     }
+
+    const service = new SettingsService(orgPath);
+    service.saveSettings({
+      name: "chimera-lab",
+      version: "1.0.0",
+      templates: [],
+      rules: {},
+    } as unknown as RepoSettings);
+    output.success("Reset organization settings.json to defaults");
   });
 
 configCommand.addCommand(orgConfigCommand);
@@ -426,6 +525,37 @@ repoConfigCommand
 
     writeFileSync(settingsFile, JSON.stringify(defaultSettings, null, 2));
     output.success(`Created ${settingsFile}`);
+  });
+
+repoConfigCommand
+  .command("reset")
+  .description("Reset repository settings to defaults")
+  .option("--force", "Skip confirmation prompt")
+  .action(async (options: { force?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    if (!options.force) {
+      output.warning("This will overwrite settings.json with defaults");
+      const readline = await import("readline");
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await new Promise<string>(resolve => rl.question("  Are you sure? [y/N] ", resolve));
+      rl.close();
+      if (answer.toLowerCase() !== "y") {
+        output.info("Cancelled");
+        return;
+      }
+    }
+
+    const { basename } = await import("path");
+    const service = new SettingsService(repoPath);
+    service.saveSettings({ name: basename(repoPath) } as RepoSettings);
+    output.success("Reset settings.json to defaults");
   });
 
 repoConfigCommand
@@ -502,6 +632,26 @@ repoConfigCommand
           );
         }
       }
+      // LLM settings
+      const llm = config.llm;
+      if (llm?.headerPrompts && Object.keys(llm.headerPrompts).length > 0) {
+        console.log();
+        output.heading("LLM Header Prompts");
+        for (const [header, prompt] of Object.entries(llm.headerPrompts)) {
+          const truncated = prompt.length > 50 ? prompt.slice(0, 47) + "..." : prompt;
+          console.log(`  ${icons.bullet} ${chalk.bold(header)}: ${chalk.dim(truncated)}`);
+        }
+      }
+
+      // Display settings
+      const display = config.display;
+      if (display?.colors && Object.keys(display.colors).length > 0) {
+        console.log();
+        output.heading("Display Colors");
+        for (const [element, color] of Object.entries(display.colors)) {
+          console.log(`  ${icons.bullet} ${chalk.bold(element)}: ${color}`);
+        }
+      }
     } else {
       output.warning("No settings found. Run: cmr config repo init");
     }
@@ -550,6 +700,8 @@ repoConfigCommand
 
     const settings = new SettingsService(repoPath);
     const validation = settings.validate();
+    const { raw } = settings.loadSettingsWithValidation();
+    const unknownKeys = detectUnknownKeys(raw, RepoSettingsSchema.shape);
 
     let effectiveValidation:
       | {
@@ -589,6 +741,7 @@ repoConfigCommand
         JSON.stringify(
           {
             ...validation,
+            unknownKeys,
             ...(effectiveValidation ? { effective: effectiveValidation } : {}),
             ...(trace ? { trace } : {}),
           },
@@ -614,6 +767,12 @@ repoConfigCommand
         const path = err.path ? `[${err.path}] ` : "";
         console.log(`      ${chalk.red("-")} ${path}${err.message}`);
       }
+    }
+
+    if (unknownKeys.length > 0) {
+      console.log();
+      output.warning(`Unknown keys in settings.json: ${unknownKeys.join(", ")}`);
+      console.log(`  ${icons.info} These keys are not defined in the settings schema`);
     }
 
     if (effectiveValidation) {

@@ -1,6 +1,8 @@
 {
   "version": 1,
-  "template": "fake.template",
-  "labels": [],
-  "milestones": []
+  "validation": {
+    "disabledRules": [],
+    "ruleConfig": {}
+  },
+  "metadata": {}
 }

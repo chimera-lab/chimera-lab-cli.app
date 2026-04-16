@@ -91,9 +91,52 @@ export interface I18nDirective {
 }
 
 /**
+ * CMR CLI directive for embedding CLI command output
+ * Format: <!-- cmr:<command.subcommand[params]> -->
+ * Examples:
+ *   <!-- cmr:<project.list> -->
+ *   <!-- cmr:<org.stats> -->
+ *   <!-- cmr:<org.list[suffix=app]> -->
+ */
+export interface CmrDirective {
+  type: "cmr";
+  /** Full command string (e.g., "project.list", "org.list[suffix=app]") */
+  command: string;
+  /** Parsed command parts */
+  parsed: {
+    /** Command group (e.g., "org", "project") */
+    group: string;
+    /** Subcommand (e.g., "list", "stats", "tree") */
+    subcommand: string;
+    /** Optional parameters (e.g., { suffix: "app" }) */
+    params: Record<string, string>;
+  };
+  /** Whether content has already been generated */
+  applied: boolean;
+  /** Line number where directive appears */
+  line: number;
+  /** Full match text */
+  raw: string;
+}
+
+/**
+ * TOC directive for auto-generated table of contents
+ * Format: <!-- toc --> or <!-- toc;applied -->
+ */
+export interface TocDirective {
+  type: "toc";
+  /** Whether content has already been generated */
+  applied: boolean;
+  /** Line number where directive appears */
+  line: number;
+  /** Full match text */
+  raw: string;
+}
+
+/**
  * Union of all template directives
  */
-export type TemplateDirective = FragmentDirective | LLMDirective | I18nDirective;
+export type TemplateDirective = FragmentDirective | LLMDirective | I18nDirective | CmrDirective | TocDirective;
 
 // Pattern: <!-- fragment<url> -->
 const FRAGMENT_PATTERN = /<!--\s*fragment<([^>]+)>\s*-->/g;
@@ -103,6 +146,12 @@ const LLM_PATTERN = /<!--\s*llm<([^;>]+)(;applied)?>\s*-->/g;
 
 // Pattern: <!-- i18n<locale.file.key> -->
 const I18N_PATTERN = /<!--\s*i18n<([^>]+)>\s*-->/g;
+
+// Pattern: <!-- cmr:<command> --> or <!-- cmr:<command[params]> --> or <!-- cmr:<command;applied> -->
+const CMR_PATTERN = /<!--\s*cmr:<([^;>]+)(;applied)?>\s*-->/g;
+
+// Pattern: <!-- toc --> or <!-- toc;applied -->
+const TOC_PATTERN = /<!--\s*toc(;applied)?\s*-->/g;
 
 /**
  * Parse a GitHub-style URL
@@ -239,6 +288,32 @@ function parseFragmentSource(
  * Example: pt.global.introduction -> { locale: "pt", file: "global", key: "introduction" }
  * Example: en.commands.docs.description -> { locale: "en", file: "commands", key: "docs.description" }
  */
+/**
+ * Parse a cmr command string
+ * Format: group.subcommand or group.subcommand[key=value,key2=value2]
+ */
+function parseCmrCommand(command: string): CmrDirective["parsed"] {
+  const bracketMatch = command.match(/^([^[]+)(?:\[([^\]]*)\])?$/);
+  const dotCommand = bracketMatch?.[1] ?? command;
+  const paramStr = bracketMatch?.[2];
+
+  const parts = dotCommand.split(".");
+  const group = parts[0] ?? "";
+  const subcommand = parts.slice(1).join(".") || "";
+
+  const params: Record<string, string> = {};
+  if (paramStr) {
+    for (const pair of paramStr.split(",")) {
+      const [key, ...valueParts] = pair.split("=");
+      if (key) {
+        params[key.trim()] = valueParts.join("=").trim();
+      }
+    }
+  }
+
+  return { group, subcommand, params };
+}
+
 function parseI18nReference(
   reference: string
 ): { parsed: I18nDirective["parsed"]; filePath: string } | null {
@@ -320,6 +395,35 @@ export function parseTemplateDirectives(content: string): TemplateDirective[] {
         }
       }
     }
+
+    // Parse cmr directives
+    CMR_PATTERN.lastIndex = 0;
+    while ((match = CMR_PATTERN.exec(line)) !== null) {
+      const [raw, command, appliedFlag] = match;
+      if (command) {
+        const parsed = parseCmrCommand(command);
+        directives.push({
+          type: "cmr",
+          command,
+          parsed,
+          applied: appliedFlag === ";applied",
+          line: lineNumber,
+          raw: raw!,
+        });
+      }
+    }
+
+    // Parse toc directives
+    TOC_PATTERN.lastIndex = 0;
+    while ((match = TOC_PATTERN.exec(line)) !== null) {
+      const [raw, appliedFlag] = match;
+      directives.push({
+        type: "toc",
+        applied: appliedFlag === ";applied",
+        line: lineNumber,
+        raw: raw!,
+      });
+    }
   }
 
   return directives;
@@ -380,6 +484,97 @@ export function findI18nDirectives(content: string): I18nDirective[] {
   return parseTemplateDirectives(content).filter(
     (d): d is I18nDirective => d.type === "i18n"
   );
+}
+
+/**
+ * Find all CMR directives in content
+ */
+export function findCmrDirectives(content: string): CmrDirective[] {
+  return parseTemplateDirectives(content).filter(
+    (d): d is CmrDirective => d.type === "cmr"
+  );
+}
+
+/**
+ * Find only pending (not yet applied) CMR directives
+ */
+export function findPendingCmrDirectives(content: string): CmrDirective[] {
+  return findCmrDirectives(content).filter((d) => !d.applied);
+}
+
+/**
+ * Build applied CMR directive marker
+ */
+export function buildAppliedCmrDirective(command: string): string {
+  return `<!-- cmr:<${command};applied> -->`;
+}
+
+/**
+ * Find all toc directives in content
+ */
+export function findTocDirectives(content: string): TocDirective[] {
+  return parseTemplateDirectives(content).filter(
+    (d): d is TocDirective => d.type === "toc"
+  );
+}
+
+/**
+ * Find only pending (not yet applied) toc directives
+ */
+export function findPendingTocDirectives(content: string): TocDirective[] {
+  return findTocDirectives(content).filter((d) => !d.applied);
+}
+
+/**
+ * Build applied toc directive marker
+ */
+export function buildAppliedTocDirective(): string {
+  return `<!-- toc;applied -->`;
+}
+
+/**
+ * Replace an applied toc block (directive + previously generated content) in content.
+ * Content block extends from the directive to the next header or directive.
+ */
+export function replaceAppliedTocBlock(
+  content: string,
+  directive: TocDirective,
+  newContent: string
+): string {
+  const tagIndex = content.indexOf(directive.raw);
+  if (tagIndex < 0) return content;
+
+  const afterTag = tagIndex + directive.raw.length;
+  const rest = content.slice(afterTag);
+
+  // Find the end of the generated content block:
+  // next header line (# ), next directive (<!-- ), or end of content
+  const lines = rest.split("\n");
+  let blockEndOffset = 0;
+  let foundContent = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+
+    // Skip blank lines at the start
+    if (!foundContent && trimmed === "") {
+      blockEndOffset += line.length + 1;
+      continue;
+    }
+
+    // If we hit a header or directive, stop
+    if (trimmed.startsWith("#") || /^<!--\s*(toc|cmr:|llm|fragment|i18n)</.test(trimmed) || /^<!--\s*toc(;applied)?\s*-->/.test(trimmed)) {
+      break;
+    }
+
+    foundContent = true;
+    blockEndOffset += line.length + 1;
+  }
+
+  const before = content.slice(0, tagIndex);
+  const after = content.slice(afterTag + blockEndOffset);
+
+  return `${before}${newContent}${after}`;
 }
 
 /**

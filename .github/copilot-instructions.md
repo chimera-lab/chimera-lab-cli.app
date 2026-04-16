@@ -2,17 +2,7 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Copilot Instructions - chimera-lab-cli](./#file_folder-copilot-instructions---chimera-lab-cli)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:clipboard: Project Overview](./#clipboard-project-overview)
-  - [:book: Tech Stack](./#book-tech-stack)
-  - [:file_folder: Project Structure](./#file_folder-project-structure)
-  - [:building_construction: Architecture Patterns](./#building_construction-architecture-patterns)
-  - [:book: Code Conventions](./#book-code-conventions)
-  - [:book: Command Groups](./#book-command-groups)
-  - [:hammer_and_wrench: Development Workflow](./#hammer_and_wrench-development-workflow)
-  - [:book: Best Practices](./#book-best-practices)
-  - [:book: Commit Message Convention](./#book-commit-message-convention)
+<!-- toc -->
 
 ## :clipboard: Project Overview
 
