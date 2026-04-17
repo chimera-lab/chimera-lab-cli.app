@@ -121,6 +121,22 @@ function todayStamp(): string {
 }
 
 /**
+ * Build the remote URL for the recreated repository.
+ * Defaults to SSH so git pushes do not depend on gh OAuth workflow scope.
+ */
+function getRepairedRemoteUrl(owner: string, repoName: string): string {
+  const protocol = (
+    process.env["CHIMERA_LAB_REPAIR_ORIGIN_REMOTE_PROTOCOL"] ?? "ssh"
+  ).toLowerCase();
+
+  if (protocol === "https") {
+    return `https://github.com/${owner}/${repoName}.git`;
+  }
+
+  return `git@github.com:${owner}/${repoName}.git`;
+}
+
+/**
  * Minimal interface for git operations used by RepairOriginService.
  * Kept narrow to simplify testing.
  */
@@ -371,8 +387,7 @@ export class RepairOriginService {
       { cwd: repoPath, stdio: "pipe" }
     );
 
-    // Return standard HTTPS URL
-    return `https://github.com/${owner}/${repoName}.git`;
+    return getRepairedRemoteUrl(owner, repoName);
   }
 
   /**

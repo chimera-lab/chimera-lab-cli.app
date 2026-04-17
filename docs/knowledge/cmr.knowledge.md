@@ -54,10 +54,10 @@ description: CMR CLI tool knowledge and usage patterns
         - [:building_construction: cmr repo labels](./#building_construction-cmr-repo-labels)
         - [:building_construction: cmr repo template](./#building_construction-cmr-repo-template)
         - [:building_construction: cmr repo template list](./#building_construction-cmr-repo-template-list)
-        - [:building_construction: cmr repo template show](./#building_construction-cmr-repo-template-show)
         - [:building_construction: cmr repo template install](./#building_construction-cmr-repo-template-install)
         - [:building_construction: cmr repo template uninstall](./#building_construction-cmr-repo-template-uninstall)
         - [:building_construction: cmr repo template detect](./#building_construction-cmr-repo-template-detect)
+        - [:building_construction: cmr repo template show](./#building_construction-cmr-repo-template-show)
         - [:building_construction: cmr repo template diff](./#building_construction-cmr-repo-template-diff)
         - [:building_construction: cmr repo template update](./#building_construction-cmr-repo-template-update)
         - [:building_construction: cmr repo template reset](./#building_construction-cmr-repo-template-reset)
@@ -384,11 +384,6 @@ Manage prompt templates: `list`, `show`, `install`, `update`.
   - `--list-new-files` (list files in repository that do not exist in template)
   - `--list-new-files-pattern <glob>` (filter listed new files by glob, for example `*.md` or `docs/**`)
 - Exit code 1 if managed files diverged, or when new files are listed and matches are found.
-
-##### :building_construction: cmr repo template validate (deprecated)
-
-- DEPRECATED: use `cmr repo template diff` instead.
-- Keeps backward compatibility and accepts the same options as `diff`: `--summary`, `--list-new-files`, `--list-new-files-pattern <glob>`.
 
 ##### :building_construction: cmr repo template update
 

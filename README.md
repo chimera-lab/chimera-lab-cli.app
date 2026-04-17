@@ -76,7 +76,7 @@ cmr org tree             # Show repository hierarchy
 ```bash
 cmr repo init            # Initialize chimera-lab structure
 cmr repo status          # Show repository status
-cmr repo template validate  # Check template synchronization
+cmr repo template diff      # Check template synchronization
 cmr repo template update    # Apply template updates
 ```
 
