@@ -11,6 +11,7 @@ import {
   getTypedHeader,
   matchVariableHeader,
   stripEmoji,
+  extractEmoji,
 } from "@chimera-lab/core";
 import { BaseRule, type DocumentContext } from "../base.js";
 import { isRecord } from "../type-guards.js";
@@ -59,7 +60,7 @@ function getSuggestions(text: string, maxSuggestions = 3): string[] {
 
 export class TypedHeaderContentRule extends BaseRule {
   readonly name = "typed-header-content";
-  readonly description = "Validate H2 headers against typed headers registry";
+  readonly description = "Validate headers against typed headers registry (H2 must be typed; typed headers at any level are validated)";
   readonly category = "headers" as const;
   readonly defaultSeverity = "error" as const;
 
@@ -86,11 +87,6 @@ export class TypedHeaderContentRule extends BaseRule {
     }
 
     for (const header of documentHeaders) {
-      // Only validate H2 headers
-      if (header.level !== 2) {
-        continue;
-      }
-
       const cleanText = stripEmoji(header.text);
 
       // Skip Table of Contents (special case)
@@ -101,17 +97,22 @@ export class TypedHeaderContentRule extends BaseRule {
         continue;
       }
 
-      // Check against fixed typed headers
+      // Valid if it matches the typed headers registry at any level
       if (getTypedHeader(cleanText)) {
-        continue; // Valid typed header
+        continue;
       }
 
-      // Check for variable headers (e.g., "Step: Configure")
+      // Valid if it matches a variable header pattern (e.g., "Step: Configure")
       if (matchVariableHeader(cleanText)) {
-        continue; // Valid variable header
+        continue;
       }
 
-      // Unknown header
+      // H3+ custom headers are allowed — only H2 must be typed
+      if (header.level !== 2) {
+        continue;
+      }
+
+      // Unknown H2 header
       const suggestions = getSuggestions(cleanText);
       let message = `H2 header '${cleanText}' is not a recognized typed header`;
       if (suggestions.length > 0) {
@@ -130,5 +131,58 @@ export class TypedHeaderContentRule extends BaseRule {
     }
 
     return issues;
+  }
+
+  fix(context: DocumentContext): string | null {
+    // Run check to get issues
+    const issues = this.check(context);
+    if (issues.length === 0) return null;
+
+    // Split content into lines
+    const lines = context.document.content.split('\n');
+    let changed = false;
+
+    // Sort issues by line descending (bottom-to-top processing)
+    const sortedIssues = [...issues].sort((a, b) => b.line - a.line);
+
+    for (const issue of sortedIssues) {
+      // Get suggestions from issue context
+      const suggestions = issue.context?.suggestions;
+      if (!Array.isArray(suggestions) || suggestions.length !== 1) {
+        // Skip if not exactly 1 suggestion (ambiguous)
+        continue;
+      }
+
+      const suggestion = suggestions[0];
+      
+      // Skip variable header suggestions (contain ': <description>')
+      if (suggestion.includes(': <description>')) {
+        continue;
+      }
+
+      // Get the line (0-indexed)
+      const lineIndex = issue.line - 1;
+      if (lineIndex < 0 || lineIndex >= lines.length) continue;
+
+      const currentLine = lines[lineIndex];
+
+      // Extract current emoji prefix (if any)
+      const currentEmoji = extractEmoji(currentLine);
+
+      // Look up suggestion's canonical emoji
+      const typedHeader = getTypedHeader(suggestion);
+      const canonicalEmoji = typedHeader?.emoji;
+
+      // Rebuild the line
+      if (canonicalEmoji) {
+        lines[lineIndex] = `## ${canonicalEmoji} ${suggestion}`;
+      } else {
+        lines[lineIndex] = `## ${suggestion}`;
+      }
+
+      changed = true;
+    }
+
+    return changed ? lines.join('\n') : null;
   }
 }
