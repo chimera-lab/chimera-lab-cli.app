@@ -35,9 +35,19 @@ function hasFrontmatter(content: string): boolean {
   return content.trimStart().startsWith("---");
 }
 
+/**
+ * remark-stringify escapes `_` in text to prevent misinterpretation as emphasis.
+ * Emoji shortcodes like `:building_construction:` must not have escaped underscores.
+ * This restores `\_` → `_` inside `:...:` patterns.
+ */
+function restoreEmojiShortcodes(text: string): string {
+  return text.replace(/:[\\_\w-]+:/g, (m) => m.replace(/\\_/g, "_"));
+}
+
 /** Apply remark formatting; returns null if output is identical to input */
 function format(content: string): string | null {
-  const output = String(processor.processSync(content));
+  const raw = String(processor.processSync(content));
+  const output = restoreEmojiShortcodes(raw);
   return output === content ? null : output;
 }
 
