@@ -26,3 +26,6 @@ export * from "./cmr-directive-resolver.js";
 export * from "./toc-directive-resolver.js";
 export { defaultRegistry, DirectiveRegistry } from "./directives/index.js";
 export type { RegisteredDirective, DirectiveHandler } from "./directives/index.js";
+export { inferTechStack } from "./inference/tech-stack-inferrer.js";
+export { buildTopicTree, renderTopicTree } from "./inference/topic-tree.js";
+export type { TechStackEntry, TopicTreeNode } from "./inference/index.js";
