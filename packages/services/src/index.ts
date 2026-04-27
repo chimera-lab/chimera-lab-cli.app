@@ -24,3 +24,5 @@ export * from "./tag-generator.js";
 export * from "./resource-store.js";
 export * from "./cmr-directive-resolver.js";
 export * from "./toc-directive-resolver.js";
+export { defaultRegistry, DirectiveRegistry } from "./directives/index.js";
+export type { RegisteredDirective, DirectiveHandler } from "./directives/index.js";
