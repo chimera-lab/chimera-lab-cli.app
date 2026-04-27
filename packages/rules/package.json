@@ -19,7 +19,12 @@
   },
   "dependencies": {
     "@chimera-lab/core": "workspace:*",
-    "markdownlint": "^0.40.0"
+    "markdownlint": "^0.40.0",
+    "remark": "^15.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-stringify": "^11.0.0",
+    "unified": "^11.0.5"
   },
   "engines": {
     "node": ">=20.0.0"

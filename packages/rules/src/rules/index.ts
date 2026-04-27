@@ -13,3 +13,4 @@ export * from "./ordered-list.js";
 export * from "./table-format.js";
 export * from "./typed-header-content.js";
 export * from "./unresolved-template.js";
+export * from "./mdformat.js";
