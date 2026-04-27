@@ -568,6 +568,7 @@ docsCommand
   .option("--overwrite", "Re-render already-applied directives (llm, cmr, toc)")
   .option("--concurrency <n>", "Number of files to process in parallel", "4")
   .option("--skip <types...>", "Skip directive types: vars, i18n, fragment, cmr, llm, toc")
+  .option("--force", "Allow rendering inside a template repository")
   .action(
     async (
       files: string[],
@@ -576,19 +577,24 @@ docsCommand
         overwrite?: boolean;
         concurrency?: string;
         skip?: string[];
+        force?: boolean;
       }
     ) => {
       const cwd = process.cwd();
 
-      // Warn if running inside a template repository
+      // Block execution inside a template repository unless --force or --dry-run
       try {
         const settingsService = new SettingsService(cwd);
         const metaResult = settingsService.loadMetadataWithValidation();
         const raw = metaResult.raw as Record<string, unknown> | undefined;
-        if (raw?.["is_template"] === true) {
-          output.warning(
-            "This directory is a template repository. Running 'cmr render' here may overwrite template placeholders. Use '--dry-run' to preview changes first."
+        if (raw?.["is_template"] === true && !options.force && !options.dryRun) {
+          output.error(
+            "This directory is a template repository. Rendering would overwrite template placeholders."
           );
+          output.info("Use '--dry-run' to preview, or '--force' to render anyway.");
+          process.exit(1);
+        } else if (raw?.["is_template"] === true && !options.force) {
+          output.warning("Template repository — running in dry-run mode only.");
         }
       } catch { /* ignore — non-fatal */ }
 
