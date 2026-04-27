@@ -108,3 +108,12 @@ packages/
 ## :scroll: License
 
 Licensed under the terms specified in [:link: LICENSE](LICENSE).
+
+<!-- <llm prompt="tags:chimera-lab-cli.app" applied> -->
+
+- app
+- chimera
+- lab
+- cli
+
+<!-- </llm> -->

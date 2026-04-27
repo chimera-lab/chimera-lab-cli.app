@@ -94,67 +94,100 @@ export class ForeachExecutor {
   }
 
   /**
-   * List submodules for foreach execution using a single git call
+   * List submodules for foreach execution.
+   *
+   * Uses manual JS recursion (non-recursive `git submodule status` per directory) instead
+   * of `git submodule status --recursive` to avoid git writing `fatal:` messages to stderr
+   * for unpopulated sub-submodules, which causes simple-git to throw and silently return [].
    */
   async listSubmodules(
     recursive: boolean,
     includeTemplates = false,
     ignorePattern?: string
   ): Promise<SubmoduleInfo[]> {
-    const args = ["submodule", "status"];
-    if (recursive) {
-      args.push("--recursive");
-    }
+    return this._listSubmodulesAt("", recursive, includeTemplates, ignorePattern);
+  }
 
+  /**
+   * Internal recursive helper.
+   * @param pathPrefix - path from org root to the directory being scanned (empty = org root)
+   */
+  private async _listSubmodulesAt(
+    pathPrefix: string,
+    recursive: boolean,
+    includeTemplates: boolean,
+    ignorePattern?: string
+  ): Promise<SubmoduleInfo[]> {
     const ignoreRegex = ignorePattern ? new RegExp(ignorePattern) : null;
+    const currentDir = pathPrefix ? path.join(this.toplevel, pathPrefix) : this.toplevel;
+    const git = pathPrefix ? new GitClient(currentDir) : this.git;
 
+    let output: string;
     try {
-      const output = await this.git.getRawGit().raw(args);
-      const lines = output.trim().split("\n").filter(Boolean);
-
-      const results: SubmoduleInfo[] = [];
-
-      for (const line of lines) {
-        // Format: [ +-]<sha1> <path> (<description>)
-        // Examples:
-        //  abc1234 path/to/submodule (heads/main)
-        // +def5678 another/submodule (v1.0.0-1-gabcd)
-        // -9e55e7d uninitialized/submodule
-        const match = line.match(/^[\s+-]?([a-f0-9]+)\s+(\S+)/);
-        const sha1 = match?.[1] ?? "";
-        const subPath = match?.[2] ?? "";
-        const name = subPath.split("/").pop() ?? subPath;
-
-        if (!subPath) continue;
-
-        // Skip template submodules unless explicitly included
-        if (!includeTemplates && DEFAULT_IGNORE_PATTERNS.some((p) => subPath === p || subPath.endsWith(`/${p}`))) {
-          continue;
-        }
-
-        // Skip submodules matching ignore pattern
-        if (ignoreRegex && ignoreRegex.test(subPath)) {
-          continue;
-        }
-
-        // Check if submodule directory exists on disk (even if not initialized)
-        const fullPath = path.join(this.toplevel, subPath);
-        if (!fs.existsSync(fullPath)) {
-          continue;
-        }
-
-        results.push({
-          name,
-          path: subPath,
-          sha1,
-          toplevel: this.toplevel,
-        });
-      }
-
-      return results;
+      // Non-recursive call — safe, never triggers fatal: stderr for nested unpopulated submodules
+      output = await git.getRawGit().raw(["submodule", "status"]);
     } catch {
       return [];
     }
+
+    const lines = output.trim().split("\n").filter(Boolean);
+    const results: SubmoduleInfo[] = [];
+
+    for (const line of lines) {
+      // Format: [ +-]<sha1> <path> (<description>)
+      // Examples:
+      //  abc1234 path/to/submodule (heads/main)
+      // +def5678 another/submodule (v1.0.0-1-gabcd)
+      // -9e55e7d uninitialized/submodule
+      const match = line.match(/^([ +-]?)([a-f0-9]+)\s+(\S+)/);
+      if (!match) continue;
+
+      const statusChar = match[1] ?? " ";
+      const sha1 = match[2] ?? "";
+      const relPath = match[3] ?? "";  // relative to currentDir
+      const isPopulated = statusChar !== "-";
+
+      const fullSubPath = pathPrefix ? `${pathPrefix}/${relPath}` : relPath;
+      const name = relPath.split("/").pop() ?? relPath;
+
+      if (!fullSubPath) continue;
+
+      // Skip template submodules unless explicitly included
+      if (!includeTemplates && DEFAULT_IGNORE_PATTERNS.some((p) => fullSubPath === p || fullSubPath.endsWith(`/${p}`))) {
+        continue;
+      }
+
+      // Skip submodules matching ignore pattern
+      if (ignoreRegex && ignoreRegex.test(fullSubPath)) {
+        continue;
+      }
+
+      // Check if submodule directory exists on disk
+      const fullPath = path.join(this.toplevel, fullSubPath);
+      if (!fs.existsSync(fullPath)) {
+        continue;
+      }
+
+      results.push({
+        name,
+        path: fullSubPath,
+        sha1,
+        toplevel: this.toplevel,
+      });
+
+      // Recurse into populated submodules only (unpopulated = empty dir, nothing to visit)
+      if (recursive && isPopulated) {
+        const childResults = await this._listSubmodulesAt(
+          fullSubPath,
+          recursive,
+          includeTemplates,
+          ignorePattern
+        );
+        results.push(...childResults);
+      }
+    }
+
+    return results;
   }
 
   /**
