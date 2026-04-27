@@ -9,7 +9,7 @@ describe("inferRepoType", () => {
   });
 
   it("returns empty string for unknown suffixes", () => {
-    expect(inferRepoType("chimera-lab.org")).toBe("");
+    expect(inferRepoType("chimera-lab.xyz")).toBe("");
     expect(inferRepoType("chimera-lab")).toBe("");
   });
 });

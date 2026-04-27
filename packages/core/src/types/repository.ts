@@ -3,36 +3,24 @@
  */
 
 import { z } from "zod";
+import { getAllSuffixes, REPO_TYPE_REGISTRY } from "./repo-type-registry.js";
 
 /**
  * Repository suffix types (naming convention)
+ * Derived from REPO_TYPE_REGISTRY — add new types there, not here.
  */
-export const RepoSuffixSchema = z.enum([
-  ".topic",
-  ".project",
-  ".app",
-  ".package",
-  ".scaffold",
-  ".template",
-  ".overview",
-  ".diy",
-]);
+const _suffixValues = getAllSuffixes().map(s => `.${s}`) as [string, ...string[]];
+export const RepoSuffixSchema = z.enum(_suffixValues);
 
 export type RepoSuffix = z.infer<typeof RepoSuffixSchema>;
 
 /**
- * Suffix descriptions for documentation
+ * Suffix descriptions for documentation.
+ * Derived from REPO_TYPE_REGISTRY.
  */
-export const SUFFIX_DESCRIPTIONS: Record<RepoSuffix, string> = {
-  ".topic": "Knowledge organization",
-  ".project": "Dedicated projects",
-  ".app": "Applications and tools",
-  ".package": "Libraries and packages",
-  ".scaffold": "Boilerplates and generators",
-  ".template": "Repository templates",
-  ".overview": "Learning material and guides",
-  ".diy": "DIY and hardware projects",
-};
+export const SUFFIX_DESCRIPTIONS: Record<string, string> = Object.fromEntries(
+  REPO_TYPE_REGISTRY.map(t => [t.suffix, t.description])
+);
 
 /**
  * Repository model

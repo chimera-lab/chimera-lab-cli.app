@@ -8,6 +8,15 @@
 // Types
 export * from "./types/index.js";
 
+// Repo type registry (explicit named exports to avoid wildcard collisions)
+export {
+  REPO_TYPE_REGISTRY,
+  getTypeDefinition,
+  getAllSuffixes,
+  inferRepoType,
+} from "./types/repo-type-registry.js";
+export type { RepoTypeDefinition, RepoTypeCapability } from "./types/repo-type-registry.js";
+
 // AST
 export * from "./ast/index.js";
 

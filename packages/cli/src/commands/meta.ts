@@ -7,7 +7,11 @@
 import { Command } from "commander";
 import { basename } from "node:path";
 import { SettingsService, getPathResolver } from "@chimera-lab/services";
-import { RepoMetadataSchema, type RepoMetadata } from "@chimera-lab/core";
+import {
+  RepoMetadataSchema,
+  type RepoMetadata,
+  inferRepoType as inferFromRegistry,
+} from "@chimera-lab/core";
 import { output, icons } from "../utils/console.js";
 
 /**
@@ -50,19 +54,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 export function inferRepoType(repoName: string): string {
-  const parts = repoName.split(".");
-  const suffix = parts.length > 1 ? parts[parts.length - 1] : undefined;
-  const knownTypes = new Set([
-    "topic",
-    "project",
-    "app",
-    "package",
-    "scaffold",
-    "template",
-    "overview",
-  ]);
-
-  return suffix && knownTypes.has(suffix) ? suffix : "";
+  return inferFromRegistry(repoName);
 }
 
 metaCommand
