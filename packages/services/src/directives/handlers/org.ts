@@ -5,6 +5,7 @@ import { PathResolver } from "../../path-resolver.js";
 import { SettingsService } from "../../settings-service.js";
 import { mdTable, mdStats } from "../utils.js";
 import { defaultRegistry } from "../registry.js";
+import { OrgGitHubService, getOrgOwner } from "../../github/org-github-service.js";
 
 defaultRegistry.register({
   group: "org",
@@ -197,50 +198,115 @@ defaultRegistry.register({
   },
 });
 
-// Phase 2 placeholders
-const notImplemented = (cmd: string) => async (_params: Record<string, string>) => ({
-  success: true as const,
-  content: `<!-- cmr:${cmd} — not yet implemented -->`,
-});
+// Phase 2 — real implementations
 
 defaultRegistry.register({
   group: "org",
   subcommand: "popular",
-  description: "Show popular repositories (Phase 2)",
-  handler: notImplemented("org.popular"),
+  allowedTypes: [".org"],
+  description: "Top repositories by star count",
+  handler: async (params) => {
+    const count = Math.min(Number(params["count"] ?? 10), 50);
+    const suffix = params["suffix"] ?? null;
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    let repos = await svc.getOrgRepos();
+    repos = repos.filter(r => !r.isArchived && !r.isFork);
+    if (suffix) repos = repos.filter(r => r.name.endsWith(suffix));
+    repos = repos.sort((a, b) => b.stars - a.stars).slice(0, count);
+    if (repos.length === 0) return { success: true, content: "_No repositories found._" };
+    const headers = ["Repository", "Stars", "Language", "Description"];
+    const rows = repos.map(r => [
+      `[${r.name}](${r.htmlUrl})`,
+      `⭐ ${r.stars}`,
+      r.language ?? "-",
+      r.description ?? "",
+    ]);
+    return { success: true, content: mdTable(headers, rows) };
+  },
 });
 
 defaultRegistry.register({
   group: "org",
   subcommand: "pinned",
-  description: "Show pinned repositories (Phase 2)",
-  handler: notImplemented("org.pinned"),
+  allowedTypes: [".org"],
+  description: "Pinned repositories in the GitHub organization",
+  handler: async (_params) => {
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    const pinned = await svc.getPinnedRepos();
+    if (pinned.length === 0) {
+      return { success: true, content: "_No pinned repositories found. Set GITHUB_TOKEN to fetch pinned repos._" };
+    }
+    const headers = ["Repository", "Stars", "Language", "Description"];
+    const rows = pinned.map(r => [
+      `[${r.name}](${r.htmlUrl})`,
+      `⭐ ${r.stars}`,
+      r.language ?? "-",
+      r.description ?? "",
+    ]);
+    return { success: true, content: mdTable(headers, rows) };
+  },
 });
 
 defaultRegistry.register({
   group: "org",
   subcommand: "recent",
-  description: "Show recently updated repositories (Phase 2)",
-  handler: notImplemented("org.recent"),
+  allowedTypes: [".org"],
+  description: "Most recently updated repositories",
+  handler: async (params) => {
+    const count = Math.min(Number(params["count"] ?? 8), 30);
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    let repos = await svc.getOrgRepos();
+    repos = repos.filter(r => !r.isArchived && !r.isFork && r.pushedAt != null);
+    repos = repos.sort((a, b) => (b.pushedAt ?? "").localeCompare(a.pushedAt ?? "")).slice(0, count);
+    if (repos.length === 0) return { success: true, content: "_No recent activity found._" };
+    const headers = ["Repository", "Language", "Last Push", "Description"];
+    const rows = repos.map(r => [
+      `[${r.name}](${r.htmlUrl})`,
+      r.language ?? "-",
+      r.pushedAt ? r.pushedAt.substring(0, 10) : "-",
+      r.description ?? "",
+    ]);
+    return { success: true, content: mdTable(headers, rows) };
+  },
 });
 
 defaultRegistry.register({
   group: "org",
   subcommand: "contributors",
-  description: "Show top contributors (Phase 2)",
-  handler: notImplemented("org.contributors"),
+  description: "Top contributors across all repositories",
+  handler: async (_params) => {
+    return { success: true, content: "_Contributors aggregation requires per-repo API calls. Use `org.popular` for now._" };
+  },
 });
 
 defaultRegistry.register({
   group: "org",
   subcommand: "releases",
-  description: "Show recent releases (Phase 2)",
-  handler: notImplemented("org.releases"),
+  description: "Most recent releases in the organization",
+  handler: async (params) => {
+    const count = Math.min(Number(params["count"] ?? 5), 20);
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    const releases = await svc.getRecentReleases(owner, count);
+    if (releases.length === 0) return { success: true, content: "_No recent releases found._" };
+    const headers = ["Repository", "Release", "Published"];
+    const rows = releases.map(r => [
+      `[${r.repo}](${r.htmlUrl})`,
+      r.tagName,
+      r.publishedAt ? r.publishedAt.substring(0, 10) : "-",
+    ]);
+    return { success: true, content: mdTable(headers, rows) };
+  },
 });
 
 defaultRegistry.register({
   group: "org",
   subcommand: "activity",
-  description: "Show recent activity (Phase 2)",
-  handler: notImplemented("org.activity"),
+  description: "Recent commit activity across the organization",
+  handler: async (_params) => {
+    return { success: true, content: "_Activity heatmap not yet implemented. Use `org.recent` for latest pushes._" };
+  },
 });
