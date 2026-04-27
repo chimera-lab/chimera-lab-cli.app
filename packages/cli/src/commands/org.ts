@@ -59,30 +59,48 @@ function generateGraphML(repos: Array<{ name: string; suffix?: string; level: nu
 /**
  * Generate tree output for repositories
  */
-function generateTreeOutput(repos: Array<{ name: string; suffix?: string; level: number; isTemplate?: boolean }>): void {
+function generateTreeOutput(repos: Array<{ name: string; suffix?: string; level: number; path: string; isTemplate?: boolean }>): void {
   if (repos.length === 0) {
     output.warning("No repositories found");
     return;
   }
 
-  // Group by level
-  const byLevel = new Map<number, typeof repos>();
+  // Build parent→children map based on path prefix
+  const childrenOf = new Map<string, typeof repos>();
   for (const repo of repos) {
-    const level = byLevel.get(repo.level) ?? [];
-    level.push(repo);
-    byLevel.set(repo.level, level);
+    childrenOf.set(repo.path, []);
+  }
+  for (const repo of repos) {
+    // Find the closest ancestor (highest level whose path is a prefix)
+    let parent: (typeof repos)[number] | undefined;
+    for (const candidate of repos) {
+      if (candidate.path === repo.path) continue;
+      if (repo.path.startsWith(candidate.path + "/")) {
+        if (!parent || candidate.path.length > parent.path.length) {
+          parent = candidate;
+        }
+      }
+    }
+    if (parent) {
+      childrenOf.get(parent.path)!.push(repo);
+    }
   }
 
-  // Display tree
-  const levels = Array.from(byLevel.keys()).sort();
-  for (const level of levels) {
-    const levelRepos = byLevel.get(level) ?? [];
-    for (const repo of levelRepos) {
-      const indent = "  ".repeat(level);
-      const icon = repo.isTemplate ? "📦" : repo.suffix === ".topic" ? "📚" : "📁";
-      const suffix = repo.suffix ? chalk.dim(` (${repo.suffix})`) : "";
-      console.log(`${indent}${icon} ${repo.name}${suffix}`);
+  function printNode(repo: (typeof repos)[number], depth: number): void {
+    const indent = "  ".repeat(depth);
+    const icon = repo.isTemplate ? "📦" : repo.suffix === ".topic" ? "📚" : "📁";
+    const suffix = repo.suffix ? chalk.dim(` (${repo.suffix})`) : "";
+    console.log(`${indent}${icon} ${repo.name}${suffix}`);
+    const children = childrenOf.get(repo.path) ?? [];
+    for (const child of children) {
+      printNode(child, depth + 1);
     }
+  }
+
+  // Print roots (level 0)
+  const roots = repos.filter((r) => r.level === 0);
+  for (const root of roots) {
+    printNode(root, 0);
   }
 }
 
