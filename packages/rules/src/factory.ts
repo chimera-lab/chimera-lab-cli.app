@@ -21,6 +21,7 @@ import { TableFormatRule } from "./rules/table-format.js";
 import { TypedHeaderContentRule } from "./rules/typed-header-content.js";
 import { UnresolvedTemplateRule } from "./rules/unresolved-template.js";
 import { MdformatRule } from "./rules/mdformat.js";
+import { RepoTypeContractRule } from "./rules/repo-type-contract.js";
 
 /**
  * Built-in rules — seeded into the registry once at module load
@@ -38,6 +39,7 @@ const BUILTIN_RULES: Array<new () => DocumentRule> = [
   TableFormatRule,
   UnresolvedTemplateRule,
   MdformatRule,
+  RepoTypeContractRule,
 ];
 
 for (const RuleClass of BUILTIN_RULES) {
