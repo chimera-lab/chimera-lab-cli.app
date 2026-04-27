@@ -1,16 +1,16 @@
-# :file_folder: Architecture Diagrams - chimera-lab-cli
+# :file\_folder: Architecture Diagrams - chimera-lab-cli
 
 ## :book: Table of Contents
 
-- [:file_folder: Architecture Diagrams - chimera-lab-cli](./#file_folder-architecture-diagrams-chimera-lab-cli)
+- [:file\_folder: Architecture Diagrams - chimera-lab-cli](./#file_folder-architecture-diagrams-chimera-lab-cli)
   - [:loudspeaker: 📖 Introduction](./#loudspeaker-introduction)
-  - [:page_facing_up: Files](./#page_facing_up-files)
-    - [:page_facing_up: 1. **index.puml** - Architecture Overview 🗺️](./#page_facing_up-1-indexpuml-architecture-overview)
-    - [:page_facing_up: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦](./#page_facing_up-2-typespuml-data-models-zod-typescript-types)
-    - [:page_facing_up: 3. **core.puml** - Core Infrastructure ⚙️](./#page_facing_up-3-corepuml-core-infrastructure)
-    - [:page_facing_up: 4. **services.puml** - Services Layer 🏗️](./#page_facing_up-4-servicespuml-services-layer)
-    - [:page_facing_up: 5. **commands.puml** - CLI Layer 🖥️](./#page_facing_up-5-commandspuml-cli-layer)
-    - [:page_facing_up: 6. **validators-fixers.puml** - Validation & Fixing 🔍](./#page_facing_up-6-validators-fixerspuml-validation-fixing)
+  - [:page\_facing\_up: Files](./#page_facing_up-files)
+    - [:page\_facing\_up: 1. **index.puml** - Architecture Overview 🗺️](./#page_facing_up-1-indexpuml-architecture-overview)
+    - [:page\_facing\_up: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦](./#page_facing_up-2-typespuml-data-models-zod-typescript-types)
+    - [:page\_facing\_up: 3. **core.puml** - Core Infrastructure ⚙️](./#page_facing_up-3-corepuml-core-infrastructure)
+    - [:page\_facing\_up: 4. **services.puml** - Services Layer 🏗️](./#page_facing_up-4-servicespuml-services-layer)
+    - [:page\_facing\_up: 5. **commands.puml** - CLI Layer 🖥️](./#page_facing_up-5-commandspuml-cli-layer)
+    - [:page\_facing\_up: 6. **validators-fixers.puml** - Validation & Fixing 🔍](./#page_facing_up-6-validators-fixerspuml-validation-fixing)
   - [:keyboard: Usage](./#keyboard-usage)
     - [:keyboard: Generate PNG/SVG](./#keyboard-generate-pngsvg)
     - [:keyboard: View in VS Code](./#keyboard-view-in-vs-code)
@@ -60,11 +60,11 @@ This is a **modular architecture documentation** split into 7 diagrams:
 
 **Validation & Fixing** (`validators-fixers.puml`) is a separate concern that integrates with Core and CLI.
 
-______________________________________________________________________
+***
 
-## :page_facing_up: Files
+## :page\_facing\_up: Files
 
-### :page_facing_up: 1. **index.puml** - Architecture Overview 🗺️
+### :page\_facing\_up: 1. **index.puml** - Architecture Overview 🗺️
 
 **Start here! High-level view of all layers and their relationships.**
 
@@ -81,9 +81,9 @@ Shows:
 - Explaining the system to new developers
 - Planning where new features belong
 
-______________________________________________________________________
+***
 
-### :page_facing_up: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦
+### :page\_facing\_up: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦
 
 **All Zod schemas and TypeScript data models.**
 
@@ -107,9 +107,9 @@ Covers **11 namespaces**:
 - Adding new Zod schemas/TypeScript types
 - Checking field names and types
 
-______________________________________________________________________
+***
 
-### :page_facing_up: 3. **core.puml** - Core Infrastructure ⚙️
+### :page\_facing\_up: 3. **core.puml** - Core Infrastructure ⚙️
 
 **Reusable utilities and infrastructure components.**
 
@@ -123,8 +123,8 @@ Covers **5 namespaces**:
 
 **Key Features**:
 
-- AST-based markdown parsing (replaces ~300 lines of regex)
-- Content-based caching (~6x speedup)
+- AST-based markdown parsing (replaces \~300 lines of regex)
+- Content-based caching (\~6x speedup)
 - 31 typed headers with emoji shortcodes
 - Path discovery with caching
 
@@ -134,9 +134,9 @@ Covers **5 namespaces**:
 - Adding new core utilities
 - Checking path resolution logic
 
-______________________________________________________________________
+***
 
-### :page_facing_up: 4. **services.puml** - Services Layer 🏗️
+### :page\_facing\_up: 4. **services.puml** - Services Layer 🏗️
 
 **Business logic and orchestration.**
 
@@ -163,9 +163,9 @@ Covers **6 namespaces**:
 - Adding new services
 - Checking GitHub integration
 
-______________________________________________________________________
+***
 
-### :page_facing_up: 5. **commands.puml** - CLI Layer 🖥️
+### :page\_facing\_up: 5. **commands.puml** - CLI Layer 🖥️
 
 **Commander.js command groups (thin orchestration layer).**
 
@@ -188,9 +188,9 @@ Covers **8 command groups** (60+ commands):
 - Adding new commands
 - Checking command arguments/options
 
-______________________________________________________________________
+***
 
-### :page_facing_up: 6. **validators-fixers.puml** - Validation & Fixing 🔍
+### :page\_facing\_up: 6. **validators-fixers.puml** - Validation & Fixing 🔍
 
 **17 validators and automated fixing.**
 
@@ -208,7 +208,7 @@ Covers:
 
 **Key Features**:
 
-- AST-based validation (~6x faster with cache)
+- AST-based validation (\~6x faster with cache)
 - TypedHeaderValidator enforces 31 typed headers (v0.4.0+)
 - Dry-run mode for safe fixes
 - Integrated with `cmr docs check/fix`
@@ -219,7 +219,7 @@ Covers:
 - Adding new validators
 - Checking fix logic
 
-______________________________________________________________________
+***
 
 ## :keyboard: Usage
 
@@ -245,7 +245,7 @@ Open any `.puml` file and press `Alt+D` to preview.
 
 Paste `.puml` content at: <http://www.plantuml.com/plantuml/uml/>
 
-______________________________________________________________________
+***
 
 ## :books: References
 
@@ -265,16 +265,16 @@ ______________________________________________________________________
 
 ### :books: I want to add
 
-| Feature                | Check diagrams             | Key classes             |
-| ---------------------- | -------------------------- | ----------------------- |
-| **New CLI command**    | `commands.puml`            | CLI, \*Commands classes |
-| **New service**        | `services.puml`            | ServiceRegistry         |
+| Feature                 | Check diagrams             | Key classes             |
+| ----------------------- | -------------------------- | ----------------------- |
+| **New CLI command**     | `commands.puml`            | CLI, \*Commands classes |
+| **New service**         | `services.puml`            | ServiceRegistry         |
 | **New Zod schema/type** | `types.puml`               | -                       |
-| **New validator**      | `validators-fixers.puml`   | BaseValidator           |
-| **New core utility**   | `core.puml`                | -                       |
-| **GitHub operation**   | `services.puml` (backends) | GitHubOperationsService |
+| **New validator**       | `validators-fixers.puml`   | BaseValidator           |
+| **New core utility**    | `core.puml`                | -                       |
+| **GitHub operation**    | `services.puml` (backends) | GitHubOperationsService |
 
-______________________________________________________________________
+***
 
 ## :telescope: Overview
 
@@ -336,7 +336,7 @@ Fixers modify content (AST-aware)
 
 **Fidelity**: 100% - All classes, methods, and relationships documented with full signatures.
 
-______________________________________________________________________
+***
 
 ## :books: 🔗 References
 
@@ -477,7 +477,7 @@ This represents the actual codebase with:
 
 **Accuracy**: High for Models, Services, Core. Medium for Commands (intentionally simplified).
 
-______________________________________________________________________
+***
 
 **Generated**: 2026-01-22\
 **Source**: chimera-lab-cli v0.4.0 codebase analysis\

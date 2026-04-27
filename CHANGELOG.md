@@ -1,8 +1,8 @@
-# :file_folder: Changelog
+# :file\_folder: Changelog
 
 ## :book: Table of Contents
 
-- [:file_folder: Changelog](./#file_folder-changelog)
+- [:file\_folder: Changelog](./#file_folder-changelog)
   - [:notebook: Notes](./#notebook-notes)
     - [:notebook: v0.0.2 - AI Usage](./#notebook-v002-ai-usage)
     - [:notebook: v0.0.1 - TypeScript Refactor Hardening](./#notebook-v001-typescript-refactor-hardening)
@@ -55,4 +55,4 @@ All repositories adhere to the architectural principles and standards defined by
 
 These guidelines govern system architecture, structural conventions, and quality practices, serving as the baseline for all projects under this organization.
 
-Visit [:globe_with_meridians: chimera-lab.com](https://www.chimera-lab.com/)
+Visit [:globe\_with\_meridians: chimera-lab.com](https://www.chimera-lab.com/)

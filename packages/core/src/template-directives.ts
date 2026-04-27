@@ -712,19 +712,29 @@ export function buildAppliedLLMBlock(prompt: string, body: string): string {
 }
 
 /**
- * Build a pending tag-generation directive for a submodule.
- * Format: <!-- <llm prompt="tags:{submoduleName}"> --><!-- </llm> -->
+ * Build a complete applied CMR directive block.
+ * Wraps body with the applied open tag and close tag.
  */
-export function buildTagDirective(submoduleName: string): string {
-  return buildPendingLLMDirective(`tags:${submoduleName}`);
+export function buildAppliedCmrBlock(cmd: string, body: string): string {
+  const open = `<!-- <cmr cmd="${escapeAttrValue(cmd)}" applied> -->`;
+  const close = `<!-- </cmr> -->`;
+  return `${open}\n\n${body}\n\n${close}`;
 }
 
 /**
- * Check if an LLM directive is a submodule tag-generation directive.
- * Tag directives use the `tags:{submodule-name}` prompt convention.
+ * Build a pending tag-generation directive for a submodule.
+ * Format: <!-- <cmr cmd="repo.tags[name={submoduleName}]"> --><!-- </cmr> -->
  */
-export function isTagDirective(directive: LLMDirective): boolean {
-  return directive.prompt.startsWith("tags:");
+export function buildTagDirective(submoduleName: string): string {
+  return buildPendingCmrDirective(`repo.tags[name=${submoduleName}]`);
+}
+
+/**
+ * Check if a CMR directive is a submodule tag-generation directive.
+ * Tag directives use the `repo.tags` command convention.
+ */
+export function isTagDirective(directive: CmrDirective): boolean {
+  return directive.parsed.group === "repo" && directive.parsed.subcommand === "tags";
 }
 
 // ─── GitHub raw URL builder ───────────────────────────────────────────────────

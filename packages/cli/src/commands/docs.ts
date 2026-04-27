@@ -398,7 +398,7 @@ docsCommand
           return;
         }
 
-        const { findLLMDirectives, isTagDirective } = await import("@chimera-lab/core");
+        const { findCmrDirectives, isTagDirective } = await import("@chimera-lab/core");
 
         const rows: string[][] = [];
         let missingCount = 0;
@@ -415,7 +415,7 @@ docsCommand
           }
 
           const content = readFileSync(readmePath, "utf-8");
-          const tagDirectives = findLLMDirectives(content).filter(isTagDirective);
+          const tagDirectives = findCmrDirectives(content).filter(isTagDirective);
 
           if (tagDirectives.length === 0) {
             rows.push([name, relReadme, chalk.yellow("missing")]);
@@ -838,9 +838,9 @@ docsCommand
         }
 
         const {
-          findLLMDirectives,
+          findCmrDirectives,
           isTagDirective,
-          buildAppliedLLMBlock,
+          buildAppliedCmrBlock,
         } = await import("@chimera-lab/core");
         const { SubmoduleTagGenerator } = await import("@chimera-lab/services");
         const { writeFileSync } = await import("node:fs");
@@ -859,7 +859,7 @@ docsCommand
           }
 
           let content = readFileSync(readmePath, "utf-8");
-          const tagDirectives = findLLMDirectives(content).filter(isTagDirective);
+          const tagDirectives = findCmrDirectives(content).filter(isTagDirective);
           const relReadme = join(subPath, "README.md");
 
           const allApplied =
@@ -872,7 +872,7 @@ docsCommand
 
           // Generate fresh tag content for this submodule
           const tagResult = generator.generate(subPath, name);
-          const newBlock = buildAppliedLLMBlock(`tags:${name}`, tagResult.content);
+          const newBlock = buildAppliedCmrBlock(`repo.tags[name=${name}]`, tagResult.content);
 
           if (allApplied && options.overwrite) {
             // Replace the existing applied directive block with fresh content

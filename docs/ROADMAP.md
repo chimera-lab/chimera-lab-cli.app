@@ -1,8 +1,8 @@
-# :file_folder: Roadmap
+# :file\_folder: Roadmap
 
 ## :book: Table of Contents
 
-- [:file_folder: Roadmap](./#file_folder-roadmap)
+- [:file\_folder: Roadmap](./#file_folder-roadmap)
   - [:telescope: Overview](./#telescope-overview)
   - [:memo: To-Do List](./#memo-to-do-list)
     - [:memo: Version 0.0.1](./#memo-version-001)
@@ -26,9 +26,9 @@ Initial stable release
 
 ## :books: References
 
-- [:page_facing_up: ../CHANGELOG.md](../CHANGELOG.md)
-- [:page_facing_up: ../CONTRIBUTING.md](../CONTRIBUTING.md)
-- [:page_facing_up: ../README.md](../README.md)
+- [:page\_facing\_up: ../CHANGELOG.md](../CHANGELOG.md)
+- [:page\_facing\_up: ../CONTRIBUTING.md](../CONTRIBUTING.md)
+- [:page\_facing\_up: ../README.md](../README.md)
 
 ## :notebook: Notes
 

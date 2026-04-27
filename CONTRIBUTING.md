@@ -1,10 +1,10 @@
-## :busts_in_silhouette: Contributing
+## :busts\_in\_silhouette: Contributing
 
 This guide explains how to prepare your environment, configure the project, and contribute changes consistently.
 
 ## :book: Table of Contents
 
-- [:busts_in_silhouette: Contributing](./#busts_in_silhouette-contributing)
+- [:busts\_in\_silhouette: Contributing](./#busts_in_silhouette-contributing)
 - [:telescope: Overview](./#telescope-overview)
 - [:clipboard: Requirements](./#clipboard-requirements)
 - [:wrench: Configuration](./#wrench-configuration)

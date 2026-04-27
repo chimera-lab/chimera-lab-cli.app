@@ -1,8 +1,8 @@
-# :file_folder: Support
+# :file\_folder: Support
 
 ## :book: Table of Contents
 
-- [:file_folder: Support](./#file_folder-support)
+- [:file\_folder: Support](./#file_folder-support)
   - [:telescope: Overview](./#telescope-overview)
   - [:link: See also](./#link-see-also)
 

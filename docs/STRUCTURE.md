@@ -1,24 +1,24 @@
-# :file_folder: Repository Structure
+# :file\_folder: Repository Structure
 
 ## :book: Table of Contents
 
-- [:file_folder: Repository Structure](./#file_folder-repository-structure)
+- [:file\_folder: Repository Structure](./#file_folder-repository-structure)
   - [:telescope: Overview](./#telescope-overview)
-  - [:building_construction: Structure](./#building_construction-structure)
-    - [:building_construction: Root Level](./#building_construction-root-level)
-    - [:building_construction: `.chimera-lab/` Directory](./#building_construction-chimera-lab-directory)
-    - [:building_construction: `.github/` Directory](./#building_construction-github-directory)
-    - [:building_construction: Documentation Hierarchy](./#building_construction-documentation-hierarchy)
-    - [:building_construction: Configuration Hierarchy](./#building_construction-configuration-hierarchy)
+  - [:building\_construction: Structure](./#building_construction-structure)
+    - [:building\_construction: Root Level](./#building_construction-root-level)
+    - [:building\_construction: `.chimera-lab/` Directory](./#building_construction-chimera-lab-directory)
+    - [:building\_construction: `.github/` Directory](./#building_construction-github-directory)
+    - [:building\_construction: Documentation Hierarchy](./#building_construction-documentation-hierarchy)
+    - [:building\_construction: Configuration Hierarchy](./#building_construction-configuration-hierarchy)
   - [:books: References](./#books-references)
 
 ## :telescope: Overview
 
 This document describes the detailed structure and organization of repository files and directories.
 
-## :building_construction: Structure
+## :building\_construction: Structure
 
-### :building_construction: Root Level
+### :building\_construction: Root Level
 
 ```text
 repository/
@@ -35,7 +35,7 @@ repository/
 └── LICENSE                 # License terms
 ```
 
-### :building_construction: `.chimera-lab/` Directory
+### :building\_construction: `.chimera-lab/` Directory
 
 Configuration and metadata:
 
@@ -55,7 +55,7 @@ Configuration and metadata:
   └── validation          # Documentation rules
 ```
 
-### :building_construction: `.github/` Directory
+### :building\_construction: `.github/` Directory
 
 GitHub workflows and documentation:
 
@@ -78,7 +78,7 @@ GitHub workflows and documentation:
     └── *.yml               # Workflow definitions
 ```
 
-### :building_construction: Documentation Hierarchy
+### :building\_construction: Documentation Hierarchy
 
 ```text
 README.md (entry point)
@@ -89,7 +89,7 @@ README.md (entry point)
     └── ORGANIZATION.md
 ```
 
-### :building_construction: Configuration Hierarchy
+### :building\_construction: Configuration Hierarchy
 
 ```text
 .chimera-lab/meta.json (metadata)
@@ -99,5 +99,5 @@ README.md (entry point)
 
 ## :books: References
 
-- [:page_facing_up: ORGANIZATION.md](ORGANIZATION.md)
-- [:page_facing_up: ../../README.md](../../README.md)
+- [:page\_facing\_up: ORGANIZATION.md](ORGANIZATION.md)
+- [:page\_facing\_up: ../../README.md](../../README.md)

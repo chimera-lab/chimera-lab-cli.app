@@ -1,15 +1,15 @@
-# :file_folder: chimera-lab-cli
+# :file\_folder: chimera-lab-cli
 
 CLI for managing chimera-lab organizations, repositories, and documentation.
 
 ## :book: Table of Contents
 
-- [:file_folder: chimera-lab-cli](./#file_folder-chimera-lab-cli)
+- [:file\_folder: chimera-lab-cli](./#file_folder-chimera-lab-cli)
   - [:telescope: Overview](./#telescope-overview)
   - [:clipboard: Requirements](./#clipboard-requirements)
-  - [:inbox_tray: Installation](./#inbox_tray-installation)
+  - [:inbox\_tray: Installation](./#inbox_tray-installation)
   - [:keyboard: Usage](./#keyboard-usage)
-  - [:building_construction: Structure](./#building_construction-structure)
+  - [:building\_construction: Structure](./#building_construction-structure)
   - [:books: References](./#books-references)
   - [:scroll: License](./#scroll-license)
 
@@ -31,7 +31,7 @@ The project is structured as a pnpm monorepo with shared packages that can be co
 - pnpm (for development) or npm (for global install)
 - Git
 
-## :inbox_tray: Installation
+## :inbox\_tray: Installation
 
 **Global install** (recommended for users):
 
@@ -86,7 +86,7 @@ cmr repo template update    # Apply template updates
 cmr config rules         # List validation rules
 ```
 
-## :building_construction: Structure
+## :building\_construction: Structure
 
 ```text
 packages/
@@ -99,21 +99,21 @@ packages/
 
 ## :books: References
 
-- [:page_facing_up: CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
-- [:page_facing_up: CONTRIBUTING.md](CONTRIBUTING.md)
-- [:page_facing_up: SECURITY.md](SECURITY.md)
-- [:page_facing_up: ./docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) - Technical Architecture
-- [:page_facing_up: ./docs/ORGANIZATION.md](./docs/ORGANIZATION.md) - Managing entity
+- [:page\_facing\_up: CODE\_OF\_CONDUCT.md](CODE_OF_CONDUCT.md)
+- [:page\_facing\_up: CONTRIBUTING.md](CONTRIBUTING.md)
+- [:page\_facing\_up: SECURITY.md](SECURITY.md)
+- [:page\_facing\_up: ./docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) - Technical Architecture
+- [:page\_facing\_up: ./docs/ORGANIZATION.md](./docs/ORGANIZATION.md) - Managing entity
 
 ## :scroll: License
 
 Licensed under the terms specified in [:link: LICENSE](LICENSE).
 
-<!-- <llm prompt="tags:chimera-lab-cli.app" applied> -->
+<!-- <cmr cmd="repo.tags[name=chimera-lab-cli.app]" applied> -->
 
 - app
 - chimera
 - lab
 - cli
 
-<!-- </llm> -->
+<!-- </cmr> -->

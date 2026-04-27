@@ -17,6 +17,95 @@ import { getPathResolver } from "@chimera-lab/services";
 import { output, icons } from "../utils/console.js";
 
 // ---------------------------------------------------------------------------
+// Directive section metadata
+// ---------------------------------------------------------------------------
+
+/**
+ * Per-directive section configuration.
+ *
+ * When `sync-directives` injects a missing directive it wraps it in a H3
+ * sub-heading under the typed H2 `parentSection`.  That makes the injected
+ * header immune to `typed-header-content` (which only validates H2) while
+ * letting `header-inheritance` auto-correct the emoji via `cmr docs fix`.
+ */
+interface DirectiveSectionConfig {
+  /** Human-readable title used as the H3 heading (e.g. "Knowledge Domains") */
+  title: string;
+  /**
+   * Exact text of the typed H2 parent (without emoji) to inject under.
+   * The injector will search for `## …: {parentSection}` in the file.
+   * Falls back to end-of-file when the section is absent.
+   */
+  parentSection: string;
+}
+
+/**
+ * Known section configs keyed by directive command string.
+ * Extend this map when new directives are added to the registry.
+ */
+const DIRECTIVE_SECTIONS: Readonly<Record<string, DirectiveSectionConfig>> = {
+  // .org required directives
+  "org.topic":       { title: "Knowledge Domains",   parentSection: "Overview"   },
+  "project.list":    { title: "Projects",             parentSection: "Overview"   },
+  "org.stats":       { title: "Statistics",           parentSection: "Structure"  },
+  "org.types":       { title: "Repository Types",     parentSection: "Structure"  },
+  "org.inheritance": { title: "Template Hierarchy",   parentSection: "Structure"  },
+  // .org recommended directives (injected only when explicitly listed as required)
+  "org.popular":     { title: "Popular Repositories", parentSection: "Structure"  },
+  "org.pinned":      { title: "Pinned",               parentSection: "Structure"  },
+  "org.recent":      { title: "Recently Updated",     parentSection: "Structure"  },
+  // .topic required directives
+  "org.submodules":  { title: "Submodules",           parentSection: "Overview"   },
+  // .project required directives
+  "project.tree":    { title: "Project Tree",         parentSection: "Structure"  },
+};
+
+/**
+ * Find the end of a H2 section whose text (without emoji) matches `sectionText`.
+ *
+ * Returns the index (in `lines`) of the last line belonging to that section,
+ * i.e. the line just before the next H2 (or end of file if none follows).
+ * Returns -1 if the section is not found.
+ */
+function findSectionEnd(lines: string[], sectionText: string): number {
+  const normalise = (s: string) =>
+    s.replace(/^#+\s+/, "").replace(/:[a-z0-9_+-]+:/g, "").trim().toLowerCase();
+
+  let inSection = false;
+  let lastLineInSection = -1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (/^##\s/.test(line)) {
+      if (inSection) {
+        // Hit the next H2 — section ended at the previous line
+        return lastLineInSection;
+      }
+      if (normalise(line) === sectionText.toLowerCase()) {
+        inSection = true;
+        lastLineInSection = i;
+      }
+    } else if (inSection) {
+      lastLineInSection = i;
+    }
+  }
+
+  return inSection ? lastLineInSection : -1;
+}
+
+/**
+ * Build a H3 section block for a directive.
+ *
+ * Uses a placeholder emoji (`:small_blue_diamond:`) so that `header-inheritance`
+ * detects the mismatch and `cmr docs fix` replaces it with the parent's emoji.
+ */
+function buildDirectiveSection(directive: string, cfg: DirectiveSectionConfig): string {
+  const block = buildPendingCmrDirective(directive);
+  // Placeholder emoji — header-inheritance will fix it to match the parent H2
+  return `### :small_blue_diamond: ${cfg.title}\n\n${block}`;
+}
+
+// ---------------------------------------------------------------------------
 // Core logic (exported for testing)
 // ---------------------------------------------------------------------------
 
@@ -91,19 +180,53 @@ export function syncDirectives(
       continue;
     }
 
-    const block = buildPendingCmrDirective(directive);
-    const llmClose = "<!-- </llm> -->";
-    const lastLlmIdx = content.lastIndexOf(llmClose);
+    const sectionCfg = DIRECTIVE_SECTIONS[directive];
+    const fragment = sectionCfg
+      ? buildDirectiveSection(directive, sectionCfg)
+      : buildPendingCmrDirective(directive);
 
-    if (lastLlmIdx !== -1) {
-      content =
-        content.slice(0, lastLlmIdx) +
-        block +
-        "\n\n" +
-        content.slice(lastLlmIdx);
+    if (sectionCfg) {
+      // Inject at the end of the typed parent section so the H3 is a proper child
+      const lines = content.split("\n");
+      const endIdx = findSectionEnd(lines, sectionCfg.parentSection);
+
+      if (endIdx !== -1) {
+        // Find the last non-blank line in the section to avoid double blank lines
+        let insertAt = endIdx;
+        while (insertAt > 0 && (lines[insertAt] ?? "").trim() === "") {
+          insertAt--;
+        }
+        lines.splice(insertAt + 1, 0, "", fragment);
+        content = lines.join("\n");
+      } else {
+        // Parent section H2 not found — fall back to injecting before last </llm>
+        const llmClose = "<!-- </llm> -->";
+        const lastLlmIdx = content.lastIndexOf(llmClose);
+        if (lastLlmIdx !== -1) {
+          content =
+            content.slice(0, lastLlmIdx) +
+            fragment +
+            "\n\n" +
+            content.slice(lastLlmIdx);
+        } else {
+          if (!content.endsWith("\n")) content += "\n";
+          content += "\n" + fragment + "\n";
+        }
+      }
     } else {
-      if (!content.endsWith("\n")) content += "\n";
-      content += "\n" + block + "\n";
+      // No section config — legacy fallback: inject before last </llm>
+      const llmClose = "<!-- </llm> -->";
+      const lastLlmIdx = content.lastIndexOf(llmClose);
+      if (lastLlmIdx !== -1) {
+        content =
+          content.slice(0, lastLlmIdx) +
+          fragment +
+          "\n\n" +
+          content.slice(lastLlmIdx);
+      } else {
+        if (!content.endsWith("\n")) content += "\n";
+        content += "\n" + fragment + "\n";
+      }
     }
 
     injected.push(directive);
