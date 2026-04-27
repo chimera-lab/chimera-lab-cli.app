@@ -25,6 +25,7 @@ import { wdCommand } from "./commands/wd.js";
 import { lsCommand } from "./commands/ls.js";
 import { cdCommand } from "./commands/cd.js";
 import { projectCommand } from "./commands/project.js";
+import { templateCommand } from "./commands/template.js";
 
 const program = new Command();
 
@@ -37,6 +38,7 @@ program
 program.addCommand(orgCommand);
 program.addCommand(repoCommand);
 program.addCommand(projectCommand);
+program.addCommand(templateCommand);
 program.addCommand(submoduleCommand);
 
 // Add issues/labels/milestones under repo
