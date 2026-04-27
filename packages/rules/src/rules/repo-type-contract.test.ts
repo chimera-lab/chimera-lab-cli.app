@@ -33,9 +33,9 @@ describe("RepoTypeContractRule", () => {
     const content = [
       "# My Topic",
       "",
-      "<!-- cmr:org.submodules start -->",
+      '<!-- <cmr cmd="org.submodules" applied> -->',
       "- [sub](./sub/)",
-      "<!-- cmr:org.submodules end -->",
+      "<!-- </cmr> -->",
     ].join("\n");
     const ctx = makeContext(content, "/repos/my-repo.topic");
     expect(rule.check(ctx)).toHaveLength(0);
@@ -55,11 +55,11 @@ describe("RepoTypeContractRule", () => {
     const content = [
       "# My Project",
       "",
-      "<!-- cmr:project.tree start -->",
+      '<!-- <cmr cmd="project.tree" applied> -->',
       "```",
       ".",
       "```",
-      "<!-- cmr:project.tree end -->",
+      "<!-- </cmr> -->",
     ].join("\n");
     const ctx = makeContext(content, "/repos/my-repo.project");
     expect(rule.check(ctx)).toHaveLength(0);

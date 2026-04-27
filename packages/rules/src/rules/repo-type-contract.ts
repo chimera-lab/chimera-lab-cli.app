@@ -42,6 +42,9 @@ export class RepoTypeContractRule extends BaseRule {
     const { document, repoRoot } = context;
     const issues: Issue[] = [];
 
+    // Only validate the README — required directives are a README-level concern
+    if (basename(context.filePath) !== "README.md") return issues;
+
     // 1. Determine repo type — meta.json takes precedence, then directory-name inference
     const metaType = readMetaType(repoRoot);
     const repoType = inferRepoType(basename(repoRoot), metaType);
@@ -56,10 +59,10 @@ export class RepoTypeContractRule extends BaseRule {
     // 4. Check that every required directive is present in the document
     const { content } = document;
     for (const directive of definition.requiredDirectives) {
-      if (!content.includes(`<!-- cmr:${directive}`)) {
+      if (!content.includes(`<!-- <cmr cmd="${directive}"`)) {
         issues.push(
           this.createIssue(
-            `Missing required directive for .${repoType} repos: <!-- cmr:${directive} -->`
+            `Missing required directive for .${repoType} repos: <!-- <cmr cmd="${directive}"> -->`
           )
         );
       }
