@@ -1,7 +1,7 @@
 /**
  * Docs command group
  *
- * Commands: list, check, fix, headers, templates, i18n, llm
+ * Commands: list, check, render, fix, headers, templates, i18n, llm
  */
 
 import { Command } from "commander";
@@ -19,11 +19,26 @@ import {
 import {
   ALL_TYPED_HEADERS,
   findI18nDirectives,
+  findFragments,
+  findCmrDirectives,
+  findPendingCmrDirectives,
+  buildAppliedCmrDirective,
+  findTocDirectives,
+  findPendingTocDirectives,
+  buildAppliedTocDirective,
+  findVarDirectives,
+  findPendingVarDirectives,
+  buildAppliedVarDirective,
+  replaceAppliedVar,
+  replaceAppliedBlock,
   normalizeToShortcodes,
   renderEmojiText,
 } from "@chimera-lab/core";
 import {
   I18nResolver,
+  FragmentResolver,
+  CmrDirectiveResolver,
+  TocDirectiveResolver,
   ContextBuilder,
   getConfigResolver,
   GitClient,
@@ -31,6 +46,7 @@ import {
   getPathResolver,
   getLLMBackend,
   getLLMBackendStatus,
+  killAllActiveProcesses,
 } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
@@ -44,16 +60,6 @@ function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
-}
-
-function interpolateTemplateVariables(
-  content: string,
-  variables: Record<string, string>
-): string {
-  return content.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (full, key) => {
-    const value = variables[key];
-    return value !== undefined ? value : full;
-  });
 }
 
 async function resolveRenderVariables(repoRoot: string): Promise<Record<string, string>> {
@@ -75,8 +81,22 @@ async function resolveRenderVariables(repoRoot: string): Promise<Record<string, 
     if (metadata?.repo?.type) {
       vars["repo.type"] = metadata.repo.type;
     }
+    // org.name may live in the passthrough org field of meta.json
+    const metaRaw = metadata as Record<string, unknown>;
+    const orgMeta = metaRaw?.["org"] as Record<string, unknown> | undefined;
+    if (typeof orgMeta?.["name"] === "string") {
+      vars["org.name"] = orgMeta["name"];
+    }
+
+    // Resolve git remote URL for var<repo.remote>
+    try {
+      const git = new GitClient(repoPath);
+      const remoteUrl = await git.getRemoteUrl();
+      if (remoteUrl) vars["repo.remote"] = remoteUrl;
+    } catch { /* no remote — leave unresolved */ }
 
     // Custom variables from settings.json → metadata section
+    // These map as var.<key> AND as dotted paths for org.contacts.* etc.
     const settings = settingsService.loadSettings();
     if (settings?.metadata) {
       for (const [key, value] of Object.entries(settings.metadata)) {
@@ -86,8 +106,19 @@ async function resolveRenderVariables(repoRoot: string): Promise<Record<string, 
       }
     }
 
+    // Allow flat metadata keys to satisfy dotted var directives like
+    // <!-- var<org.contacts.email.security> --> via settings.metadata["org.contacts.email.security"]
+    // (already covered above as var.org.contacts.email.security — also expose direct key)
+    if (settings?.metadata) {
+      for (const [key, value] of Object.entries(settings.metadata)) {
+        if (value !== null && value !== undefined && key.includes(".")) {
+          vars[key] = String(value);
+        }
+      }
+    }
+
   } catch {
-    // Keep render resilient: unresolved vars stay as {{var}}
+    // Keep render resilient: unresolved directives stay pending.
   }
 
   return vars;
@@ -164,6 +195,8 @@ function extractSection(content: string, headerName: string): string | null {
 export interface RenderLLMOptions {
   overwriteApplied?: boolean;
   headerPrompts?: Record<string, string>;
+  onStart?: (prompt: string) => void;
+  onComplete?: (prompt: string) => void;
   onUnresolved?: (message: string, error?: string) => void;
 }
 
@@ -215,15 +248,30 @@ export async function renderLLMDirectives(
     }
 
     const context = builder.buildContext({ ...directive, prompt: effectivePrompt });
+
+    // Build a documentation-generation instruction so the model outputs
+    // raw markdown content instead of responding conversationally.
+    options.onStart?.(directive.prompt);
+
+    const generationPrompt = [
+      `You are a technical writer generating markdown documentation for a software repository.`,
+      `Write the content for the "${effectivePrompt}" section.`,
+      `Rules:`,
+      `- Output ONLY the raw markdown body — no section heading, no preamble, no meta-commentary.`,
+      `- Do not start with phrases like "Sure," "Here is," or "I will".`,
+      `- Be concise, accurate, and professional.`,
+    ].join("\n");
+
     const result = await backend.complete({
-      prompt: effectivePrompt,
-      context: context.combinedContext,
+      prompt: generationPrompt,
+      context: context.combinedContext || undefined,
     });
 
     if (result.success && result.content) {
       const appliedDirective = buildAppliedLLMDirective(directive.prompt);
       const replacement = `${appliedDirective}\n\n${result.content}`;
       content = content.replace(directive.raw, replacement);
+      options.onComplete?.(directive.prompt);
       continue;
     }
 
@@ -502,35 +550,264 @@ docsCommand
         console.log();
       }
 
-      // Check for pending tag directives (<!-- tag<...> -->)
-      const { findPendingTocDirectives } = await import("@chimera-lab/core");
-      let pendingTagCount = 0;
+      // Exit with error code if errors or warnings found
+      if (result.totalErrors > 0 || result.totalWarnings > 0) {
+        process.exit(1);
+      }
+    }
+  );
 
-      for (const filePath of targetFiles) {
-        const fileContent = readFileSync(filePath, "utf-8");
-        const pendingTocs = findPendingTocDirectives(fileContent);
-        if (pendingTocs.length > 0) {
-          const relativePath = filePath.replace(cwd + "/", "");
-          console.log(chalk.bold(relativePath));
-          for (const toc of pendingTocs) {
-            console.log(
-              `  ${icons.warning} ${chalk.dim("[toc]")}${chalk.dim(`:${toc.line}`)} Pending toc directive: <!-- toc -->`
-            );
+/**
+ * docs render - Resolve template variables and directives in-place
+ */
+docsCommand
+  .command("render")
+  .description("Resolve template variables and directives in markdown files")
+  .argument("[files...]", "Files to render (default: all .md files)")
+  .option("--dry-run", "Show what would be rendered without making changes")
+  .option("--overwrite", "Re-render already-applied directives (llm, cmr, toc)")
+  .option("--concurrency <n>", "Number of files to process in parallel", "4")
+  .option("--skip <types...>", "Skip directive types: vars, i18n, fragment, cmr, llm, toc")
+  .action(
+    async (
+      files: string[],
+      options: {
+        dryRun?: boolean;
+        overwrite?: boolean;
+        concurrency?: string;
+        skip?: string[];
+      }
+    ) => {
+      const cwd = process.cwd();
+
+      // Warn if running inside a template repository
+      try {
+        const settingsService = new SettingsService(cwd);
+        const metaResult = settingsService.loadMetadataWithValidation();
+        const raw = metaResult.raw as Record<string, unknown> | undefined;
+        if (raw?.["is_template"] === true) {
+          output.warning(
+            "This directory is a template repository. Running 'cmr render' here may overwrite template placeholders. Use '--dry-run' to preview changes first."
+          );
+        }
+      } catch { /* ignore — non-fatal */ }
+
+      const skip = new Set(options.skip ?? []);
+      const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
+      const ignore = await getIgnorePatterns(cwd);
+
+      // Find files
+      let targetFiles = files;
+      if (targetFiles.length === 0) {
+        targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
+      } else {
+        targetFiles = targetFiles.map((f) => resolve(cwd, f));
+      }
+      targetFiles = targetFiles.filter((f) => existsSync(f));
+
+      if (targetFiles.length === 0) {
+        output.warning("No markdown files found");
+        return;
+      }
+
+      // Resolve shared resources once (reused across all parallel workers)
+      const vars = skip.has("vars") ? {} : await resolveRenderVariables(cwd);
+      const i18nResolver = skip.has("i18n") ? null : new I18nResolver(cwd);
+      const fragmentResolver = skip.has("fragment") ? null : new FragmentResolver(cwd);
+      const cmrResolver = skip.has("cmr") ? null : new CmrDirectiveResolver();
+      const tocResolver = skip.has("toc") ? null : new TocDirectiveResolver();
+
+      const total = targetFiles.length;
+      let done = 0;
+      let inFlight = 0;
+      let renderedCount = 0;
+      let unresolvedCount = 0;
+      let aborted = false;
+
+      const spinner = ora(chalk.dim(`[0/${total}]`) + " Rendering…").start();
+
+      const refreshSpinner = () => {
+        spinner.text = chalk.dim(`[${done}/${total}]`) + " Rendering…" +
+          (inFlight > 0 ? chalk.dim(` · ${inFlight} in flight`) : "");
+      };
+
+      // Print a completed-file block without corrupting the spinner line
+      const printBlock = (lines: string[]) => {
+        spinner.stop();
+        console.log(lines.join("\n"));
+        spinner.start();
+        refreshSpinner();
+      };
+
+      // Worker pool queue
+      const queue = targetFiles.map((file, i) => ({ file, i }));
+
+      // Graceful abort: kill all subprocesses and exit cleanly
+      const cleanup = (): void => {
+        aborted = true;
+        queue.length = 0;
+        killAllActiveProcesses();
+        spinner.stop();
+        process.stdout.write(chalk.yellow("\nInterrupted.\n"));
+        process.exit(130);
+      };
+      process.once("SIGINT", cleanup);
+      process.once("SIGTERM", cleanup);
+
+      async function processFile(file: string): Promise<void> {
+        const relativePath = file.replace(cwd + "/", "");
+        const logs: string[] = [];
+        const fileLog = (line: string) => logs.push(line);
+
+        const original = readFileSync(file, "utf-8");
+        let content = original;
+
+        // 1. Var directives: <!-- var<key> --> / <!-- var<key;applied> -->
+        if (!skip.has("vars")) {
+          let resolved = 0;
+          const varDirectives = options.overwrite
+            ? findVarDirectives(content)
+            : findPendingVarDirectives(content);
+          for (const directive of varDirectives) {
+            const value = vars[directive.key];
+            if (value !== undefined) {
+              const appliedTag = buildAppliedVarDirective(directive.key);
+              if (directive.applied) {
+                content = replaceAppliedVar(content, directive.key, value);
+              } else {
+                content = content.replace(directive.raw, `${appliedTag}${value}`);
+              }
+              resolved++;
+            }
           }
-          console.log();
-          pendingTagCount += pendingTocs.length;
+          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("var")} ${chalk.dim(`(${resolved})`)}`);
+        }
+
+        // 2. i18n directives
+        if (i18nResolver) {
+          let resolved = 0;
+          for (const directive of findI18nDirectives(content)) {
+            const result = i18nResolver.resolve(directive);
+            if (result.success && result.content !== undefined) {
+              content = content.replace(directive.raw, result.content);
+              resolved++;
+            }
+          }
+          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("i18n")} ${chalk.dim(`(${resolved})`)}`);
+        }
+
+        // 3. Fragment directives
+        if (fragmentResolver) {
+          let resolved = 0;
+          for (const directive of findFragments(content)) {
+            const result = await fragmentResolver.resolve(directive);
+            if (result.success && result.content !== undefined) {
+              content = content.replace(directive.raw, result.content);
+              resolved++;
+            }
+          }
+          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("fragment")} ${chalk.dim(`(${resolved})`)}`);
+        }
+
+        // 4. CMR directives
+        if (cmrResolver) {
+          let resolved = 0;
+          const cmrDirectives = options.overwrite
+            ? findCmrDirectives(content)
+            : findPendingCmrDirectives(content);
+          for (const directive of cmrDirectives) {
+            const result = await cmrResolver.resolve(directive);
+            if (result.success && result.content !== undefined) {
+              const appliedTag = buildAppliedCmrDirective(directive.command);
+              const newBlock = `${appliedTag}\n\n${result.content}`;
+              content = directive.applied
+                ? replaceAppliedBlock(content, directive.raw, newBlock)
+                : content.replace(directive.raw, newBlock);
+              resolved++;
+            }
+          }
+          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("cmr")} ${chalk.dim(`(${resolved})`)}`);
+        }
+
+        // 5. LLM directives
+        if (!skip.has("llm")) {
+          const llmResult = await renderLLMDirectives(content, cwd, {
+            overwriteApplied: options.overwrite,
+            onStart: (prompt) => {
+              spinner.text = chalk.dim(`[${done}/${total}]`) + ` ${chalk.bold(relativePath)}` +
+                chalk.dim(` · llm<${prompt}>…`);
+            },
+            onComplete: (prompt) => {
+              fileLog(`  ${icons.check} ${chalk.dim(`llm<${prompt}>`)}`);
+              refreshSpinner();
+            },
+            onUnresolved: (msg) => {
+              fileLog(`  ${icons.cross} ${chalk.dim("llm")} ${chalk.red(msg)}`);
+              refreshSpinner();
+            },
+          });
+          content = llmResult.content;
+          if (llmResult.hasUnresolved) unresolvedCount++;
+        }
+
+        // 6. TOC directives
+        if (tocResolver) {
+          let resolved = 0;
+          const tocDirectives = options.overwrite
+            ? findTocDirectives(content)
+            : findPendingTocDirectives(content);
+          for (const directive of tocDirectives) {
+            const result = tocResolver.resolve(directive, content);
+            if (result.success && result.content !== undefined) {
+              const newBlock = `${buildAppliedTocDirective()}\n\n${result.content}`;
+              content = replaceAppliedBlock(content, directive.raw, newBlock);
+              resolved++;
+            }
+          }
+          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("toc")} ${chalk.dim(`(${resolved})`)}`);
+        }
+
+        if (!aborted && content !== original) {
+          if (!options.dryRun) {
+            const { writeFileSync } = await import("node:fs");
+            writeFileSync(file, content);
+          }
+          const prefix = options.dryRun ? `${chalk.dim("dry-run")} ` : "";
+          printBlock([`${prefix}${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
+          renderedCount++;
         }
       }
 
-      if (pendingTagCount > 0) {
-        output.info(
-          `${pendingTagCount} pending toc directive(s). Run 'cmr docs render <file>' to resolve.`
-        );
-        console.log();
+      async function worker(): Promise<void> {
+        while (!aborted && queue.length > 0) {
+          const task = queue.shift()!;
+          inFlight++;
+          refreshSpinner();
+          await processFile(task.file);
+          inFlight--;
+          done++;
+          refreshSpinner();
+        }
       }
 
-      // Exit with error code if issues found
-      if (result.totalErrors > 0) {
+      await Promise.all(
+        Array.from({ length: Math.min(concurrency, total) }, worker)
+      );
+
+      process.off("SIGINT", cleanup);
+      process.off("SIGTERM", cleanup);
+      spinner.stop();
+
+      if (renderedCount === 0) {
+        output.success("No pending directives found");
+      } else if (options.dryRun) {
+        output.info(`Would render ${renderedCount} file(s)`);
+      } else {
+        output.success(`Rendered ${renderedCount} file(s)`);
+      }
+
+      if (unresolvedCount > 0) {
+        output.error(`${unresolvedCount} unresolved LLM directive(s)`);
         process.exit(1);
       }
     }
@@ -1325,247 +1602,3 @@ llmCommand
 
 docsCommand.addCommand(llmCommand);
 
-/**
- * docs render - Render markdown with resolved directives
- */
-docsCommand
-  .command("render")
-  .description("Render markdown with resolved directives (i18n, fragments, llm)")
-  .argument("<file>", "Markdown file to render")
-  .option("-o, --output <file>", "Output file (defaults to stdout)")
-  .option("--fragments", "Resolve fragment directives", true)
-  .option("--i18n", "Resolve i18n directives", true)
-  .option("--llm", "Resolve LLM directives", true)
-  .option(
-    "--llm-overwrite",
-    "Re-run already applied LLM directives and replace generated content"
-  )
-  .option("--no-cmr", "Skip CMR directive resolution")
-  .option(
-    "--cmr-overwrite",
-    "Re-run already applied CMR directives and replace generated content"
-  )
-  .option("--no-toc", "Skip TOC directive resolution")
-  .option(
-    "--toc-overwrite",
-    "Re-run already applied TOC directives and replace generated content"
-  )
-  .option("-l, --locale <locale>", "Default locale for i18n", "en")
-  .option("--fail-on-unresolved", "Exit with error if any directive cannot be resolved")
-  .action(
-    async (
-      file: string,
-      options: {
-        output?: string;
-        fragments?: boolean;
-        i18n?: boolean;
-        llm?: boolean;
-        llmOverwrite?: boolean;
-        cmr?: boolean;
-        cmrOverwrite?: boolean;
-        toc?: boolean;
-        tocOverwrite?: boolean;
-        locale?: string;
-        failOnUnresolved?: boolean;
-      }
-    ) => {
-      const cwd = process.cwd();
-      const settingsService = new SettingsService(cwd);
-      const headerPrompts = settingsService.loadSettings()?.llm?.headerPrompts;
-      const filePath = resolve(cwd, file);
-      const { findFragments } = await import("@chimera-lab/core");
-      const { FragmentResolver } = await import("@chimera-lab/services");
-
-      if (!existsSync(filePath)) {
-        output.error(`File not found: ${file}`);
-        process.exit(1);
-      }
-
-      const spinner = ora("Rendering document...").start();
-      let content = readFileSync(filePath, "utf-8");
-      let hasUnresolved = false;
-
-      // Resolve template variables from current org/repo context
-      const renderVariables = await resolveRenderVariables(cwd);
-      content = interpolateTemplateVariables(content, renderVariables);
-
-      // Resolve i18n directives
-      if (options.i18n !== false) {
-        const directives = findI18nDirectives(content);
-        if (directives.length > 0) {
-          const resolver = new I18nResolver(cwd);
-
-          for (const directive of directives) {
-            const result = resolver.resolve(directive);
-            if (result.success && result.content) {
-              // Replace directive with content
-              content = content.replace(directive.raw, result.content);
-            } else {
-              hasUnresolved = true;
-              spinner.stop();
-              output.warning(`Unresolved i18n directive: ${directive.raw.slice(0, 60)}`);
-              if (result.error) output.warning(`  └─ ${result.error}`);
-              spinner.start();
-            }
-          }
-        }
-      }
-
-      // Resolve fragment directives
-      if (options.fragments !== false) {
-        const directives = findFragments(content);
-        if (directives.length > 0) {
-          const git = new GitClient(cwd);
-          const submoduleState = await git.submoduleStatus();
-          const previouslyUninitialized = submoduleState
-            .filter((submodule) => !submodule.initialized)
-            .map((submodule) => submodule.path);
-          let attemptedInit = false;
-
-          if (previouslyUninitialized.length > 0) {
-            spinner.text = "Initializing submodules for fragment resolution...";
-            attemptedInit = true;
-            try {
-              await git.initSubmodules(previouslyUninitialized, true);
-            } catch (error) {
-              spinner.stop();
-              output.warning("Failed to initialize some submodules for fragment resolution");
-              output.warning(
-                `  └─ ${error instanceof Error ? error.message : String(error)}`
-              );
-              output.warning("Continuing render with currently available submodules");
-              spinner.start();
-            }
-          }
-
-          try {
-            const resolver = new FragmentResolver(cwd);
-
-            for (const directive of directives) {
-              const result = await resolver.resolve(directive);
-              if (result.success && result.content) {
-                // Replace directive with content
-                content = content.replace(directive.raw, result.content);
-              } else {
-                hasUnresolved = true;
-                spinner.stop();
-                output.warning(`Unresolved fragment directive: ${directive.raw.slice(0, 60)}`);
-                if (result.error) output.warning(`  └─ ${result.error}`);
-                spinner.start();
-              }
-            }
-          } finally {
-            if (attemptedInit && previouslyUninitialized.length > 0) {
-              spinner.text = "Restoring submodule state...";
-              try {
-                await git.deinitSubmodules(previouslyUninitialized);
-              } catch (error) {
-                spinner.stop();
-                output.warning("Failed to restore some submodules to previous state");
-                output.warning(
-                  `  └─ ${error instanceof Error ? error.message : String(error)}`
-                );
-                spinner.start();
-              }
-            }
-          }
-        }
-      }
-
-      // Resolve LLM directives
-      if (options.llm !== false) {
-        const llmResult = await renderLLMDirectives(content, cwd, {
-          overwriteApplied: options.llmOverwrite,
-          headerPrompts,
-          onUnresolved: (message, error) => {
-            spinner.stop();
-            output.warning(message);
-            if (error) output.warning(`  └─ ${error}`);
-            spinner.start();
-          },
-        });
-        content = llmResult.content;
-        hasUnresolved = hasUnresolved || llmResult.hasUnresolved;
-      }
-
-      // Resolve CMR directives (5th pass)
-      if (options.cmr !== false) {
-        const { findCmrDirectives, buildAppliedCmrDirective } = await import("@chimera-lab/core");
-        const { CmrDirectiveResolver } = await import("@chimera-lab/services");
-        const cmrDirectives = findCmrDirectives(content);
-
-        if (cmrDirectives.length > 0) {
-          const cmrResolver = new CmrDirectiveResolver();
-          for (const directive of cmrDirectives) {
-            if (directive.applied && !options.cmrOverwrite) {
-              continue;
-            }
-
-            const result = await cmrResolver.resolve(directive);
-            if (result.success && result.content) {
-              const appliedTag = buildAppliedCmrDirective(directive.command);
-              const replacement = `${appliedTag}\n\n${result.content}`;
-              content = content.replace(directive.raw, replacement);
-            } else {
-              hasUnresolved = true;
-              spinner.stop();
-              output.warning(`Unresolved cmr directive: ${directive.raw.slice(0, 60)}`);
-              if (result.error) output.warning(`  └─ ${result.error}`);
-              spinner.start();
-            }
-          }
-        }
-      }
-
-      // Resolve toc directives (6th pass — last, since TOC needs final headers)
-      if (options.toc !== false) {
-        const { findTocDirectives, buildAppliedTocDirective, replaceAppliedTocBlock } = await import("@chimera-lab/core");
-        const { TocDirectiveResolver } = await import("@chimera-lab/services");
-        const tocDirectives = findTocDirectives(content);
-
-        if (tocDirectives.length > 0) {
-          const tocResolver = new TocDirectiveResolver();
-          for (const directive of tocDirectives) {
-            if (directive.applied && !options.tocOverwrite) {
-              continue;
-            }
-
-            const result = tocResolver.resolve(directive, content);
-            if (result.success && result.content) {
-              const appliedTag = buildAppliedTocDirective();
-              const replacement = `${appliedTag}\n\n${result.content}`;
-
-              if (directive.applied) {
-                // Overwrite: replace toc + old content block
-                content = replaceAppliedTocBlock(content, directive, replacement);
-              } else {
-                content = content.replace(directive.raw, replacement);
-              }
-            } else {
-              hasUnresolved = true;
-              spinner.stop();
-              output.warning(`Unresolved toc directive: ${directive.raw.slice(0, 60)}`);
-              if (result.error) output.warning(`  └─ ${result.error}`);
-              spinner.start();
-            }
-          }
-        }
-      }
-
-      spinner.stop();
-
-      // Output result
-      if (options.output) {
-        const { writeFileSync } = await import("node:fs");
-        writeFileSync(resolve(cwd, options.output), content);
-        output.success(`Rendered to ${options.output}`);
-      } else {
-        console.log(content);
-      }
-
-      if (hasUnresolved && options.failOnUnresolved) {
-        output.error("Render failed: unresolved directives found");
-        process.exit(1);
-      }
-    }
-  );
