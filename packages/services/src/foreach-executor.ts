@@ -162,6 +162,11 @@ export class ForeachExecutor {
         continue;
       }
 
+      // Skip unpopulated submodules (statusChar '-' = not checked out)
+      if (!isPopulated) {
+        continue;
+      }
+
       // Check if submodule directory exists on disk
       const fullPath = path.join(this.toplevel, fullSubPath);
       if (!fs.existsSync(fullPath)) {

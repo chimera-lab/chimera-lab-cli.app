@@ -371,6 +371,7 @@ docsCommand
   .option("-x, --exclude <rules...>", "Exclude specific rules")
   .option("--json", "Output as JSON")
   .option("-v, --verbose", "Show all issues including info")
+  .option("--strict", "Exit 1 on warnings in addition to errors")
   .option("--tags", "Check tag generation directives across submodules")
   .action(
     async (
@@ -380,6 +381,7 @@ docsCommand
         exclude?: string[];
         json?: boolean;
         verbose?: boolean;
+        strict?: boolean;
         tags?: boolean;
       }
     ) => {
@@ -543,8 +545,8 @@ docsCommand
         console.log();
       }
 
-      // Exit with error code if errors or warnings found
-      if (result.totalErrors > 0 || result.totalWarnings > 0) {
+      // Exit 1 on errors always; exit 1 on warnings only when --strict
+      if (result.totalErrors > 0 || (options.strict && result.totalWarnings > 0)) {
         process.exit(1);
       }
     }

@@ -23,6 +23,7 @@ const DEFAULT_DISABLED_RULES: ReadonlyArray<string> = [
   "MD041", // First line H1 — templates may have frontmatter
   "MD043", // Required header structure — template-specific
   "MD044", // Proper names capitalization — too opinionated
+  "MD060", // Table column style — not auto-fixable, too opinionated
 ];
 
 /**

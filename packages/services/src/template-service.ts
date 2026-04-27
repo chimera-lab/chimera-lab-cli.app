@@ -176,7 +176,31 @@ export class TemplateService {
       return { templateName: null, templatePath: null, manifest: null };
     }
 
-    // Find template path
+    // If .chimera-lab/.template exists as an empty/unpopulated directory (submodule not initialised),
+    // do not fall through to the org-level template — that would produce misleading results.
+    const localTemplateSub = join(repoPath, ".chimera-lab", ".template");
+    if (existsSync(localTemplateSub)) {
+      try {
+        const stat = statSync(localTemplateSub);
+        if (stat.isDirectory()) {
+          // A populated git submodule always contains a HEAD file or a .git file/dir
+          const isGitRepo =
+            existsSync(join(localTemplateSub, "HEAD")) ||
+            existsSync(join(localTemplateSub, ".git"));
+          if (!isGitRepo) {
+            // Submodule directory exists but is empty/unpopulated
+            return { templateName, templatePath: null, manifest: null };
+          }
+          // Use the populated local submodule as template path
+          const manifest = this.loadManifest(localTemplateSub);
+          return { templateName, templatePath: localTemplateSub, manifest };
+        }
+      } catch {
+        // Ignore stat errors — fall through to normal resolution
+      }
+    }
+
+    // Find template path in org
     const templatePath = this.findTemplatePath(templateName);
     if (!templatePath) {
       return { templateName, templatePath: null, manifest: null };

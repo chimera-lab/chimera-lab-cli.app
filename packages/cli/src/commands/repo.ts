@@ -791,11 +791,27 @@ templateCommand
       const git = new GitClient(repoPath);
 
       // Safety check: uncommitted changes
+      // Allow dirty tree when all changes are in template-managed files (e.g. after docs fix)
       if (!options.force && !options.dryRun) {
         const hasChanges = await git.hasChanges();
         if (hasChanges) {
-          spinner.fail("Working tree has uncommitted changes. Use --force to proceed anyway.");
-          process.exit(1);
+          const templateService0 = new TemplateService(orgPath);
+          const detection0 = templateService0.detect(repoPath);
+          let hasExternalChanges = true;
+          if (detection0.templatePath) {
+            const managedPaths = new Set(
+              templateService0.listTemplateFiles(detection0.templatePath).map((f) => f.path)
+            );
+            const status = await git.getStatus();
+            const allChanged = [...status.modified, ...status.created, ...status.deleted, ...status.staged];
+            hasExternalChanges = allChanged.some((f) => !managedPaths.has(f));
+          }
+          if (hasExternalChanges) {
+            spinner.fail("Working tree has uncommitted changes. Use --force to proceed anyway.");
+            process.exit(1);
+          }
+          // Only template-managed files are dirty — safe to proceed
+          spinner.text = "Uncommitted changes are in template-managed files — proceeding...";
         }
       }
 

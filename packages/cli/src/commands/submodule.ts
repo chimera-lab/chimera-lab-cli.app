@@ -381,8 +381,8 @@ submoduleCommand
           process.stdout.write("\r\x1b[K");
         };
 
-        // Show initial progress bar for parallel execution
-        if (jobs > 1 && !options.quiet) {
+        // Show initial progress bar for parallel execution (TTY only)
+        if (jobs > 1 && !options.quiet && process.stdout.isTTY) {
           process.stdout.write(renderProgress(0, totalCount));
         }
 
@@ -452,7 +452,7 @@ submoduleCommand
                   console.log();
                 } else {
                   // Parallel: clear progress bar, print result + buffered output, re-render progress bar
-                  clearLine();
+                  if (process.stdout.isTTY) clearLine();
                   console.log(resultLine);
                   if (!r.skipped) {
                     if (r.stdout.trim()) {
@@ -462,7 +462,7 @@ submoduleCommand
                       process.stderr.write(chalk.yellow(r.stderr.endsWith("\n") ? r.stderr : r.stderr + "\n"));
                     }
                   }
-                  process.stdout.write(renderProgress(completedCount, totalCount));
+                  if (process.stdout.isTTY) process.stdout.write(renderProgress(completedCount, totalCount));
                 }
                 break;
               }
@@ -470,8 +470,8 @@ submoduleCommand
           }
         );
 
-        // Clear progress bar for parallel mode
-        if (jobs > 1 && !options.quiet) {
+        // Clear progress bar for parallel mode (TTY only)
+        if (jobs > 1 && !options.quiet && process.stdout.isTTY) {
           clearLine();
           console.log(renderProgress(completedCount, totalCount));
         }
