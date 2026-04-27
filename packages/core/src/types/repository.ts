@@ -96,6 +96,8 @@ export type MilestoneDefinition = z.infer<typeof MilestoneDefinitionSchema>;
 export const RepoSettingsSchema = z.object({
   /** Settings schema version */
   version: z.number().int().min(1).optional(),
+  /** Template override for this repository (takes precedence over org-level template) */
+  template: z.string().optional(),
   /** Validation rules overrides */
   validation: z
     .object({
