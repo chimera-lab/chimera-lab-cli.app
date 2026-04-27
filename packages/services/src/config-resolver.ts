@@ -83,8 +83,9 @@ export class ConfigResolver {
     const orgValidation = this.readOrgValidation(orgConfig);
     const repoValidation = repoSettings?.validation;
 
+    const repoTemplate = repoSettings?.template as string | undefined;
     const effectiveTemplate =
-      options.template ?? orgTemplate;
+      options.template ?? repoTemplate ?? orgTemplate;
     const effectiveValidation = this.mergeValidation(orgValidation, repoValidation);
     const orgLlm = this.readOrgLlm(orgConfig);
     const orgDisplay = this.readOrgDisplay(orgConfig);
@@ -93,9 +94,11 @@ export class ConfigResolver {
     const trace: ConfigTrace = {
       template: options.template
         ? "cli"
-        : orgTemplate
-          ? "org"
-          : "default",
+        : repoTemplate
+          ? "repo"
+          : orgTemplate
+            ? "org"
+            : "default",
       validation: repoSettings?.validation
         ? "repo"
         : orgValidation
