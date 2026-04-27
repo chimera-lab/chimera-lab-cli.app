@@ -149,7 +149,9 @@ function makeCmrDirective(command: string): CmrDirective {
     parsed: { group, subcommand, params },
     applied: false,
     line: 1,
-    raw: `<!-- cmr:<${command}> -->`,
+    rawOpen: `<!-- <cmr cmd="${command}"> -->`,
+    rawClose: "<!-- </cmr> -->",
+    innerContent: "",
   };
 }
 

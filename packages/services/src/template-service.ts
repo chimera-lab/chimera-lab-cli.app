@@ -10,7 +10,6 @@ import {
   readdirSync,
   copyFileSync,
   mkdirSync,
-  writeFileSync,
   statSync,
   rmSync,
 } from "node:fs";
@@ -77,16 +76,59 @@ export interface TemplateOperationResult {
  * Apply options
  */
 export interface TemplateApplyOptions {
-  /** Variable overrides */
-  variables?: Record<string, string>;
   /** Dry run mode */
   dryRun?: boolean;
   /** Overwrite existing files */
   overwrite?: boolean;
   /** Glob pattern to restrict which managed files are processed (reset only) */
   pattern?: string;
-  /** Delete repo files that were removed from template (update only) */
+  /** Delete repo files that were removed from template (upgrade only) */
   delete?: boolean;
+  /** Allowlist of specific file paths to process (for interactive mode) */
+  files?: string[];
+}
+
+/**
+ * Full status of a repository relative to its template
+ */
+export interface TemplateStatusResult {
+  /** Template name */
+  templateName: string;
+  /** Path to template directory */
+  templatePath: string;
+  /** Tracked branch from .gitmodules (null if not a submodule) */
+  branch: string | null;
+  /** Hash saved in meta.json (last applied) */
+  localHash: string | null;
+  /** Current hash of the template directory */
+  upstreamHash: string | null;
+  /** Whether localHash matches upstreamHash */
+  isUpToDate: boolean;
+  /** Whether the template has a manifest.json */
+  manifestPresent: boolean;
+  /** Number of managed files in the template */
+  managedFileCount: number;
+  /** Number of files that differ between template and repository */
+  divergedFileCount: number;  /** Number of managed files that contain pending directives */
+  unresolvedFileCount: number;
+}
+
+/**
+ * Pending changes between repository and template (check-only, no writes)
+ */
+export interface TemplateCheckResult {
+  /** Whether any pending changes were detected */
+  hasUpdates: boolean;
+  /** Files present in template but missing from repository */
+  addableFiles: string[];
+  /** Files present in both but with differing content */
+  updatableFiles: string[];
+  /** Files in repository managed-candidates no longer in template */
+  deletableFiles: string[];
+  /** Current local hash of the template (HEAD or content-hash) */
+  localHash: string | null;
+  /** Remote hash fetched from origin (null if not a git repo or fetch failed) */
+  upstreamHash: string | null;
 }
 
 /**
@@ -297,11 +339,7 @@ export class TemplateService {
       extraFiles: [],
     };
     const selector = new RepoFileSelectionService(repoPath);
-    const managedFiles = selector.listManagedTemplateFiles(
-      templatePath,
-      TEMPLATE_FILES,
-      TEMPLATE_DIRS
-    );
+    const managedFiles = this.getManagedFiles(templatePath);
 
     for (const file of managedFiles) {
       const templateFile = join(templatePath, file);
@@ -346,12 +384,7 @@ export class TemplateService {
       deletedFiles: [],
     };
 
-    const selector = new RepoFileSelectionService(repoPath);
-    let managedFiles = selector.listManagedTemplateFiles(
-      templatePath,
-      TEMPLATE_FILES,
-      TEMPLATE_DIRS
-    );
+    let managedFiles = this.getManagedFiles(templatePath);
 
     if (options.pattern) {
       managedFiles = managedFiles.filter((file) =>
@@ -371,12 +404,8 @@ export class TemplateService {
       // Ensure parent directory exists
       mkdirSync(dirname(repoFile), { recursive: true });
 
-      // Copy with variable substitution
-      const content = this.processContent(
-        readFileSync(templateFile, "utf-8"),
-        options.variables ?? {}
-      );
-      writeFileSync(repoFile, content);
+      // Copy template file as-is; var<> directives are resolved later by `cmr docs render`.
+      copyFileSync(templateFile, repoFile);
       result.resetFiles.push(file);
     }
 
@@ -384,9 +413,11 @@ export class TemplateService {
   }
 
   /**
-   * Update repository from template (only add/update changed files)
+   * Apply template updates to repository (only add/update changed files).
+   * Use `checkUpdates` to preview pending changes before calling this.
+   * Respects manifest.files when present (manifest-aware managed file list).
    */
-  update(
+  upgrade(
     repoPath: string,
     templatePath: string,
     options: TemplateApplyOptions = {}
@@ -399,19 +430,22 @@ export class TemplateService {
       deletedFiles: [],
     };
 
-    const selector = new RepoFileSelectionService(repoPath);
-    const managedFiles = selector.listManagedTemplateFiles(
-      templatePath,
-      TEMPLATE_FILES,
-      TEMPLATE_DIRS
-    );
+    // Manifest-aware managed file list
+    const allManagedFiles = this.getManagedFiles(templatePath);
+
+    // Apply optional files allowlist (for interactive mode)
+    const managedFiles =
+      options.files && options.files.length > 0
+        ? allManagedFiles.filter((f) => options.files!.includes(f))
+        : allManagedFiles;
 
     // Delete files from repo that are no longer in the template
     if (options.delete === true) {
-      const managedSet = new Set(managedFiles);
-      // All files that could be template-managed (match same file/dir structure)
+      const managedSet = new Set(allManagedFiles);
+      // Use default discovery to find repo-side managed candidates
+      const selector = new RepoFileSelectionService(repoPath);
       const repoManagedCandidates = selector.listManagedTemplateFiles(
-        repoPath,
+        templatePath,
         TEMPLATE_FILES,
         TEMPLATE_DIRS
       );
@@ -432,6 +466,10 @@ export class TemplateService {
       const templateFile = join(templatePath, file);
       const repoFile = join(repoPath, file);
 
+      if (!existsSync(templateFile)) {
+        continue;
+      }
+
       const exists = existsSync(repoFile);
       const changed = exists && !this.filesMatch(templateFile, repoFile);
 
@@ -440,22 +478,14 @@ export class TemplateService {
           result.addedFiles.push(file);
         } else {
           mkdirSync(dirname(repoFile), { recursive: true });
-          const content = this.processContent(
-            readFileSync(templateFile, "utf-8"),
-            options.variables ?? {}
-          );
-          writeFileSync(repoFile, content);
+          copyFileSync(templateFile, repoFile);
           result.addedFiles.push(file);
         }
       } else if (changed && options.overwrite !== false) {
         if (options.dryRun) {
           result.updatedFiles.push(file);
         } else {
-          const content = this.processContent(
-            readFileSync(templateFile, "utf-8"),
-            options.variables ?? {}
-          );
-          writeFileSync(repoFile, content);
+          copyFileSync(templateFile, repoFile);
           result.updatedFiles.push(file);
         }
       } else if (changed) {
@@ -478,7 +508,7 @@ export class TemplateService {
     const selector = new RepoFileSelectionService(templatePath);
     return selector.buildTemplateContentHash(
       templatePath,
-      selector.listManagedTemplateFiles(templatePath, TEMPLATE_FILES, TEMPLATE_DIRS)
+      this.getManagedFiles(templatePath)
     );
   }
 
@@ -491,11 +521,9 @@ export class TemplateService {
     options: TemplateApplyOptions = {}
   ): TemplateOperationResult {
     const manifest = this.loadManifest(templatePath);
-    const variables = options.variables ?? {};
-
-    // If no manifest, fall back to simple update
+    // If no manifest, fall back to standard upgrade
     if (!manifest || !manifest.files) {
-      return this.update(repoPath, templatePath, options);
+      return this.upgrade(repoPath, templatePath, options);
     }
 
     const result: TemplateOperationResult = {
@@ -505,16 +533,6 @@ export class TemplateService {
       skippedFiles: [],
       deletedFiles: [],
     };
-
-    // Build variable map from manifest defaults and overrides
-    const varMap: Record<string, string> = {};
-    for (const v of manifest.variables ?? []) {
-      if (variables[v.name]) {
-        varMap[v.name] = variables[v.name]!;
-      } else if (v.default) {
-        varMap[v.name] = v.default;
-      }
-    }
 
     // Process each file in manifest
     for (const fileEntry of manifest.files) {
@@ -550,13 +568,8 @@ export class TemplateService {
       // Ensure directory exists
       mkdirSync(dirname(dest), { recursive: true });
 
-      // Copy or render based on mode
-      if (file.mode === "copy") {
-        copyFileSync(src, dest);
-      } else {
-        const content = this.processContent(readFileSync(src, "utf-8"), varMap);
-        writeFileSync(dest, content);
-      }
+      // Copy template file as-is; var<> directives are resolved later by `cmr docs render`.
+      copyFileSync(src, dest);
 
       if (exists) {
         result.updatedFiles.push(file.target);
@@ -590,17 +603,198 @@ export class TemplateService {
   }
 
   /**
-   * Process content with variable substitution
+   * Get the canonical list of managed files for a template.
+   * Uses manifest.files when present (targets only); otherwise discovers via filesystem defaults.
    */
-  private processContent(content: string, variables: Record<string, string>): string {
-    let result = content;
+  private getManagedFiles(templatePath: string): string[] {
+    const manifest = this.loadManifest(templatePath);
+    if (manifest?.files && manifest.files.length > 0) {
+      return manifest.files
+        .map((f) => (typeof f === "string" ? f : f.target))
+        .sort((a, b) => a.localeCompare(b));
+    }
+    const selector = new RepoFileSelectionService(templatePath);
+    return selector.listManagedTemplateFiles(templatePath, TEMPLATE_FILES, TEMPLATE_DIRS);
+  }
 
-    // Replace {{variable}} patterns
-    for (const [name, value] of Object.entries(variables)) {
-      const pattern = new RegExp(`\\{\\{\\s*${name}\\s*\\}\\}`, "g");
-      result = result.replace(pattern, value);
+  /**
+   * Read the templateHash saved in meta.json (last applied hash).
+   */
+  private readTemplateHashFromMeta(repoPath: string): string | null {
+    const metaPath = join(repoPath, ".chimera-lab", "meta.json");
+    if (!existsSync(metaPath)) return null;
+    try {
+      const raw = JSON.parse(readFileSync(metaPath, "utf-8")) as Record<string, unknown>;
+      const repo = raw.repo as Record<string, unknown> | undefined;
+      const hash = repo?.templateHash;
+      return typeof hash === "string" && hash.trim() ? hash.trim() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Determine whether a managed file should be scanned for unresolved placeholders.
+   * Files marked as mode:"copy" in the manifest are skipped (binary content).
+   */
+  private isRenderMode(file: string, manifest: TemplateManifest | null): boolean {
+    if (!manifest?.files) return true;
+    const entry = manifest.files.find((f) =>
+      typeof f === "string" ? f === file : f.target === file
+    );
+    if (!entry) return true;
+    if (typeof entry === "string") return true;
+    return (entry.mode ?? "render") !== "copy";
+  }
+
+  /**
+   * Count pending directives in a file's content.
+   * Returns the number of matches found.
+   */
+  private countUnresolvedPlaceholders(content: string): number {
+    const patterns = [
+      /<!--\s*var<[^;>]+>\s*-->/g,
+      /<!--\s*fragment<[^>]+>\s*-->/g,
+      /<!--\s*i18n<[^>]+>\s*-->/g,
+      /<!--\s*llm<[^;>]+>\s*-->/g,
+      /<!--\s*cmr:<[^;>]+>\s*-->/g,
+      /<!--\s*toc\s*-->/g,
+    ];
+    let count = 0;
+    for (const pattern of patterns) {
+      const matches = content.match(pattern);
+      if (matches) count += matches.length;
+    }
+    return count;
+  }
+
+  /**
+   * Get the full status of a repository relative to its template.
+   * Shows local hash (last applied), current template hash, branch, and diverged file count.
+   */
+  async getStatus(
+    repoPath: string,
+    templateName: string,
+    templatePath: string
+  ): Promise<TemplateStatusResult> {
+    const manifest = this.loadManifest(templatePath);
+    const managedFiles = this.getManagedFiles(templatePath);
+
+    // Hash saved in meta.json (last time upgrade/reset was run)
+    const localHash = this.readTemplateHashFromMeta(repoPath);
+
+    // Current hash of the template on disk
+    const upstreamHash = await this.resolveTemplateHash(templatePath);
+
+    // Branch tracked in .gitmodules
+    const repoGit = new GitClient(repoPath);
+    const branch = await repoGit.getSubmoduleBranch(".chimera-lab/.template");
+
+    // Diverged file count
+    const validation = await this.validate(repoPath, templatePath);
+    const divergedFileCount = validation.missingFiles.length + validation.outdatedFiles.length;
+
+    // Count managed render-mode files that still contain unresolved placeholders
+    let unresolvedFileCount = 0;
+    for (const file of managedFiles) {
+      if (!this.isRenderMode(file, manifest)) continue;
+      const filePath = join(repoPath, file);
+      if (!existsSync(filePath)) continue;
+      try {
+        const content = readFileSync(filePath, "utf-8");
+        if (this.countUnresolvedPlaceholders(content) > 0) {
+          unresolvedFileCount++;
+        }
+      } catch {
+        // skip unreadable files
+      }
     }
 
-    return result;
+    return {
+      templateName,
+      templatePath,
+      branch,
+      localHash,
+      upstreamHash,
+      isUpToDate: localHash !== null && localHash === upstreamHash,
+      manifestPresent: manifest !== null,
+      managedFileCount: managedFiles.length,
+      divergedFileCount,
+      unresolvedFileCount,
+    };
+  }
+
+  /**
+   * Check for pending updates between repository and template (read-only, no file writes).
+   * Fetches the template remote when the template is a git repository/submodule.
+   * Returns lists of addable, updatable, and deletable files.
+   */
+  async checkUpdates(repoPath: string, templatePath: string): Promise<TemplateCheckResult> {
+    const templateGit = new GitClient(templatePath);
+    let localHash: string | null = null;
+    let upstreamHash: string | null = null;
+
+    if (await templateGit.isRepo()) {
+      localHash = await templateGit.getRevisionHash("HEAD");
+      try {
+        // Fetch to update remote-tracking refs without changing working tree
+        await templateGit.getRawGit().fetch();
+        const repoGit = new GitClient(repoPath);
+        const branch = (await repoGit.getSubmoduleBranch(".chimera-lab/.template")) ?? "main";
+        upstreamHash = await templateGit.getRevisionHash(`origin/${branch}`);
+        if (!upstreamHash) {
+          upstreamHash = await templateGit.getRevisionHash("FETCH_HEAD");
+        }
+      } catch {
+        // Fetch failed (offline or no remote) — use current HEAD
+        upstreamHash = localHash;
+      }
+    } else {
+      // Non-git template: compare saved hash against content hash
+      localHash = this.readTemplateHashFromMeta(repoPath);
+      upstreamHash = await this.resolveTemplateHash(templatePath);
+    }
+
+    // Determine per-file status against current local template
+    const managedFiles = this.getManagedFiles(templatePath);
+    const addableFiles: string[] = [];
+    const updatableFiles: string[] = [];
+
+    for (const file of managedFiles) {
+      const templateFile = join(templatePath, file);
+      const repoFile = join(repoPath, file);
+
+      if (!existsSync(templateFile)) continue;
+
+      if (!existsSync(repoFile)) {
+        addableFiles.push(file);
+      } else if (!this.filesMatch(templateFile, repoFile)) {
+        updatableFiles.push(file);
+      }
+    }
+
+    // Files that exist in repo under default managed patterns but are no longer in template
+    const selector = new RepoFileSelectionService(repoPath);
+    const repoCandidates = selector.listManagedTemplateFiles(
+      templatePath,
+      TEMPLATE_FILES,
+      TEMPLATE_DIRS
+    );
+    const managedSet = new Set(managedFiles);
+    const deletableFiles = repoCandidates.filter(
+      (f) => !managedSet.has(f) && existsSync(join(repoPath, f))
+    );
+
+    return {
+      hasUpdates:
+        addableFiles.length > 0 ||
+        updatableFiles.length > 0 ||
+        (localHash !== null && upstreamHash !== null && localHash !== upstreamHash),
+      addableFiles,
+      updatableFiles,
+      deletableFiles,
+      localHash,
+      upstreamHash,
+    };
   }
 }

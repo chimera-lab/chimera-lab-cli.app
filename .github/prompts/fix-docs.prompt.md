@@ -8,7 +8,7 @@ description: Validate and improve documentation files
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

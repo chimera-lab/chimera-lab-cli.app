@@ -54,6 +54,16 @@ export interface BatchDocumentRule extends DocumentRule {
 }
 
 /**
+ * Constructor type for a document rule.
+ * Use this when typing a reference to a rule class (not an instance).
+ *
+ * @example
+ * import type { DocumentRuleClass } from "@chimera-lab/rules";
+ * const MyRules: DocumentRuleClass[] = [MyRule, AnotherRule];
+ */
+export type DocumentRuleClass = new () => DocumentRule;
+
+/**
  * Rule implementation helper
  */
 export abstract class BaseRule implements DocumentRule {

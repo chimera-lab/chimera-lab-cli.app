@@ -8,7 +8,7 @@ description: Analyze GitHub issue and determine responsible agent
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

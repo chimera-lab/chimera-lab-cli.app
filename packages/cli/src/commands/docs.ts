@@ -22,15 +22,11 @@ import {
   findFragments,
   findCmrDirectives,
   findPendingCmrDirectives,
-  buildAppliedCmrDirective,
   findTocDirectives,
   findPendingTocDirectives,
-  buildAppliedTocDirective,
   findVarDirectives,
   findPendingVarDirectives,
-  buildAppliedVarDirective,
-  replaceAppliedVar,
-  replaceAppliedBlock,
+  replaceDirectiveContent,
   normalizeToShortcodes,
   renderEmojiText,
 } from "@chimera-lab/core";
@@ -210,7 +206,7 @@ export async function renderLLMDirectives(
   cwd: string,
   options: RenderLLMOptions = {}
 ): Promise<RenderLLMResult> {
-  const { findLLMDirectives, buildAppliedLLMDirective } = await import("@chimera-lab/core");
+  const { findLLMDirectives } = await import("@chimera-lab/core");
   const directives = findLLMDirectives(input);
 
   if (directives.length === 0) {
@@ -249,17 +245,14 @@ export async function renderLLMDirectives(
 
     const context = builder.buildContext({ ...directive, prompt: effectivePrompt });
 
-    // Build a documentation-generation instruction so the model outputs
-    // raw markdown content instead of responding conversationally.
+    // Build a tight single-instruction prompt so the model outputs raw content
+    // without agent commentary, tool-call logs, or multiple draft iterations.
     options.onStart?.(directive.prompt);
 
     const generationPrompt = [
-      `You are a technical writer generating markdown documentation for a software repository.`,
-      `Write the content for the "${effectivePrompt}" section.`,
-      `Rules:`,
-      `- Output ONLY the raw markdown body — no section heading, no preamble, no meta-commentary.`,
-      `- Do not start with phrases like "Sure," "Here is," or "I will".`,
-      `- Be concise, accurate, and professional.`,
+      `Write the markdown body for the "${effectivePrompt}" section of this software repository documentation.`,
+      `Output ONLY the raw markdown text. No section heading. No preamble. No explanation. No tool calls. No meta-commentary.`,
+      `Start immediately with the content. Be concise, accurate, and professional.`,
     ].join("\n");
 
     const result = await backend.complete({
@@ -268,16 +261,16 @@ export async function renderLLMDirectives(
     });
 
     if (result.success && result.content) {
-      const appliedDirective = buildAppliedLLMDirective(directive.prompt);
-      const replacement = `${appliedDirective}\n\n${result.content}`;
-      content = content.replace(directive.raw, replacement);
+      content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, {
+        markApplied: true,
+      });
       options.onComplete?.(directive.prompt);
       continue;
     }
 
     hasUnresolved = true;
     options.onUnresolved?.(
-      `Unresolved LLM directive: ${directive.raw.slice(0, 60)}`,
+      `Unresolved LLM directive: ${directive.rawOpen.slice(0, 60)}`,
       result.error
     );
   }
@@ -582,19 +575,14 @@ docsCommand
     ) => {
       const cwd = process.cwd();
 
-      // Block execution inside a template repository unless --force or --dry-run
+      // Skip execution inside a template repository unless --force
       try {
         const settingsService = new SettingsService(cwd);
         const metaResult = settingsService.loadMetadataWithValidation();
         const raw = metaResult.raw as Record<string, unknown> | undefined;
-        if (raw?.["is_template"] === true && !options.force && !options.dryRun) {
-          output.error(
-            "This directory is a template repository. Rendering would overwrite template placeholders."
-          );
-          output.info("Use '--dry-run' to preview, or '--force' to render anyway.");
-          process.exit(1);
-        } else if (raw?.["is_template"] === true && !options.force) {
-          output.warning("Template repository — running in dry-run mode only.");
+        if (raw?.["is_template"] === true && !options.force) {
+          output.warning("Template repository — skipping render. Use '--force' to render anyway.");
+          return;
         }
       } catch { /* ignore — non-fatal */ }
 
@@ -668,7 +656,7 @@ docsCommand
         const original = readFileSync(file, "utf-8");
         let content = original;
 
-        // 1. Var directives: <!-- var<key> --> / <!-- var<key;applied> -->
+        // 1. Var directives: <!-- <var key="x"> --> / <!-- <var key="x" applied> -->
         if (!skip.has("vars")) {
           let resolved = 0;
           const varDirectives = options.overwrite
@@ -677,12 +665,7 @@ docsCommand
           for (const directive of varDirectives) {
             const value = vars[directive.key];
             if (value !== undefined) {
-              const appliedTag = buildAppliedVarDirective(directive.key);
-              if (directive.applied) {
-                content = replaceAppliedVar(content, directive.key, value);
-              } else {
-                content = content.replace(directive.raw, `${appliedTag}${value}`);
-              }
+              content = replaceDirectiveContent(content, directive, value, { markApplied: true });
               resolved++;
             }
           }
@@ -695,7 +678,7 @@ docsCommand
           for (const directive of findI18nDirectives(content)) {
             const result = i18nResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
-              content = content.replace(directive.raw, result.content);
+              content = replaceDirectiveContent(content, directive, result.content, { markApplied: true });
               resolved++;
             }
           }
@@ -708,7 +691,7 @@ docsCommand
           for (const directive of findFragments(content)) {
             const result = await fragmentResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
-              content = content.replace(directive.raw, result.content);
+              content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
               resolved++;
             }
           }
@@ -724,11 +707,7 @@ docsCommand
           for (const directive of cmrDirectives) {
             const result = await cmrResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
-              const appliedTag = buildAppliedCmrDirective(directive.command);
-              const newBlock = `${appliedTag}\n\n${result.content}`;
-              content = directive.applied
-                ? replaceAppliedBlock(content, directive.raw, newBlock)
-                : content.replace(directive.raw, newBlock);
+              content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
               resolved++;
             }
           }
@@ -765,8 +744,7 @@ docsCommand
           for (const directive of tocDirectives) {
             const result = tocResolver.resolve(directive, content);
             if (result.success && result.content !== undefined) {
-              const newBlock = `${buildAppliedTocDirective()}\n\n${result.content}`;
-              content = replaceAppliedBlock(content, directive.raw, newBlock);
+              content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
               resolved++;
             }
           }
@@ -860,7 +838,7 @@ docsCommand
         const {
           findLLMDirectives,
           isTagDirective,
-          buildAppliedLLMDirective,
+          buildAppliedLLMBlock,
         } = await import("@chimera-lab/core");
         const { SubmoduleTagGenerator } = await import("@chimera-lab/services");
         const { writeFileSync } = await import("node:fs");
@@ -892,21 +870,16 @@ docsCommand
 
           // Generate fresh tag content for this submodule
           const tagResult = generator.generate(subPath, name);
-          const appliedDirective = buildAppliedLLMDirective(`tags:${name}`);
-          const newBlock = `${appliedDirective}\n\n${tagResult.content}`;
+          const newBlock = buildAppliedLLMBlock(`tags:${name}`, tagResult.content);
 
           if (allApplied && options.overwrite) {
-            // Replace the existing applied directive + tag list with fresh content
+            // Replace the existing applied directive block with fresh content
             const applied = tagDirectives.find((d) => d.applied)!;
-            const escapedRaw = applied.raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            const blockPattern = new RegExp(
-              `${escapedRaw}(?:\\n+(?:- [^\\n]*\\n?)*)?`
-            );
-            content = content.replace(blockPattern, newBlock);
+            content = replaceDirectiveContent(content, applied, `\n\n${tagResult.content}\n\n`, { markApplied: true });
           } else if (tagDirectives.length > 0) {
             // Pending directive: mark as applied and insert content after it
             const pending = tagDirectives.find((d) => !d.applied)!;
-            content = content.replace(pending.raw, newBlock);
+            content = replaceDirectiveContent(content, pending, `\n\n${tagResult.content}\n\n`, { markApplied: true });
           } else {
             // Missing: append directive block to end of file
             content = content.trimEnd() + `\n\n${newBlock}\n`;
@@ -1594,12 +1567,9 @@ llmCommand
       // Apply if requested
       if (options.apply && result.content) {
         const { writeFileSync } = await import("node:fs");
-        const { buildAppliedLLMDirective } = await import("@chimera-lab/core");
 
         // Keep directive marked as applied, add result after it
-        const appliedDirective = buildAppliedLLMDirective(directive.prompt);
-        const replacement = `${appliedDirective}\n\n${result.content}`;
-        const newContent = content.replace(directive.raw, replacement);
+        const newContent = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
         writeFileSync(filePath, newContent);
         output.success(`Applied result to ${file}`);
       }

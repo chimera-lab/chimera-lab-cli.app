@@ -8,7 +8,7 @@ description: Create executable task lists from GitHub issues
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

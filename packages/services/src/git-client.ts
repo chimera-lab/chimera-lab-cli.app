@@ -4,6 +4,8 @@
  * Wrapper for git operations using simple-git.
  */
 
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { simpleGit, type SimpleGit, type SimpleGitOptions } from "simple-git";
 
 /**
@@ -338,5 +340,87 @@ export class GitClient {
    */
   getRawGit(): SimpleGit {
     return this.git;
+  }
+
+  /**
+   * Fetch latest from remote for a submodule.
+   * @param absoluteSubmodulePath - absolute filesystem path to the submodule directory
+   */
+  async fetchSubmodule(absoluteSubmodulePath: string): Promise<void> {
+    const subGit = simpleGit(absoluteSubmodulePath);
+    await subGit.fetch();
+  }
+
+  /**
+   * Read the configured branch for a submodule from .gitmodules.
+   * @param submodulePath - relative path of the submodule (e.g. ".chimera-lab/.template")
+   */
+  async getSubmoduleBranch(submodulePath: string): Promise<string | null> {
+    try {
+      const result = await this.git.raw([
+        "config",
+        "-f",
+        ".gitmodules",
+        `submodule.${submodulePath}.branch`,
+      ]);
+      return result.trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Get the remote HEAD hash for a submodule (after fetching).
+   * @param absoluteSubmodulePath - absolute path to the submodule directory
+   * @param branch - remote branch to resolve (default: uses FETCH_HEAD)
+   */
+  async getSubmoduleRemoteHash(
+    absoluteSubmodulePath: string,
+    branch?: string
+  ): Promise<string | null> {
+    try {
+      const subGit = simpleGit(absoluteSubmodulePath);
+      const ref = branch ? `origin/${branch}` : "FETCH_HEAD";
+      const result = await subGit.revparse([ref]);
+      return result.trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Re-register a submodule on a different branch.
+   * Deinits and removes the existing submodule, then re-adds it on the given branch.
+   * @param submodulePath - relative path of the submodule (e.g. ".chimera-lab/.template")
+   * @param remoteUrl - remote URL for the submodule
+   * @param branch - target branch to track
+   */
+  async reRegisterSubmodule(
+    submodulePath: string,
+    remoteUrl: string,
+    branch: string
+  ): Promise<void> {
+    // Deinit
+    try {
+      await this.git.raw(["submodule", "deinit", "-f", "--", submodulePath]);
+    } catch {
+      // Best effort
+    }
+
+    // Remove from git index
+    try {
+      await this.git.raw(["rm", "-f", submodulePath]);
+    } catch {
+      // Best effort
+    }
+
+    // Remove cached modules dir
+    const root = await this.getRoot();
+    const modulesDir = join(root, ".git", "modules", ...submodulePath.split("/"));
+    rmSync(modulesDir, { recursive: true, force: true });
+
+    // Re-add on the specified branch
+    await this.git.raw(["submodule", "add", "--branch", branch, remoteUrl, submodulePath]);
+    await this.git.raw(["submodule", "update", "--init", "--", submodulePath]);
   }
 }

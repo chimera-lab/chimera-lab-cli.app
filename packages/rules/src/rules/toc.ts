@@ -21,17 +21,13 @@ export class TocRule extends BaseRule {
     }
 
     const lines = document.content.split("\n");
-    const expectedTocLines = this.generateToc(document.headers, context.config);
     const [tocStart, tocEnd] = this.findTocRange(lines);
 
     if (tocStart < 0) {
-      return [
-        this.createIssue("Table of Contents is missing", 1, {
-          fix: "Generate Table of Contents",
-        }),
-      ];
+      return [];
     }
 
+    const expectedTocLines = this.generateToc(document.headers, context.config);
     const existingTocLines = lines.slice(tocStart, tocEnd);
     if (!this.linesEqual(existingTocLines, expectedTocLines)) {
       return [

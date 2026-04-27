@@ -285,7 +285,8 @@ const orgConfigCommand = new Command("org").description(
 orgConfigCommand
   .command("init")
   .description("Initialize organization settings")
-  .action(async () => {
+  .option("--skip-prompts", "Skip interactive prompts and use defaults")
+  .action(async (options: { skipPrompts?: boolean }) => {
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
 
@@ -295,7 +296,7 @@ orgConfigCommand
     }
 
     const { existsSync, writeFileSync, mkdirSync } = await import("fs");
-    const { join } = await import("path");
+    const { join, basename } = await import("path");
 
     const configDir = join(orgPath, ".chimera-lab");
     const configFile = join(configDir, "settings.json");
@@ -305,17 +306,55 @@ orgConfigCommand
       return;
     }
 
+    const orgName = basename(orgPath);
+
+    // Prompt for contact info unless skipped
+    let securityEmail = "";
+    let authorName = "";
+    let authorEmail = "";
+
+    if (!options.skipPrompts) {
+      const readline = await import("readline");
+      const ask = (rl: ReturnType<typeof readline.createInterface>, q: string): Promise<string> =>
+        new Promise(resolve => rl.question(q, resolve));
+
+      output.heading("Organization Contact Information");
+      console.log(chalk.dim("  These values are stored in metadata and resolve <!-- var<> --> directives in docs.\n"));
+
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+      const rawSecurity = await ask(rl, `  ${icons.bullet} Security contact email (e.g. security@${orgName.replace(/\.org$/, ".com")}): `);
+      securityEmail = rawSecurity.trim();
+
+      const rawAuthorName = await ask(rl, `  ${icons.bullet} Responsible author name: `);
+      authorName = rawAuthorName.trim();
+
+      const rawAuthorEmail = await ask(rl, `  ${icons.bullet} Responsible author email: `);
+      authorEmail = rawAuthorEmail.trim();
+
+      rl.close();
+      console.log();
+    }
+
     mkdirSync(configDir, { recursive: true });
 
-    const defaultConfig = {
-      name: "chimera-lab",
+    const metadata: Record<string, string> = {};
+    if (securityEmail) metadata["org.contacts.email.security"] = securityEmail;
+    if (authorName) metadata["org.author.name"] = authorName;
+    if (authorEmail) metadata["org.author.email"] = authorEmail;
+
+    const defaultConfig: Record<string, unknown> = {
+      name: orgName,
       version: "1.0.0",
       templates: [],
       rules: {},
     };
+    if (Object.keys(metadata).length > 0) defaultConfig["metadata"] = metadata;
 
-    writeFileSync(configFile, JSON.stringify(defaultConfig, null, 2));
+    writeFileSync(configFile, JSON.stringify(defaultConfig, null, 2) + "\n");
     output.success(`Created ${configFile}`);
+    if (securityEmail) output.info(`Security contact: ${securityEmail}`);
+    if (authorName) output.info(`Author: ${authorName}${authorEmail ? ` <${authorEmail}>` : ""}`);
   });
 
 orgConfigCommand
@@ -465,6 +504,89 @@ orgConfigCommand
     output.success("Reset organization settings.json to defaults");
   });
 
+orgConfigCommand
+  .command("set-contact")
+  .description("Set or update organization contact metadata")
+  .option("--security-email <email>", "Security contact email (resolves var<org.contacts.email.security>)")
+  .option("--author-name <name>", "Responsible author name (resolves var<org.author.name>)")
+  .option("--author-email <email>", "Responsible author email (resolves var<org.author.email>)")
+  .option("--interactive", "Prompt for all contact fields interactively")
+  .action(async (options: {
+    securityEmail?: string;
+    authorName?: string;
+    authorEmail?: string;
+    interactive?: boolean;
+  }) => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
+
+    const { existsSync, readFileSync, writeFileSync } = await import("fs");
+    const { join, basename } = await import("path");
+
+    const configFile = join(orgPath, ".chimera-lab", "settings.json");
+
+    if (!existsSync(configFile)) {
+      output.error("No organization settings found. Run: cmr config org init");
+      process.exit(1);
+    }
+
+    let securityEmail = options.securityEmail ?? "";
+    let authorName = options.authorName ?? "";
+    let authorEmail = options.authorEmail ?? "";
+
+    if (options.interactive || (!securityEmail && !authorName && !authorEmail)) {
+      const readline = await import("readline");
+      const ask = (rl: ReturnType<typeof readline.createInterface>, q: string): Promise<string> =>
+        new Promise(resolve => rl.question(q, resolve));
+
+      const orgName = basename(orgPath);
+
+      // Read current values to show as defaults
+      let current: Record<string, unknown> = {};
+      try { current = JSON.parse(readFileSync(configFile, "utf-8")) as Record<string, unknown>; } catch { /* ok */ }
+      const meta = (current["metadata"] ?? {}) as Record<string, string>;
+
+      output.heading("Organization Contact Information");
+      console.log(chalk.dim("  Press Enter to keep current value.\n"));
+
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+      const curSec = meta["org.contacts.email.security"] ?? `security@${orgName.replace(/\.org$/, ".com")}`;
+      const rawSec = await ask(rl, `  ${icons.bullet} Security email [${curSec}]: `);
+      securityEmail = rawSec.trim() || curSec;
+
+      const curAuthorName = meta["org.author.name"] ?? "";
+      const rawAuthorName = await ask(rl, `  ${icons.bullet} Author name${curAuthorName ? ` [${curAuthorName}]` : ""}: `);
+      authorName = rawAuthorName.trim() || curAuthorName;
+
+      const curAuthorEmail = meta["org.author.email"] ?? "";
+      const rawAuthorEmail = await ask(rl, `  ${icons.bullet} Author email${curAuthorEmail ? ` [${curAuthorEmail}]` : ""}: `);
+      authorEmail = rawAuthorEmail.trim() || curAuthorEmail;
+
+      rl.close();
+      console.log();
+    }
+
+    // Patch settings.json metadata
+    let settings: Record<string, unknown> = {};
+    try { settings = JSON.parse(readFileSync(configFile, "utf-8")) as Record<string, unknown>; } catch { /* ok */ }
+    const metadata = ((settings["metadata"] ?? {}) as Record<string, string>);
+    if (securityEmail) metadata["org.contacts.email.security"] = securityEmail;
+    if (authorName) metadata["org.author.name"] = authorName;
+    if (authorEmail) metadata["org.author.email"] = authorEmail;
+    settings["metadata"] = metadata;
+
+    writeFileSync(configFile, JSON.stringify(settings, null, 2) + "\n");
+    output.success("Updated organization contact metadata");
+    if (securityEmail) output.info(`Security email: ${securityEmail}`);
+    if (authorName) output.info(`Author: ${authorName}${authorEmail ? ` <${authorEmail}>` : ""}`);
+  });
+
 configCommand.addCommand(orgConfigCommand);
 
 function buildSettingsFromEffective(
@@ -604,7 +726,6 @@ repoConfigCommand
 
     if (config) {
       console.log(`  ${icons.bullet} Name: ${repoName}`);
-      console.log(`  ${icons.bullet} Template: ${config?.template ?? "(none)"}`);
 
       if (resolved) {
         console.log();
@@ -849,7 +970,6 @@ repoConfigCommand
     if (options.settings || expandBoth) {
       const base = effectiveBaseSettings ?? service.loadSettings() ?? {};
       const expanded = RepoSettingsSchema.parse({
-        ...(base.template ? { template: base.template } : {}),
         validation: {
           disabledRules: base.validation?.disabledRules ?? [],
           ruleConfig: base.validation?.ruleConfig ?? {},

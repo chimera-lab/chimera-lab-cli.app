@@ -326,7 +326,6 @@ export class SettingsService {
     const current = this.loadSettings() ?? {};
     return RepoSettingsSchema.parse({
       version: current.version,
-      ...(current.template ? { template: current.template } : {}),
       validation: {
         disabledRules: current.validation?.disabledRules ?? [],
         ruleConfig: current.validation?.ruleConfig ?? {},
@@ -364,10 +363,6 @@ export class SettingsService {
 
     if (settings.version && settings.version !== 1) {
       result.version = settings.version;
-    }
-
-    if (settings.template) {
-      result.template = settings.template;
     }
 
     if (settings.validation) {

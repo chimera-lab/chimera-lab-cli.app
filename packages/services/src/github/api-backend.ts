@@ -294,6 +294,34 @@ export class GitHubAPIBackend implements GitHubBackend {
     }
   }
 
+  async updateLabel(name: string, updates: { name?: string; color?: string; description?: string }): Promise<Label> {
+    const response = await this.request(
+      "PATCH",
+      `/repos/${this.owner}/${this.repo}/labels/${encodeURIComponent(name)}`,
+      updates
+    );
+
+    if (!response.ok) {
+      throw new GitHubBackendError(
+        `Failed to update label: ${response.statusText}`,
+        this.name,
+        response.status
+      );
+    }
+
+    const raw: unknown = await response.json();
+    const parsed = LabelApiSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid updated label payload from GitHub API", this.name);
+    }
+
+    return LabelSchema.parse({
+      name: parsed.data.name,
+      color: parsed.data.color,
+      description: parsed.data.description ?? undefined,
+    });
+  }
+
   async listMilestones(state?: "open" | "closed"): Promise<Milestone[]> {
     const params = new URLSearchParams();
     params.set("per_page", "100");
@@ -379,6 +407,42 @@ export class GitHubAPIBackend implements GitHubBackend {
         response.status
       );
     }
+  }
+
+  async updateMilestone(id: number, updates: { title?: string; description?: string; dueOn?: string | null; state?: "open" | "closed" }): Promise<Milestone> {
+    const body: Record<string, unknown> = {};
+    if (updates.title !== undefined) body["title"] = updates.title;
+    if (updates.description !== undefined) body["description"] = updates.description;
+    if (updates.dueOn !== undefined) body["due_on"] = updates.dueOn;
+    if (updates.state !== undefined) body["state"] = updates.state;
+
+    const response = await this.request(
+      "PATCH",
+      `/repos/${this.owner}/${this.repo}/milestones/${id}`,
+      body
+    );
+
+    if (!response.ok) {
+      throw new GitHubBackendError(
+        `Failed to update milestone: ${response.statusText}`,
+        this.name,
+        response.status
+      );
+    }
+
+    const raw: unknown = await response.json();
+    const parsed = MilestoneApiSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid updated milestone payload from GitHub API", this.name);
+    }
+
+    return MilestoneSchema.parse({
+      number: parsed.data.number,
+      title: parsed.data.title,
+      description: parsed.data.description ?? undefined,
+      state: parsed.data.state,
+      dueOn: parsed.data.due_on ?? undefined,
+    });
   }
 
   /**

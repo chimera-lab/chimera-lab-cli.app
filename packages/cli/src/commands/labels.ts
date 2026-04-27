@@ -35,6 +35,12 @@ const labelAdapter: ResourceAdapter<LabelDefinition, Label> = {
       color: item.color,
       description: item.description,
     }),
+  updateRemote: async (backend, id, updates) =>
+    backend.updateLabel(id, {
+      name: updates["newName"] as string | undefined,
+      color: updates["color"] as string | undefined,
+      description: updates["description"] as string | undefined,
+    }),
   deleteRemote: async (backend, id) => backend.deleteLabel(id),
 
   // Conversion

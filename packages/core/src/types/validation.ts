@@ -96,6 +96,7 @@ export const RuleCategorySchema = z.enum([
   "headers",
   "content",
   "metadata",
+  "template",
 ]);
 
 export type RuleCategory = z.infer<typeof RuleCategorySchema>;

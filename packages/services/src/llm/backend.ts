@@ -16,6 +16,8 @@ export interface LLMCompletionOptions {
   maxTokens?: number;
   /** Temperature (0-1) */
   temperature?: number;
+  /** Abort signal to cancel the request */
+  signal?: AbortSignal;
 }
 
 /**

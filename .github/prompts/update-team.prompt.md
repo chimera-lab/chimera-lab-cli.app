@@ -8,7 +8,7 @@ description: Update architecture diagram with agents, prompts, and knowledge
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

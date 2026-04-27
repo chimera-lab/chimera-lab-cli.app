@@ -2,7 +2,7 @@
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :clipboard: Project Overview
 

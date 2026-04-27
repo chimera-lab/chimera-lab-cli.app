@@ -2,33 +2,33 @@ import { describe, expect, it } from "vitest";
 import {
   findTocDirectives,
   findPendingTocDirectives,
-  buildAppliedTocDirective,
-  replaceAppliedTocBlock,
+  buildPendingTocDirective,
+  replaceDirectiveContent,
 } from "./template-directives.js";
 
 describe("toc directives", () => {
   it("parses a simple toc directive", () => {
-    const content = "# Title\n\n<!-- toc -->\n";
+    const content = "# Title\n\n<!-- <toc> --><!-- </toc> -->\n";
     const result = findTocDirectives(content);
 
     expect(result).toHaveLength(1);
-    expect(result[0].type).toBe("toc");
-    expect(result[0].applied).toBe(false);
-    expect(result[0].line).toBe(3);
-    expect(result[0].raw).toBe("<!-- toc -->");
+    expect(result[0]!.type).toBe("toc");
+    expect(result[0]!.applied).toBe(false);
+    expect(result[0]!.line).toBe(3);
+    expect(result[0]!.rawOpen).toBe("<!-- <toc> -->");
   });
 
   it("parses applied toc directive", () => {
-    const content = "# Title\n\n<!-- toc;applied -->\n";
+    const content = "# Title\n\n<!-- <toc applied> --><!-- </toc> -->\n";
     const result = findTocDirectives(content);
 
     expect(result).toHaveLength(1);
-    expect(result[0].applied).toBe(true);
-    expect(result[0].raw).toBe("<!-- toc;applied -->");
+    expect(result[0]!.applied).toBe(true);
+    expect(result[0]!.rawOpen).toBe("<!-- <toc applied> -->");
   });
 
   it("returns empty for content without toc directives", () => {
-    const content = "# Title\n\n<!-- cmr:<project.list> -->\n";
+    const content = '# Title\n\n<!-- <cmr cmd="project.list"> --><!-- </cmr> -->\n';
     const result = findTocDirectives(content);
 
     expect(result).toHaveLength(0);
@@ -36,74 +36,76 @@ describe("toc directives", () => {
 
   it("returns only toc directives when mixed with other types", () => {
     const content =
-      "<!-- llm<Overview> -->\n\n<!-- toc -->\n\n<!-- cmr:<org.stats> -->\n";
+      '<!-- <llm prompt="Overview"> --><!-- </llm> -->\n\n<!-- <toc> --><!-- </toc> -->\n\n<!-- <cmr cmd="org.stats"> --><!-- </cmr> -->\n';
     const result = findTocDirectives(content);
 
     expect(result).toHaveLength(1);
-    expect(result[0].type).toBe("toc");
+    expect(result[0]!.type).toBe("toc");
   });
 
-  it("handles extra whitespace in directive", () => {
-    const content = "<!--  toc  -->\n";
+  it("handles extra whitespace in open tag", () => {
+    const content = "<!--  <toc>  --><!-- </toc> -->\n";
     const result = findTocDirectives(content);
 
     expect(result).toHaveLength(1);
-    expect(result[0].applied).toBe(false);
+    expect(result[0]!.applied).toBe(false);
   });
 
-  it("handles extra whitespace in applied directive", () => {
-    const content = "<!--  toc;applied  -->\n";
+  it("handles extra whitespace in applied open tag", () => {
+    const content = "<!--  <toc applied>  --><!-- </toc> -->\n";
     const result = findTocDirectives(content);
 
     expect(result).toHaveLength(1);
-    expect(result[0].applied).toBe(true);
+    expect(result[0]!.applied).toBe(true);
   });
 });
 
 describe("findPendingTocDirectives", () => {
   it("excludes applied directives", () => {
     const content =
-      "<!-- toc;applied -->\n\nOld content\n\n<!-- toc -->\n";
+      "<!-- <toc applied> -->\n\nOld content\n\n<!-- </toc> -->\n<!-- <toc> --><!-- </toc> -->\n";
     const result = findPendingTocDirectives(content);
 
     expect(result).toHaveLength(1);
-    expect(result[0].applied).toBe(false);
+    expect(result[0]!.applied).toBe(false);
   });
 
   it("returns empty when all are applied", () => {
-    const content = "<!-- toc;applied -->\n";
+    const content = "<!-- <toc applied> --><!-- </toc> -->\n";
     const result = findPendingTocDirectives(content);
 
     expect(result).toHaveLength(0);
   });
 });
 
-describe("buildAppliedTocDirective", () => {
-  it("builds applied toc marker", () => {
-    expect(buildAppliedTocDirective()).toBe("<!-- toc;applied -->");
+describe("buildPendingTocDirective", () => {
+  it("builds pending toc marker", () => {
+    expect(buildPendingTocDirective()).toBe("<!-- <toc> --><!-- </toc> -->");
   });
 });
 
-describe("replaceAppliedTocBlock", () => {
-  it("replaces content block between applied toc and next header", () => {
+describe("replaceDirectiveContent (toc)", () => {
+  it("replaces content block between toc tags", () => {
     const content = [
       "## :book: Table of Contents",
       "",
-      "<!-- toc;applied -->",
+      "<!-- <toc applied> -->",
       "",
       "- [Old entry 1](./old1)",
       "- [Old entry 2](./old2)",
+      "",
+      "<!-- </toc> -->",
       "",
       "## :telescope: Overview",
       "",
       "Content here.",
     ].join("\n");
 
-    const directive = findTocDirectives(content)[0];
-    const newContent =
-      "<!-- toc;applied -->\n\n- [New entry 1](./new1)\n- [New entry 2](./new2)";
-
-    const result = replaceAppliedTocBlock(content, directive, newContent);
+    const directives = findTocDirectives(content);
+    expect(directives).toHaveLength(1);
+    const directive = directives[0]!;
+    const newBody = "\n\n- [New entry 1](./new1)\n- [New entry 2](./new2)\n\n";
+    const result = replaceDirectiveContent(content, directive, newBody);
 
     expect(result).toContain("- [New entry 1](./new1)");
     expect(result).toContain("- [New entry 2](./new2)");
@@ -112,60 +114,54 @@ describe("replaceAppliedTocBlock", () => {
     expect(result).toContain("Content here.");
   });
 
-  it("replaces content block between applied toc and next directive", () => {
+  it("replaces content — handles toc followed by another directive", () => {
     const content = [
-      "<!-- toc;applied -->",
+      "<!-- <toc applied> -->",
       "",
       "- [Old entry](./old)",
       "",
-      "<!-- cmr:<org.stats> -->",
+      "<!-- </toc> -->",
+      '<!-- <cmr cmd="org.stats"> --><!-- </cmr> -->',
     ].join("\n");
 
-    const directive = findTocDirectives(content)[0];
-    const newContent = "<!-- toc;applied -->\n\n- [New entry](./new)";
-
-    const result = replaceAppliedTocBlock(content, directive, newContent);
+    const directive = findTocDirectives(content)[0]!;
+    const newBody = "\n\n- [New entry](./new)\n\n";
+    const result = replaceDirectiveContent(content, directive, newBody);
 
     expect(result).toContain("- [New entry](./new)");
     expect(result).not.toContain("- [Old entry](./old)");
-    expect(result).toContain("<!-- cmr:<org.stats> -->");
+    expect(result).toContain('<!-- <cmr cmd="org.stats"> -->');
   });
 
   it("replaces content block at end of file", () => {
     const content = [
       "# Title",
       "",
-      "<!-- toc;applied -->",
+      "<!-- <toc applied> -->",
       "",
       "- [Old entry](./old1)",
       "- [Old entry](./old2)",
+      "",
+      "<!-- </toc> -->",
     ].join("\n");
 
-    const directive = findTocDirectives(content)[0];
-    const newContent =
-      "<!-- toc;applied -->\n\n- [New entry](./new1)\n- [New entry](./new2)";
-
-    const result = replaceAppliedTocBlock(content, directive, newContent);
+    const directive = findTocDirectives(content)[0]!;
+    const newBody = "\n\n- [New entry](./new1)\n- [New entry](./new2)\n\n";
+    const result = replaceDirectiveContent(content, directive, newBody);
 
     expect(result).toContain("- [New entry](./new1)");
     expect(result).not.toContain("- [Old entry](./old1)");
     expect(result).toContain("# Title");
   });
 
-  it("returns original content when directive not found", () => {
+  it("returns original content when directive rawOpen not found", () => {
     const content = "# Title\n\nSome text\n";
     const directive = {
-      type: "toc" as const,
-      applied: true,
-      line: 5,
-      raw: "<!-- toc;applied -->",
+      rawOpen: "<!-- <toc applied> -->",
+      rawClose: "<!-- </toc> -->",
     };
 
-    const result = replaceAppliedTocBlock(
-      content,
-      directive,
-      "<!-- toc;applied -->\n\nnew content"
-    );
+    const result = replaceDirectiveContent(content, directive, "\n\nnew content\n\n");
     expect(result).toBe(content);
   });
 });

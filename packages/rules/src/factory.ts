@@ -2,69 +2,67 @@
  * Rule Factory
  *
  * Creates rule instances by category or name.
+ * Built-in rules are seeded into the registry at module load time.
+ * Plugins can add custom rules via `register()` from registry.ts.
  */
 
 import type { RuleCategory } from "@chimera-lab/core";
 import type { DocumentRule } from "./base.js";
+import { register, getRegisteredRuleClasses } from "./registry.js";
 import { BrokenLinkRule } from "./rules/broken-link.js";
 import { HeaderEmojiRule } from "./rules/header-emoji.js";
+import { MarkdownLintRule } from "./rules/markdown-lint.js";
 import { HeaderHierarchyRule } from "./rules/header-hierarchy.js";
-import { HeaderInheritanceRule } from "./rules/header-inheritance.js";
 import { CodeBlockRule } from "./rules/code-block.js";
 import { TocRule } from "./rules/toc.js";
 import { LinkFormatRule } from "./rules/link-format.js";
 import { OrderedListRule } from "./rules/ordered-list.js";
 import { TableFormatRule } from "./rules/table-format.js";
 import { TypedHeaderContentRule } from "./rules/typed-header-content.js";
+import { UnresolvedTemplateRule } from "./rules/unresolved-template.js";
 
 /**
- * All available rules
+ * Built-in rules — seeded into the registry once at module load
  */
-const ALL_RULES: Array<new () => DocumentRule> = [
+const BUILTIN_RULES: Array<new () => DocumentRule> = [
   BrokenLinkRule,
   HeaderEmojiRule,
+  MarkdownLintRule,
   HeaderHierarchyRule,
-  HeaderInheritanceRule,
   TypedHeaderContentRule,
   CodeBlockRule,
   TocRule,
   LinkFormatRule,
   OrderedListRule,
   TableFormatRule,
+  UnresolvedTemplateRule,
 ];
 
-/**
- * Rule name to class mapping
- */
-const RULE_MAP = new Map<string, new () => DocumentRule>();
-
-// Populate rule map
-for (const RuleClass of ALL_RULES) {
-  const instance = new RuleClass();
-  RULE_MAP.set(instance.name, RuleClass);
+for (const RuleClass of BUILTIN_RULES) {
+  register(RuleClass);
 }
 
 /**
- * Create all available rules
+ * Create all available rules (built-in + registered plugins)
  */
 export function createAllRules(): DocumentRule[] {
-  return ALL_RULES.map((RuleClass) => new RuleClass());
+  return Array.from(getRegisteredRuleClasses().values()).map(
+    (RuleClass) => new RuleClass()
+  );
 }
 
 /**
  * Create rules by category
  */
 export function createRulesByCategory(category: RuleCategory): DocumentRule[] {
-  return ALL_RULES.map((RuleClass) => new RuleClass()).filter(
-    (rule) => rule.category === category
-  );
+  return createAllRules().filter((rule) => rule.category === category);
 }
 
 /**
  * Create a specific rule by name
  */
 export function createRule(name: string): DocumentRule | undefined {
-  const RuleClass = RULE_MAP.get(name);
+  const RuleClass = getRegisteredRuleClasses().get(name);
   return RuleClass ? new RuleClass() : undefined;
 }
 
@@ -80,11 +78,11 @@ export function createRulesExcept(excludeNames: string[]): DocumentRule[] {
  * Get all available rule names
  */
 export function listRuleNames(): string[] {
-  return Array.from(RULE_MAP.keys());
+  return Array.from(getRegisteredRuleClasses().keys());
 }
 
 /**
- * Get rule metadata
+ * Get rule metadata (name, description, category, severity) for all registered rules
  */
 export function getRuleMetadata(): Array<{
   name: string;

@@ -227,7 +227,6 @@ metaCommand
         name: repoName,
         type: inferRepoType(repoName) || String(currentRepo["type"] ?? ""),
         template:
-          settings.template ??
           (typeof currentRepo["template"] === "string" || currentRepo["template"] === null
             ? currentRepo["template"]
             : null),
@@ -324,7 +323,7 @@ metaCommand
         repo: {
           name: repoName,
           type: inferRepoType(repoName),
-          template: settings.template ?? null,
+          template: null,
         },
         createdAt: now,
         updatedAt: now,

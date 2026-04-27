@@ -18,3 +18,6 @@ export * from "./processor.js";
 
 // Factory
 export * from "./factory.js";
+
+// Plugin registry — allows external code to register custom rules
+export { register } from "./registry.js";

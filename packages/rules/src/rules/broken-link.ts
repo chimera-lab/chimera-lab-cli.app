@@ -4,8 +4,8 @@
  * Validates that local file links point to existing files.
  */
 
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { resolve, dirname, basename, relative } from "node:path";
+import { existsSync } from "node:fs";
+import { resolve, dirname, relative } from "node:path";
 import type { Issue } from "@chimera-lab/core";
 import { BaseRule, type DocumentContext } from "../base.js";
 
@@ -113,30 +113,15 @@ export class BrokenLinkRule extends BaseRule {
       .forEach(({ link, lineIndex }) => {
         const pathPart = link.href.split("#")[0];
         const anchor = link.href.includes("#") ? "#" + link.href.split("#")[1] : "";
-        const filename = basename(pathPart);
+        if (!pathPart) return;
 
-        // Search for the file in the repo
-        const matches = this.findFileInRepo(repoRoot, filename);
+        const currentDir = dirname(filePath);
+        const corrected = this.findCorrectPath(pathPart, currentDir, repoRoot);
 
-        // Only fix if there's exactly one match
-        if (matches.length === 1) {
-          const foundPath = matches[0];
-          const currentDir = dirname(filePath);
-          let relativePath = relative(currentDir, foundPath);
-
-          // Ensure relative path uses forward slashes
-          relativePath = relativePath.replace(/\\/g, "/");
-
-          // Add ./ prefix if needed
-          if (!relativePath.startsWith("../")) {
-            relativePath = "./" + relativePath;
-          }
-
-          // Verify the computed path resolves correctly
-          const verifyPath = resolve(currentDir, relativePath);
-          if (existsSync(verifyPath)) {
-            const newHref = relativePath + anchor;
-            const line = lines[lineIndex];
+        if (corrected) {
+          const newHref = corrected + anchor;
+          const line = lines[lineIndex];
+          if (line !== undefined) {
             lines[lineIndex] = line.replace(link.href, newHref);
             hasChanges = true;
           }
@@ -146,39 +131,45 @@ export class BrokenLinkRule extends BaseRule {
     return hasChanges ? lines.join("\n") : null;
   }
 
-  private findFileInRepo(dir: string, filename: string): string[] {
-    const results: string[] = [];
+  /**
+   * Try to find the correct relative path for a broken link.
+   *
+   * Strategy: strip leading ./ and ../ prefixes to get the path suffix
+   * (the intended target), then walk upward from the current directory
+   * toward repo root checking if the suffix exists at each level.
+   */
+  private findCorrectPath(
+    brokenHref: string,
+    currentDir: string,
+    repoRoot: string
+  ): string | null {
+    // Extract the meaningful suffix from the broken path
+    // e.g., "../../README.md" → "README.md"
+    // e.g., "./.github/skills/template/SKILL.md" → ".github/skills/template/SKILL.md"
+    const suffix = brokenHref.replace(/^(\.\.\/|\.\/)+/, "");
+    if (!suffix) return null;
 
-    try {
-      const entries = readdirSync(dir);
+    // Walk upward from currentDir to repoRoot, checking each level
+    let searchDir = currentDir;
+    const normalizedRoot = resolve(repoRoot);
 
-      for (const entry of entries) {
-        // Skip excluded directories
-        if (entry === "node_modules" || entry === ".git" || entry === "original.topic") {
-          continue;
+    while (searchDir.startsWith(normalizedRoot)) {
+      const candidate = resolve(searchDir, suffix);
+      if (existsSync(candidate)) {
+        let rel = relative(currentDir, candidate);
+        // Normalize to forward slashes
+        rel = rel.replace(/\\/g, "/");
+        // Add ./ prefix for same-directory or child paths
+        if (!rel.startsWith("../")) {
+          rel = "./" + rel;
         }
-
-        const fullPath = resolve(dir, entry);
-
-        try {
-          const stat = statSync(fullPath);
-
-          if (stat.isDirectory()) {
-            // Recurse into subdirectories
-            results.push(...this.findFileInRepo(fullPath, filename));
-          } else if (stat.isFile() && entry === filename) {
-            // Found a matching file
-            results.push(fullPath);
-          }
-        } catch {
-          // Skip entries we can't stat (permissions, etc.)
-          continue;
-        }
+        return rel;
       }
-    } catch {
-      // Skip directories we can't read
+      const parent = dirname(searchDir);
+      if (parent === searchDir) break;
+      searchDir = parent;
     }
 
-    return results;
+    return null;
   }
 }

@@ -108,8 +108,6 @@ export type MilestoneDefinition = z.infer<typeof MilestoneDefinitionSchema>;
 export const RepoSettingsSchema = z.object({
   /** Settings schema version */
   version: z.number().int().min(1).optional(),
-  /** Template manifest reference */
-  template: z.string().optional(),
   /** Validation rules overrides */
   validation: z
     .object({
@@ -188,8 +186,6 @@ export const RepoMetadataSchema = z.object({
     })
     .passthrough()
     .optional(),
-  /** Remote template URL */
-  remote_template: z.string().optional(),
 }).passthrough();
 
 export type RepoMetadata = z.infer<typeof RepoMetadataSchema>;
@@ -211,22 +207,6 @@ export const TemplateFileEntrySchema = z.object({
 export type TemplateFileEntry = z.infer<typeof TemplateFileEntrySchema>;
 
 /**
- * Template variable definition
- */
-export const TemplateVariableSchema = z.object({
-  /** Variable name */
-  name: z.string(),
-  /** Variable description */
-  description: z.string().optional(),
-  /** Default value */
-  default: z.string().optional(),
-  /** Whether variable is required */
-  required: z.boolean().optional().default(false),
-});
-
-export type TemplateVariable = z.infer<typeof TemplateVariableSchema>;
-
-/**
  * Template manifest structure
  */
 export const TemplateManifestSchema = z.object({
@@ -238,8 +218,6 @@ export const TemplateManifestSchema = z.object({
   description: z.string().optional(),
   /** Files included in template (simple paths or file entries) */
   files: z.array(z.union([z.string(), TemplateFileEntrySchema])).optional(),
-  /** Template variables */
-  variables: z.array(TemplateVariableSchema).optional(),
   /** Validation rules configuration */
   validation: z.record(z.unknown()).optional(),
   /** Submodule configuration */

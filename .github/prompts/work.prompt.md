@@ -7,7 +7,7 @@ description: Break down and execute work-related tasks
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

@@ -7,7 +7,7 @@ description: Assists in creating and maintaining prompts and agents for chimera-
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :wrench: Configuration
 

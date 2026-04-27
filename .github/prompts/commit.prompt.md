@@ -8,7 +8,7 @@ description: Execute git operations with SSH setup and submodule sync
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

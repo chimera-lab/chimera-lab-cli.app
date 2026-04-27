@@ -157,7 +157,7 @@ templateCommand
       settings.ensureSettingsDir();
       const currentSettings = settings.loadSettings() ?? {};
       const currentMeta = settings.loadMetadata() ?? {};
-      const currentTemplate = (currentMeta.repo?.template ?? currentSettings.template)?.trim();
+      const currentTemplate = currentMeta.repo?.template?.trim();
 
       if (currentTemplate && currentTemplate !== templateName && !options.force) {
         const answer = await inquirer.prompt<{ replace: boolean }>([
@@ -201,7 +201,6 @@ templateCommand
           template: templateName,
           templateHash,
         },
-        remote_template: remoteUrl,
       });
 
       let savedAsFile = false;
@@ -262,7 +261,7 @@ templateCommand
 
     const currentSettings = settings.loadSettings() ?? {};
     const currentMeta = settings.loadMetadata() ?? {};
-    const currentTemplate = currentMeta.repo?.template ?? currentSettings.template;
+    const currentTemplate = currentMeta.repo?.template;
     const templateRefPath = join(settings.getSettingsDir(), ".template");
 
     if (!currentTemplate && !existsSync(templateRefPath)) {
@@ -275,11 +274,9 @@ templateCommand
     if (nextMeta.repo) {
       nextMeta.repo = { ...nextMeta.repo, template: null, templateHash: null };
     }
-    delete (nextMeta as Record<string, unknown>).remote_template;
     settings.saveMetadata(nextMeta);
 
     const nextSettings = { ...currentSettings };
-    delete nextSettings.template;
     settings.saveSettings(nextSettings);
 
     let removedFile = false;
@@ -308,7 +305,7 @@ templateCommand
 
 templateCommand
   .command("detect")
-  .description("Detect template for current repository")
+  .description("Detect template for current repository and save to meta.json")
   .action(async () => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
@@ -332,29 +329,94 @@ templateCommand
       return;
     }
 
-    output.heading("Template Detection");
+    // Check whether the template was already saved or was auto-detected from suffix
+    const alreadySaved = templateService.readInstalledTemplateName(repoPath);
+
+    if (!alreadySaved) {
+      // Save detected template to meta.json
+      const settings = new SettingsService(repoPath);
+      settings.ensureSettingsDir();
+      const currentMeta = settings.loadMetadata() ?? {};
+      settings.saveMetadata({
+        ...currentMeta,
+        repo: {
+          ...(currentMeta.repo ?? {}),
+          template: result.templateName,
+        },
+      });
+    }
+
+    output.heading("Template Detect");
     console.log();
     console.log(`  ${icons.bullet} Template: ${chalk.bold(result.templateName)}`);
     console.log(
-      `  ${icons.bullet} Path: ${result.templatePath ?? chalk.dim("(not found)")}`
+      `  ${icons.bullet} Source: ${alreadySaved ? chalk.cyan("installed reference") : chalk.dim("suffix detection") + chalk.green(" → saved to meta.json")}`
     );
-    console.log(
-      `  ${icons.bullet} Manifest: ${result.manifest ? chalk.green("found") : chalk.yellow("not found")}`
-    );
-
-    const explicitTemplate = templateService.readInstalledTemplateName(repoPath);
-    if (explicitTemplate) {
-      console.log(`  ${icons.bullet} Source: ${chalk.cyan("installed reference")}`);
+    if (result.templatePath) {
+      console.log(`  ${icons.bullet} Path: ${chalk.dim(result.templatePath)}`);
     } else {
-      console.log(`  ${icons.bullet} Source: ${chalk.dim("suffix detection")}`);
+      console.log(`  ${icons.warning} Template not available locally`);
+    }
+  });
+
+templateCommand
+  .command("status")
+  .description("Show full status of the current repository template")
+  .action(async () => {
+    const spinner = ora("Loading template status...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
     }
 
-    if (result.manifest) {
-      console.log();
-      console.log(`  ${icons.bullet} Version: ${result.manifest.version}`);
-      if (result.manifest.description) {
-        console.log(`  ${icons.bullet} Description: ${result.manifest.description}`);
-      }
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    const status = await templateService.getStatus(
+      repoPath,
+      detection.templateName,
+      detection.templatePath
+    );
+    spinner.stop();
+
+    output.heading("Template Status");
+    console.log();
+    console.log(`  ${icons.bullet} Template:  ${chalk.bold(status.templateName)}`);
+    console.log(`  ${icons.bullet} Branch:    ${status.branch ?? chalk.dim("(not set)")}`);
+    console.log(`  ${icons.bullet} Manifest:  ${status.manifestPresent ? chalk.green("found") : chalk.yellow("not found")}`);
+    console.log(`  ${icons.bullet} Files:     ${status.managedFileCount} managed`);
+    console.log();
+
+    const localShort = status.localHash ? status.localHash.slice(0, 12) : chalk.dim("(none)");
+    const upstreamShort = status.upstreamHash ? status.upstreamHash.slice(0, 12) : chalk.dim("(none)");
+    console.log(`  ${icons.bullet} Applied:   ${localShort}`);
+    console.log(`  ${icons.bullet} Current:   ${upstreamShort}`);
+    console.log(
+      `  ${status.isUpToDate ? icons.check : icons.warning} Sync:      ${status.isUpToDate ? chalk.green("up to date") : chalk.yellow("upgrade available")}`
+    );
+
+    if (status.divergedFileCount > 0) {
+      console.log(
+        `  ${icons.warning} Diverged:  ${chalk.yellow(`${status.divergedFileCount} file(s) differ from template`)}`
+      );
+    } else {
+      console.log(`  ${icons.check} Files:     ${chalk.green("synchronized")}`);
+    }
+
+    if (status.unresolvedFileCount > 0) {
+      console.log(
+        `  ${icons.warning} Unresolved: ${chalk.yellow(`${status.unresolvedFileCount} file(s) with unresolved placeholders`)}`
+      );
     }
   });
 
@@ -613,18 +675,14 @@ templateCommand
   });
 
 /**
- * repo template update - Apply template updates
+ * repo template update - Check for pending template updates (read-only, like apt update)
  */
 templateCommand
   .command("update")
-  .description("Apply template manifest to repository")
-  .option("--dry-run", "Show what would be updated without making changes")
-  .option("--overwrite", "Overwrite existing files")
-  .option("-y, --yes", "Skip confirmation prompts")
-  .option("--delete", "Delete files removed from template")
-  .option("-f, --force", "Apply even with uncommitted changes")
-  .action(async (options: { dryRun?: boolean; overwrite?: boolean; yes?: boolean; delete?: boolean; force?: boolean }) => {
-    const spinner = ora("Applying template updates...").start();
+  .description("Check for pending template updates (no file writes)")
+  .option("-b, --branch <branch>", "Check updates against a specific branch")
+  .action(async (options: { branch?: string }) => {
+    const spinner = ora("Checking for template updates...").start();
 
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
@@ -643,75 +701,300 @@ templateCommand
       process.exit(1);
     }
 
-    const result = templateService.update(repoPath, detection.templatePath, {
-      dryRun: options.dryRun,
-      overwrite: options.overwrite,
-      delete: options.delete,
-    });
-
-    if (!options.dryRun) {
-      const settings = new SettingsService(repoPath);
-      const currentMeta = settings.loadMetadata() ?? {};
-      settings.saveMetadata({
-        ...currentMeta,
-        repo: {
-          ...(currentMeta.repo ?? {}),
-          template: detection.templateName,
-          templateHash: await templateService.resolveTemplateHash(detection.templatePath),
-        },
-      });
-    }
-
+    const result = await templateService.checkUpdates(repoPath, detection.templatePath);
     spinner.stop();
 
     output.heading("Template Update");
     console.log();
     console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    if (options.branch) {
+      console.log(`  ${icons.bullet} Branch: ${chalk.cyan(options.branch)}`);
+    }
     console.log();
 
-    if (options.dryRun) {
-      output.info("Dry-run mode: no changes made");
-      console.log();
+    const localShort = result.localHash ? result.localHash.slice(0, 12) : chalk.dim("(none)");
+    const upstreamShort = result.upstreamHash ? result.upstreamHash.slice(0, 12) : chalk.dim("(none)");
+    const hashesMatch = result.localHash && result.upstreamHash && result.localHash === result.upstreamHash;
+    console.log(`  ${icons.bullet} Local:    ${localShort}`);
+    console.log(`  ${icons.bullet} Remote:   ${upstreamShort}`);
+    console.log(
+      `  ${hashesMatch ? icons.check : icons.info} Hashes:   ${hashesMatch ? chalk.green("match") : chalk.yellow("differ")}`
+    );
+    console.log();
+
+    if (!result.hasUpdates) {
+      console.log(`  ${icons.check} No pending updates — repository is up to date`);
+      return;
     }
 
-    if (result.addedFiles.length > 0) {
-      console.log(
-        `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would add" : "Added"} ${result.addedFiles.length} files:`
-      );
-      for (const file of result.addedFiles) {
+    if (result.addableFiles.length > 0) {
+      console.log(`  ${icons.info} New files (${result.addableFiles.length}):`);
+      for (const file of result.addableFiles) {
         console.log(`    ${chalk.green("+")} ${file}`);
       }
       console.log();
     }
 
-    if (result.updatedFiles.length > 0) {
-      console.log(
-        `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would update" : "Updated"} ${result.updatedFiles.length} files:`
-      );
-      for (const file of result.updatedFiles) {
-        console.log(`    ${chalk.cyan("~")} ${file}`);
+    if (result.updatableFiles.length > 0) {
+      console.log(`  ${icons.warning} Changed files (${result.updatableFiles.length}):`);
+      for (const file of result.updatableFiles) {
+        console.log(`    ${chalk.yellow("~")} ${file}`);
       }
       console.log();
     }
 
-    if (result.skippedFiles.length > 0) {
-      console.log(`  ${icons.info} Skipped ${result.skippedFiles.length} existing files`);
-    }
-
-    if (result.deletedFiles.length > 0) {
-      console.log(
-        `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would delete" : "Deleted"} ${result.deletedFiles.length} files:`
-      );
-      for (const file of result.deletedFiles) {
+    if (result.deletableFiles.length > 0) {
+      console.log(`  ${icons.info} Removable files (${result.deletableFiles.length}):`);
+      for (const file of result.deletableFiles) {
         console.log(`    ${chalk.red("-")} ${file}`);
       }
       console.log();
     }
 
-    if (result.addedFiles.length === 0 && result.updatedFiles.length === 0 && result.deletedFiles.length === 0) {
-      console.log(`  ${icons.info} No updates needed - repository is up to date`);
-    }
+    output.dim("Run 'cmr repo template upgrade' to apply these changes.");
   });
+
+/**
+ * repo template upgrade - Apply template updates (like apt upgrade)
+ */
+templateCommand
+  .command("upgrade")
+  .description("Apply template updates to the repository")
+  .option("-b, --branch <branch>", "Switch template to this branch before upgrading")
+  .option("--dry-run", "Show what would be changed without making changes")
+  .option("--overwrite", "Overwrite locally modified files")
+  .option("-y, --yes", "Skip confirmation prompts")
+  .option("-i, --interactive", "Confirm each file change individually")
+  .option("--delete", "Also remove files no longer managed by the template")
+  .option("-f, --force", "Apply even with uncommitted changes")
+  .action(
+    async (options: {
+      branch?: string;
+      dryRun?: boolean;
+      overwrite?: boolean;
+      yes?: boolean;
+      interactive?: boolean;
+      delete?: boolean;
+      force?: boolean;
+    }) => {
+      const spinner = ora("Detecting template...").start();
+
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath || !orgPath) {
+        spinner.fail("Not in a valid repository");
+        process.exit(1);
+      }
+
+      const git = new GitClient(repoPath);
+
+      // Safety check: uncommitted changes
+      if (!options.force && !options.dryRun) {
+        const hasChanges = await git.hasChanges();
+        if (hasChanges) {
+          spinner.fail("Working tree has uncommitted changes. Use --force to proceed anyway.");
+          process.exit(1);
+        }
+      }
+
+      const templateService = new TemplateService(orgPath);
+      const detection = templateService.detect(repoPath);
+
+      if (!detection.templateName || !detection.templatePath) {
+        spinner.fail("No template detected for this repository");
+        process.exit(1);
+      }
+
+      // Branch switch: re-register submodule on new branch
+      if (options.branch && !options.dryRun) {
+        spinner.text = `Switching template to branch '${options.branch}'...`;
+        const submodules = await git.listSubmodules();
+        const templateSub = submodules.find((s) => s.path === ".chimera-lab/.template");
+        if (templateSub) {
+          try {
+            await git.reRegisterSubmodule(".chimera-lab/.template", templateSub.url, options.branch);
+            spinner.succeed(`Switched template to branch '${options.branch}'`);
+          } catch (err) {
+            spinner.fail(
+              `Failed to switch branch: ${err instanceof Error ? err.message : String(err)}`
+            );
+            process.exit(1);
+          }
+        } else {
+          spinner.warn("No template submodule found — branch switch skipped");
+        }
+      }
+
+      spinner.text = "Computing pending changes...";
+
+      // In interactive or delete mode, get the pending list first
+      let acceptedFiles: string[] | undefined;
+
+      if (options.interactive || options.delete) {
+        const check = await templateService.checkUpdates(repoPath, detection.templatePath);
+        spinner.stop();
+
+        if (options.interactive) {
+          const pendingFiles = [...check.addableFiles, ...check.updatableFiles];
+          if (pendingFiles.length === 0 && check.deletableFiles.length === 0) {
+            output.info("No pending changes — repository is up to date");
+            return;
+          }
+
+          acceptedFiles = [];
+          if (pendingFiles.length > 0) {
+            console.log();
+            output.heading("Interactive Upgrade");
+            console.log();
+
+            for (const file of pendingFiles) {
+              const isNew = check.addableFiles.includes(file);
+              const label = isNew ? chalk.green("+ new") : chalk.yellow("~ changed");
+              const { accept } = await inquirer.prompt<{ accept: boolean }>([
+                {
+                  type: "confirm",
+                  name: "accept",
+                  message: `  [${label}] ${file}`,
+                  default: true,
+                },
+              ]);
+              if (accept) {
+                acceptedFiles.push(file);
+              }
+            }
+          }
+
+          // Handle deletions in interactive mode
+          if (options.delete && check.deletableFiles.length > 0) {
+            console.log();
+            const deletionAccepted: string[] = [];
+            for (const file of check.deletableFiles) {
+              const { accept } = await inquirer.prompt<{ accept: boolean }>([
+                {
+                  type: "confirm",
+                  name: "accept",
+                  message: `  [${chalk.red("- remove")}] ${file}`,
+                  default: false,
+                },
+              ]);
+              if (accept) {
+                deletionAccepted.push(file);
+              }
+            }
+            // Set delete flag to only accepted deletions by filtering via accepted files
+            // (upgrade will handle --delete based on the full managed set)
+            if (deletionAccepted.length === 0) {
+              options = { ...options, delete: false };
+            }
+          }
+        } else if (options.delete && check.deletableFiles.length > 0 && !options.yes) {
+          // Non-interactive delete: confirm before removing files
+          spinner.stop();
+          console.log();
+          console.log(`  ${icons.warning} The following files will be removed:`);
+          for (const file of check.deletableFiles) {
+            console.log(`    ${chalk.red("-")} ${file}`);
+          }
+          console.log();
+
+          const { confirmed } = await inquirer.prompt<{ confirmed: boolean }>([
+            {
+              type: "confirm",
+              name: "confirmed",
+              message: `Remove ${check.deletableFiles.length} file(s)?`,
+              default: false,
+            },
+          ]);
+
+          if (!confirmed) {
+            output.warning("Deletion cancelled — running upgrade without --delete");
+            options = { ...options, delete: false };
+          }
+        }
+      } else {
+        spinner.stop();
+      }
+
+      const result = templateService.upgrade(repoPath, detection.templatePath, {
+        dryRun: options.dryRun,
+        overwrite: options.overwrite,
+        delete: options.delete,
+        files: acceptedFiles,
+      });
+
+      if (!options.dryRun) {
+        const settings = new SettingsService(repoPath);
+        const currentMeta = settings.loadMetadata() ?? {};
+        settings.saveMetadata({
+          ...currentMeta,
+          repo: {
+            ...(currentMeta.repo ?? {}),
+            template: detection.templateName,
+            templateHash: await templateService.resolveTemplateHash(detection.templatePath),
+          },
+        });
+      }
+
+      output.heading("Template Upgrade");
+      console.log();
+      console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+      if (options.branch) {
+        console.log(`  ${icons.bullet} Branch: ${chalk.cyan(options.branch)}`);
+      }
+      console.log();
+
+      if (options.dryRun) {
+        output.info("Dry-run mode: no changes made");
+        console.log();
+      }
+
+      if (result.addedFiles.length > 0) {
+        console.log(
+          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would add" : "Added"} ${result.addedFiles.length} files:`
+        );
+        for (const file of result.addedFiles) {
+          console.log(`    ${chalk.green("+")} ${file}`);
+        }
+        console.log();
+      }
+
+      if (result.updatedFiles.length > 0) {
+        console.log(
+          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would update" : "Updated"} ${result.updatedFiles.length} files:`
+        );
+        for (const file of result.updatedFiles) {
+          console.log(`    ${chalk.cyan("~")} ${file}`);
+        }
+        console.log();
+      }
+
+      if (result.skippedFiles.length > 0) {
+        console.log(`  ${icons.info} Skipped ${result.skippedFiles.length} locally modified files`);
+        output.dim("Use --overwrite to update modified files.");
+        console.log();
+      }
+
+      if (result.deletedFiles.length > 0) {
+        console.log(
+          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would remove" : "Removed"} ${result.deletedFiles.length} files:`
+        );
+        for (const file of result.deletedFiles) {
+          console.log(`    ${chalk.red("-")} ${file}`);
+        }
+        console.log();
+      }
+
+      if (
+        result.addedFiles.length === 0 &&
+        result.updatedFiles.length === 0 &&
+        result.deletedFiles.length === 0
+      ) {
+        console.log(`  ${icons.info} No changes — repository is up to date`);
+      }
+    }
+  );
 
 templateCommand
   .command("repair-origin")

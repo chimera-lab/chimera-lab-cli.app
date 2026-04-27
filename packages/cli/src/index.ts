@@ -19,6 +19,7 @@ import { agentsCommand } from "./commands/agents.js";
 import { knowledgeCommand } from "./commands/knowledge.js";
 import { promptsCommand } from "./commands/prompts.js";
 import { skillsCommand } from "./commands/skills.js";
+import { rulesCommand } from "./commands/rules.js";
 import { utilsCommand } from "./commands/utils.js";
 import { wdCommand } from "./commands/wd.js";
 import { lsCommand } from "./commands/ls.js";
@@ -51,6 +52,7 @@ docsCommand.addCommand(agentsCommand);
 docsCommand.addCommand(knowledgeCommand);
 docsCommand.addCommand(promptsCommand);
 docsCommand.addCommand(skillsCommand);
+docsCommand.addCommand(rulesCommand);
 
 // Tier 3: Configuration & Utilities
 program.addCommand(configCommand);

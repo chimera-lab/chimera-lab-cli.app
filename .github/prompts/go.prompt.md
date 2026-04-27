@@ -7,7 +7,7 @@ description: General confirmation to continue execution
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

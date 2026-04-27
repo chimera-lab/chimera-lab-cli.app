@@ -7,7 +7,7 @@ description: Structures the documentation for chimera-lab.org multi-repository o
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :wrench: Configuration
 
@@ -91,13 +91,13 @@ Use `cmr docs` commands to validate and structure documentation according to chi
 ### :notebook: Small Example of correct output
 
 ```markdown
-# :file_folder: {{repository.name}}
+# :file_folder: <!-- <var key="repository.name"> --><!-- </var> -->
 
-Repository template providing the standard structure, docs, and contribution workflow for {{org.name}} projects.
+Repository template providing the standard structure, docs, and contribution workflow for <!-- <var key="org.name"> --><!-- </var> --> projects.
 
 ## :book: Table of Contents
 
-- [:file\_folder: {{repository.name}}](./#file_folder-repositoryname)
+- [:file\_folder: <!-- <var key="repository.name"> --><!-- </var> -->](./#file_folder-repositoryname)
   - [:book: Table of Contents](./#book-table-of-contents)
   - [:telescope: Overview](./#telescope-overview)
   - [:books: References](./#books-references)

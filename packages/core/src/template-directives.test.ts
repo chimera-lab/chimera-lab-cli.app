@@ -7,7 +7,9 @@ import {
 
 describe("template directives tags", () => {
   it("builds a pending submodule tag directive", () => {
-    expect(buildTagDirective("arts.topic")).toBe("<!-- llm<tags:arts.topic> -->");
+    expect(buildTagDirective("arts.topic")).toBe(
+      '<!-- <llm prompt="tags:arts.topic"> --><!-- </llm> -->'
+    );
   });
 
   it("detects tag directives by prompt prefix", () => {
@@ -16,7 +18,9 @@ describe("template directives tags", () => {
       prompt: "tags:arts.topic",
       applied: false,
       line: 1,
-      raw: "<!-- llm<tags:arts.topic> -->",
+      rawOpen: '<!-- <llm prompt="tags:arts.topic"> -->',
+      rawClose: "<!-- </llm> -->",
+      innerContent: "",
     };
 
     const regularDirective: LLMDirective = {
@@ -24,7 +28,9 @@ describe("template directives tags", () => {
       prompt: "Write introduction paragraph",
       applied: false,
       line: 2,
-      raw: "<!-- llm<Write introduction paragraph> -->",
+      rawOpen: '<!-- <llm prompt="Write introduction paragraph"> -->',
+      rawClose: "<!-- </llm> -->",
+      innerContent: "",
     };
 
     expect(isTagDirective(tagDirective)).toBe(true);

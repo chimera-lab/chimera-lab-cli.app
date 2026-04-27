@@ -8,7 +8,7 @@ description: Validate and improve agents, prompts, and knowledge files
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

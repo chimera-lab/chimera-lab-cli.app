@@ -41,6 +41,12 @@ const milestoneAdapter: ResourceAdapter<MilestoneDefinition, Milestone> = {
       dueOn: item.dueOn,
       state: "open",
     }),
+  updateRemote: async (backend, id, updates) =>
+    backend.updateMilestone(parseInt(id, 10), {
+      title: updates["title"] as string | undefined,
+      description: updates["description"] as string | undefined,
+      dueOn: updates["due"] as string | null | undefined,
+    }),
   closeRemote: async (backend, id) => backend.closeMilestone(parseInt(id, 10)),
 
   // Conversion

@@ -227,6 +227,19 @@ export class GitHubCLIBackend implements GitHubBackend {
     this.runGh(["label", "delete", name, "--yes"]);
   }
 
+  async updateLabel(name: string, updates: { name?: string; color?: string; description?: string }): Promise<Label> {
+    const args = ["label", "edit", name];
+    if (updates.name) args.push("--name", updates.name);
+    if (updates.color) args.push("--color", updates.color);
+    if (updates.description !== undefined) args.push("--description", updates.description);
+    this.runGh(args);
+    return LabelSchema.parse({
+      name: updates.name ?? name,
+      color: updates.color,
+      description: updates.description,
+    });
+  }
+
   async listMilestones(state?: "open" | "closed"): Promise<Milestone[]> {
     // gh doesn't have direct milestone list, use API
     const args = [
@@ -292,6 +305,34 @@ export class GitHubCLIBackend implements GitHubBackend {
       "-f",
       "state=closed",
     ]);
+  }
+
+  async updateMilestone(id: number, updates: { title?: string; description?: string; dueOn?: string | null; state?: "open" | "closed" }): Promise<Milestone> {
+    const args = [
+      "api",
+      `repos/{owner}/{repo}/milestones/${id}`,
+      "-X",
+      "PATCH",
+    ];
+    if (updates.title !== undefined) args.push("-f", `title=${updates.title}`);
+    if (updates.description !== undefined) args.push("-f", `description=${updates.description}`);
+    if (updates.dueOn !== undefined) args.push("-f", `due_on=${updates.dueOn ?? ""}`);
+    if (updates.state !== undefined) args.push("-f", `state=${updates.state}`);
+
+    const output = this.runGh(args);
+    const parsedJson: unknown = JSON.parse(output);
+    const parsed = MilestoneCliSchema.safeParse(parsedJson);
+    if (!parsed.success) {
+      throw new GitHubBackendError("Invalid updated milestone payload from gh CLI", this.name);
+    }
+
+    return MilestoneSchema.parse({
+      number: parsed.data.number,
+      title: parsed.data.title,
+      description: parsed.data.description ?? undefined,
+      state: parsed.data.state,
+      dueOn: parsed.data.due_on ?? undefined,
+    });
   }
 
   /**

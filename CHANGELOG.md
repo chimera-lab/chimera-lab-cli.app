@@ -6,10 +6,10 @@
   - [:notebook: Notes](./#notebook-notes)
     - [:notebook: v0.0.2 - AI Usage](./#notebook-v002-ai-usage)
     - [:notebook: v0.0.1 - TypeScript Refactor Hardening](./#notebook-v001-typescript-refactor-hardening)
-      - [Added](./#added)
-      - [Changed](./#changed)
-      - [Removed (Breaking)](./#removed-breaking)
-      - [Migration Notes](./#migration-notes)
+      - [:notebook: Added](./#notebook-added)
+      - [:notebook: Changed](./#notebook-changed)
+      - [:notebook: Removed (Breaking)](./#notebook-removed-breaking)
+      - [:notebook: Migration Notes](./#notebook-migration-notes)
     - [:notebook: v0.0.0 - Chimera-LAB Foundation](./#notebook-v000-chimera-lab-foundation)
 
 ## :notebook: Notes
@@ -24,7 +24,7 @@ System design, architecture, core logic, and final implementation decisions rema
 
 ### :notebook: v0.0.1 - TypeScript Refactor Hardening
 
-#### Added
+#### :notebook: Added
 
 - Initial automated tests for:
   - core markdown parser
@@ -32,19 +32,19 @@ System design, architecture, core logic, and final implementation decisions rema
   - cli submodule utility helpers
 - Audit reports for Python(main) to TypeScript command and output parity in `docs/audit/`.
 
-#### Changed
+#### :notebook: Changed
 
 - Refactored milestones command orchestration into `MilestonesService`.
 - Extracted shared repository data I/O helpers used by issues and labels workflows.
 - Reduced repeated command failure patterns by adding shared exit helpers in CLI console utilities.
 - Hardened YAML/frontmatter parsing with schema validation in core/documents loaders.
 
-#### Removed (Breaking)
+#### :notebook: Removed (Breaking)
 
 - Permissive org config parsing in resolver (`passthrough`) was replaced with strict schema handling.
 - Automatic config migration from version 0 to 1 for `.chimera-lab/settings.json` and `.chimera-lab/meta.json` was removed.
 
-#### Migration Notes
+#### :notebook: Migration Notes
 
 - Ensure `.chimera-lab/settings.json` and `.chimera-lab/meta.json` use `version: 1`.
 - Move any organization template default to the `template` field in organization `.chimera-lab/settings.json`.

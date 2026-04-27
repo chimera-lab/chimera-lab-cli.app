@@ -17,20 +17,13 @@ const LEADING_SHORTCODE_REGEX = /^:([a-z0-9_+-]+):\s*/i;
 export type EmojiRenderMode = "emoji" | "shortcode";
 
 /**
- * Compatibility aliases mapped to node-emoji canonical names.
+ * Aliases mapped to node-emoji canonical names.
  */
 const SHORTCODE_ALIASES: Record<string, string> = {
   book: "open_book",
   check_mark: "white_check_mark",
   cross_mark: "x",
   balance_scale: "scales",
-  clap: "clap",
-  abc: "abc",
-  test_tube: "test_tube",
-  world_map: "world_map",
-  building_construction: "building_construction",
-  file_folder: "file_folder",
-  open_file_folder: "open_file_folder",
 };
 
 /**

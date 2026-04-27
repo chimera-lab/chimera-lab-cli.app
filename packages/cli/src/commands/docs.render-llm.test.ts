@@ -43,14 +43,14 @@ describe("renderLLMDirectives", () => {
     const { renderLLMDirectives } = await import("./docs.js");
 
     const result = await renderLLMDirectives(
-      "before\n<!-- llm<write summary> -->\nafter\n",
+      'before\n<!-- <llm prompt="write summary"> --><!-- </llm> -->\nafter\n',
       process.cwd()
     );
 
     expect(result.hasUnresolved).toBe(false);
-    expect(result.content).toContain("<!-- llm<write summary;applied> -->");
+    expect(result.content).toContain('<!-- <llm prompt="write summary" applied>');
     expect(result.content).toContain("Generated content");
-    expect(result.content).not.toContain("<!-- llm<write summary> -->");
+    expect(result.content).not.toContain('<!-- <llm prompt="write summary"> --><!-- </llm> -->');
     expect(completeMock).toHaveBeenCalledTimes(1);
   });
 
@@ -58,7 +58,7 @@ describe("renderLLMDirectives", () => {
     completeMock.mockResolvedValue({ success: true, content: "New content" });
     const { renderLLMDirectives } = await import("./docs.js");
 
-    const input = "<!-- llm<existing;applied> -->\n\nOld content\n";
+    const input = '<!-- <llm prompt="existing" applied> -->\n\nOld content\n\n<!-- </llm> -->\n';
     const result = await renderLLMDirectives(input, process.cwd());
 
     expect(result.hasUnresolved).toBe(false);
@@ -71,15 +71,41 @@ describe("renderLLMDirectives", () => {
     const { renderLLMDirectives } = await import("./docs.js");
 
     const result = await renderLLMDirectives(
-      "<!-- llm<existing;applied> -->\n",
+      '<!-- <llm prompt="existing" applied> --><!-- </llm> -->\n',
       process.cwd(),
       { overwriteApplied: true }
     );
 
     expect(result.hasUnresolved).toBe(false);
-    expect(result.content).toContain("<!-- llm<existing;applied> -->");
+    expect(result.content).toContain('<!-- <llm prompt="existing" applied>');
     expect(result.content).toContain("Regenerated content");
     expect(completeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes old content block when overwriting an applied directive", async () => {
+    completeMock.mockResolvedValue({ success: true, content: "Fresh content" });
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const input = [
+      "# Heading",
+      "",
+      '<!-- <llm prompt="Overview" applied> -->',
+      "",
+      "Old stale content from previous render.",
+      "Agent log: ● Writer Draft...",
+      "",
+      "<!-- </llm> -->",
+      "",
+      "## Next Section",
+    ].join("\n");
+
+    const result = await renderLLMDirectives(input, process.cwd(), { overwriteApplied: true });
+
+    expect(result.content).toContain("Fresh content");
+    expect(result.content).not.toContain("Old stale content");
+    expect(result.content).not.toContain("Agent log");
+    // The next section heading must still be present
+    expect(result.content).toContain("## Next Section");
   });
 
   it("marks unresolved when backend is unavailable", async () => {
@@ -88,13 +114,13 @@ describe("renderLLMDirectives", () => {
     const { renderLLMDirectives } = await import("./docs.js");
 
     const result = await renderLLMDirectives(
-      "<!-- llm<write summary> -->\n",
+      '<!-- <llm prompt="write summary"> --><!-- </llm> -->\n',
       process.cwd(),
       { onUnresolved }
     );
 
     expect(result.hasUnresolved).toBe(true);
-    expect(result.content).toContain("<!-- llm<write summary> -->");
+    expect(result.content).toContain('<!-- <llm prompt="write summary"> -->');
     expect(onUnresolved).toHaveBeenCalledWith("LLM backend unavailable", "backend down");
   });
 });

@@ -8,7 +8,7 @@ description: Close a task and commit with optional issue reference
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

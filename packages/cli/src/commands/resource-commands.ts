@@ -279,11 +279,6 @@ export function createResourceCommand<TLocal, TRemote>(
   addOptions(updateCmd, adapter.updateOptions);
 
   updateCmd.action(async (id: string, options: Record<string, unknown>) => {
-    if (!adapter.updateRemote) {
-      output.warning(`${capitalise(adapter.singular)} update is not yet implemented`);
-      return;
-    }
-
     const spinner = ora(`Updating ${adapter.singular} ${id}...`).start();
 
     try {
@@ -293,7 +288,7 @@ export function createResourceCommand<TLocal, TRemote>(
 
       const backend = await getGitHubBackend(repoPath);
       const payload = adapter.buildUpdatePayload(options);
-      await adapter.updateRemote(backend, id, payload);
+      await adapter.updateRemote!(backend, id, payload);
 
       spinner.succeed(`Updated ${adapter.singular} ${id}`);
     } catch (error) {
@@ -305,31 +300,28 @@ export function createResourceCommand<TLocal, TRemote>(
   // -----------------------------------------------------------------------
   // 6. close <id>
   // -----------------------------------------------------------------------
-  root
-    .command("close <id>")
-    .description(`Close a ${adapter.singular} on GitHub`)
-    .action(async (id: string) => {
-      if (!adapter.closeRemote) {
-        output.warning(`${capitalise(adapter.singular)} close is not yet implemented`);
-        return;
-      }
+  if (adapter.closeRemote) {
+    root
+      .command("close <id>")
+      .description(`Close a ${adapter.singular} on GitHub`)
+      .action(async (id: string) => {
+        const spinner = ora(`Closing ${adapter.singular} ${id}...`).start();
 
-      const spinner = ora(`Closing ${adapter.singular} ${id}...`).start();
+        try {
+          const resolver = getPathResolver();
+          const repoPath = await resolver.getRepoPath();
+          if (!repoPath) failAndExit(spinner, "Not in a git repository");
 
-      try {
-        const resolver = getPathResolver();
-        const repoPath = await resolver.getRepoPath();
-        if (!repoPath) failAndExit(spinner, "Not in a git repository");
+          const backend = await getGitHubBackend(repoPath);
+          await adapter.closeRemote!(backend, id);
 
-        const backend = await getGitHubBackend(repoPath);
-        await adapter.closeRemote(backend, id);
-
-        spinner.succeed(`Closed ${adapter.singular} ${id}`);
-      } catch (error) {
-        spinner.fail(`Failed to close ${adapter.singular}`);
-        exitWithError(String(error));
-      }
-    });
+          spinner.succeed(`Closed ${adapter.singular} ${id}`);
+        } catch (error) {
+          spinner.fail(`Failed to close ${adapter.singular}`);
+          exitWithError(String(error));
+        }
+      });
+  }
 
   // -----------------------------------------------------------------------
   // 7. delete <id>

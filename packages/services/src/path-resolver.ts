@@ -48,25 +48,25 @@ export class PathResolver {
       return this.orgPath;
     }
 
-    // Walk up to find organization root
-    // Organization root contains multiple repo directories with known suffixes
+    // Walk all the way up from CWD to filesystem root, collecting every
+    // directory that looks like an org root. Return the outermost one so that
+    // directories that contain many repo-suffixed subdirs (e.g. projects.topic)
+    // are never mistaken for the real org root above them.
     let current = process.cwd();
-    const root = dirname(current);
+    const candidates: string[] = [];
 
-    while (current !== root) {
+    while (true) {
       if (this.isOrgRoot(current)) {
-        this.orgPath = current;
-        return this.orgPath;
+        candidates.push(current);
       }
-
-      // Check parent
       const parent = dirname(current);
-      if (this.isOrgRoot(parent)) {
-        this.orgPath = parent;
-        return this.orgPath;
-      }
-
+      if (parent === current) break; // reached filesystem root
       current = parent;
+    }
+
+    if (candidates.length > 0) {
+      this.orgPath = candidates[candidates.length - 1]!;
+      return this.orgPath;
     }
 
     return null;
@@ -197,7 +197,7 @@ export class PathResolver {
 
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
-        if (this.getSuffix(entry.name) || this.isGitRepo(join(path, entry.name))) {
+        if (this.getSuffix(entry.name)) {
           repoCount++;
           if (repoCount >= 2) return true;
         }

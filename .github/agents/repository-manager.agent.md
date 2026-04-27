@@ -7,7 +7,7 @@ description: Git and GitHub operations automation for chimera-lab-cli Python CLI
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :wrench: Configuration
 

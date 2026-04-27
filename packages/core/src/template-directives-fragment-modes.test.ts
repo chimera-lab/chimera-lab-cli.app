@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { parseTemplateDirectives } from "./template-directives.js";
 
 describe("fragment mode parsing", () => {
-  it("parses submodule.section/content/header formats", () => {
+  it("parses submodule with explicit mode attribute", () => {
     const markdown = [
-      "<!-- fragment<submodule.section@template.topic/README.md#overview> -->",
-      "<!-- fragment<submodule.content@template.topic/README.md#overview> -->",
-      "<!-- fragment<submodule.header@template.topic/README.md#overview> -->",
+      '<!-- <fragment src="submodule@template.topic/README.md#overview" mode="section"> --><!-- </fragment> -->',
+      '<!-- <fragment src="submodule@template.topic/README.md#overview" mode="content"> --><!-- </fragment> -->',
+      '<!-- <fragment src="submodule@template.topic/README.md#overview" mode="header"> --><!-- </fragment> -->',
     ].join("\n");
 
     const directives = parseTemplateDirectives(markdown).filter(
@@ -20,11 +20,11 @@ describe("fragment mode parsing", () => {
     expect(directives[2]?.parsed.mode).toBe("header");
   });
 
-  it("parses file/local mode formats", () => {
+  it("parses local path with explicit mode attribute", () => {
     const markdown = [
-      "<!-- fragment<file.content@./README.md#overview> -->",
-      "<!-- fragment<local.header@./README.md#overview> -->",
-      "<!-- fragment<./README.md#overview> -->",
+      '<!-- <fragment src="./README.md#overview" mode="content"> --><!-- </fragment> -->',
+      '<!-- <fragment src="./README.md#overview" mode="header"> --><!-- </fragment> -->',
+      '<!-- <fragment src="./README.md#overview"> --><!-- </fragment> -->',
     ].join("\n");
 
     const directives = parseTemplateDirectives(markdown).filter(

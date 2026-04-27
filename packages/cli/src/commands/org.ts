@@ -288,13 +288,29 @@ orgCommand
     const service = getOrgService();
     const stats = await service.getStats();
 
+    // Read contact metadata from org settings
+    const pathResolver = getPathResolver();
+    const orgPath = await pathResolver.getOrgPath();
+    let orgContacts: { securityEmail?: string; authorName?: string; authorEmail?: string } = {};
+    if (orgPath) {
+      const orgSettings = new SettingsService(orgPath);
+      const meta = orgSettings.loadSettings()?.metadata as Record<string, string> | undefined;
+      if (meta) {
+        orgContacts = {
+          securityEmail: meta["org.contacts.email.security"],
+          authorName: meta["org.author.name"],
+          authorEmail: meta["org.author.email"],
+        };
+      }
+    }
+
     spinner.stop();
 
     const format = options.json ? "json" : (options.output ?? "table");
 
     switch (format) {
       case "json":
-        console.log(JSON.stringify(stats, null, 2));
+        console.log(JSON.stringify({ ...stats, contacts: orgContacts }, null, 2));
         break;
 
       case "md": {
@@ -308,6 +324,8 @@ orgCommand
         for (const [level, count] of Object.entries(stats.byLevel)) {
           entries[`Level ${level}`] = count;
         }
+        if (orgContacts.securityEmail) entries["Security contact"] = orgContacts.securityEmail;
+        if (orgContacts.authorName) entries["Author"] = orgContacts.authorName + (orgContacts.authorEmail ? ` <${orgContacts.authorEmail}>` : "");
         console.log(renderMarkdownStats(entries));
         break;
       }
@@ -332,6 +350,24 @@ orgCommand
         output.heading("By Level");
         for (const [level, count] of Object.entries(stats.byLevel)) {
           console.log(`  ${icons.bullet} Level ${level}: ${count}`);
+        }
+
+        // Contact info
+        if (orgContacts.securityEmail || orgContacts.authorName) {
+          console.log();
+          output.heading("Contacts");
+          if (orgContacts.securityEmail) {
+            console.log(`  ${icons.bullet} Security: ${chalk.cyan(orgContacts.securityEmail)}`);
+          }
+          if (orgContacts.authorName) {
+            const nameWithEmail = orgContacts.authorEmail
+              ? `${orgContacts.authorName} <${orgContacts.authorEmail}>`
+              : orgContacts.authorName;
+            console.log(`  ${icons.bullet} Author: ${nameWithEmail}`);
+          }
+        } else {
+          console.log();
+          output.warning(`No contact info configured. Run: cmr config org set-contact`);
         }
         break;
     }

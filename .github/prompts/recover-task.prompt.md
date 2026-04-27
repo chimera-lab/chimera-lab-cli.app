@@ -8,7 +8,7 @@ description: Recover and restore todo list from previous context
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

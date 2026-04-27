@@ -7,7 +7,7 @@ description: Coordinates CLI feature development, versioning, release planning, 
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :wrench: Configuration
 

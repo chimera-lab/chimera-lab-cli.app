@@ -120,19 +120,28 @@ describe("Command structure", () => {
 
   const expectedSubcommands = [
     "list", "info", "plan", "create", "update",
-    "close", "delete", "check", "apply", "sync",
+    "delete", "check", "apply", "sync",
   ];
 
   it.each([
     ["issues", () => issuesCmd],
     ["labels", () => labelsCmd],
     ["milestones", () => milestonesCmd],
-  ])("%s has all 10 subcommands", (_name, getCmd) => {
+  ])("%s has all 9 base subcommands", (_name, getCmd) => {
     const cmd = getCmd();
     const subNames = cmd.commands.map((c) => c.name());
     for (const expected of expectedSubcommands) {
       expect(subNames).toContain(expected);
     }
+  });
+
+  it("issues and milestones have close subcommand", () => {
+    expect(issuesCmd.commands.map((c) => c.name())).toContain("close");
+    expect(milestonesCmd.commands.map((c) => c.name())).toContain("close");
+  });
+
+  it("labels does not have close subcommand", () => {
+    expect(labelsCmd.commands.map((c) => c.name())).not.toContain("close");
   });
 
   it.each([

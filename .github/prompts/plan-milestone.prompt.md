@@ -8,7 +8,7 @@ description: Plan and structure a milestone with MVP and tasks
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

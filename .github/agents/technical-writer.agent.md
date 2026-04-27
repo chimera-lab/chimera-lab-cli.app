@@ -7,7 +7,7 @@ description: Creates and maintains documentation for the chimera-lab-cli Python 
 
 ## :book: Table of Contents
 
-<!-- toc -->
+<!-- <toc> --><!-- </toc> -->
 
 ## :wrench: Configuration
 
