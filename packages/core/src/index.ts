@@ -23,5 +23,8 @@ export * from "./ast/index.js";
 // Template directives
 export * from "./template-directives.js";
 
+// Layout directive AST, parser, and binding evaluator
+export * from "./directives/index.js";
+
 // Utilities
 export * from "./utils/index.js";

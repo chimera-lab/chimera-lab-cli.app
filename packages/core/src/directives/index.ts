@@ -1,0 +1,8 @@
+/**
+ * Layout directive subsystem exports.
+ * Re-exported from `@chimera-lab/core` via the main `index.ts`.
+ */
+
+export * from "./ast.js";
+export * from "./parser.js";
+export * from "./binding.js";

@@ -26,6 +26,7 @@ import {
   findPendingTocDirectives,
   findVarDirectives,
   findPendingVarDirectives,
+  isVarDirectiveInUrl,
   replaceDirectiveContent,
   normalizeToShortcodes,
   renderEmojiText,
@@ -35,6 +36,7 @@ import {
   FragmentResolver,
   CmrDirectiveResolver,
   TocDirectiveResolver,
+  LayoutDirectiveResolver,
   ContextBuilder,
   getConfigResolver,
   GitClient,
@@ -47,6 +49,8 @@ import {
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
 import { renderMarkdownToTerminal } from "../utils/markdown-renderer.js";
+import { warnMissingMetadata } from "../utils/metadata-prompt.js";
+import { maybeWarnMissingSetting } from "../utils/settings-prompt.js";
 
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
@@ -58,7 +62,20 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-async function resolveRenderVariables(repoRoot: string): Promise<Record<string, string>> {
+/**
+ * Parse a GitHub remote URL (SSH or HTTPS) into its owner/repo parts.
+ * Strips the trailing `.git` suffix and ignores any trailing slash.
+ * Returns `null` when the URL is not a recognisable GitHub remote.
+ */
+export function parseGitHubRemote(url: string): { owner: string; repo: string } | null {
+  const match = url.match(
+    /^(?:git@github\.com:|https?:\/\/github\.com\/)([^/]+)\/(.+?)(?:\.git)?\/?$/i
+  );
+  if (!match) return null;
+  return { owner: match[1]!, repo: match[2]! };
+}
+
+export async function resolveRenderVariables(repoRoot: string): Promise<Record<string, string>> {
   const vars: Record<string, string> = {};
 
   try {
@@ -74,8 +91,28 @@ async function resolveRenderVariables(repoRoot: string): Promise<Record<string, 
     if (metadata?.repo?.name) {
       vars["repo.name"] = metadata.repo.name;
     }
+    // Alias for legacy templates that used `repository.name`
+    vars["repository.name"] = vars["repo.name"]!;
     if (metadata?.repo?.type) {
       vars["repo.type"] = metadata.repo.type;
+    }
+    if (typeof metadata?.description === "string") {
+      const description = metadata.description.trim();
+      if (description.length > 0) {
+        vars["repo.description"] = description;
+      } else {
+        warnMissingMetadata("description", { source: "rendering" });
+      }
+    } else {
+      warnMissingMetadata("description", { source: "rendering" });
+    }
+    if (Array.isArray(metadata?.tags) && metadata.tags.length > 0) {
+      const tagline = metadata.tags.slice(0, 3).join(" · ");
+      if (tagline.length > 0) {
+        vars["repo.tagline"] = tagline;
+      }
+    } else {
+      warnMissingMetadata("tags", { source: "rendering" });
     }
     // org.name may live in the passthrough org field of meta.json
     const metaRaw = metadata as Record<string, unknown>;
@@ -88,7 +125,14 @@ async function resolveRenderVariables(repoRoot: string): Promise<Record<string, 
     try {
       const git = new GitClient(repoPath);
       const remoteUrl = await git.getRemoteUrl();
-      if (remoteUrl) vars["repo.remote"] = remoteUrl;
+      if (remoteUrl) {
+        vars["repo.remote"] = remoteUrl;
+        const parsed = parseGitHubRemote(remoteUrl);
+        if (parsed) {
+          vars["repo.owner"] = parsed.owner;
+          vars["repo.url"] = `https://github.com/${parsed.owner}/${parsed.repo}`;
+        }
+      }
     } catch { /* no remote — leave unresolved */ }
 
     // Custom variables from settings.json → metadata section
@@ -562,8 +606,9 @@ docsCommand
   .option("--dry-run", "Show what would be rendered without making changes")
   .option("--overwrite", "Re-render already-applied directives (llm, cmr, toc)")
   .option("--concurrency <n>", "Number of files to process in parallel", "4")
-  .option("--skip <types...>", "Skip directive types: vars, i18n, fragment, cmr, llm, toc")
+  .option("--skip <types...>", "Skip directive types: vars, i18n, fragment, cmr, llm, toc, layout")
   .option("--force", "Allow rendering inside a template repository")
+  .option("--use-ast-renderer", "Enable layout directive rendering (<list>, <table>)")
   .action(
     async (
       files: string[],
@@ -573,6 +618,7 @@ docsCommand
         concurrency?: string;
         skip?: string[];
         force?: boolean;
+        useAstRenderer?: boolean;
       }
     ) => {
       const cwd = process.cwd();
@@ -612,6 +658,10 @@ docsCommand
       const fragmentResolver = skip.has("fragment") ? null : new FragmentResolver(cwd);
       const cmrResolver = skip.has("cmr") ? null : new CmrDirectiveResolver();
       const tocResolver = skip.has("toc") ? null : new TocDirectiveResolver();
+      const layoutResolver =
+        options.useAstRenderer && !skip.has("layout")
+          ? new LayoutDirectiveResolver()
+          : null;
 
       const total = targetFiles.length;
       let done = 0;
@@ -658,6 +708,19 @@ docsCommand
         const original = readFileSync(file, "utf-8");
         let content = original;
 
+        // 0. Layout directives: <!-- <list ...> --> / <!-- <table ...> -->
+        //    Only active when --use-ast-renderer flag is set.
+        if (layoutResolver) {
+          const layoutResult = await layoutResolver.resolve(content, {
+            cwd,
+            overwrite: options.overwrite,
+          });
+          if (layoutResult.rendered > 0) {
+            content = layoutResult.content;
+            fileLog(`  ${icons.check} ${chalk.dim("layout")} ${chalk.dim(`(${layoutResult.rendered})`)}`);
+          }
+        }
+
         // 1. Var directives: <!-- <var key="x"> --> / <!-- <var key="x" applied> -->
         if (!skip.has("vars")) {
           let resolved = 0;
@@ -667,8 +730,15 @@ docsCommand
           for (const directive of varDirectives) {
             const value = vars[directive.key];
             if (value !== undefined) {
-              content = replaceDirectiveContent(content, directive, value, { markApplied: true });
+              const inUrl = isVarDirectiveInUrl(content, directive);
+              content = replaceDirectiveContent(content, directive, value, {
+                markApplied: !inUrl,
+                stripWrapper: inUrl,
+              });
               resolved++;
+            } else {
+              // Nudge user once per missing important settings key.
+              maybeWarnMissingSetting(directive.key, { source: "rendering" });
             }
           }
           if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("var")} ${chalk.dim(`(${resolved})`)}`);
@@ -709,7 +779,13 @@ docsCommand
           for (const directive of cmrDirectives) {
             const result = await cmrResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
-              content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
+              // When a handler returns omit:true, render an empty body (no
+              // placeholder) and leave the surrounding H3 heading in place.
+              // The H3 itself is intentionally not stripped — the template
+              // owns the structural decision of whether to include the
+              // section at all (Phase 3 may simply not inject these H3s).
+              const body = result.omit ? "" : `\n\n${result.content}\n\n`;
+              content = replaceDirectiveContent(content, directive, body, { markApplied: true });
               resolved++;
             }
           }

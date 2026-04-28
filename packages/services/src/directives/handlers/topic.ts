@@ -15,7 +15,21 @@ defaultRegistry.register({
     const allRepos = await service.getAllRepos();
     const roots = buildTopicTree(allRepos);
 
-    if (roots.length === 0) return { success: true, content: "_No sub-topics found._" };
+    if (roots.length === 0) {
+      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      return { success: true, content: "_No sub-topics found._" };
+    }
+
+    // JSON output mode — return structured data for layout directives
+    if (params.output === "json") {
+      const flattenNodes = (nodes: ReturnType<typeof buildTopicTree>, depth: number): unknown[] =>
+        nodes.flatMap((n) => [
+          { name: n.name, path: n.path.replace(process.cwd() + "/", ""), level: depth, url: "" },
+          ...(recursive ? flattenNodes(n.children, depth + 1) : []),
+        ]);
+      const items = flattenNodes(roots, 0);
+      return { success: true, content: JSON.stringify({ items }) };
+    }
 
     const lines: string[] = [];
     if (recursive) {
@@ -42,7 +56,22 @@ defaultRegistry.register({
       .filter((r) => r.suffix === ".topic")
       .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 
-    if (topics.length === 0) return { success: true, content: "_No topics found._" };
+    if (topics.length === 0) {
+      if (_params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      return { success: true, content: "_No topics found._" };
+    }
+
+    // JSON output mode — return structured data for layout directives
+    if (_params.output === "json") {
+      const items = topics.map((r) => ({
+        name: r.name.replace(/\.topic$/, ""),
+        fullName: r.name,
+        level: r.level,
+        path: r.path.replace(process.cwd() + "/", ""),
+        url: r.remoteUrl ?? "",
+      }));
+      return { success: true, content: JSON.stringify({ items }) };
+    }
 
     const headers = ["Topic", "Level", "Path"];
     const rows = topics.map((r) => [

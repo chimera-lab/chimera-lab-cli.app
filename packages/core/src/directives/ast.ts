@@ -1,0 +1,120 @@
+/**
+ * Layout Directive AST
+ *
+ * Discriminated-union node types for the recursive-descent directive parser.
+ * Only layout directives (`<list>`, `<table>`) and their children (`<data>`,
+ * nested `<cmr>`) are modelled here.  Legacy flat directives keep their
+ * existing representation in `template-directives.ts`.
+ *
+ * Naming convention mirrors the HTML-comment syntax used in markdown files:
+ *   <!-- <list order="unordered" text="topics.*.name"> -->
+ *     <!-- <data name="topics"> -->
+ *       <!-- <cmr cmd="org.topic[output=json]"> -->
+ *       <!-- </cmr> -->
+ *     <!-- </data> -->
+ *   <!-- </list> -->
+ */
+
+// ─── Shared base ──────────────────────────────────────────────────────────────
+
+/** Byte offsets within the source string (exclusive end) */
+export interface SourceRange {
+  /** Offset of the first character of the opening comment tag */
+  start: number;
+  /** Offset just past the last character of the closing comment tag */
+  end: number;
+}
+
+export interface BaseLayoutNode {
+  /** Parsed raw attribute string as key→value map */
+  attrs: Record<string, string>;
+  /** Verbatim opening comment tag, e.g. `<!-- <list order="unordered"> -->` */
+  rawOpen: string;
+  /** Verbatim closing comment tag, e.g. `<!-- </list> -->` */
+  rawClose: string;
+  /** Source range covering the entire directive (open through close) */
+  range: SourceRange;
+  /** True when the directive body has already been rendered (contains `applied` attr) */
+  applied: boolean;
+}
+
+// ─── Nested <cmr> node ────────────────────────────────────────────────────────
+
+/** Parsed CMR command descriptor — mirrors `CmrDirective["parsed"]` */
+export interface CmrParsed {
+  group: string;
+  subcommand: string;
+  params: Record<string, string>;
+}
+
+/**
+ * A `<cmr>` node nested inside a `<data>` block.
+ * When used this way it always runs in `output=json` mode.
+ */
+export interface LayoutCmrNode extends BaseLayoutNode {
+  type: "cmr";
+  /** Original command string, e.g. `org.topic[depth=0,path=knowledge.topic]` */
+  command: string;
+  parsed: CmrParsed;
+  /** Rendered content stored here after resolution (empty while pending) */
+  innerContent: string;
+}
+
+// ─── <data> node ─────────────────────────────────────────────────────────────
+
+/**
+ * A `<data name="X">` node that declares a named variable in the parent scope.
+ * Its single child is the directive that produces JSON data.
+ */
+export interface DataNode extends BaseLayoutNode {
+  type: "data";
+  /** Name under which the resolved value will be available in bindings */
+  name: string;
+  /** The single data-producing child directive */
+  child: LayoutCmrNode;
+}
+
+// ─── <list> node ─────────────────────────────────────────────────────────────
+
+/**
+ * A `<list>` layout directive.
+ *
+ * Attributes:
+ *   order  – `"ordered"` | `"unordered"` (default: `"unordered"`)
+ *   text   – binding expression for item label (required)
+ *   link   – binding expression for item URL (optional)
+ */
+export interface ListNode extends BaseLayoutNode {
+  type: "list";
+  /** Data children (one `<data>` per named variable in scope) */
+  dataChildren: DataNode[];
+  /** Rendered body stored here after resolution (empty while pending) */
+  innerContent: string;
+}
+
+// ─── <table> node ─────────────────────────────────────────────────────────────
+
+/**
+ * A `<table>` layout directive.
+ *
+ * Each attribute (other than `applied`) defines a column:
+ *   column-name="binding.expression"
+ *
+ * Example: `<table name="topics.*.name" link="topics.*.link">`
+ *   → two columns: "name" and "link".
+ */
+export interface TableNode extends BaseLayoutNode {
+  type: "table";
+  /** Data children */
+  dataChildren: DataNode[];
+  /** Rendered body stored here after resolution (empty while pending) */
+  innerContent: string;
+}
+
+// ─── Union ────────────────────────────────────────────────────────────────────
+
+/** All layout directive node types */
+export type LayoutDirectiveNode = ListNode | TableNode;
+
+/** All node types produced by the layout parser */
+export type AnyLayoutNode = LayoutDirectiveNode | DataNode | LayoutCmrNode;
