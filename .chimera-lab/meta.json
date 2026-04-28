@@ -1,7 +1,17 @@
 {
   "version": 1,
+  "description": "TypeScript CLI (cmr) for managing organizations, repositories, docs and templates",
+  "tags": [
+    "app",
+    "cli",
+    "typescript",
+    "tooling"
+  ],
+  "authors": [
+    "chimera-lab"
+  ],
   "createdAt": "2026-04-15T22:03:30.582Z",
-  "updatedAt": "2026-04-15T23:31:49.161Z",
+  "updatedAt": "2026-04-28T02:16:34.597Z",
   "repo": {
     "template": "app.template",
     "name": "chimera-lab-cli.app",
@@ -10,5 +20,5 @@
       "repo": [],
       "synced": []
     }
-  },
+  }
 }
