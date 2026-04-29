@@ -106,4 +106,20 @@ describe("MarkdownVisitor.visitTable", () => {
     const result = visitor.visitTable(node, {});
     expect(result).toContain("no column attributes");
   });
+
+  it("renders table with multiple data sources in scope", () => {
+    const node = makeTable({
+      topic: "topics.*.name",
+      count: "counts.*.total",
+    });
+    // Simulate two sibling <data> nodes having been resolved into scope
+    const scope = {
+      topics: [{ name: "computer-science" }, { name: "arts" }],
+      counts: [{ total: "42" }, { total: "7" }],
+    };
+    const result = visitor.visitTable(node, scope);
+    expect(result).toMatch(/\| topic \| count \|/);
+    expect(result).toMatch(/\| computer-science \| 42 \|/);
+    expect(result).toMatch(/\| arts \| 7 \|/);
+  });
 });

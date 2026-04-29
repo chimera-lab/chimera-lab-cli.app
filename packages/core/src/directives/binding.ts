@@ -38,7 +38,7 @@ export class BindingTypeError extends Error {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 /** Supported pipeline helper names */
-type HelperName = "default" | "join";
+type HelperName = "default" | "join" | "count";
 
 interface Pipeline {
   helper: HelperName;
@@ -52,6 +52,10 @@ function parsePipeline(expr: string): { path: string; pipeline: Pipeline | null 
 
   const path = expr.slice(0, pipeIdx).trim();
   const rest = expr.slice(pipeIdx + 1).trim();
+
+  // count() has no argument
+  const countMatch = rest.match(/^count\s*\(\s*\)/);
+  if (countMatch) return { path, pipeline: { helper: "count", arg: "" } };
 
   const helperMatch = rest.match(/^(\w+)\s*\(\s*"([^"]*)"\s*\)/);
   if (!helperMatch) return { path, pipeline: null };
@@ -161,6 +165,14 @@ export function evalBinding(
           value = (value as unknown[])
             .filter((v) => v !== null && v !== undefined)
             .join(pipeline.arg);
+        }
+        break;
+
+      case "count":
+        if (Array.isArray(value)) {
+          value = value.length;
+        } else {
+          value = value === null || value === undefined ? 0 : 1;
         }
         break;
     }

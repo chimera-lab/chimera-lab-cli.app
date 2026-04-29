@@ -49,6 +49,22 @@ describe("evalBinding", () => {
     expect(result).toBe("a, b, c");
   });
 
+  it("applies count helper to array", () => {
+    const scope = { items: [{ name: "a" }, { name: "b" }, { name: "c" }] };
+    const result = evalBinding("items.* | count()", scope);
+    expect(result).toBe(3);
+  });
+
+  it("count returns 0 for undefined path", () => {
+    const result = evalBinding("missing | count()", {});
+    expect(result).toBe(0);
+  });
+
+  it("count returns 1 for scalar value", () => {
+    const result = evalBinding("val | count()", { val: "hello" });
+    expect(result).toBe(1);
+  });
+
   it("handles top-level array wildcard", () => {
     const scope = { list: ["x", "y"] };
     const result = evalBinding("list.*", scope);
