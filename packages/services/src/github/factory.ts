@@ -22,9 +22,9 @@ function isBackendType(value: string): value is BackendType {
  * Get GitHub backend for a repository
  *
  * Selection priority:
- * 1. CHIMERA_LAB_GITHUB_BACKEND env var (cli|api)
+ * 1. CHIMERA_LAB_CLI_GITHUB_BACKEND env var (cli|api)
  * 2. gh CLI if available and authenticated
- * 3. CHIMERA_LAB_CLI_GITHUB_API token if set
+ * 3. CHIMERA_LAB_CLI_GITHUB_TOKEN token if set
  * 4. Throws error if neither available
  */
 export async function getGitHubBackend(
@@ -34,7 +34,7 @@ export async function getGitHubBackend(
   preference?: BackendType
 ): Promise<GitHubBackend> {
   // Check environment override
-  const envValue = process.env["CHIMERA_LAB_GITHUB_BACKEND"];
+  const envValue = process.env["CHIMERA_LAB_CLI_GITHUB_BACKEND"];
   const envBackend = envValue && isBackendType(envValue) ? envValue : undefined;
   const backendType = preference ?? envBackend ?? "auto";
 
@@ -54,7 +54,7 @@ export async function getGitHubBackend(
       return backend;
     }
     throw new Error(
-      "GitHub API backend requested but CHIMERA_LAB_CLI_GITHUB_API token not set or invalid"
+      "GitHub API backend requested but CHIMERA_LAB_CLI_GITHUB_TOKEN token not set or invalid"
     );
   }
 
@@ -71,8 +71,8 @@ export async function getGitHubBackend(
 
   throw new Error(
     "No GitHub backend available. Either:\n" +
-      "  1. Install and authenticate gh CLI: gh auth login\n" +
-      "  2. Set CHIMERA_LAB_CLI_GITHUB_API environment variable with a GitHub token"
+    "  1. Install and authenticate gh CLI: gh auth login\n" +
+    "  2. Set CHIMERA_LAB_CLI_GITHUB_TOKEN environment variable with a GitHub token"
   );
 }
 
@@ -84,7 +84,7 @@ function createAPIBackend(
   owner?: string,
   repo?: string
 ): GitHubAPIBackend | null {
-  const token = process.env["CHIMERA_LAB_CLI_GITHUB_API"];
+  const token = process.env["CHIMERA_LAB_CLI_GITHUB_TOKEN"];
   if (!token) return null;
 
   // Get owner/repo from git remote if not provided

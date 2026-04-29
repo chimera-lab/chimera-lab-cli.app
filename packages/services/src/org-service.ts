@@ -4,8 +4,10 @@
  * High-level operations for organization management.
  */
 
+import { resolve } from "node:path";
 import type { RepoModel, RepoSuffix, OrgConfig } from "@chimera-lab/core";
 import { PathResolver, getPathResolver } from "./path-resolver.js";
+import { SettingsService } from "./settings-service.js";
 
 /**
  * Repository filter options
@@ -129,6 +131,74 @@ export class OrgService {
       byLevel,
       templateCount,
     };
+  }
+
+  /**
+   * Get repositories discovered from a specific root path (bypasses cache).
+   */
+  async getReposFromPath(rootPath: string): Promise<RepoModel[]> {
+    return this.resolver.getRepos(resolve(rootPath));
+  }
+
+  /**
+   * Render topic repositories as a hierarchical markdown bullet list.
+   *
+   * @param options.depth  Maximum nesting depth to render (0 = root topics only).
+   * @param options.rootPath  Absolute (or cwd-relative) path to scan instead of the auto-detected org root.
+   */
+  async getTopicBulletList(options?: { depth?: number; rootPath?: string }): Promise<string> {
+    const repos = options?.rootPath
+      ? await this.resolver.getRepos(resolve(options.rootPath))
+      : await this.getAllRepos();
+    const topicRepos = repos.filter((r) => r.suffix === ".topic");
+
+    if (topicRepos.length === 0) return "_No topic repositories found._";
+
+    const maxDepth = options?.depth;
+    type Topic = (typeof topicRepos)[number];
+
+    const childrenMap = new Map<string, Topic[]>();
+    const ROOT = "__root__";
+    for (const t of topicRepos) {
+      let parent: Topic | undefined;
+      for (const cand of topicRepos) {
+        if (cand.path === t.path) continue;
+        if (t.path.startsWith(cand.path + "/")) {
+          if (!parent || cand.path.length > parent.path.length) parent = cand;
+        }
+      }
+      const key = parent ? parent.path : ROOT;
+      if (!childrenMap.has(key)) childrenMap.set(key, []);
+      childrenMap.get(key)!.push(t);
+    }
+    for (const arr of childrenMap.values()) {
+      arr.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    const lines: string[] = [];
+    const render = (parentKey: string, currentDepth: number): void => {
+      if (maxDepth !== undefined && currentDepth > maxDepth) return;
+      const children = childrenMap.get(parentKey) ?? [];
+      for (const t of children) {
+        const indent = "  ".repeat(currentDepth);
+        const name = t.name.replace(/\.topic$/, "");
+        const meta = new SettingsService(t.path).loadMetadata();
+        const desc = meta?.description?.trim();
+        const childCount = (childrenMap.get(t.path) ?? []).length;
+        const descPart = desc ? ` — _${desc}_` : "";
+        const countPart =
+          childCount === 0
+            ? ""
+            : childCount === 1
+              ? " (1 sub-topic)"
+              : ` (${childCount} sub-topics)`;
+        lines.push(`${indent}- **${name}**${descPart}${countPart}`);
+        render(t.path, currentDepth + 1);
+      }
+    };
+    render(ROOT, 0);
+
+    return lines.join("\n");
   }
 
   /**
