@@ -80,10 +80,22 @@ export function replaceShortcodes(text: string): string {
 }
 
 /**
+ * Unescape markdown backslash-escapes for characters allowed inside emoji
+ * shortcodes (`_`, `+`, `-`). In CommonMark these are literal characters
+ * regardless of the leading backslash, so unescaping them before shortcode
+ * matching is semantically safe and lets us recognise headers whose source
+ * was rendered with markdown escaping (e.g. `:building\_construction:`).
+ */
+function unescapeShortcodeChars(text: string): string {
+  return text.replace(/\\([_+-])/g, "$1");
+}
+
+/**
  * Normalize text to shortcode-only representation.
  */
 export function normalizeToShortcodes(text: string): string {
-  const unemojified = nodeEmoji.unemojify(text);
+  const unescaped = unescapeShortcodeChars(text);
+  const unemojified = nodeEmoji.unemojify(unescaped);
   return unemojified.replace(SHORTCODE_REGEX, (_, group: string) => {
     const lower = String(group).toLowerCase();
     const canonical = CANONICAL_SHORTCODES[lower] ?? lower;
