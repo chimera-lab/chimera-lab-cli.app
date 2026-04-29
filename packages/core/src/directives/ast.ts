@@ -17,6 +17,8 @@
 
 // ─── Shared base ──────────────────────────────────────────────────────────────
 
+import type { FragmentSelectionMode } from "../template-directives.js";
+
 /** Byte offsets within the source string (exclusive end) */
 export interface SourceRange {
   /** Offset of the first character of the opening comment tag */
@@ -118,3 +120,95 @@ export type LayoutDirectiveNode = ListNode | TableNode;
 
 /** All node types produced by the layout parser */
 export type AnyLayoutNode = LayoutDirectiveNode | DataNode | LayoutCmrNode;
+
+// ─── Flat (non-nesting) directive node types ──────────────────────────────────
+
+// ─── Fragment source (mirrors template-directives.ts) ────────────────────────
+
+/**
+ * Fragment source descriptor — mirrors `FragmentDirective["parsed"]` in
+ * `template-directives.ts` but defined here as the canonical type.
+ */
+export type FragmentProvider =
+  | "github"
+  | "gitlab"
+  | "bitbucket"
+  | "local"
+  | "submodule"
+  | "invalid";
+
+export interface FragmentSource {
+  provider: FragmentProvider;
+  owner?: string;
+  repo?: string;
+  submodule?: string;
+  ref?: string;
+  path: string;
+  fragment?: string;
+  mode?: FragmentSelectionMode;
+  parseError?: string;
+}
+
+/** `<!-- <var key="org.name"> -->` */
+export interface VarNode extends BaseLayoutNode {
+  type: "var";
+  key: string;
+  innerContent: string;
+}
+
+/** `<!-- <i18n ref="pt.global.intro"> -->` */
+export interface I18nNode extends BaseLayoutNode {
+  type: "i18n";
+  reference: string;
+  parsed: { locale: string; file: string; key: string };
+  filePath: string;
+  innerContent: string;
+}
+
+/** `<!-- <fragment src="submodule@name/path" mode="content"> -->` */
+export interface FragmentNode extends BaseLayoutNode {
+  type: "fragment";
+  source: string;
+  parsed: FragmentSource;
+  innerContent: string;
+}
+
+/** `<!-- <llm prompt="Overview"> -->` */
+export interface LlmNode extends BaseLayoutNode {
+  type: "llm";
+  prompt: string;
+  innerContent: string;
+}
+
+/** `<!-- <toc> -->` */
+export interface TocNode extends BaseLayoutNode {
+  type: "toc";
+  innerContent: string;
+}
+
+/**
+ * Top-level (flat) `<!-- <cmr cmd="org.stats"> -->` directive.
+ * Named `FlatCmrNode` to distinguish from the nested `LayoutCmrNode` inside
+ * `<data>` blocks.
+ */
+export interface FlatCmrNode extends BaseLayoutNode {
+  type: "flat-cmr";
+  command: string;
+  parsed: CmrParsed;
+  innerContent: string;
+}
+
+/** Union of all flat (non-nesting) directive node types */
+export type FlatDirectiveNode =
+  | VarNode
+  | I18nNode
+  | FragmentNode
+  | LlmNode
+  | TocNode
+  | FlatCmrNode;
+
+/**
+ * All directive node types that can appear in a parsed document.
+ * Layout nodes (`list`, `table`) may contain nested children; flat nodes do not.
+ */
+export type DocumentNode = LayoutDirectiveNode | FlatDirectiveNode;

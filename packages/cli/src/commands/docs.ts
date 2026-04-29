@@ -19,17 +19,24 @@ import {
 import {
   ALL_TYPED_HEADERS,
   findI18nDirectives,
-  findFragments,
   findCmrDirectives,
-  findPendingCmrDirectives,
-  findTocDirectives,
-  findPendingTocDirectives,
-  findVarDirectives,
-  findPendingVarDirectives,
   isVarDirectiveInUrl,
   replaceDirectiveContent,
   normalizeToShortcodes,
   renderEmojiText,
+  parseAllDirectives,
+} from "@chimera-lab/core";
+import type {
+  VarDirective,
+  I18nDirective,
+  FragmentDirective,
+  CmrDirective,
+  TocDirective,
+  VarNode,
+  I18nNode,
+  FragmentNode,
+  FlatCmrNode,
+  TocNode,
 } from "@chimera-lab/core";
 import {
   I18nResolver,
@@ -608,7 +615,6 @@ docsCommand
   .option("--concurrency <n>", "Number of files to process in parallel", "4")
   .option("--skip <types...>", "Skip directive types: vars, i18n, fragment, cmr, llm, toc, layout")
   .option("--force", "Allow rendering inside a template repository")
-  .option("--use-ast-renderer", "Enable layout directive rendering (<list>, <table>)")
   .action(
     async (
       files: string[],
@@ -618,7 +624,6 @@ docsCommand
         concurrency?: string;
         skip?: string[];
         force?: boolean;
-        useAstRenderer?: boolean;
       }
     ) => {
       const cwd = process.cwd();
@@ -658,10 +663,7 @@ docsCommand
       const fragmentResolver = skip.has("fragment") ? null : new FragmentResolver(cwd);
       const cmrResolver = skip.has("cmr") ? null : new CmrDirectiveResolver();
       const tocResolver = skip.has("toc") ? null : new TocDirectiveResolver();
-      const layoutResolver =
-        options.useAstRenderer && !skip.has("layout")
-          ? new LayoutDirectiveResolver()
-          : null;
+      const layoutResolver = skip.has("layout") ? null : new LayoutDirectiveResolver();
 
       const total = targetFiles.length;
       let done = 0;
@@ -708,25 +710,33 @@ docsCommand
         const original = readFileSync(file, "utf-8");
         let content = original;
 
+        // Parse the document once to build the full directive AST.
+        // All phases below iterate the cached nodes instead of re-scanning.
+        const nodes = parseAllDirectives(content);
+
         // 0. Layout directives: <!-- <list ...> --> / <!-- <table ...> -->
-        //    Only active when --use-ast-renderer flag is set.
         if (layoutResolver) {
-          const layoutResult = await layoutResolver.resolve(content, {
-            cwd,
-            overwrite: options.overwrite,
-          });
-          if (layoutResult.rendered > 0) {
-            content = layoutResult.content;
-            fileLog(`  ${icons.check} ${chalk.dim("layout")} ${chalk.dim(`(${layoutResult.rendered})`)}`);
+          const layoutNodes = nodes.filter(
+            (n) => (n.type === "list" || n.type === "table") && (options.overwrite || !n.applied)
+          );
+          if (layoutNodes.length > 0) {
+            const layoutResult = await layoutResolver.resolve(content, {
+              cwd,
+              overwrite: options.overwrite,
+            });
+            if (layoutResult.rendered > 0) {
+              content = layoutResult.content;
+              fileLog(`  ${icons.check} ${chalk.dim("layout")} ${chalk.dim(`(${layoutResult.rendered})`)}`);
+            }
           }
         }
 
         // 1. Var directives: <!-- <var key="x"> --> / <!-- <var key="x" applied> -->
         if (!skip.has("vars")) {
           let resolved = 0;
-          const varDirectives = options.overwrite
-            ? findVarDirectives(content)
-            : findPendingVarDirectives(content);
+          const varDirectives = nodes
+            .filter((n): n is VarNode => n.type === "var" && (options.overwrite || !n.applied))
+            .map((n) => n as unknown as VarDirective);
           for (const directive of varDirectives) {
             const value = vars[directive.key];
             if (value !== undefined) {
@@ -747,7 +757,10 @@ docsCommand
         // 2. i18n directives
         if (i18nResolver) {
           let resolved = 0;
-          for (const directive of findI18nDirectives(content)) {
+          const i18nDirectives = nodes
+            .filter((n): n is I18nNode => n.type === "i18n")
+            .map((n) => n as unknown as I18nDirective);
+          for (const directive of i18nDirectives) {
             const result = i18nResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
               content = replaceDirectiveContent(content, directive, result.content, { markApplied: true });
@@ -760,7 +773,10 @@ docsCommand
         // 3. Fragment directives
         if (fragmentResolver) {
           let resolved = 0;
-          for (const directive of findFragments(content)) {
+          const fragmentDirectives = nodes
+            .filter((n): n is FragmentNode => n.type === "fragment")
+            .map((n) => n as unknown as FragmentDirective);
+          for (const directive of fragmentDirectives) {
             const result = await fragmentResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
               content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
@@ -773,17 +789,14 @@ docsCommand
         // 4. CMR directives
         if (cmrResolver) {
           let resolved = 0;
-          const cmrDirectives = options.overwrite
-            ? findCmrDirectives(content)
-            : findPendingCmrDirectives(content);
+          const cmrDirectives = nodes
+            .filter((n): n is FlatCmrNode => n.type === "flat-cmr" && (options.overwrite || !n.applied))
+            .map((n) => n as unknown as CmrDirective);
           for (const directive of cmrDirectives) {
             const result = await cmrResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
               // When a handler returns omit:true, render an empty body (no
               // placeholder) and leave the surrounding H3 heading in place.
-              // The H3 itself is intentionally not stripped — the template
-              // owns the structural decision of whether to include the
-              // section at all (Phase 3 may simply not inject these H3s).
               const body = result.omit ? "" : `\n\n${result.content}\n\n`;
               content = replaceDirectiveContent(content, directive, body, { markApplied: true });
               resolved++;
@@ -816,9 +829,9 @@ docsCommand
         // 6. TOC directives
         if (tocResolver) {
           let resolved = 0;
-          const tocDirectives = options.overwrite
-            ? findTocDirectives(content)
-            : findPendingTocDirectives(content);
+          const tocDirectives = nodes
+            .filter((n): n is TocNode => n.type === "toc" && (options.overwrite || !n.applied))
+            .map((n) => n as unknown as TocDirective);
           for (const directive of tocDirectives) {
             const result = tocResolver.resolve(directive, content);
             if (result.success && result.content !== undefined) {

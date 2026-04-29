@@ -8,22 +8,45 @@ defaultRegistry.register({
   subcommand: "list",
   allowedTypes: [".org", ".project"],
   description: "List all project repositories in a table",
-  handler: async (_params) => {
+  handler: async (params) => {
     const service = getOrgService();
     const repos = await service.getReposByFilter({ suffix: ".project" });
 
     if (repos.length === 0) {
+      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No projects found._" };
     }
 
-    const headers = ["Name", "Description", "Tags"];
-    const rows = repos.map((repo) => {
+    const sorted = [...repos].sort((a, b) => a.name.localeCompare(b.name));
+
+    if (params.output === "json") {
+      const items = sorted.map((repo) => {
+        const meta = new SettingsService(repo.path).loadMetadata();
+        return {
+          name: repo.name.replace(/\.project$/, ""),
+          fullName: repo.name,
+          description: meta?.description?.trim() ?? "",
+          tags: meta?.tags ?? [],
+          path: repo.path.replace(process.cwd() + "/", ""),
+          url: repo.remoteUrl ?? "",
+        };
+      });
+      return { success: true, content: JSON.stringify({ items }) };
+    }
+
+    const headers = ["Project", "Description", "Tags"];
+    const rows = sorted.map((repo) => {
       const meta = new SettingsService(repo.path).loadMetadata();
-      return [
-        repo.name.replace(/\.project$/, ""),
-        meta?.description ?? "",
-        meta?.tags?.join(", ") ?? "",
-      ];
+      const name = repo.name.replace(/\.project$/, "");
+      const description = meta?.description?.trim();
+      const descCell = description && description.length > 0
+        ? description
+        : "_(no description)_";
+      const tags = meta?.tags ?? [];
+      const tagsCell = tags.length > 0
+        ? tags.map((t) => `\`${t}\``).join(" ")
+        : "";
+      return [`**${name}**`, descCell, tagsCell];
     });
 
     return { success: true, content: mdTable(headers, rows) };
@@ -78,7 +101,18 @@ defaultRegistry.register({
     );
 
     if (projectRepos.length === 0) {
+      if (params["group-by"] === undefined && params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No member repositories found._" };
+    }
+
+    if (params.output === "json") {
+      const items = projectRepos.map((r) => ({
+        name: r.name,
+        suffix: r.suffix ?? "",
+        path: r.path.replace(cwd + "/", ""),
+        url: r.remoteUrl ?? "",
+      }));
+      return { success: true, content: JSON.stringify({ items }) };
     }
 
     if (groupBy) {
