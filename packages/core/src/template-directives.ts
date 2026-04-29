@@ -166,6 +166,17 @@ export interface TocDirective {
  * Template variable directive for inline value substitution.
  * Format: <!-- <var key="org.name"> --><!-- </var> -->
  * Applied: <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->
+ *
+ * Recognised keys (resolved by the CLI render pipeline):
+ *   "org.name"          – organisation name (from settings/meta or path).
+ *   "repo.name"         – repository name (from metadata.repo.name or path).
+ *   "repo.type"         – repository type (from metadata.repo.type).
+ *   "repo.remote"       – git origin URL.
+ *   "repo.owner"        – GitHub owner parsed from repo.remote.
+ *   "repo.url"          – canonical https://github.com/OWNER/REPO URL.
+ *   "repo.description"  – repository description (from metadata.description).
+ *   "repo.tagline"      – first 3 metadata.tags joined with " · ".
+ *   "var.<key>"         – passthrough from settings.vars.
  */
 export interface VarDirective {
   type: "var";
@@ -291,18 +302,17 @@ function parseGitHubUrl(url: string): FragmentDirective["parsed"] | null {
 
 /**
  * Parse a submodule reference.
- * Format: submodule@name/path/to/file#fragment  (new: mode is a separate attr)
- * Legacy: submodule.content@name/path/to/file#fragment  (mode embedded in source)
+ * Format: submodule@name/path/to/file#fragment
  */
 function parseSubmodulePath(url: string): FragmentDirective["parsed"] | null {
-  const match = url.match(/^submodule(?:\.(section|content|header))?@(.+?)(?:#(.+))?$/);
+  const match = url.match(/^submodule@(.+?)(?:#(.+))?$/);
   if (!match) return null;
-  const [, mode, path, fragment] = match;
+  const [, path, fragment] = match;
   return {
     provider: "submodule",
     path: path!,
     fragment,
-    mode: (mode as FragmentSelectionMode | undefined) ?? "section",
+    mode: "section",
   };
 }
 
@@ -610,6 +620,29 @@ export function findPendingVarDirectives(content: string): VarDirective[] {
   return findVarDirectives(content).filter((d) => !d.applied);
 }
 
+/**
+ * Returns true when a var directive's open tag sits inside a Markdown URL.
+ *
+ * A Markdown URL is the content between `(` and `)` in `[text](url)` or
+ * `[![alt](img-url)](link-url)`.  HTML comment tags inside a URL break
+ * most Markdown renderers, so var directives in that position should have
+ * their wrapper stripped (see `replaceDirectiveContent` with `stripWrapper`).
+ */
+export function isVarDirectiveInUrl(content: string, directive: VarDirective): boolean {
+  const openIdx = content.indexOf(directive.rawOpen);
+  if (openIdx < 0) return false;
+  // Find the start of the line containing openIdx
+  const lineStart = content.lastIndexOf("\n", openIdx - 1) + 1;
+  const lineEnd = content.indexOf("\n", openIdx);
+  const line = content.slice(lineStart, lineEnd < 0 ? content.length : lineEnd);
+  const posInLine = openIdx - lineStart;
+  // Look backwards from the directive position on this line for an open paren
+  // that is not yet closed — that means we are inside a URL argument.
+  const before = line.slice(0, posInLine);
+  const lastOpen = before.lastIndexOf("(");
+  return lastOpen >= 0 && !before.slice(lastOpen + 1).includes(")");
+}
+
 // ─── Replacement helper ───────────────────────────────────────────────────────
 
 /**
@@ -623,13 +656,24 @@ export function replaceDirectiveContent(
   content: string,
   directive: { rawOpen: string; rawClose: string },
   newBody: string,
-  opts?: { markApplied?: boolean }
+  opts?: { markApplied?: boolean; stripWrapper?: boolean }
 ): string {
   const { rawOpen, rawClose } = directive;
   const openIdx = content.indexOf(rawOpen);
   if (openIdx < 0) return content;
   const closeIdx = content.indexOf(rawClose, openIdx + rawOpen.length);
   if (closeIdx < 0) return content;
+
+  if (opts?.stripWrapper) {
+    // Remove the HTML comment wrapper entirely — only the value remains.
+    // Used when the directive is inside a Markdown URL where comment tags
+    // break the URL parser.
+    return (
+      content.slice(0, openIdx) +
+      newBody +
+      content.slice(closeIdx + rawClose.length)
+    );
+  }
 
   let open = rawOpen;
   if (opts?.markApplied && !/\bapplied\b/.test(rawOpen)) {
