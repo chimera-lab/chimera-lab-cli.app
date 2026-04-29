@@ -46,7 +46,7 @@ const SETTINGS_DIR = ".chimera-lab";
 /**
  * Settings file names
  */
-const SETTINGS_FILE = "settings.json";
+const SETTINGS_FILE = "config.json";
 const METADATA_FILE = "meta.json";
 
 /**
@@ -105,46 +105,25 @@ export class SettingsService {
    */
   loadSettingsWithValidation(): LoadResult<RepoSettings> {
     const settingsPath = join(this.getSettingsDir(), SETTINGS_FILE);
+
     if (!existsSync(settingsPath)) {
-      return {
-        data: null,
-        validation: { valid: true, errors: [] },
-      };
+      return { data: null, validation: { valid: true, errors: [] } };
     }
 
-    const mtimeMs = statSync(settingsPath).mtimeMs;
-    const cached = SettingsService.settingsCache.get(settingsPath);
-    if (cached && cached.mtimeMs === mtimeMs) {
-      return cached.result;
-    }
+    return this.loadFromPath(settingsPath);
+  }
 
-    const result = readValidatedJsonFile(settingsPath, RepoSettingsSchema);
-    if (result.data) {
-      const loadResult: LoadResult<RepoSettings> = {
-        data: result.data,
-        validation: { valid: true, errors: [] },
-        raw: result.raw,
-      };
+  private loadFromPath(filePath: string): LoadResult<RepoSettings> {
+    const mtimeMs = statSync(filePath).mtimeMs;
+    const cached = SettingsService.settingsCache.get(filePath);
+    if (cached && cached.mtimeMs === mtimeMs) return cached.result;
 
-      SettingsService.settingsCache.set(settingsPath, {
-        mtimeMs,
-        result: loadResult,
-      });
+    const result = readValidatedJsonFile(filePath, RepoSettingsSchema);
+    const loadResult: LoadResult<RepoSettings> = result.data
+      ? { data: result.data, validation: { valid: true, errors: [] }, raw: result.raw }
+      : { data: null, validation: this.formatJsonIoError(result.error), raw: result.raw };
 
-      return loadResult;
-    }
-
-    const loadResult: LoadResult<RepoSettings> = {
-      data: null,
-      validation: this.formatJsonIoError(result.error),
-      raw: result.raw,
-    };
-
-    SettingsService.settingsCache.set(settingsPath, {
-      mtimeMs,
-      result: loadResult,
-    });
-
+    SettingsService.settingsCache.set(filePath, { mtimeMs, result: loadResult });
     return loadResult;
   }
 
@@ -330,7 +309,7 @@ export class SettingsService {
         disabledRules: current.validation?.disabledRules ?? [],
         ruleConfig: current.validation?.ruleConfig ?? {},
       },
-      metadata: current.metadata ?? {},
+      vars: current.vars ?? [],
       llm: {
         headerPrompts: current.llm?.headerPrompts ?? {},
       },
@@ -384,8 +363,8 @@ export class SettingsService {
       }
     }
 
-    if (settings.metadata && Object.keys(settings.metadata).length > 0) {
-      result.metadata = settings.metadata;
+    if (settings.vars && settings.vars.length > 0) {
+      result.vars = settings.vars;
     }
 
     if (settings.llm) {
