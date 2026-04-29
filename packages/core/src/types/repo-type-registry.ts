@@ -131,9 +131,9 @@ export const REPO_TYPE_REGISTRY: readonly RepoTypeDefinition[] = [
     defaultTemplate: "org.template",
     parentTemplates: ["org.template", "repository.template"],
     capabilities: ["aggregates-children", "org-level"],
-    requiredDirectives: ["org.topic", "project.list", "org.stats", "org.types", "org.inheritance"],
+    requiredDirectives: ["org.topic", "project.list", "org.tools", "org.stats", "org.types", "org.inheritance"],
     recommendedDirectives: ["org.list", "org.popular", "org.pinned", "org.recent", "org.contributors"],
-    headerSections: ["Overview", "Structure"],
+    headerSections: ["Overview", "Tools", "Structure"],
   },
 ] as const;
 

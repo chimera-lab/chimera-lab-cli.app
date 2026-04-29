@@ -1,8 +1,118 @@
 /**
- * Configuration types for CLI and validation rules
+ * Configuration types for CLI, validation rules, and settings schemas.
+ *
+ * This is the single source of truth for .chimera-lab/config.json at both
+ * org and repo levels. Both levels share the same ConfigSchema; org provides
+ * defaults and repo overrides specific fields.
  */
 
 import { z } from "zod";
+import { LabelDefinitionSchema, MilestoneDefinitionSchema } from "./repository.js";
+
+// ─── Var definition ──────────────────────────────────────────────────────────
+
+/**
+ * A single template variable with optional metadata.
+ * Use varsToRecord() to convert to a key→value map for template rendering.
+ */
+export const VarDefinitionSchema = z.object({
+  /** Variable key (e.g. "org.author.name") */
+  key: z.string().min(1),
+  /** Variable value */
+  value: z.unknown(),
+  /** Human-readable description */
+  description: z.string().optional(),
+  /** Expected value type hint (e.g. "string", "email", "url") */
+  type: z.string().optional(),
+});
+
+export type VarDefinition = z.infer<typeof VarDefinitionSchema>;
+
+/**
+ * Convert a vars array to a key→value record for template rendering.
+ */
+export function varsToRecord(vars: VarDefinition[]): Record<string, unknown> {
+  return Object.fromEntries(vars.map(v => [v.key, v.value]));
+}
+
+/**
+ * Convert a key→value record to a vars array (migration helper).
+ */
+export function recordToVars(record: Record<string, unknown>): VarDefinition[] {
+  return Object.entries(record).map(([key, value]) => ({ key, value }));
+}
+
+/**
+ * Full settings shape. Used as the canonical schema for .chimera-lab/config.json
+ * at both org and repo levels.
+ *
+ * Rules:
+ * - Unknown keys are rejected (.strict()).
+ * - All fields are optional at both levels (OrgSettingsSchema / RepoSettingsSchema
+ *   are ConfigSchema.partial()).
+ * - Org values are defaults; repo values override field-by-field.
+ */
+export const ConfigSchema = z
+  .object({
+    /** Schema version for migration checks */
+    version: z.number().int().min(1).optional(),
+    /** Org/repo display name (usually only set in org) */
+    name: z.string().optional(),
+    /** Default template for this level */
+    template: z.string().optional(),
+    /** List of available template names (usually only set in org) */
+    templates: z.array(z.string()).optional(),
+    /** Validation rules configuration */
+    validation: z
+      .object({
+        disabledRules: z.array(z.string()).optional(),
+        ruleConfig: z.record(z.unknown()).optional(),
+      })
+      .optional(),
+    /** Template variables as structured objects */
+    vars: z.array(VarDefinitionSchema).optional(),
+    /**
+     * Label definitions grouped by name.
+     * Org groups are inherited by repos; repos may override entries or add groups.
+     */
+    labels: z.record(z.array(LabelDefinitionSchema)).optional(),
+    /**
+     * Milestone definitions grouped by name.
+     * Org groups are inherited by repos; repos may override entries or add groups.
+     */
+    milestones: z.record(z.array(MilestoneDefinitionSchema)).optional(),
+    /** LLM prompt settings */
+    llm: z
+      .object({
+        /** Default prompts keyed by typed header name (e.g. "Overview") */
+        headerPrompts: z.record(z.string()).optional(),
+      })
+      .optional(),
+    /** Terminal display customization */
+    display: z
+      .object({
+        /** Chalk method chains keyed by element name (e.g. "h1", "code") */
+        colors: z.record(z.string()).optional(),
+      })
+      .optional(),
+  })
+  .strict();
+
+export type Config = z.infer<typeof ConfigSchema>;
+
+/**
+ * Org-level settings (.chimera-lab/config.json at the org root).
+ * Any subset of ConfigSchema fields.
+ */
+export const OrgSettingsSchema = ConfigSchema.partial();
+export type OrgSettings = z.infer<typeof OrgSettingsSchema>;
+
+/**
+ * Repo-level settings (.chimera-lab/config.json inside a repository).
+ * Any subset of ConfigSchema fields; values override org defaults.
+ */
+export const RepoSettingsSchema = ConfigSchema.partial();
+export type RepoSettings = z.infer<typeof RepoSettingsSchema>;
 
 /**
  * Header rule configuration

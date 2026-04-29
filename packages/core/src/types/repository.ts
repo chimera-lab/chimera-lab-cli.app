@@ -91,59 +91,6 @@ export const MilestoneDefinitionSchema = z.object({
 export type MilestoneDefinition = z.infer<typeof MilestoneDefinitionSchema>;
 
 /**
- * Repository settings (from .chimera-lab/settings.json)
- */
-export const RepoSettingsSchema = z.object({
-  /** Settings schema version */
-  version: z.number().int().min(1).optional(),
-  /** Template override for this repository (takes precedence over org-level template) */
-  template: z.string().optional(),
-  /** Validation rules overrides */
-  validation: z
-    .object({
-      /** Rules to disable */
-      disabledRules: z.array(z.string()).optional(),
-      /** Custom rule configurations */
-      ruleConfig: z.record(z.unknown()).optional(),
-    })
-    .optional(),
-  /** Repository-specific metadata */
-  metadata: z.record(z.unknown()).optional(),
-  /**
-   * Label definitions grouped by name (e.g. "default", "app", "infra").
-   * Org-level groups are inherited by repos; repos may override entries or add groups.
-   */
-  labels: z.record(z.array(LabelDefinitionSchema)).optional(),
-  /**
-   * Milestone definitions grouped by name (e.g. "default").
-   * Org-level groups are inherited by repos; repos may override entries or add groups.
-   */
-  milestones: z.record(z.array(MilestoneDefinitionSchema)).optional(),
-  /**
-   * LLM settings.
-   * headerPrompts maps typed header names to default prompts for `<!-- llm<HeaderName> -->`.
-   */
-  llm: z
-    .object({
-      /** Default prompts keyed by typed header name (e.g. "Overview", "Technologies") */
-      headerPrompts: z.record(z.string()).optional(),
-    })
-    .optional(),
-  /**
-   * Display settings for terminal output customization.
-   * colors maps element names to chalk method chains (e.g. "bold.cyan").
-   */
-  display: z
-    .object({
-      /** Color overrides keyed by element name (h1, h2, code, directive.cmr, etc.) */
-      colors: z.record(z.string()).optional(),
-    })
-    .optional(),
-});
-
-export type RepoSettings = z.infer<typeof RepoSettingsSchema>;
-
-/**
  * Repository metadata (from .chimera-lab/meta.json)
  */
 export const RepoMetadataSchema = z.object({
@@ -164,7 +111,7 @@ export const RepoMetadataSchema = z.object({
   createdAt: z.string().optional(),
   /** Last update timestamp */
   updatedAt: z.string().optional(),
-  /** Repository configuration — source of truth for template (Python baseline) */
+  /** Repository configuration */
   repo: z
     .object({
       template: z.string().nullable().optional(),
