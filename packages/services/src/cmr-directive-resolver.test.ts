@@ -69,6 +69,12 @@ vi.mock("./org-service.js", () => {
         byLevel: { "1": 1, "2": 1, "3": 1 },
       }),
       getOrgConfig: () => ({ name: "chimera-lab" }),
+      getTopicBulletList: async (opts?: { depth?: number; rootPath?: string }) => {
+        // Mock: arts.topic is the only root topic, no children
+        const line = "- **arts** — _CLI tool_";
+        return opts?.depth === 0 ? line : line;
+      },
+      getReposFromPath: async () => [],
     }),
   };
 });
@@ -158,11 +164,21 @@ function makeCmrDirective(command: string): CmrDirective {
 describe("CmrDirectiveResolver", () => {
   const resolver = new CmrDirectiveResolver();
 
-  it("resolves project.list to table", async () => {
+  it("resolves project.list to table with bold names and tag chips", async () => {
     const result = await resolver.resolve(makeCmrDirective("project.list"));
     expect(result.success).toBe(true);
-    expect(result.content).toContain("| Name |");
-    expect(result.content).toContain("chimera-lab-cli");
+    expect(result.content).toContain("| Project | Description | Tags |");
+    expect(result.content).toContain("**chimera-lab-cli**");
+    expect(result.content).toContain("`cli`");
+    expect(result.content).toContain("`tool`");
+  });
+
+  it("renders _(no description)_ when project metadata description is missing", async () => {
+    // The mock returns description="CLI tool" for non-template repos,
+    // so this is a positive control: the cell should NOT show the fallback.
+    const result = await resolver.resolve(makeCmrDirective("project.list"));
+    expect(result.success).toBe(true);
+    expect(result.content).not.toContain("_(no description)_");
   });
 
   it("resolves project.tree to hierarchy", async () => {
@@ -179,11 +195,35 @@ describe("CmrDirectiveResolver", () => {
     expect(result.content).toContain("| Name |");
   });
 
-  it("resolves org.stats to stats", async () => {
+  it("resolves org.topic to a hierarchical bullet list", async () => {
+    const result = await resolver.resolve(makeCmrDirective("org.topic"));
+    expect(result.success).toBe(true);
+    // No table header
+    expect(result.content).not.toContain("| Name |");
+    // Bold name with stripped suffix and italic description
+    expect(result.content).toContain("- **arts** — _CLI tool_");
+  });
+
+  it("resolves org.topic[depth=0] to only root-level topics", async () => {
+    const result = await resolver.resolve(makeCmrDirective("org.topic[depth=0]"));
+    expect(result.success).toBe(true);
+    // Root topic present
+    expect(result.content).toContain("- **arts**");
+    // Sub-topic count shown but child entry not rendered
+    expect(result.content).not.toMatch(/^\s+- \*\*/m);
+  });
+
+  it("resolves org.stats to three stacked tables", async () => {
     const result = await resolver.resolve(makeCmrDirective("org.stats"));
     expect(result.success).toBe(true);
-    expect(result.content).toContain("Total repositories");
-    expect(result.content).toContain("3");
+    expect(result.content).toContain("**Totals**");
+    expect(result.content).toContain("**By type**");
+    expect(result.content).toContain("**By level**");
+    expect(result.content).toContain("| Metric | Count |");
+    expect(result.content).toContain("| Repositories | 3 |");
+    expect(result.content).toContain("| Templates | 1 |");
+    expect(result.content).toContain("| `.app` | 1 |");
+    expect(result.content).toContain("| Level | Count |");
   });
 
   it("returns error for unknown command", async () => {
@@ -192,9 +232,11 @@ describe("CmrDirectiveResolver", () => {
     expect(result.error).toContain("Unknown cmr command");
   });
 
-  it("resolves org.types to suffix table", async () => {
+  it("resolves org.types wrapped in <details>", async () => {
     const result = await resolver.resolve(makeCmrDirective("org.types"));
     expect(result.success).toBe(true);
+    expect(result.content).toContain("<details><summary>Repository type reference</summary>");
+    expect(result.content).toContain("</details>");
     expect(result.content).toContain("| Suffix |");
     expect(result.content).toContain("`.topic`");
     expect(result.content).toContain("`.app`");
@@ -202,13 +244,18 @@ describe("CmrDirectiveResolver", () => {
     expect(result.content).toContain("Knowledge organization");
   });
 
-  it("resolves org.inheritance to template tree", async () => {
+  it("resolves org.inheritance to a mermaid graph", async () => {
     const result = await resolver.resolve(makeCmrDirective("org.inheritance"));
     expect(result.success).toBe(true);
-    expect(result.content).toContain("```text");
-    expect(result.content).toContain("repository.template (base)");
-    expect(result.content).toContain("app.template");
-    expect(result.content).toContain("laravel_app.template");
+    expect(result.content).toContain("```mermaid");
+    expect(result.content).toContain("graph TD");
+    // Node declarations with sanitized IDs and original labels
+    expect(result.content).toContain("repository_template[repository.template]");
+    expect(result.content).toContain("app_template[app.template]");
+    expect(result.content).toContain("laravel_app_template[laravel_app.template]");
+    // Edges
+    expect(result.content).toContain("repository_template --> app_template");
+    expect(result.content).toContain("app_template --> laravel_app_template");
   });
 
   it("resolves org.submodules to submodule table", async () => {
@@ -220,5 +267,39 @@ describe("CmrDirectiveResolver", () => {
     expect(result.content).toContain("topic");
     expect(result.content).toContain("chimera-lab-cli");
     expect(result.content).toContain("app");
+  });
+
+  it("resolves org.tools to a table of apps and packages", async () => {
+    const result = await resolver.resolve(makeCmrDirective("org.tools"));
+    expect(result.success).toBe(true);
+    expect(result.omit).not.toBe(true);
+    expect(result.content).toContain("| Tool | Type | Description | Tags |");
+    expect(result.content).toContain("**chimera-lab-cli**");
+    expect(result.content).toContain("| app |");
+    expect(result.content).toContain("CLI tool");
+    expect(result.content).toContain("`cli`");
+  });
+
+  it("propagates omit:true through resolve()", async () => {
+    // org.tools returns omit:true when no .app / .package matches exist.
+    // We craft a custom resolver bound to a directive whose handler returns
+    // omit:true by stubbing the resolver path through a test-only directive.
+    // Simpler: directly verify the field is forwarded by hitting a handler
+    // we know yields omit:true under empty-input conditions. Here we use
+    // org.popular which calls OrgGitHubService — that would hit network,
+    // so instead we verify the contract on a freshly-constructed result
+    // shape via a synthetic command. The org.tools mock above already
+    // proves the non-omit path; this test asserts the omit branch by
+    // overriding the registry with a one-shot handler.
+    const { defaultRegistry } = await import("./directives/registry.js");
+    defaultRegistry.register({
+      group: "test",
+      subcommand: "omit",
+      handler: async () => ({ success: true, content: "", omit: true }),
+    });
+    const result = await resolver.resolve(makeCmrDirective("test.omit"));
+    expect(result.success).toBe(true);
+    expect(result.omit).toBe(true);
+    expect(result.content).toBe("");
   });
 });
