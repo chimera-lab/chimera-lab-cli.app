@@ -111,11 +111,28 @@ export class LayoutDirectiveResolver {
 
       if (rendered_content === undefined) continue;
 
+      // Serialize <data> children back so they survive repeated renders.
+      // The inner <cmr> is always written as `applied` so the flat CMR pass
+      // (Step 4 of the render pipeline) skips it — the layout data provider
+      // executes it regardless of the applied flag.
+      const childrenBlock = node.dataChildren
+        .map((dc) => {
+          const cmrApplied = /\bapplied\b/.test(dc.child.rawOpen)
+            ? dc.child.rawOpen
+            : dc.child.rawOpen.replace(/\s*>\s*-->$/, " applied> -->");
+          return `${dc.rawOpen}\n${cmrApplied}${dc.child.rawClose}\n${dc.rawClose}`;
+        })
+        .join("\n");
+
+      const body = childrenBlock
+        ? `\n${childrenBlock}\n\n${rendered_content}\n\n`
+        : `\n\n${rendered_content}\n\n`;
+
       // Replace the directive body in the source (mirrors the legacy pipeline)
       result = replaceDirectiveContent(
         result,
         { rawOpen: node.rawOpen, rawClose: node.rawClose },
-        `\n\n${rendered_content}\n\n`,
+        body,
         { markApplied: true }
       );
 
