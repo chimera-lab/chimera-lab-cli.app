@@ -11,6 +11,10 @@ import {
   checkBackendStatus,
   getPathResolver,
   getConfigResolver,
+  SETTINGS_FIELDS,
+  SETTINGS_FIELD_BY_KEY,
+  applySettingsFieldAnswer,
+  listMissingSettings,
 } from "@chimera-lab/services";
 import {
   listTypedHeaders,
@@ -21,6 +25,7 @@ import {
 } from "@chimera-lab/core";
 import { listRuleNames, getRuleMetadata } from "@chimera-lab/rules";
 import { output, printTable, icons } from "../utils/console.js";
+import { promptForMissingSettings } from "../utils/settings-prompt.js";
 
 /**
  * Detect keys in raw data that are not defined in a Zod schema shape.
@@ -308,40 +313,27 @@ orgConfigCommand
 
     const orgName = basename(orgPath);
 
-    // Prompt for contact info unless skipped
-    let securityEmail = "";
-    let authorName = "";
-    let authorEmail = "";
+    // Delegate the interactive prompts to the centralized settings prompter,
+    // which knows about org.contacts.email.security / org.author.name / .email.
+    output.heading("Organization Contact Information");
+    console.log(
+      chalk.dim(
+        "  These values are stored in metadata and resolve <!-- <var key=\"…\"> --> directives in docs.\n"
+      )
+    );
 
-    if (!options.skipPrompts) {
-      const readline = await import("readline");
-      const ask = (rl: ReturnType<typeof readline.createInterface>, q: string): Promise<string> =>
-        new Promise(resolve => rl.question(q, resolve));
-
-      output.heading("Organization Contact Information");
-      console.log(chalk.dim("  These values are stored in metadata and resolve <!-- var<> --> directives in docs.\n"));
-
-      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-
-      const rawSecurity = await ask(rl, `  ${icons.bullet} Security contact email (e.g. security@${orgName.replace(/\.org$/, ".com")}): `);
-      securityEmail = rawSecurity.trim();
-
-      const rawAuthorName = await ask(rl, `  ${icons.bullet} Responsible author name: `);
-      authorName = rawAuthorName.trim();
-
-      const rawAuthorEmail = await ask(rl, `  ${icons.bullet} Responsible author email: `);
-      authorEmail = rawAuthorEmail.trim();
-
-      rl.close();
-      console.log();
-    }
+    const promptResult = await promptForMissingSettings({
+      onlyImportant: true,
+      nonInteractive: !!options.skipPrompts,
+      current: {} as RepoSettings,
+    });
 
     mkdirSync(configDir, { recursive: true });
 
-    const metadata: Record<string, string> = {};
-    if (securityEmail) metadata["org.contacts.email.security"] = securityEmail;
-    if (authorName) metadata["org.author.name"] = authorName;
-    if (authorEmail) metadata["org.author.email"] = authorEmail;
+    const promptedMetadata =
+      ((promptResult.settings as Record<string, unknown>)["vars"] as
+        | Record<string, string>
+        | undefined) ?? {};
 
     const defaultConfig: Record<string, unknown> = {
       name: orgName,
@@ -349,12 +341,20 @@ orgConfigCommand
       templates: [],
       rules: {},
     };
-    if (Object.keys(metadata).length > 0) defaultConfig["metadata"] = metadata;
+    if (Object.keys(promptedMetadata).length > 0) {
+      defaultConfig["vars"] = promptedMetadata;
+    }
 
     writeFileSync(configFile, JSON.stringify(defaultConfig, null, 2) + "\n");
     output.success(`Created ${configFile}`);
-    if (securityEmail) output.info(`Security contact: ${securityEmail}`);
-    if (authorName) output.info(`Author: ${authorName}${authorEmail ? ` <${authorEmail}>` : ""}`);
+    for (const key of promptResult.filled) {
+      output.info(`Set ${key}`);
+    }
+    if (promptResult.skipped.length > 0) {
+      output.warning(
+        `Skipped: ${promptResult.skipped.join(", ")} — run \`cmr config init\` later or use \`cmr config set <key> <value>\`.`
+      );
+    }
   });
 
 orgConfigCommand
@@ -549,7 +549,7 @@ orgConfigCommand
       // Read current values to show as defaults
       let current: Record<string, unknown> = {};
       try { current = JSON.parse(readFileSync(configFile, "utf-8")) as Record<string, unknown>; } catch { /* ok */ }
-      const meta = (current["metadata"] ?? {}) as Record<string, string>;
+      const meta = (current["vars"] ?? {}) as Record<string, string>;
 
       output.heading("Organization Contact Information");
       console.log(chalk.dim("  Press Enter to keep current value.\n"));
@@ -572,14 +572,14 @@ orgConfigCommand
       console.log();
     }
 
-    // Patch settings.json metadata
+    // Patch settings.json vars
     let settings: Record<string, unknown> = {};
     try { settings = JSON.parse(readFileSync(configFile, "utf-8")) as Record<string, unknown>; } catch { /* ok */ }
-    const metadata = ((settings["metadata"] ?? {}) as Record<string, string>);
+    const metadata = ((settings["vars"] ?? {}) as Record<string, string>);
     if (securityEmail) metadata["org.contacts.email.security"] = securityEmail;
     if (authorName) metadata["org.author.name"] = authorName;
     if (authorEmail) metadata["org.author.email"] = authorEmail;
-    settings["metadata"] = metadata;
+    settings["vars"] = metadata;
 
     writeFileSync(configFile, JSON.stringify(settings, null, 2) + "\n");
     output.success("Updated organization contact metadata");
@@ -974,7 +974,7 @@ repoConfigCommand
           disabledRules: base.validation?.disabledRules ?? [],
           ruleConfig: base.validation?.ruleConfig ?? {},
         },
-        metadata: base.metadata ?? {},
+        vars: base.vars ?? {},
       });
       if (options.dryRun) {
         console.log(chalk.dim("# settings.json (expanded)"));
@@ -1062,3 +1062,469 @@ repoConfigCommand
   });
 
 configCommand.addCommand(repoConfigCommand);
+
+/**
+ * Resolve which settings document to operate on for the current cwd.
+ *
+ * - `--at org` writes to `<orgPath>/.chimera-lab/config.json`.
+ * - `--at repo` writes to `<repoPath>/.chimera-lab/config.json`.
+ * - When omitted, picks `repo` if inside a repo, else `org`.
+ */
+async function resolveScopeAndService(
+  preferredAt?: "org" | "repo"
+): Promise<{ scope: "org" | "repo"; service: SettingsService; rootPath: string }> {
+  const resolver = getPathResolver();
+  const repoPath = await resolver.getRepoPath();
+  const orgPath = await resolver.getOrgPath();
+
+  let scope: "org" | "repo" | null = null;
+  if (preferredAt === "org" || preferredAt === "repo") scope = preferredAt;
+  else if (repoPath) scope = "repo";
+  else if (orgPath) scope = "org";
+
+  if (!scope) {
+    output.error("Not inside a repository or organization");
+    process.exit(1);
+  }
+
+  const root = scope === "org" ? orgPath : repoPath;
+  if (!root) {
+    output.error(`Could not locate ${scope} root`);
+    process.exit(1);
+  }
+  return { scope, service: new SettingsService(root), rootPath: root };
+}
+
+/**
+ * config init - Interactively populate missing settings (scope-aware).
+ */
+configCommand
+  .command("init")
+  .description(
+    "Interactively populate missing settings (security email, author info, …)"
+  )
+  .option("--at <at>", "Target: org | repo (default: auto)")
+  .option("--important-only", "Only prompt for important fields", true)
+  .option("--non-interactive", "Skip prompts; only validate current document", false)
+  .option("--dry-run", "Show what would be written without saving")
+  .option("--json", "Output result as JSON")
+  .action(
+    async (options: {
+      at?: "org" | "repo";
+      importantOnly?: boolean;
+      nonInteractive?: boolean;
+      dryRun?: boolean;
+      json?: boolean;
+    }) => {
+      const { scope, service } = await resolveScopeAndService(options.at);
+      const current = service.loadSettings() ?? ({} as RepoSettings);
+
+      const result = await promptForMissingSettings({
+        onlyImportant: options.importantOnly,
+        nonInteractive: options.nonInteractive,
+        current,
+      });
+
+      const parsed = RepoSettingsSchema.safeParse(result.settings);
+      if (!parsed.success) {
+        output.error("Resulting settings failed schema validation");
+        for (const issue of parsed.error.issues) {
+          console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+        }
+        process.exit(1);
+      }
+
+      if (options.json) {
+        console.log(
+          JSON.stringify(
+            {
+              mode: options.dryRun ? "dry-run" : "apply",
+              scope,
+              filled: result.filled,
+              skipped: result.skipped,
+              settings: parsed.data,
+            },
+            null,
+            2
+          )
+        );
+        if (!options.dryRun) service.saveSettings(parsed.data);
+        return;
+      }
+
+      output.heading(`Settings Init (${scope})`);
+      console.log();
+      if (result.filled.length > 0) {
+        output.success(`Filled by user: ${result.filled.join(", ")}`);
+      }
+      if (result.skipped.length > 0) {
+        output.warning(
+          `Still missing: ${result.skipped.join(", ")} — re-run \`cmr config init\` or use \`cmr config set <key> <value>\``
+        );
+      }
+
+      if (options.dryRun) {
+        output.info("Dry-run only. Re-run without --dry-run to persist.");
+        console.log(JSON.stringify(parsed.data, null, 2));
+        return;
+      }
+
+      service.saveSettings(parsed.data);
+      output.success("settings.json updated");
+    }
+  );
+
+/**
+ * config set - Programmatic single-field setter (scope-aware).
+ */
+configCommand
+  .command("set <key> <value>")
+  .description(
+    "Set a single settings field (e.g. `cmr config set org.contacts.email.security \"…\"`)"
+  )
+  .option("--at <at>", "Target: org | repo (default: auto)")
+  .action(async (key: string, value: string, options: { at?: "org" | "repo" }) => {
+    const field = SETTINGS_FIELD_BY_KEY.get(key);
+    if (!field) {
+      output.error(`Unknown settings field: ${key}`);
+      const known = Array.from(SETTINGS_FIELD_BY_KEY.keys()).join(", ");
+      console.log(`  ${icons.info} Known fields: ${known}`);
+      process.exit(1);
+    }
+
+    const { scope, service } = await resolveScopeAndService(options.at);
+
+    const current = service.loadSettings() ?? ({} as RepoSettings);
+    const applied = applySettingsFieldAnswer(field, value);
+    if ("error" in applied) {
+      output.error(applied.error);
+      process.exit(1);
+    }
+
+    const next = field.set(current, applied.value);
+    const parsed = RepoSettingsSchema.safeParse(next);
+    if (!parsed.success) {
+      output.error("Updated settings failed schema validation");
+      for (const issue of parsed.error.issues) {
+        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+      }
+      process.exit(1);
+    }
+
+    service.saveSettings(parsed.data);
+    output.success(`Set ${field.label} (\`${field.key}\`) in ${scope}/settings.json`);
+  });
+
+/**
+ * config missing - List settings fields missing or empty for the current scope.
+ */
+configCommand
+  .command("missing")
+  .description("List settings fields that are missing or empty")
+  .option("--at <at>", "Target: org | repo (default: auto)")
+  .option("--important-only", "Only list important fields", true)
+  .option("--json", "Output as JSON")
+  .action(
+    async (options: { at?: "org" | "repo"; importantOnly?: boolean; json?: boolean }) => {
+      const { scope, service } = await resolveScopeAndService(options.at);
+      const current = service.loadSettings();
+      const missing = listMissingSettings(current, {
+        onlyImportant: options.importantOnly,
+      });
+
+      if (options.json) {
+        console.log(
+          JSON.stringify(
+            missing.map(f => ({
+              key: f.key,
+              label: f.label,
+              important: !!f.important,
+            })),
+            null,
+            2
+          )
+        );
+        return;
+      }
+
+      output.heading(`Missing settings (${scope})`);
+      console.log();
+      if (missing.length === 0) {
+        output.success("All known fields are populated");
+        return;
+      }
+      for (const f of missing) {
+        const star = f.important ? "*" : " ";
+        console.log(`  ${star} ${f.key}  — ${f.description}`);
+      }
+      console.log();
+      output.info("Run `cmr config init` to fill them interactively.");
+    }
+  );
+
+// Surface SETTINGS_FIELDS in JSON for tooling.
+configCommand
+  .command("fields")
+  .description("List all known settings fields registered with the CLI")
+  .option("--json", "Output as JSON")
+  .action((options: { json?: boolean }) => {
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          SETTINGS_FIELDS.map(f => ({
+            key: f.key,
+            label: f.label,
+            description: f.description,
+            important: !!f.important,
+            isList: !!f.isList,
+          })),
+          null,
+          2
+        )
+      );
+      return;
+    }
+    output.heading("Settings fields");
+    console.log();
+    for (const f of SETTINGS_FIELDS) {
+      const star = f.important ? "*" : " ";
+      console.log(`  ${star} ${f.key} — ${f.description}`);
+    }
+  });
+
+// ─────────────────────────────────────────────
+// config check
+// ─────────────────────────────────────────────
+
+interface ConfigCheck {
+  id: string;
+  label: string;
+  status: "ok" | "warn" | "error";
+  message?: string;
+  hint?: string;
+}
+
+/**
+ * config check - Health check for CLI configuration.
+ *
+ * Checks:
+ *  1. Org config.json exists and is schema-valid
+ *  2. Repo config.json exists and is schema-valid (when inside a repo)
+ *  3. No unknown keys in either config
+ *  4. No stale settings.json (should be migrated to config.json)
+ *  5. Important vars fields are populated at org level
+ *  6. GitHub backend is reachable
+ *  7. Required env vars (org path) are discoverable
+ *
+ * --strict: exits 1 on any warn or error (default: exits 1 only on errors)
+ */
+configCommand
+  .command("check")
+  .description("Health check for CLI configuration (schema, vars, env, backend)")
+  .option("--strict", "Exit 1 on warnings too, not only on errors")
+  .option("--json", "Output as JSON")
+  .action(async (options: { strict?: boolean; json?: boolean }) => {
+    const { existsSync } = await import("fs");
+    const { join } = await import("path");
+
+    const pathResolver = getPathResolver();
+    const repoPath = await pathResolver.getRepoPath();
+    const orgPath = await pathResolver.getOrgPath();
+
+    const checks: ConfigCheck[] = [];
+
+    // ── 1. Org root discoverable ──────────────────────────────────────────
+    if (!orgPath) {
+      checks.push({
+        id: "org-path",
+        label: "Organization root",
+        status: "warn",
+        message: "Organization root not found",
+        hint: "Set CHIMERA_LAB_CLI_ORG_PATH to the org directory, or run from inside the org tree.",
+      });
+    } else {
+      checks.push({ id: "org-path", label: "Organization root", status: "ok", message: orgPath });
+
+      // ── 2. Org config.json exists ────────────────────────────────────────
+      const orgConfigPath = join(orgPath, ".chimera-lab", "config.json");
+      const orgLegacyPath = join(orgPath, ".chimera-lab", "settings.json");
+
+      if (existsSync(orgLegacyPath) && !existsSync(orgConfigPath)) {
+        checks.push({
+          id: "org-config-file",
+          label: "Org config file",
+          status: "error",
+          message: "settings.json found instead of config.json",
+          hint: `Rename: mv "${orgLegacyPath}" "${orgConfigPath}"`,
+        });
+      } else if (!existsSync(orgConfigPath)) {
+        checks.push({
+          id: "org-config-file",
+          label: "Org config file",
+          status: "warn",
+          message: "No config.json found at org level",
+          hint: "Run: cmr config org init",
+        });
+      } else {
+        checks.push({ id: "org-config-file", label: "Org config file", status: "ok", message: orgConfigPath });
+
+        // ── 3. Org config.json schema valid ─────────────────────────────────
+        const orgService = new SettingsService(orgPath);
+        const { validation: orgValidation, raw: orgRaw } = orgService.loadSettingsWithValidation();
+
+        if (!orgValidation.valid) {
+          const errs = orgValidation.errors.map(e => (e.path ? `[${e.path}] ${e.message}` : e.message)).join("; ");
+          checks.push({
+            id: "org-schema",
+            label: "Org config schema",
+            status: "error",
+            message: `Invalid: ${errs}`,
+            hint: "Fix the errors in .chimera-lab/config.json or run: cmr config org validate",
+          });
+        } else {
+          checks.push({ id: "org-schema", label: "Org config schema", status: "ok" });
+        }
+
+        // ── 4. No unknown keys in org config ────────────────────────────────
+        const orgUnknown = detectUnknownKeys(orgRaw, RepoSettingsSchema.shape);
+        if (orgUnknown.length > 0) {
+          checks.push({
+            id: "org-unknown-keys",
+            label: "Org config unknown keys",
+            status: options.strict ? "error" : "warn",
+            message: `Unknown keys: ${orgUnknown.join(", ")}`,
+            hint: "Remove or rename keys that are not part of ConfigSchema.",
+          });
+        } else {
+          checks.push({ id: "org-unknown-keys", label: "Org config unknown keys", status: "ok" });
+        }
+
+        // ── 5. Important vars populated at org level ─────────────────────────
+        const orgSettings = orgService.loadSettings();
+        const missingVars = listMissingSettings(orgSettings, { onlyImportant: true });
+        if (missingVars.length > 0) {
+          checks.push({
+            id: "org-vars",
+            label: "Org important vars",
+            status: "warn",
+            message: `Missing: ${missingVars.map(f => f.key).join(", ")}`,
+            hint: "Run: cmr config init --at org",
+          });
+        } else {
+          checks.push({ id: "org-vars", label: "Org important vars", status: "ok" });
+        }
+      }
+    }
+
+    // ── 6. Repo config (when inside a repo) ──────────────────────────────
+    if (repoPath) {
+      const repoConfigPath = join(repoPath, ".chimera-lab", "config.json");
+      const repoLegacyPath = join(repoPath, ".chimera-lab", "settings.json");
+
+      if (existsSync(repoLegacyPath) && !existsSync(repoConfigPath)) {
+        checks.push({
+          id: "repo-config-file",
+          label: "Repo config file",
+          status: "error",
+          message: "settings.json found instead of config.json",
+          hint: `Rename: mv "${repoLegacyPath}" "${repoConfigPath}"`,
+        });
+      } else if (existsSync(repoConfigPath)) {
+        checks.push({ id: "repo-config-file", label: "Repo config file", status: "ok", message: repoConfigPath });
+
+        const repoService = new SettingsService(repoPath);
+        const { validation: repoValidation, raw: repoRaw } = repoService.loadSettingsWithValidation();
+
+        if (!repoValidation.valid) {
+          const errs = repoValidation.errors.map(e => (e.path ? `[${e.path}] ${e.message}` : e.message)).join("; ");
+          checks.push({
+            id: "repo-schema",
+            label: "Repo config schema",
+            status: "error",
+            message: `Invalid: ${errs}`,
+            hint: "Fix the errors in .chimera-lab/config.json or run: cmr config repo validate",
+          });
+        } else {
+          checks.push({ id: "repo-schema", label: "Repo config schema", status: "ok" });
+        }
+
+        const repoUnknown = detectUnknownKeys(repoRaw, RepoSettingsSchema.shape);
+        if (repoUnknown.length > 0) {
+          checks.push({
+            id: "repo-unknown-keys",
+            label: "Repo config unknown keys",
+            status: options.strict ? "error" : "warn",
+            message: `Unknown keys: ${repoUnknown.join(", ")}`,
+            hint: "Remove or rename keys that are not part of ConfigSchema.",
+          });
+        } else {
+          checks.push({ id: "repo-unknown-keys", label: "Repo config unknown keys", status: "ok" });
+        }
+      } else {
+        // No repo config is fine — it's optional
+        checks.push({ id: "repo-config-file", label: "Repo config file", status: "ok", message: "(none — inheriting org defaults)" });
+      }
+    }
+
+    // ── 7. GitHub backend ────────────────────────────────────────────────
+    try {
+      const root = repoPath ?? orgPath ?? process.cwd();
+      const backendStatus = await checkBackendStatus(root);
+      if (backendStatus.preferred === "none") {
+        checks.push({
+          id: "github-backend",
+          label: "GitHub backend",
+          status: "warn",
+          message: "No backend available (gh CLI or token)",
+          hint: "Run: gh auth login  OR  set CHIMERA_LAB_CLI_GITHUB_TOKEN",
+        });
+      } else {
+        checks.push({ id: "github-backend", label: "GitHub backend", status: "ok", message: backendStatus.preferred });
+      }
+    } catch {
+      checks.push({ id: "github-backend", label: "GitHub backend", status: "warn", message: "Could not determine backend status" });
+    }
+
+    // ── Output ────────────────────────────────────────────────────────────
+    const errorCount = checks.filter(c => c.status === "error").length;
+    const warnCount = checks.filter(c => c.status === "warn").length;
+    const allOk = errorCount === 0 && warnCount === 0;
+
+    if (options.json) {
+      console.log(JSON.stringify({ checks, errorCount, warnCount, healthy: allOk }, null, 2));
+      const shouldFail = errorCount > 0 || (options.strict && warnCount > 0);
+      process.exit(shouldFail ? 1 : 0);
+    }
+
+    output.heading("Config Check");
+    console.log();
+
+    for (const check of checks) {
+      const icon = check.status === "ok"
+        ? icons.check
+        : check.status === "warn"
+          ? chalk.yellow("!")
+          : icons.cross;
+      const label = check.status === "ok"
+        ? chalk.green(check.label)
+        : check.status === "warn"
+          ? chalk.yellow(check.label)
+          : chalk.red(check.label);
+      const msg = check.message ? chalk.dim(` — ${check.message}`) : "";
+      console.log(`  ${icon} ${label}${msg}`);
+      if (check.hint && check.status !== "ok") {
+        console.log(`      ${chalk.dim(check.hint)}`);
+      }
+    }
+
+    console.log();
+    if (allOk) {
+      output.success("All checks passed");
+    } else {
+      if (errorCount > 0) output.error(`${errorCount} error(s) found`);
+      if (warnCount > 0) output.warning(`${warnCount} warning(s) found`);
+    }
+
+    const shouldFail = errorCount > 0 || (options.strict && warnCount > 0);
+    if (shouldFail) process.exit(1);
+  });

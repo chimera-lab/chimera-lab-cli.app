@@ -6,13 +6,15 @@
 
 import { Command } from "commander";
 import { basename } from "node:path";
-import { SettingsService, getPathResolver } from "@chimera-lab/services";
+import { SettingsService, getPathResolver, GitClient, METADATA_FIELDS, METADATA_FIELD_BY_KEY, applyFieldAnswer } from "@chimera-lab/services";
 import {
   RepoMetadataSchema,
   type RepoMetadata,
   inferRepoType as inferFromRegistry,
 } from "@chimera-lab/core";
 import { output, icons } from "../utils/console.js";
+import { promptForMissingMetadata } from "../utils/metadata-prompt.js";
+import { parseGitHubRemote } from "./docs.js";
 
 /**
  * Detect keys in raw data that are not defined in a Zod schema shape.
@@ -387,4 +389,257 @@ metaCommand
       service.saveMetadata(minimized as RepoMetadata);
       output.success("Minimized meta.json");
     }
+  });
+
+/**
+ * Build a MetadataFieldContext for the current repo (path + git remote + path-derived project).
+ */
+async function buildFieldContext(repoPath: string, orgName: string | undefined) {
+  let remote: { owner: string; repo: string } | null = null;
+  try {
+    const url = await new GitClient(repoPath).getRemoteUrl();
+    if (url) remote = parseGitHubRemote(url);
+  } catch {
+    /* no remote */
+  }
+  const projectMatch = repoPath.match(/([^/]+)\.project\//);
+  return {
+    repoPath,
+    orgName,
+    remote,
+    projectName: projectMatch?.[1] ?? null,
+  };
+}
+
+export interface RunMetaInitOptions {
+  importantOnly?: boolean;
+  nonInteractive?: boolean;
+  dryRun?: boolean;
+  silent?: boolean;
+}
+
+export interface RunMetaInitResult {
+  filled: string[];
+  inferred: string[];
+  skipped: string[];
+  metadata: RepoMetadata;
+  saved: boolean;
+}
+
+/**
+ * Programmatic entry point for the `meta init` flow. Reusable from
+ * other commands (e.g. `repo init`, `repo template install`).
+ *
+ * Returns a structured result instead of exiting; callers decide
+ * how to surface errors.
+ */
+export async function runMetaInit(
+  options: RunMetaInitOptions = {}
+): Promise<RunMetaInitResult> {
+  const resolver = getPathResolver();
+  const repoPath = await resolver.getRepoPath();
+  if (!repoPath) {
+    throw new Error("Not in a git repository");
+  }
+
+  const orgPath = await resolver.getOrgPath();
+  const orgName = orgPath ? basename(orgPath) : undefined;
+
+  const service = new SettingsService(repoPath);
+  const current = service.loadMetadata() ?? ({} as RepoMetadata);
+  const ctx = await buildFieldContext(repoPath, orgName);
+
+  const result = await promptForMissingMetadata({
+    current,
+    context: ctx,
+    nonInteractive: options.nonInteractive,
+    onlyImportant: options.importantOnly,
+  });
+
+  const parsed = RepoMetadataSchema.safeParse({
+    ...result.metadata,
+    updatedAt: new Date().toISOString(),
+    createdAt: result.metadata.createdAt ?? new Date().toISOString(),
+  });
+  if (!parsed.success) {
+    const errs = parsed.error.issues
+      .map(i => `[${i.path.join(".")}] ${i.message}`)
+      .join("; ");
+    throw new Error(`Resulting metadata failed schema validation: ${errs}`);
+  }
+
+  let saved = false;
+  if (!options.dryRun) {
+    service.saveMetadata(parsed.data);
+    saved = true;
+  }
+
+  if (!options.silent) {
+    if (result.inferred.length > 0) {
+      output.info(`Inferred: ${result.inferred.join(", ")}`);
+    }
+    if (result.filled.length > 0) {
+      output.success(`Filled by user: ${result.filled.join(", ")}`);
+    }
+    if (result.skipped.length > 0) {
+      output.warning(
+        `Still missing: ${result.skipped.join(", ")} — re-run \`cmr meta init\` or use \`cmr meta set <key> <value>\``
+      );
+    }
+  }
+
+  return {
+    filled: result.filled,
+    inferred: result.inferred,
+    skipped: result.skipped,
+    metadata: parsed.data,
+    saved,
+  };
+}
+
+metaCommand
+  .command("init")
+  .description("Interactively populate missing metadata (description, tags, …)")
+  .option("--important-only", "Only prompt for important fields", false)
+  .option("--non-interactive", "Skip prompts; only apply inferences", false)
+  .option("--dry-run", "Show what would be written without saving")
+  .option("--json", "Output result as JSON")
+  .action(
+    async (options: {
+      importantOnly?: boolean;
+      nonInteractive?: boolean;
+      dryRun?: boolean;
+      json?: boolean;
+    }) => {
+      try {
+        const r = await runMetaInit({
+          importantOnly: options.importantOnly,
+          nonInteractive: options.nonInteractive,
+          dryRun: options.dryRun,
+          silent: !!options.json,
+        });
+
+        if (options.json) {
+          console.log(
+            JSON.stringify(
+              {
+                mode: options.dryRun ? "dry-run" : "apply",
+                filled: r.filled,
+                inferred: r.inferred,
+                skipped: r.skipped,
+                metadata: r.metadata,
+              },
+              null,
+              2
+            )
+          );
+          return;
+        }
+
+        output.heading("Metadata Init");
+        console.log();
+
+        if (options.dryRun) {
+          output.info("Dry-run only. Re-run without --dry-run to persist.");
+          console.log(JSON.stringify(r.metadata, null, 2));
+          return;
+        }
+
+        if (r.saved) output.success("meta.json updated");
+      } catch (err) {
+        output.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+    }
+  );
+
+metaCommand
+  .command("set <key> <value>")
+  .description(
+    "Set a single metadata field non-interactively (e.g. `cmr meta set description \"…\"`)"
+  )
+  .action(async (key: string, value: string) => {
+    const field = METADATA_FIELD_BY_KEY.get(key);
+    if (!field) {
+      output.error(`Unknown metadata field: ${key}`);
+      const known = Array.from(METADATA_FIELD_BY_KEY.keys()).join(", ");
+      console.log(`  ${icons.info} Known fields: ${known}`);
+      process.exit(1);
+    }
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const current = service.loadMetadata() ?? ({} as RepoMetadata);
+
+    const applied = applyFieldAnswer(field, value);
+    if ("error" in applied) {
+      output.error(applied.error);
+      process.exit(1);
+    }
+
+    const next = field.set(current, applied.value);
+    const finalMeta: RepoMetadata = {
+      ...next,
+      createdAt: current.createdAt ?? new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const parsed = RepoMetadataSchema.safeParse(finalMeta);
+    if (!parsed.success) {
+      output.error("Updated metadata failed schema validation");
+      for (const issue of parsed.error.issues) {
+        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+      }
+      process.exit(1);
+    }
+
+    service.saveMetadata(parsed.data);
+    output.success(`Set ${field.label} (\`${field.key}\`)`);
+  });
+
+metaCommand
+  .command("missing")
+  .description("List metadata fields that are missing or empty")
+  .option("--important-only", "Only list important fields", false)
+  .option("--json", "Output as JSON")
+  .action(async (options: { importantOnly?: boolean; json?: boolean }) => {
+    const { listMissingFields } = await import("@chimera-lab/services");
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+    const current = new SettingsService(repoPath).loadMetadata();
+    const missing = listMissingFields(current, { onlyImportant: options.importantOnly });
+
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          missing.map(f => ({ key: f.key, label: f.label, important: !!f.important })),
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    output.heading("Missing metadata");
+    console.log();
+    if (missing.length === 0) {
+      output.success("All known fields are populated");
+      return;
+    }
+    for (const f of missing) {
+      const star = f.important ? "*" : " ";
+      console.log(`  ${star} ${f.key}  — ${f.description}`);
+    }
+    console.log();
+    output.info("Run `cmr meta init` to fill them interactively.");
   });

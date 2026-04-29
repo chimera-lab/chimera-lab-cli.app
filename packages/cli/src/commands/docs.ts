@@ -25,6 +25,7 @@ import {
   normalizeToShortcodes,
   renderEmojiText,
   parseAllDirectives,
+  varsToRecord,
 } from "@chimera-lab/core";
 import type {
   VarDirective,
@@ -98,8 +99,6 @@ export async function resolveRenderVariables(repoRoot: string): Promise<Record<s
     if (metadata?.repo?.name) {
       vars["repo.name"] = metadata.repo.name;
     }
-    // Alias for legacy templates that used `repository.name`
-    vars["repository.name"] = vars["repo.name"]!;
     if (metadata?.repo?.type) {
       vars["repo.type"] = metadata.repo.type;
     }
@@ -142,22 +141,24 @@ export async function resolveRenderVariables(repoRoot: string): Promise<Record<s
       }
     } catch { /* no remote — leave unresolved */ }
 
-    // Custom variables from settings.json → metadata section
+    // Custom variables from settings.json → vars section
     // These map as var.<key> AND as dotted paths for org.contacts.* etc.
     const settings = settingsService.loadSettings();
-    if (settings?.metadata) {
-      for (const [key, value] of Object.entries(settings.metadata)) {
+    if (settings?.vars && settings.vars.length > 0) {
+      const settingsVars = varsToRecord(settings.vars);
+      for (const [key, value] of Object.entries(settingsVars)) {
         if (value !== null && value !== undefined) {
           vars[`var.${key}`] = String(value);
         }
       }
     }
 
-    // Allow flat metadata keys to satisfy dotted var directives like
-    // <!-- var<org.contacts.email.security> --> via settings.metadata["org.contacts.email.security"]
+    // Allow flat vars keys to satisfy dotted var directives like
+    // <!-- var<org.contacts.email.security> --> via settings.vars["org.contacts.email.security"]
     // (already covered above as var.org.contacts.email.security — also expose direct key)
-    if (settings?.metadata) {
-      for (const [key, value] of Object.entries(settings.metadata)) {
+    if (settings?.vars && settings.vars.length > 0) {
+      const settingsVars = varsToRecord(settings.vars);
+      for (const [key, value] of Object.entries(settingsVars)) {
         if (value !== null && value !== undefined && key.includes(".")) {
           vars[key] = String(value);
         }
@@ -606,20 +607,19 @@ docsCommand
 /**
  * docs render - Resolve template variables and directives in-place
  */
-docsCommand
+const renderCommand = docsCommand
   .command("render")
   .description("Resolve template variables and directives in markdown files")
   .argument("[files...]", "Files to render (default: all .md files)")
-  .option("--dry-run", "Show what would be rendered without making changes")
-  .option("--overwrite", "Re-render already-applied directives (llm, cmr, toc)")
-  .option("--concurrency <n>", "Number of files to process in parallel", "4")
+  .option("--apply", "Write rendered output to files (default: dry-run only)")
+  .option("--overwrite", "Re-render already-applied directives (llm, cmr, toc)").option("--concurrency <n>", "Number of files to process in parallel", "4")
   .option("--skip <types...>", "Skip directive types: vars, i18n, fragment, cmr, llm, toc, layout")
   .option("--force", "Allow rendering inside a template repository")
   .action(
     async (
       files: string[],
       options: {
-        dryRun?: boolean;
+        apply?: boolean;
         overwrite?: boolean;
         concurrency?: string;
         skip?: string[];
@@ -672,6 +672,7 @@ docsCommand
       let unresolvedCount = 0;
       let aborted = false;
 
+      const useSpinner = true;
       const spinner = ora(chalk.dim(`[0/${total}]`) + " Rendering…").start();
 
       const refreshSpinner = () => {
@@ -789,8 +790,19 @@ docsCommand
         // 4. CMR directives
         if (cmrResolver) {
           let resolved = 0;
+          // Layout nodes own inner <cmr> children — skip flat-cmr nodes whose
+          // source range falls inside a layout (table/list) node so they are
+          // not double-rendered by both the layout pass and this flat pass.
+          const layoutRanges = nodes
+            .filter((n) => n.type === "list" || n.type === "table")
+            .map((n) => n.range);
+          const isInsideLayout = (n: FlatCmrNode) =>
+            layoutRanges.some((r) => n.range.start >= r.start && n.range.end <= r.end);
+
           const cmrDirectives = nodes
-            .filter((n): n is FlatCmrNode => n.type === "flat-cmr" && (options.overwrite || !n.applied))
+            .filter((n): n is FlatCmrNode =>
+              n.type === "flat-cmr" && (options.overwrite || !n.applied) && !isInsideLayout(n)
+            )
             .map((n) => n as unknown as CmrDirective);
           for (const directive of cmrDirectives) {
             const result = await cmrResolver.resolve(directive);
@@ -843,12 +855,13 @@ docsCommand
         }
 
         if (!aborted && content !== original) {
-          if (!options.dryRun) {
+          if (options.apply) {
             const { writeFileSync } = await import("node:fs");
             writeFileSync(file, content);
+            printBlock([`${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
+          } else {
+            printBlock([`${chalk.dim("dry-run")} ${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
           }
-          const prefix = options.dryRun ? `${chalk.dim("dry-run")} ` : "";
-          printBlock([`${prefix}${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
           renderedCount++;
         }
       }
@@ -875,15 +888,196 @@ docsCommand
 
       if (renderedCount === 0) {
         output.success("No pending directives found");
-      } else if (options.dryRun) {
-        output.info(`Would render ${renderedCount} file(s)`);
-      } else {
+      } else if (options.apply) {
         output.success(`Rendered ${renderedCount} file(s)`);
+      } else {
+        output.info(`Would render ${renderedCount} file(s) (use --apply to write)`);
       }
 
       if (unresolvedCount > 0) {
         output.error(`${unresolvedCount} unresolved LLM directive(s)`);
         process.exit(1);
+      }
+    }
+  );
+
+/**
+ * docs render clear - Clear generated content from applied directives
+ */
+renderCommand
+  .command("clear")
+  .description("Clear generated content from applied directives, restoring them to pending state with a placeholder")
+  .argument("[files...]", "Files to clear (default: all .md files)")
+  .option("--apply", "Write cleared output to files (default: dry-run only)")
+  .option("--output", "Print cleared content to stdout instead of writing to files")
+  .option("--concurrency <n>", "Number of files to process in parallel", "4")
+  .option("--types <types...>", "Directive types to clear: llm, flat-cmr, fragment, toc (default: all)")
+  .action(
+    async (
+      files: string[],
+      options: {
+        apply?: boolean;
+        output?: boolean;
+        concurrency?: string;
+        types?: string[];
+      }
+    ) => {
+      const cwd = process.cwd();
+
+      if (options.output && options.apply) {
+        output.error("--output and --apply are mutually exclusive");
+        process.exit(1);
+      }
+
+      const clearTypes = new Set(options.types ?? ["llm", "flat-cmr", "fragment", "toc"]);
+      const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
+      const ignore = await getIgnorePatterns(cwd);
+
+      let targetFiles = files;
+      if (targetFiles.length === 0) {
+        targetFiles = globSync("**/*.md", { cwd, ignore, absolute: true });
+      } else {
+        targetFiles = targetFiles.map((f) => resolve(cwd, f));
+      }
+      targetFiles = targetFiles.filter((f) => existsSync(f));
+
+      if (targetFiles.length === 0) {
+        output.warning("No markdown files found");
+        return;
+      }
+
+      const total = targetFiles.length;
+      let done = 0;
+      let inFlight = 0;
+      let clearedCount = 0;
+
+      const useSpinner = !options.output;
+      const spinner = useSpinner
+        ? ora(chalk.dim(`[0/${total}]`) + " Clearing…").start()
+        : { start: () => { }, stop: () => { }, text: "" } as unknown as ReturnType<typeof ora>;
+
+      const refreshSpinner = () => {
+        if (!useSpinner) return;
+        spinner.text =
+          chalk.dim(`[${done}/${total}]`) +
+          " Clearing…" +
+          (inFlight > 0 ? chalk.dim(` · ${inFlight} in flight`) : "");
+      };
+
+      const printBlock = (lines: string[]) => {
+        if (useSpinner) spinner.stop();
+        console.log(lines.join("\n"));
+        if (useSpinner) { spinner.start(); refreshSpinner(); }
+      };
+
+      /** Strip `applied` from a raw open tag and return the cleaned tag. */
+      function removeApplied(rawOpen: string): string {
+        return rawOpen.replace(/\s+applied\b/, "");
+      }
+
+      /** Extract the inner tag text (between `<!-- ` and ` -->`) without `applied`. */
+      function innerTag(rawOpen: string): string {
+        return removeApplied(rawOpen)
+          .replace(/^<!--\s*/, "")
+          .replace(/\s*-->\s*$/, "")
+          .trim();
+      }
+
+      /**
+       * Replace an applied directive's body with an inline-code placeholder
+       * and remove the `applied` attribute from the opening tag.
+       */
+      function clearDirective(
+        content: string,
+        directive: { rawOpen: string; rawClose: string }
+      ): string {
+        const { rawOpen, rawClose } = directive;
+        const openIdx = content.indexOf(rawOpen);
+        if (openIdx < 0) return content;
+        const closeIdx = content.indexOf(rawClose, openIdx + rawOpen.length);
+        if (closeIdx < 0) return content;
+
+        const newOpen = removeApplied(rawOpen);
+        const tag = innerTag(rawOpen);
+        const placeholder = `\n\n\`directive: ${tag}\`\n\n`;
+
+        return (
+          content.slice(0, openIdx) +
+          newOpen +
+          placeholder +
+          rawClose +
+          content.slice(closeIdx + rawClose.length)
+        );
+      }
+
+      const queue = targetFiles.map((file, i) => ({ file, i }));
+
+      async function processFile(file: string): Promise<void> {
+        const relativePath = file.replace(cwd + "/", "");
+        const logs: string[] = [];
+
+        const original = readFileSync(file, "utf-8");
+        let content = original;
+
+        const nodes = parseAllDirectives(content);
+        let cleared = 0;
+
+        for (const node of nodes) {
+          if (!clearTypes.has(node.type)) continue;
+          if (!node.applied && node.innerContent.trim().length > 0 && !/^\s*`directive:\s/.test(node.innerContent)) continue;
+          if (/^\s*`directive:\s/.test(node.innerContent)) continue;
+
+          const before = content;
+          content = clearDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
+          if (content !== before) {
+            const tag = innerTag(node.rawOpen);
+            logs.push(`  ${icons.check} ${chalk.dim("clear")} ${chalk.dim(tag)}`);
+            cleared++;
+          }
+        }
+
+        if (content !== original) {
+          if (options.output) {
+            if (clearedCount > 0) process.stdout.write("\n");
+            process.stdout.write(`--- ${relativePath} ---\n`);
+            process.stdout.write(content);
+          } else if (options.apply) {
+            const { writeFileSync } = await import("node:fs");
+            writeFileSync(file, content);
+            printBlock([`${icons.check} ${chalk.bold(relativePath)} ${chalk.dim(`(${cleared})`)}`, ...logs, ""]);
+          } else {
+            printBlock([`${chalk.dim("dry-run")} ${icons.check} ${chalk.bold(relativePath)} ${chalk.dim(`(${cleared})`)}`, ...logs, ""]);
+          }
+          clearedCount++;
+        }
+      }
+
+      async function worker(): Promise<void> {
+        while (queue.length > 0) {
+          const task = queue.shift()!;
+          inFlight++;
+          refreshSpinner();
+          await processFile(task.file);
+          inFlight--;
+          done++;
+          refreshSpinner();
+        }
+      }
+
+      await Promise.all(
+        Array.from({ length: Math.min(concurrency, total) }, worker)
+      );
+
+      spinner.stop();
+
+      if (clearedCount === 0) {
+        output.success("No directives found to clear");
+      } else if (!options.output) {
+        if (options.apply) {
+          output.success(`Cleared ${clearedCount} file(s)`);
+        } else {
+          output.info(`Would clear ${clearedCount} file(s) (use --apply to write)`);
+        }
       }
     }
   );
@@ -1158,18 +1352,45 @@ headersCommand
 headersCommand
   .command("list-typed")
   .description("List all typed (standard) headers")
-  .action(() => {
-    output.heading("Typed Headers");
-    console.log();
-
+  .option("--json", "Output as JSON")
+  .action((options: { json?: boolean }) => {
     const typedHeaders = Object.values(ALL_TYPED_HEADERS).sort((a, b) =>
       a.name.localeCompare(b.name)
     );
 
+    if (options.json) {
+      const items = typedHeaders.map((h) => ({
+        name: h.name,
+        emoji: h.emoji,
+        category: h.category ?? "",
+        description: h.description ?? "",
+        examples: h.examples ?? [],
+        variable: !!h.variable,
+      }));
+      console.log(JSON.stringify({ items }, null, 2));
+      return;
+    }
+
+    output.heading("Typed Headers");
+    console.log();
+
     for (const header of typedHeaders) {
       const emoji = renderEmojiText(header.emoji, "emoji");
-      const variableSuffix = header.variable ? " (variable)" : "";
-      console.log(`  ${emoji} ${header.name}${variableSuffix}`);
+      const variableSuffix = header.variable ? chalk.dim(" (variable)") : "";
+      const category = header.category
+        ? chalk.cyan(`[${header.category}]`)
+        : "";
+      console.log(
+        `  ${emoji} ${chalk.bold(header.name)}${variableSuffix} ${category}`
+      );
+      if (header.description) {
+        console.log(`      ${chalk.dim(header.description)}`);
+      }
+      if (header.examples && header.examples.length > 0) {
+        console.log(
+          `      ${chalk.dim("e.g.")} ${chalk.dim(header.examples.join(", "))}`
+        );
+      }
     }
   });
 

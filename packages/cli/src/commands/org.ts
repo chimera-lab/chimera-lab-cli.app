@@ -8,6 +8,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
 import { getOrgService, getPathResolver, SettingsService } from "@chimera-lab/services";
+import { varsToRecord } from "@chimera-lab/core";
 import { output, printTable, icons } from "../utils/console.js";
 import { renderMarkdownTable, renderMarkdownTree, renderMarkdownStats } from "../utils/markdown-formatter.js";
 
@@ -239,36 +240,36 @@ orgCommand
   .description("List topic repositories with hierarchy")
   .option("-o, --output <format>", "Output format: table, json, md", "table")
   .option("--json", "Output as JSON (shorthand for -o json)")
-  .action(async (options: { output?: string; json?: boolean }) => {
+  .option("--depth <n>", "Maximum nesting depth to render (0 = root topics only)")
+  .option("--path <dir>", "Root directory to scan", ".")
+  .action(async (options: { output?: string; json?: boolean; depth?: string; path?: string }) => {
     const spinner = ora("Discovering topic repositories...").start();
 
     const service = getOrgService();
-    const repos = await service.getAllRepos();
-    const topicRepos = repos.filter((r) => r.suffix === ".topic");
-
-    spinner.stop();
+    const depth = options.depth !== undefined ? parseInt(options.depth, 10) : undefined;
+    const rootPath = options.path && options.path !== "." ? options.path : undefined;
 
     const format = options.json ? "json" : (options.output ?? "table");
+
+    if (format === "md") {
+      const content = await service.getTopicBulletList({ depth, rootPath });
+      spinner.stop();
+      console.log(content);
+      return;
+    }
+
+    const repos = rootPath
+      ? await service.getReposFromPath(rootPath)
+      : await service.getAllRepos();
+    let topicRepos = repos.filter((r) => r.suffix === ".topic");
+    if (depth !== undefined) topicRepos = topicRepos.filter((r) => r.level <= depth);
+
+    spinner.stop();
 
     switch (format) {
       case "json":
         console.log(JSON.stringify(topicRepos, null, 2));
         break;
-
-      case "md": {
-        if (topicRepos.length === 0) {
-          console.log("_No topic repositories found._");
-          break;
-        }
-        const headers = ["Name", "Level", "Path"];
-        const rows = topicRepos.map((repo) => [
-          repo.name.replace(".topic", ""),
-          String(repo.level),
-          repo.path.replace(process.cwd() + "/", ""),
-        ]);
-        console.log(renderMarkdownTable(headers, rows));
-        break;
-      }
 
       case "table":
       default:
@@ -312,12 +313,12 @@ orgCommand
     let orgContacts: { securityEmail?: string; authorName?: string; authorEmail?: string } = {};
     if (orgPath) {
       const orgSettings = new SettingsService(orgPath);
-      const meta = orgSettings.loadSettings()?.metadata as Record<string, string> | undefined;
-      if (meta) {
+      const meta = varsToRecord(orgSettings.loadSettings()?.vars ?? []);
+      if (Object.keys(meta).length > 0) {
         orgContacts = {
-          securityEmail: meta["org.contacts.email.security"],
-          authorName: meta["org.author.name"],
-          authorEmail: meta["org.author.email"],
+          securityEmail: typeof meta["org.contacts.email.security"] === "string" ? meta["org.contacts.email.security"] : undefined,
+          authorName: typeof meta["org.author.name"] === "string" ? meta["org.author.name"] : undefined,
+          authorEmail: typeof meta["org.author.email"] === "string" ? meta["org.author.email"] : undefined,
         };
       }
     }

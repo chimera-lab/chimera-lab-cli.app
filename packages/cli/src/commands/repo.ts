@@ -6,7 +6,7 @@
 
 import { Command } from "commander";
 import { existsSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, basename } from "node:path";
 import chalk from "chalk";
 import inquirer from "inquirer";
 import ora from "ora";
@@ -19,6 +19,7 @@ import {
 } from "@chimera-lab/services";
 import { discoverAll, getDocumentCounts } from "@chimera-lab/documents";
 import { output, printTable, icons } from "../utils/console.js";
+import { runMetaInit } from "./meta.js";
 
 export const repoCommand = new Command("repo").description(
   "Repository management"
@@ -90,6 +91,87 @@ repoCommand
   });
 
 /**
+ * repo init - Bootstrap a chimera-lab repository.
+ *
+ * Creates `.chimera-lab/`, optionally installs a template, then runs the
+ * `meta init` flow to fill in description / tags / type interactively.
+ */
+repoCommand
+  .command("init")
+  .description("Bootstrap a chimera-lab repository (settings + meta init)")
+  .option("-t, --template <name>", "Install this template before initializing meta")
+  .option("--ssh", "Use SSH URL when installing the template")
+  .option("--important-only", "Only prompt for important metadata fields", false)
+  .option("--non-interactive", "Skip interactive prompts; only apply inferences", false)
+  .action(
+    async (options: {
+      template?: string;
+      ssh?: boolean;
+      importantOnly?: boolean;
+      nonInteractive?: boolean;
+    }) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
+
+      output.heading("Repository Init");
+      console.log();
+      console.log(`  ${icons.bullet} Repository: ${chalk.cyan(basename(repoPath))}`);
+
+      const settings = new SettingsService(repoPath);
+      settings.ensureSettingsDir();
+      console.log(`  ${icons.check} Settings dir: ${chalk.dim(".chimera-lab/")}`);
+
+      if (options.template) {
+        console.log();
+        console.log(`  ${icons.bullet} Installing template: ${chalk.bold(options.template)}`);
+        const remoteUrl = buildTemplateRemoteUrl(options.template, !!options.ssh);
+        const orgPath = await resolver.getOrgPath();
+        const templateService = orgPath ? new TemplateService(orgPath) : null;
+        const templatePath = templateService?.findTemplatePath(options.template) ?? null;
+        const templateHash = templatePath && templateService
+          ? await templateService.resolveTemplateHash(templatePath)
+          : null;
+
+        const currentMeta = settings.loadMetadata() ?? {};
+        settings.saveMetadata({
+          ...currentMeta,
+          repo: {
+            ...(currentMeta.repo ?? {}),
+            template: options.template,
+            templateHash,
+          },
+        });
+
+        const templateRefPath = join(settings.getSettingsDir(), ".template");
+        if (!safeIsDirectory(templateRefPath) && !existsSync(templateRefPath)) {
+          writeFileSync(templateRefPath, `${options.template}\n`);
+        }
+        console.log(`  ${icons.check} Template installed: ${chalk.cyan(options.template)}`);
+        console.log(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}`);
+      }
+
+      console.log();
+      try {
+        await runMetaInit({
+          importantOnly: options.importantOnly,
+          nonInteractive: options.nonInteractive,
+        });
+      } catch (err) {
+        output.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+
+      console.log();
+      output.success("Repository initialized");
+      output.info("Next: run `cmr docs render` to materialize templates and `cmr docs check` to validate.");
+    }
+  );
+
+/**
  * repo template - Template subcommand group
  */
 const templateCommand = new Command("template").description(
@@ -133,6 +215,7 @@ templateCommand
   .option("--ssh", "Use SSH URL for default remote")
   .option("--copy-docs", "Copy template files after install when template is available")
   .option("-f, --force", "Replace existing template without confirmation")
+  .option("--no-meta-init", "Skip the interactive `meta init` step after install")
   .action(
     async (
       templateName: string,
@@ -142,6 +225,7 @@ templateCommand
         ssh?: boolean;
         copyDocs?: boolean;
         force?: boolean;
+        metaInit?: boolean;
       }
     ) => {
       const resolver = getPathResolver();
@@ -238,6 +322,19 @@ templateCommand
         if (result) {
           console.log();
           console.log(`  ${icons.check} Copied template files: ${result.resetFiles.length}`);
+        }
+      }
+
+      // After install, surface missing metadata so the new repo lands in
+      // a renderable state. Skipped with `--no-meta-init`.
+      if (options.metaInit !== false) {
+        console.log();
+        try {
+          await runMetaInit({ silent: false });
+        } catch (err) {
+          output.warning(
+            `meta init skipped: ${err instanceof Error ? err.message : String(err)}`
+          );
         }
       }
     });

@@ -45,19 +45,20 @@ interface DirectiveSectionConfig {
  */
 const DIRECTIVE_SECTIONS: Readonly<Record<string, DirectiveSectionConfig>> = {
   // .org required directives
-  "org.topic":       { title: "Knowledge Domains",   parentSection: "Overview"   },
-  "project.list":    { title: "Projects",             parentSection: "Overview"   },
-  "org.stats":       { title: "Statistics",           parentSection: "Structure"  },
-  "org.types":       { title: "Repository Types",     parentSection: "Structure"  },
-  "org.inheritance": { title: "Template Hierarchy",   parentSection: "Structure"  },
+  "org.topic": { title: "Knowledge Domains", parentSection: "Overview" },
+  "project.list": { title: "Projects", parentSection: "Overview" },
+  "org.tools": { title: "Inventory", parentSection: "Tools" },
+  "org.stats": { title: "Statistics", parentSection: "Structure" },
+  "org.types": { title: "Repository Types", parentSection: "Structure" },
+  "org.inheritance": { title: "Template Hierarchy", parentSection: "Structure" },
   // .org recommended directives (injected only when explicitly listed as required)
-  "org.popular":     { title: "Popular Repositories", parentSection: "Structure"  },
-  "org.pinned":      { title: "Pinned",               parentSection: "Structure"  },
-  "org.recent":      { title: "Recently Updated",     parentSection: "Structure"  },
+  "org.popular": { title: "Popular Repositories", parentSection: "Structure" },
+  "org.pinned": { title: "Pinned", parentSection: "Structure" },
+  "org.recent": { title: "Recently Updated", parentSection: "Structure" },
   // .topic required directives
-  "org.submodules":  { title: "Submodules",           parentSection: "Overview"   },
+  "org.submodules": { title: "Submodules", parentSection: "Overview" },
   // .project required directives
-  "project.tree":    { title: "Project Tree",         parentSection: "Structure"  },
+  "project.tree": { title: "Project Tree", parentSection: "Structure" },
 };
 
 /**
@@ -199,34 +200,14 @@ export function syncDirectives(
         lines.splice(insertAt + 1, 0, "", fragment);
         content = lines.join("\n");
       } else {
-        // Parent section H2 not found — fall back to injecting before last </llm>
-        const llmClose = "<!-- </llm> -->";
-        const lastLlmIdx = content.lastIndexOf(llmClose);
-        if (lastLlmIdx !== -1) {
-          content =
-            content.slice(0, lastLlmIdx) +
-            fragment +
-            "\n\n" +
-            content.slice(lastLlmIdx);
-        } else {
-          if (!content.endsWith("\n")) content += "\n";
-          content += "\n" + fragment + "\n";
-        }
-      }
-    } else {
-      // No section config — legacy fallback: inject before last </llm>
-      const llmClose = "<!-- </llm> -->";
-      const lastLlmIdx = content.lastIndexOf(llmClose);
-      if (lastLlmIdx !== -1) {
-        content =
-          content.slice(0, lastLlmIdx) +
-          fragment +
-          "\n\n" +
-          content.slice(lastLlmIdx);
-      } else {
+        // Parent section H2 not found — append at end
         if (!content.endsWith("\n")) content += "\n";
         content += "\n" + fragment + "\n";
       }
+    } else {
+      // No section config — append at end
+      if (!content.endsWith("\n")) content += "\n";
+      content += "\n" + fragment + "\n";
     }
 
     injected.push(directive);
