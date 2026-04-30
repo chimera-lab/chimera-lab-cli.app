@@ -616,6 +616,7 @@ const renderCommand = docsCommand
   .option("--overwrite", "Re-render already-applied directives (llm, cmr, toc)").option("--concurrency <n>", "Number of files to process in parallel", "4")
   .option("--skip <types...>", "Skip directive types: vars, i18n, fragment, cmr, llm, toc, layout")
   .option("--force", "Allow rendering inside a template repository")
+  .option("--output", "Print rendered content to stdout instead of writing to files")
   .action(
     async (
       files: string[],
@@ -625,9 +626,15 @@ const renderCommand = docsCommand
         concurrency?: string;
         skip?: string[];
         force?: boolean;
+        output?: boolean;
       }
     ) => {
       const cwd = process.cwd();
+
+      if (options.output && options.apply) {
+        output.error("--output and --apply are mutually exclusive");
+        process.exit(1);
+      }
 
       // Skip execution inside a template repository unless --force
       try {
@@ -673,8 +680,10 @@ const renderCommand = docsCommand
       let unresolvedCount = 0;
       let aborted = false;
 
-      const useSpinner = true;
-      const spinner = ora(chalk.dim(`[0/${total}]`) + " Rendering…").start();
+      const useSpinner = !options.output;
+      const spinner = useSpinner
+        ? ora(chalk.dim(`[0/${total}]`) + " Rendering…").start()
+        : { start: () => {}, stop: () => {}, text: "" } as unknown as ReturnType<typeof ora>;
 
       const refreshSpinner = () => {
         spinner.text = chalk.dim(`[${done}/${total}]`) + " Rendering…" +
@@ -856,7 +865,11 @@ const renderCommand = docsCommand
         }
 
         if (!aborted && content !== original) {
-          if (options.apply) {
+          if (options.output) {
+            if (renderedCount > 0) process.stdout.write("\n");
+            process.stdout.write(`--- ${relativePath} ---\n`);
+            process.stdout.write(content);
+          } else if (options.apply) {
             const { writeFileSync } = await import("node:fs");
             writeFileSync(file, content);
             printBlock([`${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
@@ -887,12 +900,14 @@ const renderCommand = docsCommand
       process.off("SIGTERM", cleanup);
       spinner.stop();
 
-      if (renderedCount === 0) {
-        output.success("No pending directives found");
-      } else if (options.apply) {
-        output.success(`Rendered ${renderedCount} file(s)`);
-      } else {
-        output.info(`Would render ${renderedCount} file(s) (use --apply to write)`);
+      if (!options.output) {
+        if (renderedCount === 0) {
+          output.success("No pending directives found");
+        } else if (options.apply) {
+          output.success(`Rendered ${renderedCount} file(s)`);
+        } else {
+          output.info(`Would render ${renderedCount} file(s) (use --apply to write)`);
+        }
       }
 
       if (unresolvedCount > 0) {

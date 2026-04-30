@@ -14,6 +14,12 @@
 
 ## :notebook: Notes
 
+### :notebook: v0.0.2 - Added
+
+#### :notebook: Added
+
+- `cmr docs render --output` — Print rendered content to stdout instead of writing to files (mirrors `render clear --output`).
+
 ### :notebook: v0.0.2 - AI Usage
 
 AI may be used for non-critical tasks (documentation, wording, abstract planning) and, when appropriate, to generate initial code scaffolding.
