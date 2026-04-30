@@ -41,14 +41,31 @@ export const BadgeDefinitionSchema = z.object({
   provider: z.enum(["shields.io"]),
   /** Left-side label text (empty string for label-less badges) */
   label: z.string().optional(),
-  /** Right-side message text */
-  message: z.string(),
+  /**
+   * Right-side message text.
+   * Required when `src` is omitted (static badge path computation).
+   * Optional when `src` is provided (full URL template used instead).
+   */
+  message: z.string().optional(),
   /** Badge color — hex (without #) or shields.io named color */
   color: z.string().optional(),
   /** Badge style */
   style: z.enum(["flat", "flat-square", "plastic", "for-the-badge", "social"]).optional(),
-  /** Optional hyperlink wrapping the badge image */
+  /** Optional hyperlink wrapping the badge image (fixed URL) */
   link: z.string().url().optional(),
+  /**
+   * Full image URL template for non-badge-path shields.io endpoints.
+   * Supports `{repo.owner}` and `{repo.name}` placeholders.
+   * Example: "https://img.shields.io/github/license/{repo.owner}/{repo.name}"
+   * When set, `label`/`message`/`color` are ignored for URL construction.
+   */
+  src: z.string().optional(),
+  /**
+   * Link URL template (used alongside `src` for dynamic links).
+   * Supports `{repo.owner}` and `{repo.name}` placeholders.
+   * Example: "https://github.com/{repo.owner}/{repo.name}/issues"
+   */
+  href: z.string().optional(),
   /** Alt text for the img element (defaults to "{label} {message}" if omitted) */
   alt: z.string().optional(),
 });

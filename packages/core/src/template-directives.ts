@@ -169,6 +169,13 @@ export interface TocDirective {
  *
  * The `name` attribute references a badge defined in .chimera-lab/config.json badges[].
  * Multiple badges can be referenced using a comma-separated list in `name`.
+ *
+ * Any extra attributes beyond `provider`, `name`, and `applied` are collected as `overrides`
+ * and applied on top of the per-badge config values. Supported override keys:
+ *   style — shields.io style (flat, flat-square, plastic, for-the-badge, social)
+ *   color — badge color (hex without # or named color)
+ *   label — left-side label text
+ * Example: <!-- <badges name="license,stars" style="for-the-badge"> --><!-- </badges> -->
  */
 export interface BadgesDirective {
   type: "badges";
@@ -179,6 +186,11 @@ export interface BadgesDirective {
    * E.g. name="version" or name="version,license,build"
    */
   name: string;
+  /**
+   * Directive-level overrides applied on top of per-badge config values.
+   * Keys map directly to BadgeDefinition fields (e.g. style, color, label).
+   */
+  overrides: Record<string, string>;
   /** Whether this directive has been applied */
   applied: boolean;
   /** Line number of the opening tag */
@@ -507,7 +519,14 @@ function buildDirective(
       const provider = typeof attrs["provider"] === "string" ? attrs["provider"] : "shields.io";
       const name = typeof attrs["name"] === "string" ? attrs["name"] : "";
       if (!name) return null;
-      return { type, provider, name, applied, line, rawOpen, rawClose, innerContent };
+      const RESERVED_ATTRS = new Set(["provider", "name", "applied"]);
+      const overrides: Record<string, string> = {};
+      for (const [k, v] of Object.entries(attrs)) {
+        if (!RESERVED_ATTRS.has(k) && typeof v === "string") {
+          overrides[k] = v;
+        }
+      }
+      return { type, provider, name, overrides, applied, line, rawOpen, rawClose, innerContent };
     }
   }
 }

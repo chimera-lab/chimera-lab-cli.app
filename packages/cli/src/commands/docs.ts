@@ -686,7 +686,7 @@ const renderCommand = docsCommand
       const useSpinner = !options.output;
       const spinner = useSpinner
         ? ora(chalk.dim(`[0/${total}]`) + " Rendering…").start()
-        : { start: () => {}, stop: () => {}, text: "" } as unknown as ReturnType<typeof ora>;
+        : { start: () => { }, stop: () => { }, text: "" } as unknown as ReturnType<typeof ora>;
 
       const refreshSpinner = () => {
         spinner.text = chalk.dim(`[${done}/${total}]`) + " Rendering…" +
@@ -753,7 +753,7 @@ const renderCommand = docsCommand
             .map((n) => n as unknown as BadgesDirective);
           let resolved = 0;
           for (const directive of badgesDirectives) {
-            const result = badgesResolver.resolve(directive);
+            const result = await badgesResolver.resolve(directive, vars);
             if (result !== null) {
               content = replaceDirectiveContent(content, directive, result.markdown, { markApplied: true });
               resolved++;

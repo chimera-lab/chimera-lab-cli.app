@@ -7,10 +7,25 @@
  * Syntax:
  *   <!-- <badges provider="shields.io" name="my-badge"> --><!-- </badges> -->
  *   <!-- <badges provider="shields.io" name="version,license"> --><!-- </badges> -->
+ *   <!-- <badges name="license,stars" style="for-the-badge"> --><!-- </badges> -->
+ *
+ * Badge definitions are resolved with org → repo precedence: org-level badges
+ * provide defaults; repo-level entries with the same `name` override them.
+ * Template placeholders ({repo.owner}, {repo.name}, …) in `src` and `href` fields
+ * are interpolated using the vars map passed to resolve().
+ * Extra directive attributes (e.g. style="for-the-badge") override the config values.
  */
 
 import type { BadgesDirective, BadgeDefinition } from "@chimera-lab/core";
+import { getPathResolver } from "./path-resolver.js";
 import { SettingsService } from "./settings-service.js";
+
+/**
+ * Interpolate `{key}` placeholders in a template string using the provided vars map.
+ */
+function interpolate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{([^}]+)\}/g, (_, key: string) => vars[key] ?? `{${key}}`);
+}
 
 /**
  * Encode a badge text segment for use in the shields.io path.
@@ -24,17 +39,27 @@ function encodeShieldsSegment(text: string): string {
 }
 
 /**
- * Build a shields.io badge URL from a BadgeDefinition.
- * Format: https://img.shields.io/badge/{label}-{message}-{color}?style={style}
- * If label is empty: https://img.shields.io/badge/{message}-{color}?style={style}
+ * Append a `style` query param to an existing URL string (may already have params).
  */
-function buildShieldsUrl(def: BadgeDefinition): string {
-  const message = encodeShieldsSegment(def.message);
+function appendStyleParam(url: string, style: string): string {
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}style=${encodeURIComponent(style)}`;
+}
+
+/**
+ * Build the badge image URL from a (possibly overridden) BadgeDefinition and vars.
+ */
+function buildImageUrl(def: BadgeDefinition, vars: Record<string, string>): string {
+  if (def.src) {
+    const url = interpolate(def.src, vars);
+    return def.style ? appendStyleParam(url, def.style) : url;
+  }
+  // Computed shields.io /badge/ path
+  const message = encodeShieldsSegment(def.message ?? "");
   const color = encodeShieldsSegment(def.color ?? "blue");
   const params = new URLSearchParams();
   if (def.style) params.set("style", def.style);
   const query = params.toString() ? `?${params.toString()}` : "";
-
   if (def.label) {
     const label = encodeShieldsSegment(def.label);
     return `https://img.shields.io/badge/${label}-${message}-${color}${query}`;
@@ -43,24 +68,33 @@ function buildShieldsUrl(def: BadgeDefinition): string {
 }
 
 /**
- * Build the alt text for a badge.
- * Uses explicit alt if set, otherwise "{label} {message}" or just "{message}".
+ * Build the badge link URL. Prefers `href` (template) over `link` (fixed).
  */
-function buildAlt(def: BadgeDefinition): string {
-  if (def.alt) return def.alt;
-  return def.label ? `${def.label} ${def.message}` : def.message;
+function buildLinkUrl(def: BadgeDefinition, vars: Record<string, string>): string | undefined {
+  if (def.href) return interpolate(def.href, vars);
+  if (def.link) return def.link;
+  return undefined;
 }
 
 /**
- * Render a single BadgeDefinition as markdown.
+ * Build the alt text for a badge.
+ */
+function buildAlt(def: BadgeDefinition): string {
+  if (def.alt) return def.alt;
+  return def.label ? `${def.label} ${def.message ?? ""}`.trim() : (def.message ?? def.name);
+}
+
+/**
+ * Render a single BadgeDefinition as markdown, interpolating vars.
  * With link:    [![alt](url)](link)
  * Without link: ![alt](url)
  */
-function renderBadge(def: BadgeDefinition): string {
-  const url = buildShieldsUrl(def);
+function renderBadge(def: BadgeDefinition, vars: Record<string, string>): string {
+  const url = buildImageUrl(def, vars);
   const alt = buildAlt(def);
   const img = `![${alt}](${url})`;
-  if (def.link) return `[${img}](${def.link})`;
+  const link = buildLinkUrl(def, vars);
+  if (link) return `[${img}](${link})`;
   return img;
 }
 
@@ -73,24 +107,57 @@ export interface BadgesResolveResult {
 
 /**
  * Resolves <badges> directives to shields.io badge markdown.
+ *
+ * Badge definitions are merged from org → repo (repo entries override org entries
+ * sharing the same `name`). Directive-level overrides (e.g. style="for-the-badge")
+ * are applied last, on top of the merged config definition.
  */
 export class BadgesResolver {
+  private readonly repoPath: string;
   private readonly settingsService: SettingsService;
 
   constructor(repoPath: string) {
+    this.repoPath = repoPath;
     this.settingsService = new SettingsService(repoPath);
+  }
+
+  /**
+   * Load merged badge definitions (org defaults + repo overrides).
+   */
+  private async loadBadgeDefs(): Promise<BadgeDefinition[]> {
+    const repoDefs = this.settingsService.loadSettings()?.badges ?? [];
+
+    // Try to load org-level badge definitions for inheritance
+    let orgDefs: BadgeDefinition[] = [];
+    try {
+      const resolver = getPathResolver();
+      const orgPath = await resolver.getOrgPath();
+      if (orgPath && orgPath !== this.repoPath) {
+        orgDefs = new SettingsService(orgPath).loadSettings()?.badges ?? [];
+      }
+    } catch { /* not inside an org — use repo defs only */ }
+
+    if (orgDefs.length === 0) return repoDefs;
+    if (repoDefs.length === 0) return orgDefs;
+
+    // Merge: start with org defs, repo entries override by name
+    const merged = new Map<string, BadgeDefinition>(orgDefs.map((b) => [b.name, b]));
+    for (const b of repoDefs) merged.set(b.name, b);
+    return Array.from(merged.values());
   }
 
   /**
    * Resolve a BadgesDirective to badge markdown.
    * Returns null when no config is available (directive stays pending).
-   * Returns a result with missing[] when some names are not found.
+   * @param directive  Parsed badges directive (may carry overrides).
+   * @param vars       Render-time variables for template interpolation.
    */
-  resolve(directive: BadgesDirective): BadgesResolveResult | null {
-    const settings = this.settingsService.loadSettings();
-    const badgeDefs = settings?.badges;
-
-    if (!badgeDefs || badgeDefs.length === 0) return null;
+  async resolve(
+    directive: BadgesDirective,
+    vars: Record<string, string> = {},
+  ): Promise<BadgesResolveResult | null> {
+    const badgeDefs = await this.loadBadgeDefs();
+    if (badgeDefs.length === 0) return null;
 
     const names = directive.name
       .split(",")
@@ -103,7 +170,11 @@ export class BadgesResolver {
     for (const name of names) {
       const def = badgeDefs.find((b) => b.name === name);
       if (def) {
-        rendered.push(renderBadge(def));
+        // Apply directive-level overrides on top of the config definition
+        const effective: BadgeDefinition = directive.overrides && Object.keys(directive.overrides).length > 0
+          ? { ...def, ...directive.overrides }
+          : def;
+        rendered.push(renderBadge(effective, vars));
       } else {
         missing.push(name);
       }
