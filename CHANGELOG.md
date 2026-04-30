@@ -14,6 +14,22 @@
 
 ## :notebook: Notes
 
+### :notebook: [Unreleased] - Graph Infrastructure
+
+#### :notebook: Added
+
+- `cmr utils graph agents relation` — PlantUML agent relationship diagram generator (port from Python `main`)
+- `packages/core/src/graph/plantuml-generator.ts` — PlantUMLGenerator utility
+- `packages/core/src/graph/graphviz-generator.ts` — GraphvizGenerator utility (DOT + png/svg render)
+- `packages/documents/src/references-parser.ts` — Markdown References section parser
+
+#### :notebook: Changed
+
+- `cmr utils graph template relation` — added `--format` (dot/png/svg) and `--output-file` options
+- `cmr utils graph repo hierarchy` — added recursive tree, `--filter`, `--format`, `--output-file`
+- `cmr utils graph docs structure` — now lists actual markdown files by directory (not doc-type counts)
+- `cmr utils graph agents structure` — now lists actual `.agent.md` files
+
 ### :notebook: [Unreleased] - VarResolver Refactor
 
 #### :notebook: Changed
