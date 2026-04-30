@@ -27,6 +27,8 @@ export * from "./resource-store.js";
 export * from "./cmr-directive-resolver.js";
 export * from "./toc-directive-resolver.js";
 export * from "./layout-directive-resolver.js";
+export { BadgesResolver } from "./badges-resolver.js";
+export type { BadgesResolveResult } from "./badges-resolver.js";
 export * from "./data/index.js";
 export * from "./render/index.js";
 export { defaultRegistry, DirectiveRegistry } from "./directives/index.js";
