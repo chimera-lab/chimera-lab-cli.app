@@ -130,6 +130,17 @@ export async function resolveRenderVariables(repoRoot: string): Promise<Record<s
       vars["org.name"] = orgMeta["name"];
     }
 
+    // If still using the raw basename, try reading org-level meta.json for org.name
+    if (orgPath && vars["org.name"] === basename(orgPath)) {
+      try {
+        const orgMeta = new SettingsService(orgPath).loadMetadata() as Record<string, unknown> | null;
+        const orgNameFromMeta = (orgMeta?.["org"] as Record<string, unknown> | undefined)?.["name"];
+        if (typeof orgNameFromMeta === "string") {
+          vars["org.name"] = orgNameFromMeta;
+        }
+      } catch { /* ignore */ }
+    }
+
     // Resolve git remote URL for var<repo.remote>
     try {
       const git = new GitClient(repoPath);

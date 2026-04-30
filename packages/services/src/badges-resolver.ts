@@ -54,14 +54,14 @@ function buildImageUrl(def: BadgeDefinition, vars: Record<string, string>): stri
     const url = interpolate(def.src, vars);
     return def.style ? appendStyleParam(url, def.style) : url;
   }
-  // Computed shields.io /badge/ path
-  const message = encodeShieldsSegment(def.message ?? "");
+  // Computed shields.io /badge/ path — label and message also support {var} placeholders
+  const message = encodeShieldsSegment(interpolate(def.message ?? "", vars));
   const color = encodeShieldsSegment(def.color ?? "blue");
   const params = new URLSearchParams();
   if (def.style) params.set("style", def.style);
   const query = params.toString() ? `?${params.toString()}` : "";
   if (def.label) {
-    const label = encodeShieldsSegment(def.label);
+    const label = encodeShieldsSegment(interpolate(def.label, vars));
     return `https://img.shields.io/badge/${label}-${message}-${color}${query}`;
   }
   return `https://img.shields.io/badge/${message}-${color}${query}`;
@@ -77,11 +77,11 @@ function buildLinkUrl(def: BadgeDefinition, vars: Record<string, string>): strin
 }
 
 /**
- * Build the alt text for a badge.
+ * Build the alt text for a badge, interpolating vars.
  */
-function buildAlt(def: BadgeDefinition): string {
-  if (def.alt) return def.alt;
-  return def.label ? `${def.label} ${def.message ?? ""}`.trim() : (def.message ?? def.name);
+function buildAlt(def: BadgeDefinition, vars: Record<string, string>): string {
+  const raw = def.alt ?? (def.label ? `${def.label} ${def.message ?? ""}`.trim() : (def.message ?? def.name));
+  return interpolate(raw, vars);
 }
 
 /**
@@ -91,7 +91,7 @@ function buildAlt(def: BadgeDefinition): string {
  */
 function renderBadge(def: BadgeDefinition, vars: Record<string, string>): string {
   const url = buildImageUrl(def, vars);
-  const alt = buildAlt(def);
+  const alt = buildAlt(def, vars);
   const img = `![${alt}](${url})`;
   const link = buildLinkUrl(def, vars);
   if (link) return `[${img}](${link})`;
