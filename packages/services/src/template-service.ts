@@ -143,6 +143,7 @@ const SUFFIX_TO_TEMPLATE: Record<RepoSuffix, string> = {
   ".template": "repository.template",
   ".overview": "overview.template",
   ".diy": "diy.template",
+  ".org": "org.template",
 };
 
 /**
@@ -323,14 +324,45 @@ export class TemplateService {
 
   /**
    * List available templates
+   *
+   * Discovers templates by scanning the known template directories (template.topic/
+   * and .templates/) for subdirectories ending in ".template", then falls back to
+   * SUFFIX_TO_TEMPLATE entries located at the org root. This ensures templates that
+   * have no corresponding repo-type suffix (e.g. laravel_app.template) are included.
    */
   listTemplates(): Array<{ name: string; path: string }> {
+    const seen = new Set<string>();
     const templates: Array<{ name: string; path: string }> = [];
 
+    // Scan known template container directories
+    const searchDirs = [
+      join(this.orgPath, "template.topic"),
+      join(this.orgPath, ".templates"),
+    ];
+
+    for (const searchDir of searchDirs) {
+      if (!existsSync(searchDir)) continue;
+      try {
+        const entries = readdirSync(searchDir, { withFileTypes: true });
+        for (const entry of entries) {
+          if (entry.isDirectory() && entry.name.endsWith(".template") && !seen.has(entry.name)) {
+            seen.add(entry.name);
+            templates.push({ name: entry.name, path: join(searchDir, entry.name) });
+          }
+        }
+      } catch {
+        // Ignore unreadable directories
+      }
+    }
+
+    // Also include SUFFIX_TO_TEMPLATE entries that live directly at the org root
     for (const templateName of Object.values(SUFFIX_TO_TEMPLATE)) {
-      const path = this.findTemplatePath(templateName);
-      if (path) {
-        templates.push({ name: templateName, path });
+      if (!seen.has(templateName)) {
+        const orgRootPath = join(this.orgPath, templateName);
+        if (existsSync(orgRootPath)) {
+          seen.add(templateName);
+          templates.push({ name: templateName, path: orgRootPath });
+        }
       }
     }
 
