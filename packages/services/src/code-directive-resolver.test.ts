@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from "vitest";
+import { resolveCodeDirectives } from "./code-directive-resolver.js";
+import { parseCodeDirectives } from "@chimera-lab/core";
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Build a minimal bash <code> directive source with the given code body lines. */
+function buildBashSrc(codeLines: string[]): string {
+  return [
+    '<!-- <code lang="bash"> -->',
+    '<!-- <data name="REPO_SRC"> -->',
+    '<!-- <var key="repo.remote"> --><!-- </var> -->',
+    '<!-- </data> -->',
+    "```bash",
+    ...codeLines,
+    "```",
+    "<!-- </code> -->",
+  ].join("\n");
+}
+
+// ─── resolveCodeDirectives tests ─────────────────────────────────────────────
+
+describe("resolveCodeDirectives", () => {
+  it("prepends shell-style var for bash when REPO_SRC not in block", () => {
+    const content = buildBashSrc(["git clone $REPO_SRC"]);
+    const nodes = parseCodeDirectives(content);
+    const result = resolveCodeDirectives(nodes, { "repo.remote": "https://github.com/x/y" }, content);
+    expect(result).toContain("REPO_SRC=https://github.com/x/y");
+    expect(result).toContain("git clone $REPO_SRC");
+  });
+
+  it("does not inject duplicate when REPO_SRC already declared in block", () => {
+    const content = buildBashSrc([
+      "REPO_SRC=https://github.com/x/y",
+      "git clone $REPO_SRC",
+    ]);
+    const nodes = parseCodeDirectives(content);
+    const result = resolveCodeDirectives(nodes, { "repo.remote": "https://github.com/x/y" }, content);
+    // REPO_SRC= appears exactly once (the original line, no duplicate prepended)
+    const matches = result.match(/REPO_SRC=/g);
+    expect(matches).toHaveLength(1);
+  });
+
+  it("skips injection for html lang (MarkupLanguage)", () => {
+    const content = [
+      '<!-- <code lang="html"> -->',
+      '<!-- <data name="APP_URL"> -->',
+      '<!-- <var key="app.url"> --><!-- </var> -->',
+      '<!-- </data> -->',
+      "```html",
+      '<a href="APP_URL">click</a>',
+      "```",
+      "<!-- </code> -->",
+    ].join("\n");
+    const nodes = parseCodeDirectives(content);
+    const result = resolveCodeDirectives(nodes, { "app.url": "https://example.com" }, content);
+    expect(result).not.toContain("const APP_URL");
+    expect(result).not.toContain("APP_URL=");
+    expect(result).toContain('<a href="APP_URL">click</a>');
+  });
+
+  it("prepends const declaration for js lang", () => {
+    const content = [
+      '<!-- <code lang="js"> -->',
+      '<!-- <data name="API_URL"> -->',
+      '<!-- <var key="api.url"> --><!-- </var> -->',
+      '<!-- </data> -->',
+      "```js",
+      "fetch(API_URL)",
+      "```",
+      "<!-- </code> -->",
+    ].join("\n");
+    const nodes = parseCodeDirectives(content);
+    const result = resolveCodeDirectives(nodes, { "api.url": "https://api.x.com" }, content);
+    expect(result).toContain('const API_URL = "https://api.x.com"');
+    expect(result).toContain("fetch(API_URL)");
+  });
+
+  it("warns and skips injection when var key is not found in vars dict", () => {
+    const content = buildBashSrc(["git clone $REPO_SRC"]);
+    const nodes = parseCodeDirectives(content);
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = resolveCodeDirectives(nodes, {}, content);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('"repo.remote"')
+    );
+    expect(result).not.toContain("REPO_SRC=");
+    expect(result).toContain("git clone $REPO_SRC");
+    warnSpy.mockRestore();
+  });
+
+  it("returns content unchanged when no code nodes are provided", () => {
+    const content = "# Hello\n\nSome text.\n";
+    const result = resolveCodeDirectives([], {}, content);
+    expect(result).toBe(content);
+  });
+});

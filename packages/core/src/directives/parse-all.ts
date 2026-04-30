@@ -14,7 +14,7 @@
  * the source string.
  */
 
-import { parseLayoutDirectives } from "./parser.js";
+import { parseLayoutDirectives, parseCodeDirectives } from "./parser.js";
 import { parseTemplateDirectives } from "../template-directives.js";
 import type { TemplateDirective } from "../template-directives.js";
 import type {
@@ -31,6 +31,7 @@ import type {
   SourceRange,
   CmrParsed,
   LayoutDirectiveNode,
+  CodeNode,
 } from "./ast.js";
 
 // ─── Offset helper ────────────────────────────────────────────────────────────
@@ -168,10 +169,15 @@ export function parseAllDirectives(src: string): DocumentNode[] {
   } catch {
     layoutNodes = [];
   }
-
+  let codeNodes: CodeNode[];
+  try {
+    codeNodes = parseCodeDirectives(src);
+  } catch {
+    codeNodes = [];
+  }
   const templateNodes = parseTemplateDirectives(src);
   const flatNodes = templateNodes.map((d) => convertToFlat(d, src));
 
-  const all: DocumentNode[] = [...layoutNodes, ...flatNodes];
+  const all: DocumentNode[] = [...layoutNodes, ...codeNodes, ...flatNodes];
   return all.sort((a, b) => a.range.start - b.range.start);
 }

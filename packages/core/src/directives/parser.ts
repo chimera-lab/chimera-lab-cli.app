@@ -21,6 +21,9 @@ import type {
   BaseLayoutNode,
   SourceRange,
   CmrParsed,
+  CodeNode,
+  CodeDataNode,
+  VarNode,
 } from "./ast.js";
 
 // ─── Errors ───────────────────────────────────────────────────────────────────
@@ -59,11 +62,12 @@ interface Token {
 // Open: <!-- <tagName attrs...> -->
 // Supports: key="value"  key='value'  barekey (applied)
 const LAYOUT_OPEN_RE =
-  /<!--\s*<(list|table|data|cmr)\b([^>]*?)>\s*-->/g;
+  /<!--\s*<(list|table|data|cmr|code|var)\b([^>]*?)>\s*-->/g;
 
-// Close: <!-- </tagName> -->
+// Close: <!-- </tagName> --> or <!-- </tagName attrs...> -->
+// Optional attrs in close tag are allowed (e.g. <!-- </data name="X"> -->) and ignored.
 const LAYOUT_CLOSE_RE =
-  /<!--\s*<\/(list|table|data|cmr)>\s*-->/g;
+  /<!--\s*<\/(list|table|data|cmr|code|var)(?:\s[^>]*)?\s*>\s*-->/g;
 
 // ─── Attribute parser ────────────────────────────────────────────────────────
 
@@ -364,6 +368,197 @@ export function parseLayoutDirectives(src: string): LayoutDirectiveNode[] {
     }
 
     // Close tags / nested data|cmr at top level → ignore (malformed, skip)
+  }
+
+  return result;
+}
+
+// ─── Code directive parser ────────────────────────────────────────────────────
+
+/**
+ * Parse all top-level `<code lang="...">` directives in the source string.
+ * Nested `<data>` and `<var>` blocks are parsed recursively.
+ *
+ * @throws {DirectiveParseError} on missing `lang` attribute, missing fenced
+ *   code block, or unclosed tags.
+ */
+export function parseCodeDirectives(src: string): CodeNode[] {
+  const tokens = tokenize(src);
+  const result: CodeNode[] = [];
+  let i = 0;
+
+  function parseVar(openToken: Token): VarNode {
+    const key = openToken.attrs["key"];
+    if (!key) {
+      throw new DirectiveParseError(
+        `<var> directive missing required attribute "key"`,
+        lineAt(src, openToken.offset),
+        openToken.offset
+      );
+    }
+
+    while (i < tokens.length) {
+      const tok = tokens[i]!;
+
+      if (tok.kind === "close" && tok.tag === "var") {
+        i++;
+        const range: SourceRange = {
+          start: openToken.offset,
+          end: tok.offset + tok.raw.length,
+        };
+        return {
+          type: "var",
+          key,
+          attrs: openToken.attrs,
+          rawOpen: openToken.raw,
+          rawClose: tok.raw,
+          range,
+          applied: openToken.attrs["applied"] === "true",
+          innerContent: "",
+        };
+      }
+
+      i++;
+    }
+
+    throw new DirectiveParseError(
+      `Unclosed <var key="${key}"> tag`,
+      lineAt(src, openToken.offset),
+      openToken.offset
+    );
+  }
+
+  function parseCodeData(openToken: Token): CodeDataNode {
+    const name = openToken.attrs["name"];
+    if (!name) {
+      throw new DirectiveParseError(
+        `<data> inside <code> is missing required attribute "name"`,
+        lineAt(src, openToken.offset),
+        openToken.offset
+      );
+    }
+
+    let child: VarNode | null = null;
+
+    while (i < tokens.length) {
+      const tok = tokens[i]!;
+
+      if (tok.kind === "open" && tok.tag === "var") {
+        i++;
+        child = parseVar(tok);
+        continue;
+      }
+
+      if (tok.kind === "close" && tok.tag === "data") {
+        i++;
+        if (!child) {
+          throw new DirectiveParseError(
+            `<data name="${name}"> inside <code> has no <var> child`,
+            lineAt(src, openToken.offset),
+            openToken.offset
+          );
+        }
+        const range: SourceRange = {
+          start: openToken.offset,
+          end: tok.offset + tok.raw.length,
+        };
+        return {
+          type: "code-data",
+          name,
+          attrs: openToken.attrs,
+          rawOpen: openToken.raw,
+          rawClose: tok.raw,
+          range,
+          applied: openToken.attrs["applied"] === "true",
+          child,
+        };
+      }
+
+      i++;
+    }
+
+    throw new DirectiveParseError(
+      `Unclosed <data name="${name}"> inside <code>`,
+      lineAt(src, openToken.offset),
+      openToken.offset
+    );
+  }
+
+  function parseCode(openToken: Token): CodeNode {
+    const lang = openToken.attrs["lang"];
+    if (!lang) {
+      throw new DirectiveParseError(
+        `<code> directive missing required attribute "lang"`,
+        lineAt(src, openToken.offset),
+        openToken.offset
+      );
+    }
+
+    const dataChildren: CodeDataNode[] = [];
+
+    while (i < tokens.length) {
+      const tok = tokens[i]!;
+
+      if (tok.kind === "open" && tok.tag === "data") {
+        i++;
+        dataChildren.push(parseCodeData(tok));
+        continue;
+      }
+
+      if (tok.kind === "close" && tok.tag === "code") {
+        i++;
+        const range: SourceRange = {
+          start: openToken.offset,
+          end: tok.offset + tok.raw.length,
+        };
+        const innerContent = extractInnerContent(src, openToken, tok);
+        const fenceRe = /^```[\w]*\n([\s\S]*?)^```/m;
+        const fenceMatch = fenceRe.exec(innerContent);
+        if (!fenceMatch) {
+          throw new DirectiveParseError(
+            `<code lang="${lang}"> is missing a fenced code block`,
+            lineAt(src, openToken.offset),
+            openToken.offset
+          );
+        }
+        const codeBody = fenceMatch[1] ?? "";
+        return {
+          type: "code",
+          lang,
+          attrs: openToken.attrs,
+          rawOpen: openToken.raw,
+          rawClose: tok.raw,
+          range,
+          applied: openToken.attrs["applied"] === "true",
+          dataChildren,
+          codeBody,
+          innerContent,
+        };
+      }
+
+      // Skip unknown tokens inside <code> body
+      i++;
+    }
+
+    throw new DirectiveParseError(
+      `Unclosed <code lang="${lang}"> tag`,
+      lineAt(src, openToken.offset),
+      openToken.offset
+    );
+  }
+
+  // ── Top-level loop ────────────────────────────────────────────────────────
+
+  while (i < tokens.length) {
+    const tok = tokens[i]!;
+    i++;
+
+    if (tok.kind === "open" && tok.tag === "code") {
+      result.push(parseCode(tok));
+      continue;
+    }
+
+    // Skip non-code top-level tokens
   }
 
   return result;

@@ -25,6 +25,7 @@ import {
   normalizeToShortcodes,
   renderEmojiText,
   parseAllDirectives,
+  parseCodeDirectives,
   varsToRecord,
 } from "@chimera-lab/core";
 import type {
@@ -56,6 +57,7 @@ import {
   getLLMBackendStatus,
   killAllActiveProcesses,
   BadgesResolver,
+  resolveCodeDirectives,
 } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
@@ -822,6 +824,15 @@ const renderCommand = docsCommand
             }
           }
           if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("var")} ${chalk.dim(`(${resolved})`)}`);
+        }
+
+        // 1.5. <code> directive resolution
+        if (!skip.has("code")) {
+          const codeNodes = parseCodeDirectives(content);
+          if (codeNodes.length > 0) {
+            content = resolveCodeDirectives(codeNodes, vars, content);
+            fileLog(`  ${icons.check} ${chalk.dim("code")} ${chalk.dim(`(${codeNodes.length})`)}`);
+          }
         }
 
         // 2. i18n directives

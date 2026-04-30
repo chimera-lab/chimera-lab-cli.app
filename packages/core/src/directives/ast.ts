@@ -121,6 +121,9 @@ export type LayoutDirectiveNode = ListNode | TableNode;
 /** All node types produced by the layout parser */
 export type AnyLayoutNode = LayoutDirectiveNode | DataNode | LayoutCmrNode;
 
+/** All node types produced by the code-directive parser */
+export type AnyCodeNode = CodeNode | CodeDataNode;
+
 // ─── Flat (non-nesting) directive node types ──────────────────────────────────
 
 // ─── Fragment source (mirrors template-directives.ts) ────────────────────────
@@ -153,6 +156,50 @@ export interface FragmentSource {
 export interface VarNode extends BaseLayoutNode {
   type: "var";
   key: string;
+  innerContent: string;
+}
+
+// ─── <code> directive nodes ───────────────────────────────────────────────────
+
+/**
+ * A `<data name="VAR">` node nested inside a `<code>` block.
+ * Unlike the layout `DataNode`, the child here is always a `<var>` (scalar value lookup),
+ * not a `<cmr>` (JSON data source).
+ */
+export interface CodeDataNode extends BaseLayoutNode {
+  type: "code-data";
+  /** Variable name — must match the identifier used in the fenced code block */
+  name: string;
+  /** The <var key="..."> child that resolves the scalar value */
+  child: VarNode;
+}
+
+/**
+ * A `<code lang="...">` directive wrapping a fenced code block.
+ * After resolution, variable declarations are prepended to the code block body.
+ *
+ * Attributes:
+ *   lang – fenced code block language identifier (required)
+ *
+ * Example:
+ *   <!-- <code lang="bash"> -->
+ *   <!-- <data name="REPO_SRC"> -->
+ *   <!-- <var key="repo.remote"> --><!-- </var> -->
+ *   <!-- </data name="REPO_SRC"> -->
+ *   ```bash
+ *   git clone $REPO_SRC
+ *   ```
+ *   <!-- </code> -->
+ */
+export interface CodeNode extends BaseLayoutNode {
+  type: "code";
+  /** Fenced code block language — e.g. "bash", "js", "python" */
+  lang: string;
+  /** Resolved data children providing variable bindings */
+  dataChildren: CodeDataNode[];
+  /** Raw fenced code block body (lines between the opening and closing fences, exclusive) */
+  codeBody: string;
+  /** Full rendered output after variable injection (empty while pending) */
   innerContent: string;
 }
 
@@ -223,5 +270,6 @@ export type FlatDirectiveNode =
 /**
  * All directive node types that can appear in a parsed document.
  * Layout nodes (`list`, `table`) may contain nested children; flat nodes do not.
+ * Code nodes (`code`) contain nested `code-data` children and a fenced code block.
  */
-export type DocumentNode = LayoutDirectiveNode | FlatDirectiveNode;
+export type DocumentNode = LayoutDirectiveNode | FlatDirectiveNode | CodeNode;
