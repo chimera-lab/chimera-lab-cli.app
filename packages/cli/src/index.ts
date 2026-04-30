@@ -27,7 +27,7 @@ import { cdCommand } from "./commands/cd.js";
 import { projectCommand } from "./commands/project.js";
 import { templateCommand } from "./commands/template.js";
 
-const program = new Command();
+const program = new Command().enablePositionalOptions();
 
 program
   .name("cmr")

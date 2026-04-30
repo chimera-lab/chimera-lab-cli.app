@@ -62,7 +62,7 @@ import { maybeWarnMissingSetting } from "../utils/settings-prompt.js";
 
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
-);
+).enablePositionalOptions();
 
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -610,6 +610,7 @@ docsCommand
 const renderCommand = docsCommand
   .command("render")
   .description("Resolve template variables and directives in markdown files")
+  .enablePositionalOptions()
   .argument("[files...]", "Files to render (default: all .md files)")
   .option("--apply", "Write rendered output to files (default: dry-run only)")
   .option("--overwrite", "Re-render already-applied directives (llm, cmr, toc)").option("--concurrency <n>", "Number of files to process in parallel", "4")
