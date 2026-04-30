@@ -27,6 +27,7 @@ import {
   parseAllDirectives,
   parseCodeDirectives,
   varsToRecord,
+  asRecord,
 } from "@chimera-lab/core";
 import type {
   VarDirective,
@@ -68,12 +69,6 @@ import { maybeWarnMissingSetting } from "../utils/settings-prompt.js";
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
 ).enablePositionalOptions();
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
 
 /**
  * Parse a GitHub remote URL (SSH or HTTPS) into its owner/repo parts.

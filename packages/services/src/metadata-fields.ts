@@ -12,7 +12,7 @@
 
 import { basename } from "node:path";
 import type { RepoMetadata } from "@chimera-lab/core";
-import { inferRepoType } from "@chimera-lab/core";
+import { inferRepoType, asRecord, singleLine, isMissingValue } from "@chimera-lab/core";
 
 export interface MetadataFieldContext {
   repoPath: string;
@@ -46,24 +46,11 @@ export interface MetadataFieldDefinition<T = unknown> {
   isList?: boolean;
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
 function setRepoField<T>(meta: RepoMetadata, field: string, value: T): RepoMetadata {
   return {
     ...meta,
     repo: { ...asRecord(meta.repo), [field]: value },
   } as RepoMetadata;
-}
-
-/**
- * Strip a one-line value (no newlines, trimmed).
- */
-function singleLine(value: string): string {
-  return value.replace(/\s+/g, " ").trim();
 }
 
 export const METADATA_FIELDS: ReadonlyArray<MetadataFieldDefinition<any>> = [
@@ -171,10 +158,7 @@ export function listMissingFields(
   return METADATA_FIELDS.filter(f => {
     if (options.onlyImportant && !f.important) return false;
     const v = f.get(m);
-    if (v === undefined || v === null) return true;
-    if (Array.isArray(v) && v.length === 0) return true;
-    if (typeof v === "string" && v.trim().length === 0) return true;
-    return false;
+    return isMissingValue(v);
   });
 }
 

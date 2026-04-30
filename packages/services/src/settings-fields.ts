@@ -17,7 +17,7 @@
  */
 
 import type { RepoSettings, VarDefinition } from "@chimera-lab/core";
-import { varsToRecord, recordToVars } from "@chimera-lab/core";
+import { varsToRecord, recordToVars, singleLine, isMissingValue } from "@chimera-lab/core";
 
 export interface SettingsFieldDefinition<T = unknown> {
   /** Stable identifier used as `<var key="…">` and on the CLI. */
@@ -78,10 +78,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function validateEmail(value: string): string | null {
   if (!value || !value.trim()) return "Required";
   return EMAIL_RE.test(value.trim()) ? null : "Must be a valid email address";
-}
-
-function singleLine(value: string): string {
-  return value.replace(/\s+/g, " ").trim();
 }
 
 export const SETTINGS_FIELDS: ReadonlyArray<SettingsFieldDefinition<any>> = [
@@ -168,10 +164,7 @@ export function listMissingSettings(
   return SETTINGS_FIELDS.filter(f => {
     if (options.onlyImportant && !f.important) return false;
     const v = f.get(s);
-    if (v === undefined || v === null) return true;
-    if (Array.isArray(v) && v.length === 0) return true;
-    if (typeof v === "string" && v.trim().length === 0) return true;
-    return false;
+    return isMissingValue(v);
   });
 }
 
