@@ -58,7 +58,6 @@ import {
   killAllActiveProcesses,
   BadgesResolver,
   resolveCodeDirectives,
-  parseGitHubRemote,
 } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
@@ -69,9 +68,6 @@ import { maybeWarnMissingSetting } from "../utils/settings-prompt.js";
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
 ).enablePositionalOptions();
-
-// Re-export for backwards-compat with existing importers and tests.
-export { parseGitHubRemote };
 
 export async function resolveRenderVariables(repoRoot: string): Promise<Record<string, string>> {
   let resolvedConfig: Awaited<ReturnType<ReturnType<typeof getConfigResolver>["resolve"]>>;

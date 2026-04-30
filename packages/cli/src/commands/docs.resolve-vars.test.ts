@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseGitHubRemote } from "@chimera-lab/services";
 
 const getOrgPathMock = vi.fn();
 const getRepoPathMock = vi.fn();
@@ -64,7 +65,6 @@ beforeEach(() => {
 
 describe("parseGitHubRemote", () => {
   it("parses an SSH remote", async () => {
-    const { parseGitHubRemote } = await import("./docs.js");
     expect(parseGitHubRemote("git@github.com:chimera-lab/widgets.git")).toEqual({
       owner: "chimera-lab",
       repo: "widgets",
@@ -72,7 +72,6 @@ describe("parseGitHubRemote", () => {
   });
 
   it("parses an HTTPS remote with .git suffix", async () => {
-    const { parseGitHubRemote } = await import("./docs.js");
     expect(parseGitHubRemote("https://github.com/chimera-lab/widgets.git")).toEqual({
       owner: "chimera-lab",
       repo: "widgets",
@@ -80,7 +79,6 @@ describe("parseGitHubRemote", () => {
   });
 
   it("parses an HTTPS remote without .git suffix", async () => {
-    const { parseGitHubRemote } = await import("./docs.js");
     expect(parseGitHubRemote("https://github.com/chimera-lab/foo")).toEqual({
       owner: "chimera-lab",
       repo: "foo",
@@ -88,7 +86,6 @@ describe("parseGitHubRemote", () => {
   });
 
   it("parses a repo name containing a dot (SSH)", async () => {
-    const { parseGitHubRemote } = await import("./docs.js");
     expect(
       parseGitHubRemote("git@github.com:chimera-lab/chimera-lab-cli.app.git"),
     ).toEqual({
@@ -98,7 +95,6 @@ describe("parseGitHubRemote", () => {
   });
 
   it("parses a repo name containing a dot (HTTPS)", async () => {
-    const { parseGitHubRemote } = await import("./docs.js");
     expect(
       parseGitHubRemote("https://github.com/chimera-lab/chimera-lab-cli.app"),
     ).toEqual({
@@ -114,7 +110,6 @@ describe("parseGitHubRemote", () => {
   });
 
   it("returns null for non-GitHub remotes", async () => {
-    const { parseGitHubRemote } = await import("./docs.js");
     expect(parseGitHubRemote("git@gitlab.com:owner/repo.git")).toBeNull();
     expect(parseGitHubRemote("not a url")).toBeNull();
   });
