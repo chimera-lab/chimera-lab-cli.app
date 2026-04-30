@@ -40,18 +40,10 @@ export interface SettingsFieldDefinition<T = unknown> {
 
 /**
  * Read a `settings.vars[<key>]` entry. Returns undefined when absent or empty.
- * Supports both the legacy record format and the new VarDefinition array.
  */
 function getMetadataKey(settings: RepoSettings, metaKey: string): string | undefined {
-  const raw = settings.vars;
-  if (Array.isArray(raw)) {
-    const entry = varsToRecord(raw);
-    const v = entry[metaKey];
-    return typeof v === "string" && v.trim().length > 0 ? v : undefined;
-  }
-  // Legacy record fallback
-  const v = (raw as Record<string, unknown> | undefined)?.[metaKey];
-  return typeof v === "string" && v.trim().length > 0 ? v : undefined;
+  const raw = settings.vars ?? [];
+  return varsToRecord(raw)[metaKey] as string | undefined;
 }
 
 /**

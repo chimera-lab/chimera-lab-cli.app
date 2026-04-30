@@ -11,6 +11,7 @@ import {
   type RepoMetadata,
   RepoSettingsSchema,
   RepoMetadataSchema,
+  recordToVars,
 } from "@chimera-lab/core";
 import {
   readValidatedJsonFile,
@@ -118,7 +119,20 @@ export class SettingsService {
     const cached = SettingsService.settingsCache.get(filePath);
     if (cached && cached.mtimeMs === mtimeMs) return cached.result;
 
-    const result = readValidatedJsonFile(filePath, RepoSettingsSchema);
+    let result = readValidatedJsonFile(filePath, RepoSettingsSchema);
+
+    // Normalise legacy vars format (Record<string,string> → VarDefinition[])
+    if (!result.data && result.raw != null && typeof result.raw === "object") {
+      const rawObj = result.raw as Record<string, unknown>;
+      if (rawObj.vars && !Array.isArray(rawObj.vars)) {
+        const normalised = { ...rawObj, vars: recordToVars(rawObj.vars as Record<string, unknown>) };
+        const validated = RepoSettingsSchema.safeParse(normalised);
+        if (validated.success) {
+          result = { data: validated.data, raw: normalised };
+        }
+      }
+    }
+
     const loadResult: LoadResult<RepoSettings> = result.data
       ? { data: result.data, validation: { valid: true, errors: [] }, raw: result.raw }
       : { data: null, validation: this.formatJsonIoError(result.error), raw: result.raw };

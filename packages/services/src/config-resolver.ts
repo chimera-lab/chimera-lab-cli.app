@@ -10,6 +10,7 @@ import { join } from "node:path";
 import {
   type RepoSettings,
   type OrgSettings,
+  type VarDefinition,
   OrgSettingsSchema,
 } from "@chimera-lab/core";
 import { SettingsService } from "./settings-service.js";
@@ -25,6 +26,7 @@ export interface ConfigTrace {
   validationDisabledRules: ConfigSource;
   llmHeaderPrompts: ConfigSource;
   displayColors: ConfigSource;
+  vars: ConfigSource;
 }
 
 export interface EffectiveConfig {
@@ -32,6 +34,7 @@ export interface EffectiveConfig {
   validation?: RepoSettings["validation"];
   llm?: RepoSettings["llm"];
   display?: RepoSettings["display"];
+  vars?: VarDefinition[];
 }
 
 export interface ResolveConfigOptions {
@@ -72,6 +75,7 @@ export class ConfigResolver {
     const effectiveValidation = this.mergeValidation(orgValidation, repoValidation);
     const effectiveLlm = this.mergeLlm(orgSettings?.llm, repoSettings?.llm);
     const effectiveDisplay = this.mergeDisplay(orgSettings?.display, repoSettings?.display);
+    const effectiveVars = this.mergeVars(orgSettings?.vars, repoSettings?.vars);
     const trace: ConfigTrace = {
       template: options.template
         ? "cli"
@@ -105,6 +109,11 @@ export class ConfigResolver {
         : orgSettings?.display?.colors
           ? "org"
           : "default",
+      vars: repoSettings?.vars?.length
+        ? "repo"
+        : orgSettings?.vars?.length
+          ? "org"
+          : "default",
     };
 
     return {
@@ -117,6 +126,7 @@ export class ConfigResolver {
         ...(effectiveValidation ? { validation: effectiveValidation } : {}),
         ...(effectiveLlm ? { llm: effectiveLlm } : {}),
         ...(effectiveDisplay ? { display: effectiveDisplay } : {}),
+        ...(effectiveVars ? { vars: effectiveVars } : {}),
       },
       trace,
     };
@@ -168,6 +178,17 @@ export class ConfigResolver {
   ): RepoSettings["display"] | undefined {
     const merged = { ...(orgDisplay?.colors ?? {}), ...(repoDisplay?.colors ?? {}) };
     return Object.keys(merged).length > 0 ? { colors: merged } : undefined;
+  }
+
+  private mergeVars(
+    orgVars: VarDefinition[] | undefined,
+    repoVars: VarDefinition[] | undefined
+  ): VarDefinition[] | undefined {
+    if (!orgVars?.length && !repoVars?.length) return undefined;
+    const map = new Map<string, VarDefinition>();
+    for (const v of (orgVars ?? [])) map.set(v.key, v);
+    for (const v of (repoVars ?? [])) map.set(v.key, v);
+    return [...map.values()];
   }
 }
 
