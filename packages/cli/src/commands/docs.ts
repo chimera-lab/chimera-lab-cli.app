@@ -6,7 +6,7 @@
 
 import { Command } from "commander";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { resolve, join, basename } from "node:path";
+import { resolve, join } from "node:path";
 import { globSync } from "glob";
 import ora from "ora";
 import chalk from "chalk";
@@ -26,7 +26,6 @@ import {
   renderEmojiText,
   parseAllDirectives,
   parseCodeDirectives,
-  varsToRecord,
   asRecord,
 } from "@chimera-lab/core";
 import type {
@@ -53,7 +52,7 @@ import {
   getConfigResolver,
   GitClient,
   SettingsService,
-  getPathResolver,
+  VarResolver,
   getLLMBackend,
   getLLMBackendStatus,
   killAllActiveProcesses,
@@ -75,127 +74,30 @@ export const docsCommand = new Command("docs").description(
 export { parseGitHubRemote };
 
 export async function resolveRenderVariables(repoRoot: string): Promise<Record<string, string>> {
-  const vars: Record<string, string> = {};
-
+  let resolvedConfig: Awaited<ReturnType<ReturnType<typeof getConfigResolver>["resolve"]>>;
   try {
-    const resolver = getPathResolver();
-    const orgPath = await resolver.getOrgPath();
-    const repoPath = (await resolver.getRepoPath()) ?? repoRoot;
-
-    vars["org.name"] = orgPath ? basename(orgPath) : basename(repoRoot);
-    vars["repo.name"] = basename(repoPath);
-
-    const settingsService = new SettingsService(repoPath);
-    const metadata = settingsService.loadMetadata();
-
-    // org.year: prefer founding year from createdAt, fall back to current year
-    const metaAny = metadata as Record<string, unknown> | null;
-    const createdAt = metaAny?.["createdAt"];
-    const foundedYear =
-      typeof createdAt === "string" && createdAt.length > 0
-        ? new Date(createdAt).getFullYear()
-        : NaN;
-    vars["org.year"] = String(Number.isFinite(foundedYear) ? foundedYear : new Date().getFullYear());
-
-    if (metadata?.repo?.name) {
-      vars["repo.name"] = metadata.repo.name;
-    }
-    if (metadata?.repo?.type) {
-      vars["repo.type"] = metadata.repo.type;
-    }
-    if (typeof metadata?.description === "string") {
-      const description = metadata.description.trim();
-      if (description.length > 0) {
-        vars["repo.description"] = description;
-      } else {
-        warnMissingMetadata("description", { source: "rendering" });
-      }
-    } else {
-      warnMissingMetadata("description", { source: "rendering" });
-    }
-    if (Array.isArray(metadata?.tags) && metadata.tags.length > 0) {
-      const tagline = metadata.tags.slice(0, 3).join(" · ");
-      if (tagline.length > 0) {
-        vars["repo.tagline"] = tagline;
-      }
-    } else {
-      warnMissingMetadata("tags", { source: "rendering" });
-    }
-    // org.name may live in the passthrough org field of meta.json
-    const metaRaw = metadata as Record<string, unknown>;
-    const orgMeta = metaRaw?.["org"] as Record<string, unknown> | undefined;
-    if (typeof orgMeta?.["name"] === "string") {
-      vars["org.name"] = orgMeta["name"];
-    }
-
-    // If still using the raw basename, try reading org-level meta.json for org.name
-    if (orgPath && vars["org.name"] === basename(orgPath)) {
-      try {
-        const orgMeta = new SettingsService(orgPath).loadMetadata() as Record<string, unknown> | null;
-        const orgNameFromMeta = (orgMeta?.["org"] as Record<string, unknown> | undefined)?.["name"];
-        if (typeof orgNameFromMeta === "string") {
-          vars["org.name"] = orgNameFromMeta;
-        }
-      } catch { /* ignore */ }
-    }
-
-    // org.name and org.slogan from config.json (org level, then repo override)
-    // Priority: repo config > org config > meta.json > basename
-    if (orgPath) {
-      try {
-        const orgSettings = new SettingsService(orgPath).loadSettings();
-        if (typeof orgSettings?.org?.name === "string") vars["org.name"] = orgSettings.org.name;
-        if (typeof orgSettings?.org?.slogan === "string") vars["org.slogan"] = orgSettings.org.slogan;
-      } catch { /* ignore */ }
-    }
-    // Repo-level config can override org identity fields
-    const repoSettings = settingsService.loadSettings();
-    if (typeof repoSettings?.org?.name === "string") vars["org.name"] = repoSettings.org.name;
-    if (typeof repoSettings?.org?.slogan === "string") vars["org.slogan"] = repoSettings.org.slogan;
-
-    // Resolve git remote URL for var<repo.remote>
-    try {
-      const git = new GitClient(repoPath);
-      const remoteUrl = await git.getRemoteUrl();
-      if (remoteUrl) {
-        vars["repo.remote"] = remoteUrl;
-        const parsed = parseGitHubRemote(remoteUrl);
-        if (parsed) {
-          vars["repo.owner"] = parsed.owner;
-          vars["repo.url"] = `https://github.com/${parsed.owner}/${parsed.repo}`;
-        }
-      }
-    } catch { /* no remote — leave unresolved */ }
-
-    // Custom variables from settings.json → vars section
-    // These map as var.<key> AND as dotted paths for org.contacts.* etc.
-    const settings = settingsService.loadSettings();
-    if (settings?.vars && settings.vars.length > 0) {
-      const settingsVars = varsToRecord(settings.vars);
-      for (const [key, value] of Object.entries(settingsVars)) {
-        if (value !== null && value !== undefined) {
-          vars[`var.${key}`] = String(value);
-        }
-      }
-    }
-
-    // Allow flat vars keys to satisfy dotted var directives like
-    // <!-- var<org.contacts.email.security> --> via settings.vars["org.contacts.email.security"]
-    // (already covered above as var.org.contacts.email.security — also expose direct key)
-    if (settings?.vars && settings.vars.length > 0) {
-      const settingsVars = varsToRecord(settings.vars);
-      for (const [key, value] of Object.entries(settingsVars)) {
-        if (value !== null && value !== undefined && key.includes(".")) {
-          vars[key] = String(value);
-        }
-      }
-    }
-
+    resolvedConfig = await getConfigResolver().resolve();
   } catch {
-    // Keep render resilient: unresolved directives stay pending.
+    return {};
   }
 
-  return vars;
+  const repoPath = resolvedConfig.repoPath ?? repoRoot;
+  const orgPath = resolvedConfig.orgPath;
+  const meta = new SettingsService(repoPath).loadMetadata();
+
+  let orgMeta = null;
+  if (orgPath) {
+    try {
+      orgMeta = new SettingsService(orgPath).loadMetadata();
+    } catch { /* ignore */ }
+  }
+
+  let remoteUrl: string | null = null;
+  try {
+    remoteUrl = await new GitClient(repoPath).getRemoteUrl();
+  } catch { /* no remote — leave unresolved */ }
+
+  return new VarResolver(repoPath, resolvedConfig, meta, orgMeta, remoteUrl, warnMissingMetadata).resolve();
 }
 
 async function resolveDocsValidationConfig(): Promise<{
@@ -427,12 +329,12 @@ docsCommand
         return;
       }
 
-      const settingsService = new SettingsService(process.cwd());
-      const displayColors = settingsService.getDisplayColors();
+      const resolvedConfig = await getConfigResolver().resolve();
+      const colors = resolvedConfig.effective.display?.colors ?? {};
 
       const rendered = renderMarkdownToTerminal(content, {
         showDirectives: options.directives !== false,
-        colors: displayColors,
+        colors,
       });
       console.log(rendered);
     }
