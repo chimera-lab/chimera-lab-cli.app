@@ -101,6 +101,16 @@ export async function resolveRenderVariables(repoRoot: string): Promise<Record<s
 
     const settingsService = new SettingsService(repoPath);
     const metadata = settingsService.loadMetadata();
+
+    // org.year: prefer founding year from createdAt, fall back to current year
+    const metaAny = metadata as Record<string, unknown> | null;
+    const createdAt = metaAny?.["createdAt"];
+    const foundedYear =
+      typeof createdAt === "string" && createdAt.length > 0
+        ? new Date(createdAt).getFullYear()
+        : NaN;
+    vars["org.year"] = String(Number.isFinite(foundedYear) ? foundedYear : new Date().getFullYear());
+
     if (metadata?.repo?.name) {
       vars["repo.name"] = metadata.repo.name;
     }
