@@ -167,8 +167,8 @@ function extractSection(content: string, headerName: string): string | null {
 export interface RenderLLMOptions {
   overwriteApplied?: boolean;
   headerPrompts?: Record<string, string>;
-  onStart?: (prompt: string) => void;
-  onComplete?: (prompt: string) => void;
+  onStart?: (prompts: string[]) => void;
+  onComplete?: (prompts: string[]) => void;
   onUnresolved?: (message: string, error?: string) => void;
 }
 
@@ -177,15 +177,104 @@ export interface RenderLLMResult {
   hasUnresolved: boolean;
 }
 
+/**
+ * Extract a JSON object from LLM output that may include prose, code fences, or trailing text.
+ * Returns null when no valid JSON object is found.
+ */
+function extractJsonFromLLMOutput(raw: string): Record<string, string> | null {
+  // Try direct parse first (model output is already clean JSON)
+  try {
+    const parsed = JSON.parse(raw.trim()) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, string>;
+    }
+  } catch { /* fall through */ }
+
+  // Extract from a fenced code block ```json ... ``` or ``` ... ```
+  const fenced = raw.match(/```(?:json)?\s*\n([\s\S]*?)```/);
+  if (fenced?.[1]) {
+    try {
+      const parsed = JSON.parse(fenced[1].trim()) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, string>;
+      }
+    } catch { /* fall through */ }
+  }
+
+  // Find the first `{` and matching `}` in the raw output
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start !== -1 && end > start) {
+    try {
+      const parsed = JSON.parse(raw.slice(start, end + 1)) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, string>;
+      }
+    } catch { /* give up */ }
+  }
+
+  return null;
+}
+
+/**
+ * Build the batch generation prompt following the cmr-docs-render-llm prompt spec.
+ *
+ * The model receives:
+ *  - the full file content (for coherence across sections)
+ *  - a JSON map of block-index → section-prompt
+ *
+ * It must return a JSON map of block-index → generated markdown body.
+ */
+function buildBatchGenerationPrompt(fileContent: string, blocks: Record<string, string>): string {
+  const blocksJson = JSON.stringify(blocks, null, 2);
+  return [
+    `You are filling documentation sections for a software project repository.`,
+    `Use #codebase to inspect the repository structure and key files before writing.`,
+    ``,
+    `## Full document`,
+    ``,
+    `The following is the complete document. Blocks marked with <!-- <llm ...> --><!-- </llm> --> are where you must generate content.`,
+    ``,
+    "```markdown",
+    fileContent,
+    "```",
+    ``,
+    `## Blocks to fill`,
+    ``,
+    `Each key is a block index. Each value is the section prompt:`,
+    ``,
+    "```json",
+    blocksJson,
+    "```",
+    ``,
+    `## Requirements`,
+    ``,
+    `- Write markdown body content only — no section headings, no preamble, no meta-commentary.`,
+    `- Ensure all sections flow naturally when the document is read from start to finish.`,
+    `- Match the tone, style, and detail level already present in the document.`,
+    `- Be concise, accurate, and professional.`,
+    `- Do not repeat information already visible in the surrounding sections.`,
+    ``,
+    `Respond with ONLY a valid JSON object mapping each block index to its generated markdown body.`,
+    `No explanation. No code fences. No other text.`,
+    ``,
+    `Example response format:`,
+    `{"0":"content for block 0","1":"content for block 1"}`,
+  ].join("\n");
+}
+
 export async function renderLLMDirectives(
   input: string,
   cwd: string,
   options: RenderLLMOptions = {}
 ): Promise<RenderLLMResult> {
   const { findLLMDirectives } = await import("@chimera-lab/core");
-  const directives = findLLMDirectives(input);
+  const allDirectives = findLLMDirectives(input);
 
-  if (directives.length === 0) {
+  // Filter to pending only (skip applied unless overwrite requested)
+  const pending = allDirectives.filter((d) => !d.applied || options.overwriteApplied);
+
+  if (pending.length === 0) {
     return { content: input, hasUnresolved: false };
   }
 
@@ -195,60 +284,76 @@ export async function renderLLMDirectives(
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     options.onUnresolved?.("LLM backend unavailable", errorMessage);
-    return {
-      content: input,
-      hasUnresolved: true,
-    };
+    return { content: input, hasUnresolved: true };
   }
 
+  // Build the codebase context once for the entire batch
   const builder = new ContextBuilder(cwd);
-  let content = input;
-  let hasUnresolved = false;
+  const codebaseContext = builder.buildCodebaseContext();
 
-  for (const directive of directives) {
-    if (directive.applied && !options.overwriteApplied) {
-      continue;
-    }
-
-    // Resolve header prompt from settings if the prompt matches a typed header name
+  // Build blocks JSON: { "0": "effective prompt 0", "1": "effective prompt 1", ... }
+  const blocks: Record<string, string> = {};
+  for (let i = 0; i < pending.length; i++) {
+    const directive = pending[i]!;
     let effectivePrompt = directive.prompt;
-    if (options.headerPrompts) {
-      const headerPrompt = options.headerPrompts[directive.prompt];
-      if (headerPrompt) {
-        effectivePrompt = headerPrompt;
-      }
+    if (options.headerPrompts?.[directive.prompt]) {
+      effectivePrompt = options.headerPrompts[directive.prompt]!;
     }
+    blocks[String(i)] = effectivePrompt;
+  }
 
-    const context = builder.buildContext({ ...directive, prompt: effectivePrompt });
+  const promptNames = pending.map((d) => d.prompt);
+  options.onStart?.(promptNames);
 
-    // Build a tight single-instruction prompt so the model outputs raw content
-    // without agent commentary, tool-call logs, or multiple draft iterations.
-    options.onStart?.(directive.prompt);
+  const batchPrompt = buildBatchGenerationPrompt(input, blocks);
 
-    const generationPrompt = [
-      `Write the markdown body for the "${effectivePrompt}" section of this software repository documentation.`,
-      `Output ONLY the raw markdown text. No section heading. No preamble. No explanation. No tool calls. No meta-commentary.`,
-      `Start immediately with the content. Be concise, accurate, and professional.`,
-    ].join("\n");
+  const result = await backend.complete({
+    prompt: batchPrompt,
+    context: codebaseContext || undefined,
+  });
 
-    const result = await backend.complete({
-      prompt: generationPrompt,
-      context: context.combinedContext || undefined,
-    });
-
-    if (result.success && result.content) {
-      content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, {
-        markApplied: true,
-      });
-      options.onComplete?.(directive.prompt);
-      continue;
-    }
-
-    hasUnresolved = true;
+  if (!result.success || !result.content) {
     options.onUnresolved?.(
-      `Unresolved LLM directive: ${directive.rawOpen.slice(0, 60)}`,
+      `LLM batch generation failed`,
       result.error
     );
+    return { content: input, hasUnresolved: true };
+  }
+
+  const responseBlocks = extractJsonFromLLMOutput(result.content);
+
+  if (!responseBlocks) {
+    options.onUnresolved?.(
+      `LLM response is not valid JSON`,
+      result.content.slice(0, 200)
+    );
+    return { content: input, hasUnresolved: true };
+  }
+
+  let content = input;
+  let hasUnresolved = false;
+  const resolvedPrompts: string[] = [];
+
+  for (let i = 0; i < pending.length; i++) {
+    const directive = pending[i]!;
+    const blockContent = responseBlocks[String(i)];
+
+    if (typeof blockContent === "string" && blockContent.trim()) {
+      content = replaceDirectiveContent(content, directive, `\n\n${blockContent}\n\n`, {
+        markApplied: true,
+      });
+      resolvedPrompts.push(directive.prompt);
+    } else {
+      hasUnresolved = true;
+      options.onUnresolved?.(
+        `Unresolved LLM directive: ${directive.rawOpen.slice(0, 60)}`,
+        `Block ${i} missing from LLM response`
+      );
+    }
+  }
+
+  if (resolvedPrompts.length > 0) {
+    options.onComplete?.(resolvedPrompts);
   }
 
   return { content, hasUnresolved };
@@ -791,16 +896,16 @@ const renderCommand = docsCommand
           if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("cmr")} ${chalk.dim(`(${resolved})`)}`);
         }
 
-        // 5. LLM directives
+        // 5. LLM directives (single batch call for all pending blocks)
         if (!skip.has("llm")) {
           const llmResult = await renderLLMDirectives(content, cwd, {
             overwriteApplied: options.overwrite,
-            onStart: (prompt) => {
+            onStart: (prompts) => {
               spinner.text = chalk.dim(`[${done}/${total}]`) + ` ${chalk.bold(relativePath)}` +
-                chalk.dim(` · llm<${prompt}>…`);
+                chalk.dim(` · llm (${prompts.length} block${prompts.length === 1 ? "" : "s"})…`);
             },
-            onComplete: (prompt) => {
-              fileLog(`  ${icons.check} ${chalk.dim(`llm<${prompt}>`)}`);
+            onComplete: (prompts) => {
+              fileLog(`  ${icons.check} ${chalk.dim("llm")} ${chalk.dim(`(${prompts.length})`)}`);
               refreshSpinner();
             },
             onUnresolved: (msg) => {

@@ -74,6 +74,16 @@ export class ContextBuilder {
   }
 
   /**
+   * Build codebase context only (project structure + key files).
+   * Returns the combined context string for use in batch prompts.
+   */
+  buildCodebaseContext(): string {
+    const fakeRef: PromptReference = { raw: "#codebase", type: "codebase" };
+    const item = this.resolveCodebase(fakeRef);
+    return item.success ? (item.content ?? "") : "";
+  }
+
+  /**
    * Build context for an LLM directive
    */
   buildContext(directive: LLMDirective): LLMContext {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const completeMock = vi.fn();
 const getLLMBackendMock = vi.fn();
-const buildContextMock = vi.fn();
+const buildCodebaseContextMock = vi.fn();
 
 vi.mock("@chimera-lab/services", async () => {
   const actual = await vi.importActual<typeof import("@chimera-lab/services")>(
@@ -12,8 +12,8 @@ vi.mock("@chimera-lab/services", async () => {
   class MockContextBuilder {
     constructor(_cwd: string) { }
 
-    buildContext(directive: { prompt: string }) {
-      return buildContextMock(directive);
+    buildCodebaseContext() {
+      return buildCodebaseContextMock();
     }
   }
 
@@ -27,19 +27,15 @@ vi.mock("@chimera-lab/services", async () => {
 describe("renderLLMDirectives", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    buildContextMock.mockImplementation((directive: { prompt: string }) => ({
-      references: [],
-      context: [],
-      combinedContext: `ctx:${directive.prompt}`,
-    }));
+    buildCodebaseContextMock.mockReturnValue("codebase-context");
     getLLMBackendMock.mockResolvedValue({
       name: "mock-backend",
       complete: completeMock,
     });
   });
 
-  it("processes pending directives and marks them as applied", async () => {
-    completeMock.mockResolvedValue({ success: true, content: "Generated content" });
+  it("sends a single batch call and marks all pending directives as applied", async () => {
+    completeMock.mockResolvedValue({ success: true, content: '{"0":"Generated content"}' });
     const { renderLLMDirectives } = await import("./docs.js");
 
     const result = await renderLLMDirectives(
@@ -51,11 +47,33 @@ describe("renderLLMDirectives", () => {
     expect(result.content).toContain('<!-- <llm prompt="write summary" applied>');
     expect(result.content).toContain("Generated content");
     expect(result.content).not.toContain('<!-- <llm prompt="write summary"> --><!-- </llm> -->');
+    // Batch: exactly one LLM call regardless of directive count
+    expect(completeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends one call for multiple pending directives", async () => {
+    completeMock.mockResolvedValue({
+      success: true,
+      content: '{"0":"Content for overview","1":"Content for install"}',
+    });
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const input = [
+      '<!-- <llm prompt="Overview"> --><!-- </llm> -->',
+      '<!-- <llm prompt="Installation"> --><!-- </llm> -->',
+    ].join("\n");
+
+    const result = await renderLLMDirectives(input, process.cwd());
+
+    expect(result.hasUnresolved).toBe(false);
+    expect(result.content).toContain("Content for overview");
+    expect(result.content).toContain("Content for install");
+    // Still only one batch call
     expect(completeMock).toHaveBeenCalledTimes(1);
   });
 
   it("skips already applied directives when overwrite is disabled", async () => {
-    completeMock.mockResolvedValue({ success: true, content: "New content" });
+    completeMock.mockResolvedValue({ success: true, content: '{"0":"New content"}' });
     const { renderLLMDirectives } = await import("./docs.js");
 
     const input = '<!-- <llm prompt="existing" applied> -->\n\nOld content\n\n<!-- </llm> -->\n';
@@ -67,7 +85,7 @@ describe("renderLLMDirectives", () => {
   });
 
   it("reprocesses already applied directives when overwrite is enabled", async () => {
-    completeMock.mockResolvedValue({ success: true, content: "Regenerated content" });
+    completeMock.mockResolvedValue({ success: true, content: '{"0":"Regenerated content"}' });
     const { renderLLMDirectives } = await import("./docs.js");
 
     const result = await renderLLMDirectives(
@@ -83,7 +101,7 @@ describe("renderLLMDirectives", () => {
   });
 
   it("removes old content block when overwriting an applied directive", async () => {
-    completeMock.mockResolvedValue({ success: true, content: "Fresh content" });
+    completeMock.mockResolvedValue({ success: true, content: '{"0":"Fresh content"}' });
     const { renderLLMDirectives } = await import("./docs.js");
 
     const input = [
@@ -104,8 +122,23 @@ describe("renderLLMDirectives", () => {
     expect(result.content).toContain("Fresh content");
     expect(result.content).not.toContain("Old stale content");
     expect(result.content).not.toContain("Agent log");
-    // The next section heading must still be present
     expect(result.content).toContain("## Next Section");
+  });
+
+  it("handles LLM response wrapped in code fences", async () => {
+    completeMock.mockResolvedValue({
+      success: true,
+      content: '```json\n{"0":"Fenced content"}\n```',
+    });
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const result = await renderLLMDirectives(
+      '<!-- <llm prompt="Overview"> --><!-- </llm> -->\n',
+      process.cwd()
+    );
+
+    expect(result.hasUnresolved).toBe(false);
+    expect(result.content).toContain("Fenced content");
   });
 
   it("marks unresolved when backend is unavailable", async () => {
@@ -122,5 +155,43 @@ describe("renderLLMDirectives", () => {
     expect(result.hasUnresolved).toBe(true);
     expect(result.content).toContain('<!-- <llm prompt="write summary"> -->');
     expect(onUnresolved).toHaveBeenCalledWith("LLM backend unavailable", "backend down");
+  });
+
+  it("marks unresolved when LLM response is not valid JSON", async () => {
+    completeMock.mockResolvedValue({ success: true, content: "Not JSON at all" });
+    const onUnresolved = vi.fn();
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const result = await renderLLMDirectives(
+      '<!-- <llm prompt="Overview"> --><!-- </llm> -->\n',
+      process.cwd(),
+      { onUnresolved }
+    );
+
+    expect(result.hasUnresolved).toBe(true);
+    expect(onUnresolved).toHaveBeenCalledWith(
+      "LLM response is not valid JSON",
+      expect.any(String)
+    );
+  });
+
+  it("calls onStart with all prompt names and onComplete with resolved names", async () => {
+    completeMock.mockResolvedValue({
+      success: true,
+      content: '{"0":"A","1":"B"}',
+    });
+    const onStart = vi.fn();
+    const onComplete = vi.fn();
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const input = [
+      '<!-- <llm prompt="Alpha"> --><!-- </llm> -->',
+      '<!-- <llm prompt="Beta"> --><!-- </llm> -->',
+    ].join("\n");
+
+    await renderLLMDirectives(input, process.cwd(), { onStart, onComplete });
+
+    expect(onStart).toHaveBeenCalledWith(["Alpha", "Beta"]);
+    expect(onComplete).toHaveBeenCalledWith(["Alpha", "Beta"]);
   });
 });
