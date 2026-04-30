@@ -28,6 +28,33 @@ export const VarDefinitionSchema = z.object({
 
 export type VarDefinition = z.infer<typeof VarDefinitionSchema>;
 
+// ─── Badge definition ──────────────────────────────────────────────────────────
+
+/**
+ * A single badge definition for the <badges> directive.
+ * provider="shields.io" → renders as a shields.io img.shields.io URL.
+ */
+export const BadgeDefinitionSchema = z.object({
+  /** Key used in the directive name="…" attribute */
+  name: z.string().min(1),
+  /** Badge provider — currently only shields.io is supported */
+  provider: z.enum(["shields.io"]),
+  /** Left-side label text (empty string for label-less badges) */
+  label: z.string().optional(),
+  /** Right-side message text */
+  message: z.string(),
+  /** Badge color — hex (without #) or shields.io named color */
+  color: z.string().optional(),
+  /** Badge style */
+  style: z.enum(["flat", "flat-square", "plastic", "for-the-badge", "social"]).optional(),
+  /** Optional hyperlink wrapping the badge image */
+  link: z.string().url().optional(),
+  /** Alt text for the img element (defaults to "{label} {message}" if omitted) */
+  alt: z.string().optional(),
+});
+
+export type BadgeDefinition = z.infer<typeof BadgeDefinitionSchema>;
+
 /**
  * Convert a vars array to a key→value record for template rendering.
  */
@@ -71,6 +98,8 @@ export const ConfigSchema = z
       .optional(),
     /** Template variables as structured objects */
     vars: z.array(VarDefinitionSchema).optional(),
+    /** Badge definitions referenced by the <badges> directive */
+    badges: z.array(BadgeDefinitionSchema).optional(),
     /**
      * Label definitions grouped by name.
      * Org groups are inherited by repos; repos may override entries or add groups.
