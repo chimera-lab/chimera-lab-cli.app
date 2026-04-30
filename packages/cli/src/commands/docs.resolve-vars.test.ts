@@ -5,6 +5,7 @@ const getRepoPathMock = vi.fn();
 const getRemoteUrlMock = vi.fn();
 const loadMetadataMock = vi.fn();
 const loadSettingsMock = vi.fn();
+const resolveConfigMock = vi.fn();
 
 vi.mock("@chimera-lab/services", async () => {
   const actual = await vi.importActual<typeof import("@chimera-lab/services")>(
@@ -30,8 +31,26 @@ vi.mock("@chimera-lab/services", async () => {
       getOrgPath: getOrgPathMock,
       getRepoPath: getRepoPathMock,
     }),
+    getConfigResolver: () => ({ resolve: resolveConfigMock }),
   };
 });
+
+const defaultResolvedConfig = {
+  repoPath: "/tmp/chimera-lab.org/some-repo",
+  orgPath: "/tmp/chimera-lab.org",
+  orgSettings: null,
+  repoSettings: null,
+  effective: {},
+  trace: {
+    template: "default" as const,
+    validation: "default" as const,
+    validationRuleConfig: "default" as const,
+    validationDisabledRules: "default" as const,
+    llmHeaderPrompts: "default" as const,
+    displayColors: "default" as const,
+    vars: "default" as const,
+  },
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -40,6 +59,7 @@ beforeEach(() => {
   getRemoteUrlMock.mockResolvedValue(null);
   loadMetadataMock.mockReturnValue(null);
   loadSettingsMock.mockReturnValue(null);
+  resolveConfigMock.mockResolvedValue(defaultResolvedConfig);
 });
 
 describe("parseGitHubRemote", () => {
@@ -156,5 +176,35 @@ describe("resolveRenderVariables", () => {
     expect(vars).not.toHaveProperty("repo.owner");
     expect(vars).not.toHaveProperty("repo.url");
     expect(vars).not.toHaveProperty("repo.remote");
+  });
+
+  it("derives org.year from createdAt ISO string in metadata", async () => {
+    loadMetadataMock.mockReturnValue({ createdAt: "2021-03-15T00:00:00Z" });
+
+    const { resolveRenderVariables } = await import("./docs.js");
+    const vars = await resolveRenderVariables("/tmp/chimera-lab.org/some-repo");
+
+    expect(vars["org.year"]).toBe("2021");
+  });
+
+  it("sets repo.type from metadata", async () => {
+    loadMetadataMock.mockReturnValue({ repo: { type: "app" } });
+
+    const { resolveRenderVariables } = await import("./docs.js");
+    const vars = await resolveRenderVariables("/tmp/chimera-lab.org/some-repo");
+
+    expect(vars["repo.type"]).toBe("app");
+  });
+
+  it("sets org.slogan from repo settings config", async () => {
+    resolveConfigMock.mockResolvedValue({
+      ...defaultResolvedConfig,
+      repoSettings: { org: { slogan: "Build the future" } },
+    });
+
+    const { resolveRenderVariables } = await import("./docs.js");
+    const vars = await resolveRenderVariables("/tmp/chimera-lab.org/some-repo");
+
+    expect(vars["org.slogan"]).toBe("Build the future");
   });
 });

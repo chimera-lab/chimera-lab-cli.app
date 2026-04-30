@@ -316,6 +316,12 @@ describe("VarResolver", () => {
       const vars = makeResolver({ remoteUrl: null }).resolve();
       expect(vars["repo.remote"]).toBeUndefined();
     });
+
+    it("does not set repo.owner or repo.url when remoteUrl is null", () => {
+      const vars = makeResolver({ remoteUrl: null }).resolve();
+      expect(vars["repo.owner"]).toBeUndefined();
+      expect(vars["repo.url"]).toBeUndefined();
+    });
   });
 
   // ── Step 9: effective.vars ────────────────────────────────────────────────
@@ -335,6 +341,16 @@ describe("VarResolver", () => {
       }).resolve();
       expect(vars["var.org.contacts.email"]).toBe("a@b.com");
       expect(vars["org.contacts.email"]).toBe("a@b.com");
+    });
+
+    it("bare dotted passthrough works for deeply nested keys", () => {
+      const vars = makeResolver({
+        config: {
+          effective: { vars: [{ key: "org.contacts.email.security", value: "sec@example.com" }] },
+        },
+      }).resolve();
+      expect(vars["var.org.contacts.email.security"]).toBe("sec@example.com");
+      expect(vars["org.contacts.email.security"]).toBe("sec@example.com");
     });
 
     it("does not add bare key when key has no dots", () => {
