@@ -182,6 +182,6 @@ export class BadgesResolver {
 
     if (rendered.length === 0) return null;
 
-    return { markdown: rendered.join(" "), missing };
+    return { markdown: rendered.join("\n"), missing };
   }
 }

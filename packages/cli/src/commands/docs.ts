@@ -755,7 +755,7 @@ const renderCommand = docsCommand
           for (const directive of badgesDirectives) {
             const result = await badgesResolver.resolve(directive, vars);
             if (result !== null) {
-              content = replaceDirectiveContent(content, directive, result.markdown, { markApplied: true });
+              content = replaceDirectiveContent(content, directive, `\n\n${result.markdown}\n\n`, { markApplied: true });
               resolved++;
               if (result.missing.length > 0) {
                 fileLog(`  ${icons.warning} ${chalk.dim("badges")} ${chalk.yellow(`missing: ${result.missing.join(", ")}`)}`);
