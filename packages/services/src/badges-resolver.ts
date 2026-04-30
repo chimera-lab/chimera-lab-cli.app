@@ -182,6 +182,7 @@ export class BadgesResolver {
 
     if (rendered.length === 0) return null;
 
-    return { markdown: rendered.join("\n"), missing };
+    const separator = directive.layout === "inline" ? " " : "\n";
+    return { markdown: rendered.join(separator), missing };
   }
 }

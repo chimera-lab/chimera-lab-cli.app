@@ -191,6 +191,12 @@ export interface BadgesDirective {
    * Keys map directly to BadgeDefinition fields (e.g. style, color, label).
    */
   overrides: Record<string, string>;
+  /**
+   * Rendering layout for the badge group.
+   * - "block": one badge per line (default)
+   * - "inline": all badges on a single line separated by spaces
+   */
+  layout: "block" | "inline";
   /** Whether this directive has been applied */
   applied: boolean;
   /** Line number of the opening tag */
@@ -519,14 +525,17 @@ function buildDirective(
       const provider = typeof attrs["provider"] === "string" ? attrs["provider"] : "shields.io";
       const name = typeof attrs["name"] === "string" ? attrs["name"] : "";
       if (!name) return null;
-      const RESERVED_ATTRS = new Set(["provider", "name", "applied"]);
+      const layoutAttr = attrs["layout"];
+      const layout: "block" | "inline" =
+        layoutAttr === "inline" ? "inline" : "block";
+      const RESERVED_ATTRS = new Set(["provider", "name", "applied", "layout"]);
       const overrides: Record<string, string> = {};
       for (const [k, v] of Object.entries(attrs)) {
         if (!RESERVED_ATTRS.has(k) && typeof v === "string") {
           overrides[k] = v;
         }
       }
-      return { type, provider, name, overrides, applied, line, rawOpen, rawClose, innerContent };
+      return { type, provider, name, overrides, layout, applied, line, rawOpen, rawClose, innerContent };
     }
   }
 }
