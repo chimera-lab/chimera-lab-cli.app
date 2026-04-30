@@ -6,7 +6,7 @@
 
 import { Command } from "commander";
 import { basename } from "node:path";
-import { SettingsService, getPathResolver, GitClient, METADATA_FIELDS, METADATA_FIELD_BY_KEY, applyFieldAnswer } from "@chimera-lab/services";
+import { SettingsService, getPathResolver, GitClient, METADATA_FIELDS, METADATA_FIELD_BY_KEY, applyFieldAnswer, parseGitHubRemote } from "@chimera-lab/services";
 import {
   RepoMetadataSchema,
   type RepoMetadata,
@@ -14,7 +14,6 @@ import {
 } from "@chimera-lab/core";
 import { output, icons } from "../utils/console.js";
 import { promptForMissingMetadata } from "../utils/metadata-prompt.js";
-import { parseGitHubRemote } from "./docs.js";
 
 /**
  * Detect keys in raw data that are not defined in a Zod schema shape.

@@ -37,3 +37,5 @@ export type { RegisteredDirective, DirectiveHandler } from "./directives/index.j
 export { inferTechStack } from "./inference/tech-stack-inferrer.js";
 export { buildTopicTree, renderTopicTree } from "./inference/topic-tree.js";
 export type { TechStackEntry, TopicTreeNode } from "./inference/index.js";
+export { VarResolver, parseGitHubRemote } from "./var-resolver.js";
+export type { WarnCallback } from "./var-resolver.js";

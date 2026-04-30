@@ -59,6 +59,7 @@ import {
   killAllActiveProcesses,
   BadgesResolver,
   resolveCodeDirectives,
+  parseGitHubRemote,
 } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
@@ -70,18 +71,8 @@ export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
 ).enablePositionalOptions();
 
-/**
- * Parse a GitHub remote URL (SSH or HTTPS) into its owner/repo parts.
- * Strips the trailing `.git` suffix and ignores any trailing slash.
- * Returns `null` when the URL is not a recognisable GitHub remote.
- */
-export function parseGitHubRemote(url: string): { owner: string; repo: string } | null {
-  const match = url.match(
-    /^(?:git@github\.com:|https?:\/\/github\.com\/)([^/]+)\/(.+?)(?:\.git)?\/?$/i
-  );
-  if (!match) return null;
-  return { owner: match[1]!, repo: match[2]! };
-}
+// Re-export for backwards-compat with existing importers and tests.
+export { parseGitHubRemote };
 
 export async function resolveRenderVariables(repoRoot: string): Promise<Record<string, string>> {
   const vars: Record<string, string> = {};
