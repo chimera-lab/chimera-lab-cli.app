@@ -33,11 +33,13 @@ import type {
   FragmentDirective,
   CmrDirective,
   TocDirective,
+  BadgesDirective,
   VarNode,
   I18nNode,
   FragmentNode,
   FlatCmrNode,
   TocNode,
+  BadgesNode,
 } from "@chimera-lab/core";
 import {
   I18nResolver,
@@ -53,6 +55,7 @@ import {
   getLLMBackend,
   getLLMBackendStatus,
   killAllActiveProcesses,
+  BadgesResolver,
 } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
@@ -614,7 +617,7 @@ const renderCommand = docsCommand
   .argument("[files...]", "Files to render (default: all .md files)")
   .option("--apply", "Write rendered output to files (default: dry-run only)")
   .option("--overwrite", "Re-render already-applied directives (llm, cmr, toc)").option("--concurrency <n>", "Number of files to process in parallel", "4")
-  .option("--skip <types...>", "Skip directive types: vars, i18n, fragment, cmr, llm, toc, layout")
+  .option("--skip <types...>", "Skip directive types: badges, vars, i18n, fragment, cmr, llm, toc, layout")
   .option("--force", "Allow rendering inside a template repository")
   .option("--output", "Print rendered content to stdout instead of writing to files")
   .action(
@@ -740,6 +743,26 @@ const renderCommand = docsCommand
               fileLog(`  ${icons.check} ${chalk.dim("layout")} ${chalk.dim(`(${layoutResult.rendered})`)}`);
             }
           }
+        }
+
+        // 0b. Badges directives: <!-- <badges> -->
+        if (!skip.has("badges")) {
+          const badgesResolver = new BadgesResolver(cwd);
+          const badgesDirectives = nodes
+            .filter((n): n is BadgesNode => n.type === "badges" && (options.overwrite || !n.applied))
+            .map((n) => n as unknown as BadgesDirective);
+          let resolved = 0;
+          for (const directive of badgesDirectives) {
+            const result = badgesResolver.resolve(directive);
+            if (result !== null) {
+              content = replaceDirectiveContent(content, directive, result.markdown, { markApplied: true });
+              resolved++;
+              if (result.missing.length > 0) {
+                fileLog(`  ${icons.warning} ${chalk.dim("badges")} ${chalk.yellow(`missing: ${result.missing.join(", ")}`)}`);
+              }
+            }
+          }
+          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("badges")} ${chalk.dim(`(${resolved})`)}`);
         }
 
         // 1. Var directives: <!-- <var key="x"> --> / <!-- <var key="x" applied> -->
@@ -927,7 +950,7 @@ renderCommand
   .option("--apply", "Write cleared output to files (default: dry-run only)")
   .option("--output", "Print cleared content to stdout instead of writing to files")
   .option("--concurrency <n>", "Number of files to process in parallel", "4")
-  .option("--types <types...>", "Directive types to clear: llm, flat-cmr, fragment, toc (default: all)")
+  .option("--types <types...>", "Directive types to clear: badges, llm, flat-cmr, fragment, toc (default: all)")
   .action(
     async (
       files: string[],
@@ -945,7 +968,7 @@ renderCommand
         process.exit(1);
       }
 
-      const clearTypes = new Set(options.types ?? ["llm", "flat-cmr", "fragment", "toc"]);
+      const clearTypes = new Set(options.types ?? ["badges", "llm", "flat-cmr", "fragment", "toc"]);
       const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
       const ignore = await getIgnorePatterns(cwd);
 
