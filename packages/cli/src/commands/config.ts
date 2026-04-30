@@ -525,12 +525,11 @@ orgConfigCommand
       process.exit(1);
     }
 
-    const { existsSync, readFileSync, writeFileSync } = await import("fs");
-    const { join, basename } = await import("path");
+    const { basename } = await import("path");
 
-    const configFile = join(orgPath, ".chimera-lab", "settings.json");
+    const svc = new SettingsService(orgPath);
 
-    if (!existsSync(configFile)) {
+    if (!svc.hasSettingsDir()) {
       output.error("No organization settings found. Run: cmr config org init");
       process.exit(1);
     }
@@ -547,24 +546,22 @@ orgConfigCommand
       const orgName = basename(orgPath);
 
       // Read current values to show as defaults
-      let current: Record<string, unknown> = {};
-      try { current = JSON.parse(readFileSync(configFile, "utf-8")) as Record<string, unknown>; } catch { /* ok */ }
-      const meta = (current["vars"] ?? {}) as Record<string, string>;
+      const currentSettings: RepoSettings = svc.loadSettings() ?? {};
 
       output.heading("Organization Contact Information");
       console.log(chalk.dim("  Press Enter to keep current value.\n"));
 
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
-      const curSec = meta["org.contacts.email.security"] ?? `security@${orgName.replace(/\.org$/, ".com")}`;
+      const curSec = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")?.get(currentSettings) ?? `security@${orgName.replace(/\.org$/, ".com")}`;
       const rawSec = await ask(rl, `  ${icons.bullet} Security email [${curSec}]: `);
       securityEmail = rawSec.trim() || curSec;
 
-      const curAuthorName = meta["org.author.name"] ?? "";
+      const curAuthorName = SETTINGS_FIELD_BY_KEY.get("org.author.name")?.get(currentSettings) ?? "";
       const rawAuthorName = await ask(rl, `  ${icons.bullet} Author name${curAuthorName ? ` [${curAuthorName}]` : ""}: `);
       authorName = rawAuthorName.trim() || curAuthorName;
 
-      const curAuthorEmail = meta["org.author.email"] ?? "";
+      const curAuthorEmail = SETTINGS_FIELD_BY_KEY.get("org.author.email")?.get(currentSettings) ?? "";
       const rawAuthorEmail = await ask(rl, `  ${icons.bullet} Author email${curAuthorEmail ? ` [${curAuthorEmail}]` : ""}: `);
       authorEmail = rawAuthorEmail.trim() || curAuthorEmail;
 
@@ -572,16 +569,12 @@ orgConfigCommand
       console.log();
     }
 
-    // Patch settings.json vars
-    let settings: Record<string, unknown> = {};
-    try { settings = JSON.parse(readFileSync(configFile, "utf-8")) as Record<string, unknown>; } catch { /* ok */ }
-    const metadata = ((settings["vars"] ?? {}) as Record<string, string>);
-    if (securityEmail) metadata["org.contacts.email.security"] = securityEmail;
-    if (authorName) metadata["org.author.name"] = authorName;
-    if (authorEmail) metadata["org.author.email"] = authorEmail;
-    settings["vars"] = metadata;
-
-    writeFileSync(configFile, JSON.stringify(settings, null, 2) + "\n");
+    // Apply contact fields via SettingsService (writes VarDefinition[] format)
+    let settings: RepoSettings = svc.loadSettings() ?? {};
+    if (securityEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")!.set(settings, securityEmail) as RepoSettings;
+    if (authorName) settings = SETTINGS_FIELD_BY_KEY.get("org.author.name")!.set(settings, authorName) as RepoSettings;
+    if (authorEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.author.email")!.set(settings, authorEmail) as RepoSettings;
+    svc.saveSettings(settings);
     output.success("Updated organization contact metadata");
     if (securityEmail) output.info(`Security email: ${securityEmail}`);
     if (authorName) output.info(`Author: ${authorName}${authorEmail ? ` <${authorEmail}>` : ""}`);
