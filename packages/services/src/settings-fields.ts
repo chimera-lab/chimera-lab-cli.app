@@ -17,7 +17,7 @@
  */
 
 import type { RepoSettings, VarDefinition } from "@chimera-lab/core";
-import { varsToRecord, recordToVars, singleLine, isMissingValue } from "@chimera-lab/core";
+import { varsToRecord, singleLine, isMissingValue } from "@chimera-lab/core";
 
 export interface SettingsFieldDefinition<T = unknown> {
   /** Stable identifier used as `<var key="…">` and on the CLI. */
@@ -43,15 +43,14 @@ export interface SettingsFieldDefinition<T = unknown> {
  * Supports both the legacy record format and the new VarDefinition array.
  */
 function getMetadataKey(settings: RepoSettings, metaKey: string): string | undefined {
-  const raw = (settings as Record<string, unknown>)["vars"];
+  const raw = settings.vars;
   if (Array.isArray(raw)) {
-    const entry = varsToRecord(raw as Parameters<typeof varsToRecord>[0]);
+    const entry = varsToRecord(raw);
     const v = entry[metaKey];
     return typeof v === "string" && v.trim().length > 0 ? v : undefined;
   }
   // Legacy record fallback
-  const meta = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
-  const v = meta[metaKey];
+  const v = (raw as Record<string, unknown> | undefined)?.[metaKey];
   return typeof v === "string" && v.trim().length > 0 ? v : undefined;
 }
 
@@ -60,10 +59,8 @@ function getMetadataKey(settings: RepoSettings, metaKey: string): string | undef
  * Always writes the array format (VarDefinition[]).
  */
 function setMetadataKey(settings: RepoSettings, metaKey: string, value: string): RepoSettings {
-  const rawVars = (settings as Record<string, unknown>)["vars"];
-  const currentVars: VarDefinition[] = Array.isArray(rawVars)
-    ? (rawVars as VarDefinition[])
-    : recordToVars(typeof rawVars === "object" && rawVars !== null ? (rawVars as Record<string, string>) : {});
+  const rawVars = settings.vars;
+  const currentVars: VarDefinition[] = rawVars ?? [];
 
   const exists = currentVars.findIndex(v => v.key === metaKey);
   const next: VarDefinition[] = exists >= 0
@@ -80,7 +77,7 @@ function validateEmail(value: string): string | null {
   return EMAIL_RE.test(value.trim()) ? null : "Must be a valid email address";
 }
 
-export const SETTINGS_FIELDS: ReadonlyArray<SettingsFieldDefinition<any>> = [
+export const SETTINGS_FIELDS = [
   {
     key: "org.contacts.email.security",
     label: "Security contact email",
@@ -90,7 +87,7 @@ export const SETTINGS_FIELDS: ReadonlyArray<SettingsFieldDefinition<any>> = [
     get: s => getMetadataKey(s, "org.contacts.email.security"),
     set: (s, v) => setMetadataKey(s, "org.contacts.email.security", v as string),
     validate: validateEmail,
-  } as SettingsFieldDefinition<string>,
+  } as SettingsFieldDefinition<unknown>,
   {
     key: "org.author.name",
     label: "Responsible author name",
@@ -99,7 +96,7 @@ export const SETTINGS_FIELDS: ReadonlyArray<SettingsFieldDefinition<any>> = [
     get: s => getMetadataKey(s, "org.author.name"),
     set: (s, v) => setMetadataKey(s, "org.author.name", v as string),
     validate: v => (String(v ?? "").trim().length > 0 ? null : "Required"),
-  } as SettingsFieldDefinition<string>,
+  } as SettingsFieldDefinition<unknown>,
   {
     key: "org.author.email",
     label: "Responsible author email",
@@ -108,39 +105,34 @@ export const SETTINGS_FIELDS: ReadonlyArray<SettingsFieldDefinition<any>> = [
     get: s => getMetadataKey(s, "org.author.email"),
     set: (s, v) => setMetadataKey(s, "org.author.email", v as string),
     validate: validateEmail,
-  } as SettingsFieldDefinition<string>,
+  } as SettingsFieldDefinition<unknown>,
   {
     key: "template",
     label: "Template override",
     description: "Repository-specific template name (overrides org default).",
     get: s => {
-      const v = (s as Record<string, unknown>)["template"];
+      const v = s.template;
       return typeof v === "string" && v.length > 0 ? v : undefined;
     },
     set: (s, v) => ({ ...s, template: v as string }) as RepoSettings,
-  } as SettingsFieldDefinition<string>,
+  } as SettingsFieldDefinition<unknown>,
   {
     key: "validation.disabledRules",
     label: "Disabled validation rules",
     description: "Comma-separated list of validation rule IDs to disable.",
     isList: true,
     get: s => {
-      const validation = (s as Record<string, unknown>)["validation"];
-      const v = typeof validation === "object" && validation !== null
-        ? (validation as Record<string, unknown>)["disabledRules"]
-        : undefined;
-      return Array.isArray(v) && v.length > 0 ? (v as string[]) : undefined;
+      const v = s.validation?.disabledRules;
+      return Array.isArray(v) && v.length > 0 ? v : undefined;
     },
-    set: (s, v) => {
-      const validation = typeof (s as Record<string, unknown>)["validation"] === "object"
-        ? ((s as Record<string, unknown>)["validation"] as Record<string, unknown>)
-        : {};
-      return { ...s, validation: { ...validation, disabledRules: v as string[] } } as RepoSettings;
-    },
-  } as SettingsFieldDefinition<string[]>,
-];
+    set: (s, v) => ({
+      ...s,
+      validation: { ...s.validation, disabledRules: v as string[] },
+    }) as RepoSettings,
+  } as SettingsFieldDefinition<unknown>,
+] satisfies ReadonlyArray<SettingsFieldDefinition<unknown>>;
 
-export const SETTINGS_FIELD_BY_KEY: Map<string, SettingsFieldDefinition<any>> = new Map(
+export const SETTINGS_FIELD_BY_KEY: Map<string, SettingsFieldDefinition<unknown>> = new Map(
   SETTINGS_FIELDS.map(f => [f.key, f])
 );
 
@@ -159,7 +151,7 @@ export interface ListMissingSettingsOptions {
 export function listMissingSettings(
   settings: RepoSettings | null | undefined,
   options: ListMissingSettingsOptions = {}
-): SettingsFieldDefinition<any>[] {
+): SettingsFieldDefinition<unknown>[] {
   const s = (settings ?? {}) as RepoSettings;
   return SETTINGS_FIELDS.filter(f => {
     if (options.onlyImportant && !f.important) return false;
@@ -172,7 +164,7 @@ export function listMissingSettings(
  * Apply a textual answer to a settings field, parsing list types and validating.
  */
 export function applySettingsFieldAnswer(
-  field: SettingsFieldDefinition<any>,
+  field: SettingsFieldDefinition<unknown>,
   raw: string
 ): { value: unknown } | { error: string } {
   let parsed: unknown;
@@ -185,7 +177,7 @@ export function applySettingsFieldAnswer(
     parsed = singleLine(raw);
   }
   if (field.validate) {
-    const err = field.validate(parsed as never);
+    const err = field.validate(parsed);
     if (err) return { error: err };
   }
   return { value: parsed };

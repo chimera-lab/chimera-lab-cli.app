@@ -553,15 +553,15 @@ orgConfigCommand
 
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
-      const curSec = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")?.get(currentSettings) ?? `security@${orgName.replace(/\.org$/, ".com")}`;
+      const curSec = (SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")?.get(currentSettings) as string | undefined) ?? `security@${orgName.replace(/\.org$/, ".com")}`;
       const rawSec = await ask(rl, `  ${icons.bullet} Security email [${curSec}]: `);
       securityEmail = rawSec.trim() || curSec;
 
-      const curAuthorName = SETTINGS_FIELD_BY_KEY.get("org.author.name")?.get(currentSettings) ?? "";
+      const curAuthorName = (SETTINGS_FIELD_BY_KEY.get("org.author.name")?.get(currentSettings) as string | undefined) ?? "";
       const rawAuthorName = await ask(rl, `  ${icons.bullet} Author name${curAuthorName ? ` [${curAuthorName}]` : ""}: `);
       authorName = rawAuthorName.trim() || curAuthorName;
 
-      const curAuthorEmail = SETTINGS_FIELD_BY_KEY.get("org.author.email")?.get(currentSettings) ?? "";
+      const curAuthorEmail = (SETTINGS_FIELD_BY_KEY.get("org.author.email")?.get(currentSettings) as string | undefined) ?? "";
       const rawAuthorEmail = await ask(rl, `  ${icons.bullet} Author email${curAuthorEmail ? ` [${curAuthorEmail}]` : ""}: `);
       authorEmail = rawAuthorEmail.trim() || curAuthorEmail;
 
