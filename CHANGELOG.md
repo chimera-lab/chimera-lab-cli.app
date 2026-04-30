@@ -14,6 +14,22 @@
 
 ## :notebook: Notes
 
+### :notebook: [Unreleased] - VarResolver Refactor
+
+#### :notebook: Changed
+
+- `resolveRenderVariables` reduced from ~150 lines to 25 lines — delegates to new `VarResolver` class
+- `docs show` now uses `ConfigResolver` for display colours instead of accessing `SettingsService.getDisplayColors()` directly
+- Shared utilities `asRecord`, `singleLine`, `isMissingValue` extracted to `@chimera-lab/core` — previously duplicated across services and CLI
+- `metadata-fields.ts` and `settings-fields.ts`: all `any` and unsafe casts replaced with typed accessors and `satisfies` constraints
+- Legacy `vars` format (`Record<string,string>` in `config.json`) normalised to `VarDefinition[]` on load — no longer handled as a special case downstream
+
+#### :notebook: Added
+
+- `VarResolver` class in `@chimera-lab/services` — single typed class for all template variable resolution with clear 9-step priority chain
+- `vars` field added to `EffectiveConfig` and `ConfigTrace` in `ConfigResolver` — org-level vars now properly merged with repo vars
+- `parseGitHubRemote` exported from `@chimera-lab/services`
+
 ### :notebook: v0.1.0 - Badges Directive
 
 #### :notebook: Added
