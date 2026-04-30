@@ -6,3 +6,4 @@
 
 export * from "./loaders/index.js";
 export * from "./discovery.js";
+export * from "./references-parser.js";
