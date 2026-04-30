@@ -1,7 +1,7 @@
 /**
  * Unresolved Template Placeholders Rule
  *
- * Detects pending directives (var, fragment, i18n, llm, cmr, toc) that have
+ * Detects pending directives (var, fragment, i18n, llm, cmr, toc, badges) that have
  * not yet been processed.
  *
  * A directive is pending when its opening tag does not contain the `applied`
@@ -15,7 +15,7 @@ import { BaseRule, type DocumentContext } from "../base.js";
 // <!-- <type attr="value" ...> -->
 // A pending tag has no `applied` attribute.
 const OPEN_TAG_PATTERN =
-  /<!--\s*<(var|llm|fragment|i18n|cmr|toc)\b([^>]*?)>\s*-->/g;
+  /<!--\s*<(var|llm|fragment|i18n|cmr|toc|badges)\b([^>]*?)>\s*-->/g;
 
 interface PendingMatch {
   match: string;
@@ -47,7 +47,7 @@ function findPendingTags(content: string): PendingMatch[] {
 export class UnresolvedTemplateRule extends BaseRule {
   readonly name = "unresolved-template";
   readonly description =
-    "Detect pending directives (var, fragment, i18n, llm, cmr, toc) that have not been resolved";
+    "Detect pending directives (var, fragment, i18n, llm, cmr, toc, badges) that have not been resolved";
   readonly category = "template" as const;
   readonly defaultSeverity = "warning" as const;
 
