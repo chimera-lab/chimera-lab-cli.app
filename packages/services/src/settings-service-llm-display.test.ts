@@ -63,7 +63,7 @@ describe("SettingsService llm and display", () => {
     } as any);
 
     const service = new SettingsService("/fake/repo");
-    expect(service.getDisplayColors()).toEqual({ h1: "bold.yellow", code: "green" });
+    expect(service.loadSettings()?.display?.colors).toEqual({ h1: "bold.yellow", code: "green" });
   });
 
   it("returns empty colors when no display settings", () => {
@@ -73,7 +73,7 @@ describe("SettingsService llm and display", () => {
     } as any);
 
     const service = new SettingsService("/fake/repo");
-    expect(service.getDisplayColors()).toEqual({});
+    expect(service.loadSettings()?.display?.colors).toBeUndefined();
   });
 
   it("minimizes settings including llm and display", () => {

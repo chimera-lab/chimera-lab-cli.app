@@ -313,27 +313,6 @@ export class SettingsService {
   }
 
   /**
-   * Expand settings with all default values
-   */
-  expandSettings(): RepoSettings {
-    const current = this.loadSettings() ?? {};
-    return RepoSettingsSchema.parse({
-      version: current.version,
-      validation: {
-        disabledRules: current.validation?.disabledRules ?? [],
-        ruleConfig: current.validation?.ruleConfig ?? {},
-      },
-      vars: current.vars ?? [],
-      llm: {
-        headerPrompts: current.llm?.headerPrompts ?? {},
-      },
-      display: {
-        colors: current.display?.colors ?? {},
-      },
-    });
-  }
-
-  /**
    * Expand metadata with all default values
    */
   expandMetadata(): RepoMetadata {
@@ -440,42 +419,6 @@ export class SettingsService {
   }
 
   /**
-   * Save expanded settings
-   */
-  saveExpandedSettings(): void {
-    this.saveSettings(this.expandSettings());
-  }
-
-  /**
-   * Save minimized settings
-   */
-  saveMinimizedSettings(): void {
-    const current = this.loadSettings();
-    if (current) {
-      const minimized = this.minimizeSettings(current);
-      this.saveSettings(minimized);
-    }
-  }
-
-  /**
-   * Save expanded metadata
-   */
-  saveExpandedMetadata(): void {
-    this.saveMetadata(this.expandMetadata());
-  }
-
-  /**
-   * Save minimized metadata
-   */
-  saveMinimizedMetadata(): void {
-    const current = this.loadMetadata();
-    if (current) {
-      const minimized = this.minimizeMetadata(current);
-      this.saveMetadata(minimized);
-    }
-  }
-
-  /**
    * Get header prompt from LLM settings
    */
   getHeaderPrompt(headerName: string): string | undefined {
@@ -483,11 +426,4 @@ export class SettingsService {
     return settings?.llm?.headerPrompts?.[headerName];
   }
 
-  /**
-   * Get display color overrides
-   */
-  getDisplayColors(): Record<string, string> {
-    const settings = this.loadSettings();
-    return settings?.display?.colors ?? {};
-  }
 }

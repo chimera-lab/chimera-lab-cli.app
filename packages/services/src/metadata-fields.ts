@@ -183,4 +183,4 @@ export function applyFieldAnswer(
   return { value: parsed };
 }
 
-export { singleLine as normalizeFieldString };
+
