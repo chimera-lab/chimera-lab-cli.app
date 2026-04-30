@@ -14,6 +14,20 @@
 
 ## :notebook: Notes
 
+### :notebook: v0.1.0 - Badges Directive
+
+#### :notebook: Added
+
+- `<badges>` directive — render shields.io badge markdown from badge definitions stored in `.chimera-lab/config.json` (`badges` array).
+- `BadgeDefinitionSchema` + `BadgeDefinition` type in `@chimera-lab/core` (`packages/core/src/types/config.ts`).
+- `BadgesDirective` interface, `findBadgesDirectives`, and `findPendingBadgesDirectives` in `@chimera-lab/core`.
+- `BadgesNode` in the core AST (`packages/core/src/directives/ast.ts`).
+- `BadgesResolver` in `@chimera-lab/services` — builds shields.io URLs via string encoding (no external runtime dep).
+- Badges rendering phase in `cmr docs render` (runs before `vars`); skippable with `--skip badges`.
+- `cmr docs clear --types badges` support.
+- `unresolved-template` rule now recognises pending `<badges>` directives.
+- Knowledge file: `docs/knowledge/badges-directive.knowledge.md`.
+
 ### :notebook: v0.0.2 - Added
 
 #### :notebook: Added
