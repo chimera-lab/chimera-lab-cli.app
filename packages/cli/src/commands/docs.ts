@@ -774,10 +774,21 @@ const renderCommand = docsCommand
         if (!skip.has("badges")) {
           const badgesResolver = new BadgesResolver(cwd);
           const badgesDirectives = nodes
-            .filter((n): n is BadgesNode => n.type === "badges" && (options.overwrite || !n.applied))
-            .map((n) => n as unknown as BadgesDirective);
+            .filter((n): n is BadgesNode => n.type === "badges" && (options.overwrite || !n.applied));
           let resolved = 0;
-          for (const directive of badgesDirectives) {
+          for (const node of badgesDirectives) {
+            const directive: BadgesDirective = {
+              type: "badges",
+              provider: node.provider,
+              name: node.name,
+              layout: node.layout,
+              overrides: node.overrides,
+              applied: node.applied,
+              line: 0,
+              rawOpen: node.rawOpen,
+              rawClose: node.rawClose,
+              innerContent: node.innerContent,
+            };
             const result = await badgesResolver.resolve(directive, vars);
             if (result !== null) {
               content = replaceDirectiveContent(content, directive, `\n\n${result.markdown}\n\n`, { markApplied: true });

@@ -141,7 +141,9 @@ function convertToFlat(d: TemplateDirective, src: string): FlatDirectiveNode {
         type: "badges",
         provider: d.provider,
         name: d.name,
-        attrs: { provider: d.provider, name: d.name },
+        layout: d.layout,
+        overrides: d.overrides,
+        attrs: { provider: d.provider, name: d.name, layout: d.layout },
       } satisfies BadgesNode;
     }
   }

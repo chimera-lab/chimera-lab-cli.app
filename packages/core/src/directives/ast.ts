@@ -191,6 +191,10 @@ export interface BadgesNode extends BaseLayoutNode {
   type: "badges";
   provider: string;
   name: string;
+  /** Rendering layout: "block" (one per line) | "inline" (space-separated). Default: "block" */
+  layout: "block" | "inline";
+  /** Directive-level overrides applied on top of per-badge config values */
+  overrides: Record<string, string>;
   innerContent: string;
 }
 
