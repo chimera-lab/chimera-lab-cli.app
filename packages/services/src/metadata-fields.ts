@@ -53,7 +53,7 @@ function setRepoField<T>(meta: RepoMetadata, field: string, value: T): RepoMetad
   } as RepoMetadata;
 }
 
-export const METADATA_FIELDS: ReadonlyArray<MetadataFieldDefinition<any>> = [
+export const METADATA_FIELDS = [
   {
     key: "description",
     label: "Description",
@@ -68,7 +68,7 @@ export const METADATA_FIELDS: ReadonlyArray<MetadataFieldDefinition<any>> = [
       if (v.length > 200) return "Keep description under 200 chars";
       return null;
     },
-  } as MetadataFieldDefinition<string>,
+  } as MetadataFieldDefinition<unknown>,
   {
     key: "tags",
     label: "Tags",
@@ -84,7 +84,7 @@ export const METADATA_FIELDS: ReadonlyArray<MetadataFieldDefinition<any>> = [
       if (arr.some(t => t.length === 0)) return "Tags cannot be empty";
       return null;
     },
-  } as MetadataFieldDefinition<string[]>,
+  } as MetadataFieldDefinition<unknown>,
   {
     key: "authors",
     label: "Authors",
@@ -94,20 +94,17 @@ export const METADATA_FIELDS: ReadonlyArray<MetadataFieldDefinition<any>> = [
     get: meta => (Array.isArray(meta.authors) ? meta.authors : undefined),
     set: (meta, value) => ({ ...meta, authors: value as string[] }),
     infer: ctx => (ctx.remote?.owner ? [ctx.remote.owner] : undefined),
-  } as MetadataFieldDefinition<string[]>,
+  } as MetadataFieldDefinition<unknown>,
   {
     key: "repo.name",
     label: "Repository name",
     description: "Short identifier for the repository (defaults to directory name).",
     prompt: "input",
-    get: meta => {
-      const v = asRecord(meta.repo)["name"];
-      return typeof v === "string" ? v : undefined;
-    },
+    get: meta => meta.repo?.name,
     set: (meta, value) => setRepoField(meta, "name", value),
     infer: ctx => basename(ctx.repoPath),
     validate: value => (String(value ?? "").trim().length > 0 ? null : "Required"),
-  } as MetadataFieldDefinition<string>,
+  } as MetadataFieldDefinition<unknown>,
   {
     key: "repo.type",
     label: "Repository type",
@@ -115,23 +112,23 @@ export const METADATA_FIELDS: ReadonlyArray<MetadataFieldDefinition<any>> = [
     important: true,
     prompt: "input",
     get: meta => {
-      const v = asRecord(meta.repo)["type"];
-      return typeof v === "string" && v.length > 0 ? v : undefined;
+      const v = meta.repo?.type;
+      return v && v.length > 0 ? v : undefined;
     },
     set: (meta, value) => setRepoField(meta, "type", value),
     infer: ctx => {
       const t = inferRepoType(basename(ctx.repoPath));
       return t.length > 0 ? t : undefined;
     },
-  } as MetadataFieldDefinition<string>,
+  } as MetadataFieldDefinition<unknown>,
   {
     key: "repo.project",
     label: "Project",
     description: "Parent project name when this repo lives under a `*.project/`.",
     prompt: "input",
     get: meta => {
-      const v = asRecord(meta.repo)["project"];
-      return typeof v === "string" && v.length > 0 ? v : undefined;
+      const v = meta.repo?.project;
+      return v && v.length > 0 ? v : undefined;
     },
     set: (meta, value) => setRepoField(meta, "project", value),
     infer: ctx => {
@@ -139,10 +136,10 @@ export const METADATA_FIELDS: ReadonlyArray<MetadataFieldDefinition<any>> = [
       const m = ctx.repoPath.match(/([^/]+)\.project\//);
       return m?.[1];
     },
-  } as MetadataFieldDefinition<string>,
-];
+  } as MetadataFieldDefinition<unknown>,
+] satisfies ReadonlyArray<MetadataFieldDefinition<unknown>>;
 
-export const METADATA_FIELD_BY_KEY: Map<string, MetadataFieldDefinition<any>> = new Map(
+export const METADATA_FIELD_BY_KEY: Map<string, MetadataFieldDefinition<unknown>> = new Map(
   METADATA_FIELDS.map(f => [f.key, f])
 );
 
@@ -153,7 +150,7 @@ export const METADATA_FIELD_BY_KEY: Map<string, MetadataFieldDefinition<any>> = 
 export function listMissingFields(
   meta: RepoMetadata | null | undefined,
   options: { onlyImportant?: boolean } = {}
-): MetadataFieldDefinition<any>[] {
+): MetadataFieldDefinition<unknown>[] {
   const m = (meta ?? {}) as RepoMetadata;
   return METADATA_FIELDS.filter(f => {
     if (options.onlyImportant && !f.important) return false;
@@ -167,7 +164,7 @@ export function listMissingFields(
  * Returns `{ value }` on success or `{ error }` on validation failure.
  */
 export function applyFieldAnswer(
-  field: MetadataFieldDefinition<any>,
+  field: MetadataFieldDefinition<unknown>,
   raw: string
 ): { value: unknown } | { error: string } {
   let parsed: unknown;
@@ -180,7 +177,7 @@ export function applyFieldAnswer(
     parsed = singleLine(raw);
   }
   if (field.validate) {
-    const err = field.validate(parsed as never);
+    const err = field.validate(parsed);
     if (err) return { error: err };
   }
   return { value: parsed };
