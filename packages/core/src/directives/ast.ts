@@ -186,6 +186,14 @@ export interface TocNode extends BaseLayoutNode {
   innerContent: string;
 }
 
+/** `<!-- <badges provider="shields.io" name="my-badge"> -->` */
+export interface BadgesNode extends BaseLayoutNode {
+  type: "badges";
+  provider: string;
+  name: string;
+  innerContent: string;
+}
+
 /**
  * Top-level (flat) `<!-- <cmr cmd="org.stats"> -->` directive.
  * Named `FlatCmrNode` to distinguish from the nested `LayoutCmrNode` inside
@@ -205,6 +213,7 @@ export type FlatDirectiveNode =
   | FragmentNode
   | LlmNode
   | TocNode
+  | BadgesNode
   | FlatCmrNode;
 
 /**

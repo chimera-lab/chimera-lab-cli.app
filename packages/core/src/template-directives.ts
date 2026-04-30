@@ -19,9 +19,9 @@
 export type FragmentSelectionMode = "section" | "content" | "header";
 
 /** All recognized directive type names */
-export type DirectiveTypeName = "var" | "llm" | "fragment" | "i18n" | "cmr" | "toc";
+export type DirectiveTypeName = "var" | "llm" | "fragment" | "i18n" | "cmr" | "toc" | "badges";
 
-const BLOCK_TYPES: ReadonlySet<DirectiveTypeName> = new Set(["llm", "fragment", "cmr", "toc"]);
+const BLOCK_TYPES: ReadonlySet<DirectiveTypeName> = new Set(["llm", "fragment", "cmr", "toc", "badges"]);
 
 /** Returns true for block-level directives whose body is wrapped with surrounding newlines */
 export function isBlockDirective(type: DirectiveTypeName): boolean {
@@ -163,6 +163,35 @@ export interface TocDirective {
 }
 
 /**
+ * Badges directive for rendering shields.io badge markdown.
+ * Format: <!-- <badges provider="shields.io" name="my-badge"> --><!-- </badges> -->
+ * Applied: <!-- <badges provider="shields.io" name="my-badge" applied> -->[![...](...)](#)<!-- </badges> -->
+ *
+ * The `name` attribute references a badge defined in .chimera-lab/config.json badges[].
+ * Multiple badges can be referenced using a comma-separated list in `name`.
+ */
+export interface BadgesDirective {
+  type: "badges";
+  /** Badge provider (e.g. "shields.io") */
+  provider: string;
+  /**
+   * Comma-separated badge name(s) referencing config.badges[].name.
+   * E.g. name="version" or name="version,license,build"
+   */
+  name: string;
+  /** Whether this directive has been applied */
+  applied: boolean;
+  /** Line number of the opening tag */
+  line: number;
+  /** Full opening tag text */
+  rawOpen: string;
+  /** Full closing tag text */
+  rawClose: string;
+  /** Rendered badge markdown (empty when pending) */
+  innerContent: string;
+}
+
+/**
  * Template variable directive for inline value substitution.
  * Format: <!-- <var key="org.name"> --><!-- </var> -->
  * Applied: <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->
@@ -201,17 +230,18 @@ export type TemplateDirective =
   | I18nDirective
   | CmrDirective
   | TocDirective
+  | BadgesDirective
   | VarDirective;
 
 // ─── Patterns ─────────────────────────────────────────────────────────────────
 
 // Opening tag: <!-- <type attr="value" ...> -->
 const OPEN_TAG_PATTERN =
-  /<!--\s*<(var|llm|fragment|i18n|cmr|toc)\b([^>]*?)>\s*-->/g;
+  /<!--\s*<(var|llm|fragment|i18n|cmr|toc|badges)\b([^>]*?)>\s*-->/g;
 
 // Closing tag: <!-- </type> -->
 const CLOSE_TAG_PATTERN =
-  /<!--\s*<\/(var|llm|fragment|i18n|cmr|toc)>\s*-->/g;
+  /<!--\s*<\/(var|llm|fragment|i18n|cmr|toc|badges)>\s*-->/g;
 
 // ─── Attribute parser ─────────────────────────────────────────────────────────
 
@@ -473,6 +503,12 @@ function buildDirective(
       if (modeAttr) parsed.mode = modeAttr;
       return { type, source: src, parsed, applied, line, rawOpen, rawClose, innerContent };
     }
+    case "badges": {
+      const provider = typeof attrs["provider"] === "string" ? attrs["provider"] : "shields.io";
+      const name = typeof attrs["name"] === "string" ? attrs["name"] : "";
+      if (!name) return null;
+      return { type, provider, name, applied, line, rawOpen, rawClose, innerContent };
+    }
   }
 }
 
@@ -606,6 +642,18 @@ export function findTocDirectives(content: string): TocDirective[] {
 /** Find only pending (not yet applied) TOC directives */
 export function findPendingTocDirectives(content: string): TocDirective[] {
   return findTocDirectives(content).filter((d) => !d.applied);
+}
+
+/** Find all badges directives in content */
+export function findBadgesDirectives(content: string): BadgesDirective[] {
+  return parseTemplateDirectives(content).filter(
+    (d): d is BadgesDirective => d.type === "badges"
+  );
+}
+
+/** Find all pending (unapplied) badges directives in content */
+export function findPendingBadgesDirectives(content: string): BadgesDirective[] {
+  return findBadgesDirectives(content).filter((d) => !d.applied);
 }
 
 /** Find all var directives in content */

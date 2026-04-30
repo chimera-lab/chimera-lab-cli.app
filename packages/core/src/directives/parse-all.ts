@@ -25,6 +25,7 @@ import type {
   FragmentNode,
   LlmNode,
   TocNode,
+  BadgesNode,
   FlatCmrNode,
   FragmentSource,
   SourceRange,
@@ -133,6 +134,15 @@ function convertToFlat(d: TemplateDirective, src: string): FlatDirectiveNode {
         parsed,
         attrs: { cmd: d.command },
       } satisfies FlatCmrNode;
+    }
+    case "badges": {
+      return {
+        ...base,
+        type: "badges",
+        provider: d.provider,
+        name: d.name,
+        attrs: { provider: d.provider, name: d.name },
+      } satisfies BadgesNode;
     }
   }
 }
