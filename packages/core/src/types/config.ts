@@ -102,6 +102,19 @@ export const ConfigSchema = z
     version: z.number().int().min(1).optional(),
     /** Org/repo display name (usually only set in org) */
     name: z.string().optional(),
+    /**
+     * Organization identity fields.
+     * Set at org level; repos may override individual fields.
+     * Values are exposed as {org.name} and {org.slogan} in badge/var templates.
+     */
+    org: z
+      .object({
+        /** Organization display name (e.g. "chimera-lab"). Exposed as {org.name}. */
+        name: z.string().optional(),
+        /** Organization tagline / slogan. Exposed as {org.slogan}. */
+        slogan: z.string().optional(),
+      })
+      .optional(),
     /** Default template for this level */
     template: z.string().optional(),
     /** List of available template names (usually only set in org) */

@@ -141,6 +141,20 @@ export async function resolveRenderVariables(repoRoot: string): Promise<Record<s
       } catch { /* ignore */ }
     }
 
+    // org.name and org.slogan from config.json (org level, then repo override)
+    // Priority: repo config > org config > meta.json > basename
+    if (orgPath) {
+      try {
+        const orgSettings = new SettingsService(orgPath).loadSettings();
+        if (typeof orgSettings?.org?.name === "string") vars["org.name"] = orgSettings.org.name;
+        if (typeof orgSettings?.org?.slogan === "string") vars["org.slogan"] = orgSettings.org.slogan;
+      } catch { /* ignore */ }
+    }
+    // Repo-level config can override org identity fields
+    const repoSettings = settingsService.loadSettings();
+    if (typeof repoSettings?.org?.name === "string") vars["org.name"] = repoSettings.org.name;
+    if (typeof repoSettings?.org?.slogan === "string") vars["org.slogan"] = repoSettings.org.slogan;
+
     // Resolve git remote URL for var<repo.remote>
     try {
       const git = new GitClient(repoPath);
