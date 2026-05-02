@@ -65,20 +65,21 @@ export function resolveCodeDirectives(
       declarations.push(declaration);
     }
 
-    // Reconstruct the fenced code block
-    let replacement: string;
+    // Reconstruct the fenced code block (declarations injected or plain)
+    const newCodeBlock =
+      declarations.length === 0
+        ? "```" + node.lang + "\n" + node.codeBody + "```"
+        : "```" + node.lang + "\n" +
+          declarations.join("\n") + "\n\n" +
+          node.codeBody +
+          "```";
 
-    if (declarations.length === 0) {
-      // No declarations to inject — emit the plain fenced code block
-      replacement = "```" + node.lang + "\n" + node.codeBody + "```";
-    } else {
-      // Prepend declarations with an empty-line separator before the original body
-      replacement =
-        "```" + node.lang + "\n" +
-        declarations.join("\n") + "\n\n" +
-        node.codeBody +
-        "```";
-    }
+    // Replace only the fenced block inside innerContent, preserving the
+    // directive wrapper (<!-- <code> --> ... <!-- </code> -->) so the
+    // directive can be re-resolved on future `cmr docs render` runs.
+    const fenceRe = /```[\w.-]*\n[\s\S]*?```/;
+    const newInnerContent = node.innerContent.replace(fenceRe, newCodeBlock);
+    const replacement = node.rawOpen + newInnerContent + node.rawClose;
 
     result =
       result.slice(0, node.range.start) +

@@ -29,6 +29,19 @@ describe("resolveCodeDirectives", () => {
     expect(result).toContain("git clone $REPO_SRC");
   });
 
+  it("preserves directive wrapper after resolution (idempotent structure)", () => {
+    const content = buildBashSrc(["git clone $REPO_SRC"]);
+    const nodes = parseCodeDirectives(content);
+    const result = resolveCodeDirectives(nodes, { "repo.remote": "https://github.com/x/y" }, content);
+    // Directive tags must survive so the file can be re-rendered
+    expect(result).toContain('<!-- <code lang="bash"> -->');
+    expect(result).toContain("<!-- </code> -->");
+    expect(result).toContain('<!-- <data name="REPO_SRC"> -->');
+    // Re-parsing the output must produce the same number of code nodes
+    const reNodes = parseCodeDirectives(result);
+    expect(reNodes).toHaveLength(nodes.length);
+  });
+
   it("does not inject duplicate when REPO_SRC already declared in block", () => {
     const content = buildBashSrc([
       "REPO_SRC=https://github.com/x/y",
@@ -57,6 +70,8 @@ describe("resolveCodeDirectives", () => {
     expect(result).not.toContain("const APP_URL");
     expect(result).not.toContain("APP_URL=");
     expect(result).toContain('<a href="APP_URL">click</a>');
+    expect(result).toContain('<!-- <code lang="html"> -->');
+    expect(result).toContain("<!-- </code> -->");
   });
 
   it("prepends const declaration for js lang", () => {
@@ -74,6 +89,8 @@ describe("resolveCodeDirectives", () => {
     const result = resolveCodeDirectives(nodes, { "api.url": "https://api.x.com" }, content);
     expect(result).toContain('const API_URL = "https://api.x.com"');
     expect(result).toContain("fetch(API_URL)");
+    expect(result).toContain('<!-- <code lang="js"> -->');
+    expect(result).toContain("<!-- </code> -->");
   });
 
   it("warns and skips injection when var key is not found in vars dict", () => {
@@ -86,6 +103,9 @@ describe("resolveCodeDirectives", () => {
     );
     expect(result).not.toContain("REPO_SRC=");
     expect(result).toContain("git clone $REPO_SRC");
+    // Directive must still be present even when no injection happened
+    expect(result).toContain('<!-- <code lang="bash"> -->');
+    expect(result).toContain("<!-- </code> -->");
     warnSpy.mockRestore();
   });
 
@@ -95,3 +115,4 @@ describe("resolveCodeDirectives", () => {
     expect(result).toBe(content);
   });
 });
+
