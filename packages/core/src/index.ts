@@ -14,8 +14,10 @@ export {
   getTypeDefinition,
   getAllSuffixes,
   inferRepoType,
+  _registerCustomRepoType,
 } from "./types/repo-type-registry.js";
-export type { RepoTypeDefinition, RepoTypeCapability } from "./types/repo-type-registry.js";
+export type { RepoTypeDefinition, RepoTypeCapability, RepoTypePolicy, RenderPhase } from "./types/repo-type-registry.js";
+export { resolveRepoTypePolicy, _registerPolicyOverride } from "./types/policy-resolver.js";
 
 // AST
 export * from "./ast/index.js";

@@ -21,6 +21,7 @@
     "@chimera-lab/rules": "workspace:*",
     "@chimera-lab/documents": "workspace:*",
     "@chimera-lab/services": "workspace:*",
+    "@chimera-lab/registry": "workspace:*",
     "chalk": "^5.3.0",
     "commander": "^12.0.0",
     "glob": "^10.3.0",
