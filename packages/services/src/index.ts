@@ -39,3 +39,4 @@ export { buildTopicTree, renderTopicTree } from "./inference/topic-tree.js";
 export type { TechStackEntry, TopicTreeNode } from "./inference/index.js";
 export { VarResolver, parseGitHubRemote } from "./var-resolver.js";
 export type { WarnCallback } from "./var-resolver.js";
+export { loadExtensions } from "./extensions-loader.js";

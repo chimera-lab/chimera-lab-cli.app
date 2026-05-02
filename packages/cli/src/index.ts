@@ -6,6 +6,7 @@
  */
 
 import { Command } from "commander";
+import { loadExtensions } from "@chimera-lab/services";
 import { docsCommand } from "./commands/docs.js";
 import { orgCommand } from "./commands/org.js";
 import { configCommand } from "./commands/config.js";
@@ -67,4 +68,13 @@ program.addCommand(lsCommand);
 program.addCommand(cdCommand);
 
 // Parse and execute
-program.parse();
+(async () => {
+  try {
+    await loadExtensions(process.cwd());
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`[cmr] ${msg}\n`);
+    process.exit(1);
+  }
+  program.parse();
+})();
