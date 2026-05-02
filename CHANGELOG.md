@@ -14,6 +14,20 @@
 
 ## :notebook: Notes
 
+### :notebook: [Unreleased] - AppRegistry Extensibility
+
+#### :notebook: Added
+
+- `AppRegistry.registerDirectiveHandler(entry)` — registers a custom `<cmr>` handler into `defaultRegistry`; users can add `group`/`subcommand` pairs served during `cmr docs render`
+- `AppRegistry.registerDataProvider(provider)` — registers a custom `DataProvider` into `defaultDataProviderRegistry`; feeds data into `<list>`/`<table>` layout directives
+- `AppRegistry.registerCommand(cmd)` — queues a custom commander `Command`; CLI applies all queued commands to `program` before `program.parse()`, enabling fully custom top-level subcommands from `extensions.js`
+- `AppRegistry.getPendingCommands()` — returns queued commands; consumed internally by the CLI entry point
+- `RegisteredDirective`, `DirectiveHandler`, `DataProvider`, `CliCommand` types re-exported from `@chimera-lab/registry` — users only need one import
+
+#### :notebook: Changed
+
+- `ConfigSchema` in `@chimera-lab/core` — changed from `.strict()` to `.passthrough()`; unknown fields in `.chimera-lab/config.json` are now ignored instead of causing Zod validation errors, enabling user-defined config fields
+
 ### :notebook: [Unreleased] - RepoType Policy System
 
 #### :notebook: Added

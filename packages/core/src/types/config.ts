@@ -155,7 +155,7 @@ export const ConfigSchema = z
       })
       .optional(),
   })
-  .strict();
+  .passthrough();
 
 export type Config = z.infer<typeof ConfigSchema>;
 

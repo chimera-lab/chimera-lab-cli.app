@@ -8,6 +8,9 @@ import {
 import type { RepoTypeDefinition, RepoTypePolicy } from "@chimera-lab/core";
 import { register } from "@chimera-lab/rules";
 import type { DocumentRuleClass } from "@chimera-lab/rules";
+import { defaultRegistry, defaultDataProviderRegistry } from "@chimera-lab/services";
+import type { RegisteredDirective } from "@chimera-lab/services";
+import type { DataProvider } from "@chimera-lab/services";
 import type { PartialRepoTypeDefinition, RepoTypeOverride } from "./types.js";
 
 // ---------------------------------------------------------------------------
@@ -130,10 +133,31 @@ export class AppRegistry {
   }
 
   // --- CMR handler registration (delegates to services defaultRegistry) ---
-  // TODO: registerDirectiveHandler() — Phase 6
+
+  registerDirectiveHandler(entry: RegisteredDirective): this {
+    defaultRegistry.register(entry);
+    return this;
+  }
 
   // --- DataProvider registration (delegates to services DataProviderRegistry) ---
-  // TODO: registerDataProvider() — Phase 6
+
+  registerDataProvider(provider: DataProvider): this {
+    defaultDataProviderRegistry.register(provider);
+    return this;
+  }
+
+  // --- Command queue (CLI picks up before program.parse()) ---
+
+  private _pendingCommands: unknown[] = [];
+
+  registerCommand(cmd: unknown): this {
+    this._pendingCommands.push(cmd);
+    return this;
+  }
+
+  getPendingCommands(): unknown[] {
+    return [...this._pendingCommands];
+  }
 }
 
 export const registry = new AppRegistry();

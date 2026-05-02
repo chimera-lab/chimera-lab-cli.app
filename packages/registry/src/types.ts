@@ -42,3 +42,9 @@ export interface RepoTypeOverride {
   /** Merged (additive for arrays, override-wins for scalars) */
   policy?: Partial<RepoTypePolicy>;
 }
+
+/**
+ * Opaque alias for a CLI command object (commander `Command` instance).
+ * Users should cast to `Command` from `commander` when registering.
+ */
+export type CliCommand = unknown;

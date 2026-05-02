@@ -67,6 +67,8 @@ program.addCommand(wdCommand);
 program.addCommand(lsCommand);
 program.addCommand(cdCommand);
 
+import { registry } from "@chimera-lab/registry";
+
 // Parse and execute
 (async () => {
   try {
@@ -75,6 +77,9 @@ program.addCommand(cdCommand);
     const msg = error instanceof Error ? error.message : String(error);
     process.stderr.write(`[cmr] ${msg}\n`);
     process.exit(1);
+  }
+  for (const cmd of registry.getPendingCommands()) {
+    program.addCommand(cmd as Command);
   }
   program.parse();
 })();

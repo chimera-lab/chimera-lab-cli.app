@@ -122,6 +122,9 @@ importers:
       '@chimera-lab/rules':
         specifier: workspace:*
         version: link:../rules
+      '@chimera-lab/services':
+        specifier: workspace:*
+        version: link:../services
 
   packages/rules:
     dependencies:

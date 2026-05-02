@@ -19,7 +19,8 @@
   },
   "dependencies": {
     "@chimera-lab/core": "workspace:*",
-    "@chimera-lab/rules": "workspace:*"
+    "@chimera-lab/rules": "workspace:*",
+    "@chimera-lab/services": "workspace:*"
   },
   "engines": {
     "node": ">=20.0.0"
