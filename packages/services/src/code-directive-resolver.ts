@@ -74,12 +74,15 @@ export function resolveCodeDirectives(
           node.codeBody +
           "```";
 
-    // Replace only the fenced block inside innerContent, preserving the
-    // directive wrapper (<!-- <code> --> ... <!-- </code> -->) so the
-    // directive can be re-resolved on future `cmr docs render` runs.
+    // Take the exact original text for this node from the current result
+    // (safe because nodes are processed in reverse offset order — earlier
+    // ranges are untouched at this point).
+    // Replace only the fenced code block inside it, keeping the surrounding
+    // <!-- <code> --> ... <!-- </code> --> wrapper intact so future renders
+    // can re-resolve the directive.
+    const originalNodeText = result.slice(node.range.start, node.range.end);
     const fenceRe = /```[\w.-]*\n[\s\S]*?```/;
-    const newInnerContent = node.innerContent.replace(fenceRe, newCodeBlock);
-    const replacement = node.rawOpen + newInnerContent + node.rawClose;
+    const replacement = originalNodeText.replace(fenceRe, newCodeBlock);
 
     result =
       result.slice(0, node.range.start) +
