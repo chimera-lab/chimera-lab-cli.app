@@ -6,7 +6,7 @@
 
 import { Command } from "commander";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { resolve, join, basename } from "node:path";
 import { globSync } from "glob";
 import ora from "ora";
 import chalk from "chalk";
@@ -27,6 +27,8 @@ import {
   parseAllDirectives,
   parseCodeDirectives,
   asRecord,
+  inferRepoType,
+  resolveRepoTypePolicy,
 } from "@chimera-lab/core";
 import type {
   VarDirective,
@@ -563,9 +565,11 @@ docsCommand
       }
 
       // Process files
+      const repoType = inferRepoType(basename(cwd));
       const processor = new DocumentProcessor(rules, {
         repoRoot: cwd,
         config: processorConfig,
+        repoType: repoType || undefined,
       });
 
       const result = processor.processFiles(targetFiles);
@@ -665,18 +669,15 @@ const renderCommand = docsCommand
         process.exit(1);
       }
 
-      // Skip execution inside a template repository unless --force
-      try {
-        const settingsService = new SettingsService(cwd);
-        const metaResult = settingsService.loadMetadataWithValidation();
-        const raw = metaResult.raw as Record<string, unknown> | undefined;
-        if (raw?.["is_template"] === true && !options.force) {
-          output.warning("Template repository — skipping render. Use '--force' to render anyway.");
-          return;
-        }
-      } catch { /* ignore — non-fatal */ }
-
+      // Resolve policy-based phase skipping (e.g. .template repos skip "llm")
+      const repoType = inferRepoType(basename(cwd));
+      const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
+      // Merge policy skipRenderPhases into the CLI --skip set.
+      // Note: RenderPhase uses "var" but the skip-set convention uses "vars".
       const skip = new Set(options.skip ?? []);
+      for (const phase of repoTypePolicy.skipRenderPhases ?? []) {
+        skip.add(phase === "var" ? "vars" : phase);
+      }
       const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
       const ignore = await getIgnorePatterns(cwd);
 
@@ -996,7 +997,7 @@ renderCommand
   .option("--apply", "Write cleared output to files (default: dry-run only)")
   .option("--output", "Print cleared content to stdout instead of writing to files")
   .option("--concurrency <n>", "Number of files to process in parallel", "4")
-  .option("--types <types...>", "Directive types to clear: badges, llm, flat-cmr, fragment, toc (default: all)")
+  .option("--types <types...>", "Directive types to clear: badges, llm, flat-cmr, fragment, toc, table, list (default: all)")
   .action(
     async (
       files: string[],
@@ -1014,7 +1015,7 @@ renderCommand
         process.exit(1);
       }
 
-      const clearTypes = new Set(options.types ?? ["badges", "llm", "flat-cmr", "fragment", "toc"]);
+      const clearTypes = new Set(options.types ?? ["badges", "llm", "flat-cmr", "fragment", "toc", "table", "list"]);
       const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
       const ignore = await getIgnorePatterns(cwd);
 
@@ -1069,6 +1070,42 @@ renderCommand
       }
 
       /**
+       * Clear a table/list directive: strip `applied` from opening tag, preserve
+       * nested data/cmr structure, and remove only the rendered content that
+       * appears after the last <!-- </data> --> close tag.
+       */
+      function clearTableDirective(
+        content: string,
+        directive: { rawOpen: string; rawClose: string }
+      ): string {
+        const { rawOpen, rawClose } = directive;
+        const openIdx = content.indexOf(rawOpen);
+        if (openIdx < 0) return content;
+        const closeIdx = content.indexOf(rawClose, openIdx + rawOpen.length);
+        if (closeIdx < 0) return content;
+
+        const newOpen = removeApplied(rawOpen);
+        const inner = content.slice(openIdx + rawOpen.length, closeIdx);
+
+        const dataCloseTag = "<!-- </data> -->";
+        const lastDataClose = inner.lastIndexOf(dataCloseTag);
+        if (lastDataClose < 0) {
+          // No data children — fall back to standard placeholder clear
+          return clearDirective(content, directive);
+        }
+
+        const keptInner = inner.slice(0, lastDataClose + dataCloseTag.length);
+        return (
+          content.slice(0, openIdx) +
+          newOpen +
+          keptInner +
+          "\n\n" +
+          rawClose +
+          content.slice(closeIdx + rawClose.length)
+        );
+      }
+
+      /**
        * Replace an applied directive's body with an inline-code placeholder
        * and remove the `applied` attribute from the opening tag.
        */
@@ -1113,7 +1150,11 @@ renderCommand
           if (/^\s*`directive:\s/.test(node.innerContent)) continue;
 
           const before = content;
-          content = clearDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
+          if (node.type === "table" || node.type === "list") {
+            content = clearTableDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
+          } else {
+            content = clearDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
+          }
           if (content !== before) {
             const tag = innerTag(node.rawOpen);
             logs.push(`  ${icons.check} ${chalk.dim("clear")} ${chalk.dim(tag)}`);
@@ -1321,10 +1362,12 @@ docsCommand
         rules = rules.filter((rule) => !disabledRules.has(rule.name));
       }
 
+      const repoType = inferRepoType(basename(cwd));
       const processor = new DocumentProcessor(rules, {
         repoRoot: cwd,
         config: processorConfig,
         fix: true,
+        repoType: repoType || undefined,
       });
 
       let fixedCount = 0;

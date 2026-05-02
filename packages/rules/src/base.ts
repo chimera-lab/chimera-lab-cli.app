@@ -2,7 +2,7 @@
  * Base types and interfaces for document validation rules
  */
 
-import type { ParsedDocument, Issue, RuleCategory } from "@chimera-lab/core";
+import type { ParsedDocument, Issue, RuleCategory, RepoTypePolicy } from "@chimera-lab/core";
 
 /**
  * Context passed to rules during validation
@@ -16,6 +16,10 @@ export interface DocumentContext {
   repoRoot: string;
   /** Rule configuration */
   config: Record<string, unknown>;
+  /** Inferred repo type suffix (e.g. ".template", ".app"). Undefined if unknown. */
+  repoType?: string;
+  /** Resolved effective policy for this repo type. Present when repoType is known. */
+  repoTypePolicy?: RepoTypePolicy;
 }
 
 /**

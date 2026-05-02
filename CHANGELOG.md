@@ -14,6 +14,31 @@
 
 ## :notebook: Notes
 
+### :notebook: [Unreleased] - RepoType Policy System
+
+#### :notebook: Added
+
+- `RenderPhase` union type in `@chimera-lab/core` — names all 9 render phases: `layout`, `badges`, `var`, `code`, `i18n`, `fragment`, `cmr`, `llm`, `toc`
+- `RepoTypePolicy` interface in `@chimera-lab/core` — `disabledRules`, `skipRenderPhases`, `isTemplateSource`
+- `policy` field on `RepoTypeDefinition` — all 9 built-in types carry a policy; `.template` defaults to `{ isTemplateSource: true, disabledRules: ["unresolved-template"], skipRenderPhases: ["llm"] }`
+- `resolveRepoTypePolicy(suffix, override?)` in `@chimera-lab/core` — merges built-in policy + user overrides (arrays are additive union, scalars: override wins)
+- `_registerPolicyOverride` / `_registerCustomRepoType` internal hooks in `@chimera-lab/core` — consumed by `AppRegistry`
+- `repoType?` and `repoTypePolicy?` fields on `DocumentContext` in `@chimera-lab/rules`
+- `repoType?` and `policyOverride?` options on `ProcessorOptions` in `@chimera-lab/rules`
+- `packages/registry/` — new `@chimera-lab/registry` package with `AppRegistry` class and `registry` singleton
+- `AppRegistry.defineRepoType(def)` — register a new type; only `suffix` is required
+- `AppRegistry.overrideRepoType(override)` — deep-merge policy/fields onto an existing type; throws with helpful message on unknown suffix
+- `AppRegistry.replaceRepoType(def)` — fully replace a type definition
+- `AppRegistry.overrideTypePolicy(suffix, policy)` — shorthand for policy-only overrides (most common user operation)
+- `AppRegistry.registerRule(RuleClass)` — delegates to `@chimera-lab/rules` `register()`; built-in rules can be replaced by name
+- `loadExtensions(repoRoot)` in `@chimera-lab/services` — loads `.chimera-lab/extensions.js` at startup via dynamic `import()`; fails silently if absent, throws clearly on load error
+
+#### :notebook: Changed
+
+- `cmr docs check` and `cmr docs fix` — infer repo type from directory name, pass to `DocumentProcessor`; rules disabled by policy are now filtered before processing
+- `cmr docs render` — `skipRenderPhases` from resolved policy gates each phase; `.template` repos skip `llm` phase instead of the previous all-or-nothing `is_template` block
+- CLI entry point — wrapped in async IIFE; `loadExtensions(cwd)` called before `program.parse()`
+
 ### :notebook: [Unreleased] - Graph Infrastructure
 
 #### :notebook: Added
@@ -22,6 +47,8 @@
 - `packages/core/src/graph/plantuml-generator.ts` — PlantUMLGenerator utility
 - `packages/core/src/graph/graphviz-generator.ts` — GraphvizGenerator utility (DOT + png/svg render)
 - `packages/documents/src/references-parser.ts` — Markdown References section parser
+- `graph.agents-relation` CMR directive — reads `docs/diagrams/` for existing diagram files; returns `![alt](path)` image embed (png/svg) or fenced `plantuml` block fallback; `output=json` returns `{ items: [{ name, path, format, agent }] }`; params: `agent`, `format`, `alt`
+- `cmr graph agents relation --image-format <png|svg>` — optional render of `.puml` to image via `plantuml` binary after source generation
 
 #### :notebook: Changed
 

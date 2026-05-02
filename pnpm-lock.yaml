@@ -44,6 +44,9 @@ importers:
       '@chimera-lab/documents':
         specifier: workspace:*
         version: link:../documents
+      '@chimera-lab/registry':
+        specifier: workspace:*
+        version: link:../registry
       '@chimera-lab/rules':
         specifier: workspace:*
         version: link:../rules
@@ -110,6 +113,15 @@ importers:
       '@types/glob':
         specifier: ^8.1.0
         version: 8.1.0
+
+  packages/registry:
+    dependencies:
+      '@chimera-lab/core':
+        specifier: workspace:*
+        version: link:../core
+      '@chimera-lab/rules':
+        specifier: workspace:*
+        version: link:../rules
 
   packages/rules:
     dependencies:

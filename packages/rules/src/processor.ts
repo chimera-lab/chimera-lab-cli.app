@@ -7,9 +7,11 @@
 import { readFileSync } from "node:fs";
 import {
   getASTParser,
+  resolveRepoTypePolicy,
   type ParsedDocument,
   type DocumentValidationResult,
   type BatchValidationResult,
+  type RepoTypePolicy,
 } from "@chimera-lab/core";
 import type { DocumentRule, DocumentContext } from "./base.js";
 import { getIgnoreState, isIgnored } from "./directives.js";
@@ -24,6 +26,10 @@ export interface ProcessorOptions {
   config?: Record<string, unknown>;
   /** Whether to apply fixes */
   fix?: boolean;
+  /** Repo type suffix for this processing run, e.g. ".template" */
+  repoType?: string;
+  /** Resolved policy overrides (from AppRegistry, passed by CLI command) */
+  policyOverride?: Partial<RepoTypePolicy>;
 }
 
 /**
@@ -66,16 +72,30 @@ export class DocumentProcessor {
     filePath: string,
     ignoreState?: ReturnType<typeof getIgnoreState>
   ): DocumentValidationResult {
+    const repoTypeSuffix = this.options.repoType
+      ? (this.options.repoType.startsWith(".") ? this.options.repoType : `.${this.options.repoType}`)
+      : undefined;
+    const repoTypePolicy = repoTypeSuffix
+      ? resolveRepoTypePolicy(repoTypeSuffix, this.options.policyOverride)
+      : undefined;
+
     const context: DocumentContext = {
       document,
       filePath,
       repoRoot: this.options.repoRoot,
       config: this.options.config ?? {},
+      repoType: this.options.repoType,
+      repoTypePolicy,
     };
 
     const allIssues = [];
 
-    for (const rule of this.rules) {
+    // Resolve effective rules for this document (filter by policy)
+    const effectiveRules = repoTypePolicy?.disabledRules?.length
+      ? this.rules.filter(r => !repoTypePolicy.disabledRules!.includes(r.name))
+      : this.rules;
+
+    for (const rule of effectiveRules) {
       const issues = rule.check(context);
 
       // Filter out ignored issues
