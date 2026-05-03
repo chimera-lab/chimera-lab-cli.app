@@ -87,7 +87,7 @@ export class VarResolver {
     private readonly orgMeta: RepoMetadata | null,
     private readonly remoteUrl: string | null,
     private readonly onWarn?: WarnCallback,
-  ) {}
+  ) { }
 
   resolve(): Record<string, string> {
     const vars: Record<string, string> = {};
