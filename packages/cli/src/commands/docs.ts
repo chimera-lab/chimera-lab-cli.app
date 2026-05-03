@@ -568,6 +568,13 @@ docsCommand
 
       // Process files
       const repoType = inferRepoType(basename(cwd));
+      // Merge repo-type policy disabled rules into the set
+      const checkPolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
+      for (const r of checkPolicy.disabledRules ?? []) disabledRules.add(r);
+      // Re-filter rules now that disabledRules may have grown
+      if (!options.rule?.length) {
+        rules = rules.filter((rule) => !disabledRules.has(rule.name));
+      }
       const processor = new DocumentProcessor(rules, {
         repoRoot: cwd,
         config: processorConfig,
@@ -1374,6 +1381,10 @@ docsCommand
       }
 
       const repoType = inferRepoType(basename(cwd));
+      // Merge repo-type policy disabled rules into the set
+      const fixPolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
+      for (const r of fixPolicy.disabledRules ?? []) disabledRules.add(r);
+      rules = rules.filter((rule) => !disabledRules.has(rule.name));
       const processor = new DocumentProcessor(rules, {
         repoRoot: cwd,
         config: processorConfig,

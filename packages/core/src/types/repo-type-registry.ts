@@ -166,7 +166,7 @@ export const REPO_TYPE_REGISTRY: readonly RepoTypeDefinition[] = [
     headerSections: ["Overview"],
     policy: {
       isTemplateSource: true,
-      disabledRules: ["unresolved-template"],
+      disabledRules: ["unresolved-template", "layout-directives"],
       // Template repos are structural skeletons — all render phases skipped so
       // every directive remains as a visible placeholder, making the template
       // easy to read and understand before instantiation.
