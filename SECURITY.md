@@ -28,5 +28,5 @@
 
 ## :books: References
 
-- Primary security contact: [:link: <!-- <var key="org.contacts.email.security"> --><!-- </var> -->](mailto:%7B%7BBorg.contacts.email.securit%7D%7D).
+- Primary security <!-- <lilnk link="org.contacts.email.security" type="mailto" text=":link: Security Contact"> --><!-- </link> -->.
 - Review [:page\_facing\_up: CODE\_OF\_CONDUCT.md](CODE_OF_CONDUCT.md) for expected behavior when communicating about security issues.
