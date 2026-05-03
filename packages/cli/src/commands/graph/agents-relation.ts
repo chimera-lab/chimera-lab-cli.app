@@ -9,8 +9,9 @@
 
 import { Command } from "commander";
 import ora from "ora";
+import { execSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { join, basename, dirname } from "node:path";
+import { join, basename, dirname, resolve } from "node:path";
 import { globSync } from "glob";
 import { getPathResolver } from "@chimera-lab/services";
 import {
@@ -96,6 +97,18 @@ function extractSkillNameFromPath(href: string): string | null {
   const skillsIdx = parts.findIndex((p) => p === "skills");
   if (skillsIdx === -1 || skillsIdx + 1 >= parts.length) return null;
   return parts[skillsIdx + 1] ?? null;
+}
+
+/**
+ * Resolve a reference basename to its full prefixed component ID.
+ * Tries knowledge_ first, then doc_.
+ */
+function resolveRefId(refName: string, gen: TrackingGenerator): string | null {
+  const knowledgeId = `knowledge_${sanitizeId(refName)}`;
+  if (gen.puml.componentIds.has(knowledgeId)) return knowledgeId;
+  const docId = `doc_${sanitizeId(refName)}`;
+  if (gen.puml.componentIds.has(docId)) return docId;
+  return null;
 }
 
 // ============================================================================
@@ -191,10 +204,11 @@ export const agentsRelationCommand = new Command("relation")
     "Output file path (default: docs/diagrams/agents-relation[-{agent}].puml)"
   )
   .option("--arrow-labels", "Show labels on arrows (default: false)", false)
+  .option("--image-format <format>", "Render diagram image after generating .puml (png or svg)")
   .action(
     async (
       agentFilter: string | undefined,
-      options: { output?: string; arrowLabels: boolean }
+      options: { output?: string; arrowLabels: boolean; imageFormat?: string }
     ) => {
       const spinner = ora("Generating agents relation graph...").start();
 
@@ -212,7 +226,7 @@ export const agentsRelationCommand = new Command("relation")
         // ----------------------------------------------------------------
         let outputPath: string;
         if (options.output) {
-          outputPath = options.output;
+          outputPath = resolve(options.output);
         } else {
           const filename = agentFilter
             ? `agents-relation-${agentFilter}.puml`
@@ -233,25 +247,25 @@ export const agentsRelationCommand = new Command("relation")
         // Agents
         const agents = discoverAgents(repoPath);
         for (const agent of agents) {
-          gen.addComponent(sanitizeId(agent.name), agent.name, "agent");
+          gen.addComponent(`agent_${sanitizeId(agent.name)}`, agent.name, "agent");
         }
 
         // Prompts
         const prompts = discoverPrompts(repoPath);
         for (const prompt of prompts) {
-          gen.addComponent(sanitizeId(prompt.name), prompt.name, "prompt");
+          gen.addComponent(`prompt_${sanitizeId(prompt.name)}`, prompt.name, "prompt");
         }
 
         // Skills
         const skills = discoverSkills(repoPath);
         for (const skill of skills) {
-          gen.addComponent(sanitizeId(skill.name), skill.name, "skill");
+          gen.addComponent(`skill_${sanitizeId(skill.name)}`, skill.name, "skill");
         }
 
         // Knowledge
         const knowledgeDocs = discoverKnowledge(repoPath);
         for (const knowledge of knowledgeDocs) {
-          gen.addComponent(sanitizeId(knowledge.name), knowledge.name, "knowledge");
+          gen.addComponent(`knowledge_${sanitizeId(knowledge.name)}`, knowledge.name, "knowledge");
         }
 
         // Docs: docs/**/*.md excluding docs/knowledge/**
@@ -260,14 +274,14 @@ export const agentsRelationCommand = new Command("relation")
         });
         for (const docFile of docFiles) {
           const stem = basename(docFile, ".md");
-          gen.addComponent(sanitizeId(stem), stem, "doc");
+          gen.addComponent(`doc_${sanitizeId(stem)}`, stem, "doc");
         }
 
         // Root-level .md files (README.md, CONTRIBUTING.md, etc.)
         const rootDocs = globSync(join(repoPath, "*.md"));
         for (const docFile of rootDocs) {
           const stem = basename(docFile, ".md");
-          gen.addComponent(sanitizeId(stem), stem, "doc");
+          gen.addComponent(`doc_${sanitizeId(stem)}`, stem, "doc");
         }
 
         // ----------------------------------------------------------------
@@ -277,10 +291,10 @@ export const agentsRelationCommand = new Command("relation")
         // Prompts → Agents (via frontmatter.agent)
         // Prompts → Skills (via frontmatter.skills)
         for (const prompt of prompts) {
-          const promptId = sanitizeId(prompt.name);
+          const promptId = `prompt_${sanitizeId(prompt.name)}`;
 
           if (prompt.agent) {
-            gen.addRelationship(promptId, sanitizeId(prompt.agent));
+            gen.addRelationship(promptId, `agent_${sanitizeId(prompt.agent)}`);
           }
 
           const skillsField = prompt.frontmatter["skills"];
@@ -290,21 +304,21 @@ export const agentsRelationCommand = new Command("relation")
               ? [skillsField]
               : [];
           for (const skillName of skillsList) {
-            gen.addRelationship(promptId, sanitizeId(skillName));
+            gen.addRelationship(promptId, `skill_${sanitizeId(skillName)}`);
           }
         }
 
         // Agents → Skills (via ## Skills section links)
         // Agents → Knowledge/Docs (via ## References section links)
         for (const agent of agents) {
-          const agentId = sanitizeId(agent.name);
+          const agentId = `agent_${sanitizeId(agent.name)}`;
 
           // Skills section
           const skillLinks = parseLinksFromSection(agent.content, "Skills");
           for (const href of skillLinks) {
             const skillName = extractSkillNameFromPath(href);
             if (skillName) {
-              gen.addRelationship(agentId, sanitizeId(skillName));
+              gen.addRelationship(agentId, `skill_${sanitizeId(skillName)}`);
             }
           }
 
@@ -315,33 +329,36 @@ export const agentsRelationCommand = new Command("relation")
             if (refName.endsWith(".knowledge")) {
               refName = refName.slice(0, -".knowledge".length);
             }
-            gen.addRelationship(agentId, sanitizeId(refName));
+            const refId = resolveRefId(refName, gen);
+            if (refId) gen.addRelationship(agentId, refId);
           }
         }
 
         // Skills → Knowledge (via ## References section links)
         for (const skill of skills) {
-          const skillId = sanitizeId(skill.name);
+          const skillId = `skill_${sanitizeId(skill.name)}`;
           const refs = parseReferences(skill.content);
           for (const ref of refs) {
             let refName = basename(ref, ".md");
             if (refName.endsWith(".knowledge")) {
               refName = refName.slice(0, -".knowledge".length);
             }
-            gen.addRelationship(skillId, sanitizeId(refName));
+            const refId = resolveRefId(refName, gen);
+            if (refId) gen.addRelationship(skillId, refId);
           }
         }
 
         // Knowledge → Docs (via ## References section links)
         for (const knowledge of knowledgeDocs) {
-          const knowledgeId = sanitizeId(knowledge.name);
+          const knowledgeId = `knowledge_${sanitizeId(knowledge.name)}`;
           const refs = parseReferences(knowledge.content);
           for (const ref of refs) {
             let refName = basename(ref, ".md");
             if (refName.endsWith(".knowledge")) {
               refName = refName.slice(0, -".knowledge".length);
             }
-            gen.addRelationship(knowledgeId, sanitizeId(refName));
+            const refId = resolveRefId(refName, gen);
+            if (refId) gen.addRelationship(knowledgeId, refId);
           }
         }
 
@@ -352,7 +369,7 @@ export const agentsRelationCommand = new Command("relation")
         let title = "Agents Relation";
 
         if (agentFilter) {
-          const agentId = sanitizeId(agentFilter);
+          const agentId = `agent_${sanitizeId(agentFilter)}`;
 
           if (!gen.puml.componentIds.has(agentId)) {
             spinner.fail(`Agent '${agentFilter}' not found`);
@@ -375,6 +392,25 @@ export const agentsRelationCommand = new Command("relation")
         // ----------------------------------------------------------------
         const pumlContent = finalGen.generate(title, options.arrowLabels);
         writeFileSync(outputPath, pumlContent, "utf-8");
+
+        // If --image-format requested, render with plantuml binary
+        if (options.imageFormat) {
+          const fmt = options.imageFormat.toLowerCase();
+          if (fmt !== "png" && fmt !== "svg") {
+            output.warning(`Unknown image format '${options.imageFormat}'. Use png or svg.`);
+          } else {
+            const imagePath = outputPath.replace(/\.puml$/, `.${fmt}`);
+            try {
+              const outDir = dirname(outputPath);
+              execSync(`plantuml -t${fmt} -o "${outDir}" "${outputPath}"`, { stdio: "pipe" });
+              spinner.succeed(`Graph saved to: ${outputPath}`);
+              output.success(`Image rendered to: ${imagePath}`);
+              return;
+            } catch {
+              output.warning("plantuml binary not found or render failed. Install plantuml to render images.");
+            }
+          }
+        }
 
         spinner.succeed(`Graph saved to: ${outputPath}`);
       } catch (error) {
