@@ -167,7 +167,10 @@ export const REPO_TYPE_REGISTRY: readonly RepoTypeDefinition[] = [
     policy: {
       isTemplateSource: true,
       disabledRules: ["unresolved-template"],
-      skipRenderPhases: ["llm"],
+      // Template repos preserve placeholder directives for repos created FROM
+      // this template. Only static CMR-data phases (layout, cmr, toc) run;
+      // all repo-specific resolution phases are skipped.
+      skipRenderPhases: ["badges", "link", "var", "code", "i18n", "fragment", "llm"],
     },
   },
   {
