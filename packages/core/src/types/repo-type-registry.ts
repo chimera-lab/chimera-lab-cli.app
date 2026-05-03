@@ -28,6 +28,7 @@ export type RepoTypeCapability =
 export type RenderPhase =
   | "layout"    // phase 0:   <list>/<table> expansion
   | "badges"    // phase 0b:  badge injection
+  | "link"      // phase 0.9: <link> directive resolution
   | "var"       // phase 1:   variable substitution
   | "code"      // phase 1.5: code-block transforms
   | "i18n"      // phase 2:   internationalisation

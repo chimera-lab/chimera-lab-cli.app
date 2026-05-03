@@ -26,6 +26,7 @@ import {
   renderEmojiText,
   parseAllDirectives,
   parseCodeDirectives,
+  parseLinkDirectives,
   asRecord,
   inferRepoType,
   resolveRepoTypePolicy,
@@ -60,6 +61,7 @@ import {
   killAllActiveProcesses,
   BadgesResolver,
   resolveCodeDirectives,
+  resolveLinkDirectives,
 } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
@@ -801,6 +803,15 @@ const renderCommand = docsCommand
             }
           }
           if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("badges")} ${chalk.dim(`(${resolved})`)}`);
+        }
+
+        // 0.9. <link> directives
+        if (!skip.has("link")) {
+          const linkNodes = parseLinkDirectives(content);
+          if (linkNodes.length > 0) {
+            content = resolveLinkDirectives(linkNodes, vars, content);
+            fileLog(`  ${icons.check} ${chalk.dim("link")} ${chalk.dim(`(${linkNodes.length})`)}`);
+          }
         }
 
         // 1. Var directives: <!-- <var key="x"> --> / <!-- <var key="x" applied> -->

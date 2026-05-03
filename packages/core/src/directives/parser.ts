@@ -24,6 +24,7 @@ import type {
   CodeNode,
   CodeDataNode,
   VarNode,
+  LinkNode,
 } from "./ast.js";
 
 // ─── Errors ───────────────────────────────────────────────────────────────────
@@ -62,12 +63,12 @@ interface Token {
 // Open: <!-- <tagName attrs...> -->
 // Supports: key="value"  key='value'  barekey (applied)
 const LAYOUT_OPEN_RE =
-  /<!--\s*<(list|table|data|cmr|code|var)\b([^>]*?)>\s*-->/g;
+  /<!--\s*<(list|table|data|cmr|code|var|link)\b([^>]*?)>\s*-->/g;
 
 // Close: <!-- </tagName> --> or <!-- </tagName attrs...> -->
 // Optional attrs in close tag are allowed (e.g. <!-- </data name="X"> -->) and ignored.
 const LAYOUT_CLOSE_RE =
-  /<!--\s*<\/(list|table|data|cmr|code|var)(?:\s[^>]*)?\s*>\s*-->/g;
+  /<!--\s*<\/(list|table|data|cmr|code|var|link)(?:\s[^>]*)?\s*>\s*-->/g;
 
 // ─── Attribute parser ────────────────────────────────────────────────────────
 
@@ -559,6 +560,65 @@ export function parseCodeDirectives(src: string): CodeNode[] {
     }
 
     // Skip non-code top-level tokens
+  }
+
+  return result;
+}
+
+// ─── Link directive parser ────────────────────────────────────────────────────
+
+/**
+ * Parse all top-level `<link>` directives in the source string.
+ * Each `<link>` is a flat (non-nesting) directive with attributes:
+ *   link  – var key whose resolved value becomes the URL target (required)
+ *   type  – URL scheme prefix, e.g. "mailto", "https", "http", "tel" (optional)
+ *   text  – display text or var key (optional)
+ *   icon  – emoji/icon prefix for the display text (optional)
+ */
+export function parseLinkDirectives(src: string): LinkNode[] {
+  const tokens = tokenize(src);
+  const result: LinkNode[] = [];
+
+  // Collect open and close tokens for "link" in document order
+  const opens: Token[] = [];
+  const closes: Token[] = [];
+
+  for (const tok of tokens) {
+    if (tok.tag === "link") {
+      if (tok.kind === "open") opens.push(tok);
+      else closes.push(tok);
+    }
+  }
+
+  // Pair opens with closes in order
+  const count = Math.min(opens.length, closes.length);
+  for (let idx = 0; idx < count; idx++) {
+    const openToken = opens[idx]!;
+    const closeToken = closes[idx]!;
+
+    const linkKey = openToken.attrs["link"] ?? "";
+    const linkType = openToken.attrs["type"] ?? "";
+    const text = openToken.attrs["text"] ?? "";
+    const icon = openToken.attrs["icon"] ?? "";
+    const innerContent = extractInnerContent(src, openToken, closeToken);
+    const range: SourceRange = {
+      start: openToken.offset,
+      end: closeToken.offset + closeToken.raw.length,
+    };
+
+    result.push({
+      type: "link",
+      linkKey,
+      linkType,
+      text,
+      icon,
+      innerContent,
+      attrs: openToken.attrs,
+      rawOpen: openToken.raw,
+      rawClose: closeToken.raw,
+      range,
+      applied: openToken.attrs["applied"] === "true",
+    });
   }
 
   return result;

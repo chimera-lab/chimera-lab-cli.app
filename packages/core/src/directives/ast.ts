@@ -257,6 +257,20 @@ export interface FlatCmrNode extends BaseLayoutNode {
   innerContent: string;
 }
 
+/** `<!-- <link link="org.contacts.email.security" type="mailto" text="Contact Us"> -->` */
+export interface LinkNode extends BaseLayoutNode {
+  type: "link";
+  /** Var key whose resolved value becomes the URL target */
+  linkKey: string;
+  /** URL scheme prefix: "mailto", "https", "http", "tel", or "" (none) */
+  linkType: string;
+  /** Display text for the link; if it contains a "." it is treated as a var key */
+  text: string;
+  /** Emoji/icon prefix for the display text, e.g. ":link:" */
+  icon: string;
+  innerContent: string;
+}
+
 /** Union of all flat (non-nesting) directive node types */
 export type FlatDirectiveNode =
   | VarNode
@@ -265,7 +279,8 @@ export type FlatDirectiveNode =
   | LlmNode
   | TocNode
   | BadgesNode
-  | FlatCmrNode;
+  | FlatCmrNode
+  | LinkNode;
 
 /**
  * All directive node types that can appear in a parsed document.

@@ -28,6 +28,7 @@ export * from "./cmr-directive-resolver.js";
 export * from "./toc-directive-resolver.js";
 export * from "./layout-directive-resolver.js";
 export * from "./code-directive-resolver.js";
+export * from "./link-directive-resolver.js";
 export { BadgesResolver } from "./badges-resolver.js";
 export type { BadgesResolveResult } from "./badges-resolver.js";
 export * from "./data/index.js";

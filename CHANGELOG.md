@@ -18,6 +18,11 @@
 
 #### :notebook: Added
 
+- `<link>` directive in `@chimera-lab/core` and `@chimera-lab/services` — resolves a var key to a Markdown link `[text](type:value)`; attributes: `link` (var key, required), `type` (URL scheme prefix, optional), `text` (display text or var key, optional), `icon` (emoji prefix, optional). Fixes MD034 bare-URL linting in generated documents.
+- `RenderPhase` — added `"link"` phase
+
+#### :notebook: Added
+
 - `AppRegistry.registerDirectiveHandler(entry)` — registers a custom `<cmr>` handler into `defaultRegistry`; users can add `group`/`subcommand` pairs served during `cmr docs render`
 - `AppRegistry.registerDataProvider(provider)` — registers a custom `DataProvider` into `defaultDataProviderRegistry`; feeds data into `<list>`/`<table>` layout directives
 - `AppRegistry.registerCommand(cmd)` — queues a custom commander `Command`; CLI applies all queued commands to `program` before `program.parse()`, enabling fully custom top-level subcommands from `extensions.js`
