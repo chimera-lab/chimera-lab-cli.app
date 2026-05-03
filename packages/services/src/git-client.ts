@@ -389,8 +389,24 @@ export class GitClient {
   }
 
   /**
+   * Get the actual git directory (resolves gitdir references for submodules).
+   * Equivalent to `git rev-parse --git-dir`.
+   */
+  async getGitDir(): Promise<string> {
+    const result = await this.git.raw(["rev-parse", "--git-dir"]);
+    const gitDir = result.trim();
+    // resolve relative paths (e.g. ".git") against the repo root
+    if (gitDir === ".git" || !gitDir.startsWith("/")) {
+      const root = await this.getRoot();
+      return join(root, gitDir);
+    }
+    return gitDir;
+  }
+
+  /**
    * Re-register a submodule on a different branch.
    * Deinits and removes the existing submodule, then re-adds it on the given branch.
+   * Rolls back staged index changes when the re-add fails.
    * @param submodulePath - relative path of the submodule (e.g. ".chimera-lab/.template")
    * @param remoteUrl - remote URL for the submodule
    * @param branch - target branch to track
@@ -400,6 +416,20 @@ export class GitClient {
     remoteUrl: string,
     branch: string
   ): Promise<void> {
+    // Snapshot existing .gitmodules entry so we can roll back on failure
+    let savedUrl = "";
+    let savedBranch = "";
+    try {
+      savedUrl = (
+        await this.git.raw(["config", "-f", ".gitmodules", `submodule.${submodulePath}.url`])
+      ).trim();
+      savedBranch = (
+        await this.git.raw(["config", "-f", ".gitmodules", `submodule.${submodulePath}.branch`])
+      ).trim();
+    } catch {
+      // No existing entry — nothing to snapshot
+    }
+
     // Deinit
     try {
       await this.git.raw(["submodule", "deinit", "-f", "--", submodulePath]);
@@ -407,20 +437,48 @@ export class GitClient {
       // Best effort
     }
 
-    // Remove from git index
+    // Remove from git index (stages the deletion)
     try {
       await this.git.raw(["rm", "-f", submodulePath]);
     } catch {
       // Best effort
     }
 
-    // Remove cached modules dir
-    const root = await this.getRoot();
-    const modulesDir = join(root, ".git", "modules", ...submodulePath.split("/"));
+    // Remove cached modules dir.
+    // Use `git rev-parse --git-dir` instead of joining from the work-tree root,
+    // because when this repo is itself a submodule, `.git` is a gitdir file (not
+    // a directory), so `join(root, ".git", "modules", ...)` would produce an
+    // invalid path and throw ENOTDIR.
+    const gitDir = await this.getGitDir();
+    const modulesDir = join(gitDir, "modules", ...submodulePath.split("/"));
     rmSync(modulesDir, { recursive: true, force: true });
 
-    // Re-add on the specified branch
-    await this.git.raw(["submodule", "add", "--branch", branch, remoteUrl, submodulePath]);
-    await this.git.raw(["submodule", "update", "--init", "--", submodulePath]);
+    // Re-add on the specified branch — roll back staged index changes on failure
+    try {
+      await this.git.raw(["submodule", "add", "--branch", branch, remoteUrl, submodulePath]);
+      await this.git.raw(["submodule", "update", "--init", "--", submodulePath]);
+    } catch (err) {
+      // Roll back: unstage the deletion so the working tree is not left dirty
+      try {
+        await this.git.raw(["checkout", "HEAD", "--", submodulePath]);
+      } catch {
+        // Best effort restore
+      }
+      try {
+        if (savedUrl) {
+          await this.git.raw([
+            "config", "-f", ".gitmodules", `submodule.${submodulePath}.url`, savedUrl,
+          ]);
+        }
+        if (savedBranch) {
+          await this.git.raw([
+            "config", "-f", ".gitmodules", `submodule.${submodulePath}.branch`, savedBranch,
+          ]);
+        }
+      } catch {
+        // Best effort restore
+      }
+      throw err;
+    }
   }
 }
