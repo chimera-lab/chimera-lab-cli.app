@@ -100,13 +100,11 @@ repoCommand
   .command("init")
   .description("Bootstrap a chimera-lab repository (settings + meta init)")
   .option("-t, --template <name>", "Install this template before initializing meta")
-  .option("--ssh", "Use SSH URL when installing the template")
   .option("--important-only", "Only prompt for important metadata fields", false)
   .option("--non-interactive", "Skip interactive prompts; only apply inferences", false)
   .action(
     async (options: {
       template?: string;
-      ssh?: boolean;
       importantOnly?: boolean;
       nonInteractive?: boolean;
     }) => {
@@ -128,7 +126,7 @@ repoCommand
       if (options.template) {
         console.log();
         console.log(`  ${icons.bullet} Installing template: ${chalk.bold(options.template)}`);
-        const remoteUrl = buildTemplateRemoteUrl(options.template, !!options.ssh);
+        const remoteUrl = buildTemplateRemoteUrl(options.template);
         const orgPath = await resolver.getOrgPath();
         const templateService = orgPath ? new TemplateService(orgPath) : null;
         const templatePath = templateService?.findTemplatePath(options.template) ?? null;
@@ -212,7 +210,6 @@ templateCommand
   .option("-r, --remote <url>", "Remote template URL")
   .option("--submodule", "Add template as git submodule")
   .option("--no-submodule", "Do not add template as git submodule")
-  .option("--ssh", "Use SSH URL for default remote")
   .option("--copy-docs", "Copy template files after install when template is available")
   .option("-f, --force", "Replace existing template without confirmation")
   .option("--no-meta-init", "Skip the interactive `meta init` step after install")
@@ -222,7 +219,6 @@ templateCommand
       options: {
         remote?: string;
         submodule?: boolean;
-        ssh?: boolean;
         copyDocs?: boolean;
         force?: boolean;
         metaInit?: boolean;
@@ -259,7 +255,7 @@ templateCommand
         }
       }
 
-      const remoteUrl = options.remote ?? buildTemplateRemoteUrl(templateName, !!options.ssh);
+      const remoteUrl = options.remote ?? buildTemplateRemoteUrl(templateName);
 
       const templateService = orgPath ? new TemplateService(orgPath) : null;
       const templatePath = templateService?.findTemplatePath(templateName) ?? null;
@@ -1344,10 +1340,8 @@ function safeIsDirectory(path: string): boolean {
   }
 }
 
-function buildTemplateRemoteUrl(templateName: string, useSsh: boolean): string {
-  return useSsh
-    ? `git@github.com:chimera-lab/${templateName}.git`
-    : `https://github.com/chimera-lab/${templateName}`;
+function buildTemplateRemoteUrl(templateName: string): string {
+  return `git@github.com:chimera-lab/${templateName}.git`;
 }
 
 async function installTemplateSubmodule(
