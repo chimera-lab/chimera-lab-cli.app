@@ -96,7 +96,7 @@ describe("resolveCodeDirectives", () => {
   it("warns and skips injection when var key is not found in vars dict", () => {
     const content = buildBashSrc(["git clone $REPO_SRC"]);
     const nodes = parseCodeDirectives(content);
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => { });
     const result = resolveCodeDirectives(nodes, {}, content);
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('"repo.remote"')

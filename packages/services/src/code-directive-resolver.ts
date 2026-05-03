@@ -70,9 +70,9 @@ export function resolveCodeDirectives(
       declarations.length === 0
         ? "```" + node.lang + "\n" + node.codeBody + "```"
         : "```" + node.lang + "\n" +
-          declarations.join("\n") + "\n\n" +
-          node.codeBody +
-          "```";
+        declarations.join("\n") + "\n\n" +
+        node.codeBody +
+        "```";
 
     // Take the exact original text for this node from the current result
     // (safe because nodes are processed in reverse offset order — earlier
