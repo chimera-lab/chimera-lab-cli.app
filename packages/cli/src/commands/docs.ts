@@ -63,8 +63,8 @@ import {
   resolveCodeDirectives,
   resolveLinkDirectives,
 } from "@chimera-lab/services";
-import { output, printTable, icons } from "../utils/console.js";
-import { getIgnorePatterns, getSubmodulePaths } from "../utils/submodules.js";
+import { output, icons } from "../utils/console.js";
+import { getIgnorePatterns } from "../utils/submodules.js";
 import { renderMarkdownToTerminal } from "../utils/markdown-renderer.js";
 import { warnMissingMetadata } from "../utils/metadata-prompt.js";
 import { maybeWarnMissingSetting } from "../utils/settings-prompt.js";
@@ -457,7 +457,6 @@ docsCommand
   .option("--json", "Output as JSON")
   .option("-v, --verbose", "Show all issues including info")
   .option("--strict", "Exit 1 on warnings in addition to errors")
-  .option("--tags", "Check tag generation directives across submodules")
   .action(
     async (
       files: string[],
@@ -467,68 +466,10 @@ docsCommand
         json?: boolean;
         verbose?: boolean;
         strict?: boolean;
-        tags?: boolean;
       }
     ) => {
       const cwd = process.cwd();
       const spinner = ora("Validating documentation...").start();
-
-      // --- tags mode: report tag directive status per submodule ---
-      if (options.tags) {
-        spinner.text = "Reading submodules...";
-        const submodulePaths = await getSubmodulePaths(cwd);
-
-        if (submodulePaths.length === 0) {
-          spinner.warn("No submodules found");
-          return;
-        }
-
-        const { findCmrDirectives, isTagDirective } = await import("@chimera-lab/core");
-
-        const rows: string[][] = [];
-        let missingCount = 0;
-        let pendingCount = 0;
-
-        for (const subPath of submodulePaths) {
-          const name = subPath.split("/").pop() ?? subPath;
-          const readmePath = join(cwd, subPath, "README.md");
-          const relReadme = join(subPath, "README.md");
-
-          if (!existsSync(readmePath)) {
-            rows.push([name, relReadme, chalk.dim("no readme")]);
-            continue;
-          }
-
-          const content = readFileSync(readmePath, "utf-8");
-          const tagDirectives = findCmrDirectives(content).filter(isTagDirective);
-
-          if (tagDirectives.length === 0) {
-            rows.push([name, relReadme, chalk.yellow("missing")]);
-            missingCount++;
-          } else if (tagDirectives.every((d) => d.applied)) {
-            rows.push([name, relReadme, chalk.green("applied")]);
-          } else {
-            rows.push([name, relReadme, chalk.yellow("pending")]);
-            pendingCount++;
-          }
-        }
-
-        spinner.stop();
-        console.log();
-        output.heading("Tag Directive Status");
-        console.log();
-        printTable(["submodule", "file", "status"], rows);
-        console.log();
-
-        if (missingCount > 0 || pendingCount > 0) {
-          output.info("Run 'cmr docs fix --tags' to generate missing/pending tags");
-          if (missingCount > 0) process.exit(1);
-        } else {
-          output.success("All submodules have applied tag directives");
-        }
-        return;
-      }
-      // --- end tags mode ---
 
       const ignore = await getIgnorePatterns(cwd);
       const { processorConfig, disabledRules } = await resolveDocsValidationConfig();
@@ -1237,8 +1178,6 @@ docsCommand
   .option("-r, --rule <rules...>", "Run only specific rules")
   .option("--emoji", "Write markdown with rendered emoji")
   .option("--emoji-shortcode", "Write markdown with shortcode emoji")
-  .option("--tags", "Generate tag directives for submodules")
-  .option("--overwrite", "Overwrite already-applied tag directives (use with --tags)")
   .action(
     async (
       files: string[],
@@ -1247,103 +1186,10 @@ docsCommand
         rule?: string[];
         emoji?: boolean;
         emojiShortcode?: boolean;
-        tags?: boolean;
-        overwrite?: boolean;
       }
     ) => {
       const cwd = process.cwd();
       const spinner = ora("Finding fixable issues...").start();
-
-      // --- tags mode: generate and apply tag directives per submodule ---
-      if (options.tags) {
-        spinner.text = "Reading submodules...";
-        const submodulePaths = await getSubmodulePaths(cwd);
-
-        if (submodulePaths.length === 0) {
-          spinner.warn("No submodules found");
-          return;
-        }
-
-        const {
-          findCmrDirectives,
-          isTagDirective,
-          buildAppliedCmrBlock,
-        } = await import("@chimera-lab/core");
-        const { SubmoduleTagGenerator } = await import("@chimera-lab/services");
-        const { writeFileSync } = await import("node:fs");
-
-        const generator = new SubmoduleTagGenerator(cwd);
-        let appliedCount = 0;
-        let skippedCount = 0;
-
-        for (const subPath of submodulePaths) {
-          const name = subPath.split("/").pop() ?? subPath;
-          const readmePath = join(cwd, subPath, "README.md");
-
-          if (!existsSync(readmePath)) {
-            output.warning(`No README.md in submodule: ${name}`);
-            continue;
-          }
-
-          let content = readFileSync(readmePath, "utf-8");
-          const tagDirectives = findCmrDirectives(content).filter(isTagDirective);
-          const relReadme = join(subPath, "README.md");
-
-          const allApplied =
-            tagDirectives.length > 0 && tagDirectives.every((d) => d.applied);
-
-          if (allApplied && !options.overwrite) {
-            skippedCount++;
-            continue;
-          }
-
-          // Generate fresh tag content for this submodule
-          const tagResult = generator.generate(subPath, name);
-          const newBlock = buildAppliedCmrBlock(`repo.tags[name=${name}]`, tagResult.content);
-
-          if (allApplied && options.overwrite) {
-            // Replace the existing applied directive block with fresh content
-            const applied = tagDirectives.find((d) => d.applied)!;
-            content = replaceDirectiveContent(content, applied, `\n\n${tagResult.content}\n\n`, { markApplied: true });
-          } else if (tagDirectives.length > 0) {
-            // Pending directive: mark as applied and insert content after it
-            const pending = tagDirectives.find((d) => !d.applied)!;
-            content = replaceDirectiveContent(content, pending, `\n\n${tagResult.content}\n\n`, { markApplied: true });
-          } else {
-            // Missing: append directive block to end of file
-            content = content.trimEnd() + `\n\n${newBlock}\n`;
-          }
-
-          if (options.dryRun) {
-            console.log(renderEmojiText(`Would apply tags: ${relReadme}`));
-          } else {
-            writeFileSync(readmePath, content);
-            console.log(renderEmojiText(`Applied tags: ${relReadme}`));
-          }
-          appliedCount++;
-        }
-
-        spinner.stop();
-        console.log();
-
-        if (appliedCount === 0 && skippedCount > 0) {
-          output.success(
-            `All submodule tags already applied (${skippedCount} skipped)`
-          );
-          output.info("Use --overwrite to regenerate existing tags");
-        } else if (options.dryRun) {
-          output.info(`Would apply tags to ${appliedCount} submodule(s)`);
-        } else {
-          output.success(`Applied tags to ${appliedCount} submodule(s)`);
-          if (skippedCount > 0) {
-            output.info(
-              `${skippedCount} already applied (use --overwrite to regenerate)`
-            );
-          }
-        }
-        return;
-      }
-      // --- end tags mode ---
 
       const ignore = await getIgnorePatterns(cwd);
       const { processorConfig, disabledRules } = await resolveDocsValidationConfig();

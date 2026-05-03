@@ -22,7 +22,6 @@ export * from "./fragment-resolver.js";
 export * from "./context-builder.js";
 export * from "./llm/index.js";
 export * from "./repair-origin-service.js";
-export * from "./tag-generator.js";
 export * from "./resource-store.js";
 export * from "./cmr-directive-resolver.js";
 export * from "./toc-directive-resolver.js";
