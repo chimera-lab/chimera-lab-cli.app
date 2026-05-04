@@ -57,7 +57,7 @@ function makeTmpDir(prefix: string): string {
 function writeSettings(dir: string, data: Record<string, unknown>): void {
   const settingsDir = join(dir, ".chimera-lab");
   mkdirSync(settingsDir, { recursive: true });
-  writeFileSync(join(settingsDir, "settings.json"), JSON.stringify(data, null, 2));
+  writeFileSync(join(settingsDir, "config.json"), JSON.stringify(data, null, 2));
 }
 
 function writeMeta(dir: string, data: Record<string, unknown>): void {
@@ -72,7 +72,7 @@ function readMeta(dir: string): Record<string, unknown> {
 }
 
 function readSettings(dir: string): Record<string, unknown> {
-  const content = readFileSync(join(dir, ".chimera-lab", "settings.json"), "utf-8");
+  const content = readFileSync(join(dir, ".chimera-lab", "config.json"), "utf-8");
   return JSON.parse(content) as Record<string, unknown>;
 }
 

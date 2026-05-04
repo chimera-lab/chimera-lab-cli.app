@@ -38,12 +38,12 @@ describe("BadgeDefinitionSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("rejects badge missing message", () => {
+  it("accepts badge without message (message is optional)", () => {
     const result = BadgeDefinitionSchema.safeParse({
       name: "version",
       provider: "shields.io",
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
   });
 
   it("rejects badge missing provider", () => {

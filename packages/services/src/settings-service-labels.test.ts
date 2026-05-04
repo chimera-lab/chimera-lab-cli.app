@@ -21,7 +21,7 @@ function write(dir: string, settings: Partial<RepoSettings>): void {
   const settingsDir = join(dir, ".chimera-lab");
   mkdirSync(settingsDir, { recursive: true });
   writeFileSync(
-    join(settingsDir, "settings.json"),
+    join(settingsDir, "config.json"),
     JSON.stringify(settings, null, 2)
   );
 }

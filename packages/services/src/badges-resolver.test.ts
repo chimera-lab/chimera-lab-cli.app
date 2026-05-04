@@ -15,7 +15,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "version",
@@ -43,7 +43,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "version",
@@ -75,7 +75,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "version",
@@ -117,7 +117,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "version",
@@ -153,10 +153,11 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "version,license",
+      layout: "inline",
       applied: false,
       line: 1,
       rawOpen: '<!-- <badges provider="shields.io" name="version,license"> -->',
@@ -189,7 +190,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "version,missing-badge",
@@ -222,7 +223,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "unknown-badge",
@@ -260,7 +261,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "greeting",
@@ -301,7 +302,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "version",
@@ -340,7 +341,7 @@ describe("BadgesResolver", () => {
     const { BadgesResolver } = await import("./badges-resolver.js");
     const resolver = new BadgesResolver("/fake/repo");
 
-    const result = resolver.resolve({
+    const result = await resolver.resolve({
       type: "badges",
       provider: "shields.io",
       name: "version",

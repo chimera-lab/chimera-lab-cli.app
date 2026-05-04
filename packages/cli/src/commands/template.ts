@@ -186,6 +186,15 @@ export function syncDirectives(
       ? buildDirectiveSection(directive, sectionCfg)
       : buildPendingCmrDirective(directive);
 
+    // If the file has an LLM block, inject the directive before the last </llm> closing tag
+    const llmClose = "<!-- </llm> -->";
+    const lastLlmIdx = content.lastIndexOf(llmClose);
+    if (lastLlmIdx !== -1) {
+      content = content.slice(0, lastLlmIdx) + fragment + "\n\n" + content.slice(lastLlmIdx);
+      injected.push(directive);
+      continue;
+    }
+
     if (sectionCfg) {
       // Inject at the end of the typed parent section so the H3 is a proper child
       const lines = content.split("\n");
