@@ -15,7 +15,7 @@ import ora from "ora";
 import { mkdirSync, existsSync, readFileSync } from "node:fs";
 import { join, relative, basename, dirname, resolve } from "node:path";
 import { globSync } from "glob";
-import { getOrgService, getPathResolver } from "@chimera-lab/services";
+import { getOrgService, getPathResolver, GitClient } from "@chimera-lab/services";
 import { discoverAgents } from "@chimera-lab/documents";
 import { GraphvizGenerator, getASTParser, isTypedHeader, matchVariableHeader, renderEmojiText } from "@chimera-lab/core";
 import type { RenderFormat } from "@chimera-lab/core";
@@ -467,11 +467,17 @@ graphDocsCommand
       }
 
       const pattern = join(repoRoot, "**/*.md");
+      // Exclude submodule directories so the command does not crawl into sub-repos.
+      // Submodules contain a .git FILE (not a dir), so the .git/** ignore does not
+      // protect them. We resolve submodule paths explicitly and exclude them.
+      const git = new GitClient(repoRoot);
+      const submodulePaths = await git.getSubmodulePaths().catch(() => [] as string[]);
       const ignore = [
         join(repoRoot, "node_modules/**"),
         join(repoRoot, ".git/**"),
         join(repoRoot, "dist/**"),
         join(repoRoot, "**/node_modules/**"),
+        ...submodulePaths.map((p) => join(repoRoot, p, "**")),
       ];
       const files = globSync(pattern, { ignore }).sort();
       const parser = getASTParser();

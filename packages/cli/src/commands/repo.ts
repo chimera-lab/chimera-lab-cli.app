@@ -471,6 +471,12 @@ templateCommand
     const detection = templateService.detect(repoPath);
 
     if (!detection.templateName || !detection.templatePath) {
+      const meta = new SettingsService(repoPath).loadMetadata();
+      if (meta?.repo?.type === "template") {
+        spinner.stop();
+        output.info("This repository is a template baseline — it has no parent template.");
+        process.exit(0);
+      }
       spinner.fail("No template detected for this repository");
       process.exit(1);
     }
@@ -634,6 +640,12 @@ templateCommand
     const detection = templateService.detect(repoPath);
 
     if (!detection.templateName || !detection.templatePath) {
+      const meta = new SettingsService(repoPath).loadMetadata();
+      if (meta?.repo?.type === "template") {
+        spinner.stop();
+        output.info("This repository is a template baseline — it has no parent template.");
+        process.exit(0);
+      }
       spinner.fail("No template detected for this repository");
       process.exit(1);
     }
@@ -740,6 +752,12 @@ templateCommand
     const detection = templateService.detect(repoPath);
 
     if (!detection.templateName || !detection.templatePath) {
+      const meta = new SettingsService(repoPath).loadMetadata();
+      if (meta?.repo?.type === "template") {
+        spinner.stop();
+        output.info("This repository is a template baseline — it has no parent template.");
+        process.exit(0);
+      }
       spinner.fail("No template detected for this repository");
       process.exit(1);
     }
@@ -810,6 +828,12 @@ templateCommand
     const detection = templateService.detect(repoPath);
 
     if (!detection.templateName || !detection.templatePath) {
+      const meta = new SettingsService(repoPath).loadMetadata();
+      if (meta?.repo?.type === "template") {
+        spinner.stop();
+        output.info("This repository is a template baseline — it has no parent template.");
+        process.exit(0);
+      }
       spinner.fail("No template detected for this repository");
       process.exit(1);
     }
@@ -932,6 +956,12 @@ templateCommand
       const detection = templateService.detect(repoPath);
 
       if (!detection.templateName || !detection.templatePath) {
+        const meta = new SettingsService(repoPath).loadMetadata();
+        if (meta?.repo?.type === "template") {
+          spinner.stop();
+          output.info("This repository is a template baseline — it has no parent template.");
+          process.exit(0);
+        }
         spinner.fail("No template detected for this repository");
         process.exit(1);
       }
