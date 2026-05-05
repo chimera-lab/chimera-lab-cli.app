@@ -16,3 +16,4 @@ export * from "./unresolved-template.js";
 export * from "./mdformat.js";
 export * from "./repo-type-contract.js";
 export * from "./layout-directives.js";
+export * from "./applied-directives-in-template.js";

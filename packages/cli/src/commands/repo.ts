@@ -18,6 +18,7 @@ import {
   RepairOriginService,
 } from "@chimera-lab/services";
 import { discoverAll, getDocumentCounts } from "@chimera-lab/documents";
+import { inferRepoType, resolveRepoTypePolicy } from "@chimera-lab/core";
 import { output, printTable, icons } from "../utils/console.js";
 import { runMetaInit } from "./meta.js";
 
@@ -488,6 +489,9 @@ templateCommand
     );
     spinner.stop();
 
+    const repoType = inferRepoType(basename(repoPath));
+    const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
+
     output.heading("Template Status");
     console.log();
     console.log(`  ${icons.bullet} Template:  ${chalk.bold(status.templateName)}`);
@@ -505,17 +509,29 @@ templateCommand
     );
 
     if (status.divergedFileCount > 0) {
-      console.log(
-        `  ${icons.warning} Diverged:  ${chalk.yellow(`${status.divergedFileCount} file(s) differ from template`)}`
-      );
+      if (repoTypePolicy.isTemplateSource) {
+        console.log(
+          `  ${icons.info} Diverged:  ${chalk.dim(`${status.divergedFileCount} file(s) diverge from parent template (expected — template source)`)}`
+        );
+      } else {
+        console.log(
+          `  ${icons.warning} Diverged:  ${chalk.yellow(`${status.divergedFileCount} file(s) differ from template`)}`
+        );
+      }
     } else {
       console.log(`  ${icons.check} Files:     ${chalk.green("synchronized")}`);
     }
 
     if (status.unresolvedFileCount > 0) {
-      console.log(
-        `  ${icons.warning} Unresolved: ${chalk.yellow(`${status.unresolvedFileCount} file(s) with unresolved placeholders`)}`
-      );
+      if (repoTypePolicy.isTemplateSource) {
+        console.log(
+          `  ${icons.info} Unresolved: ${chalk.dim(`${status.unresolvedFileCount} file(s) with unresolved placeholders (expected — template source)`)}`
+        );
+      } else {
+        console.log(
+          `  ${icons.warning} Unresolved: ${chalk.yellow(`${status.unresolvedFileCount} file(s) with unresolved placeholders`)}`
+        );
+      }
     }
   });
 
@@ -659,22 +675,29 @@ templateCommand
     const hasListedExtraFiles = listedExtraFiles.length > 0;
     spinner.stop();
 
+    const repoType = inferRepoType(basename(repoPath));
+    const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
+    const isTemplateSource = repoTypePolicy.isTemplateSource ?? false;
+
     output.heading("Template Diff");
     console.log();
     console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    if (isTemplateSource) {
+      console.log(`  ${icons.info} This repository is a template source — managed file divergence is expected.`);
+    }
     console.log();
 
     // Summary only mode
     if (options.summary) {
       console.log(
-        `  ${result.isValid ? icons.check : icons.cross} Managed files: ${result.outdatedFiles.length + result.missingFiles.length > 0 ? "diverged" : "synchronized"}`
+        `  ${result.isValid ? icons.check : (isTemplateSource ? icons.info : icons.cross)} Managed files: ${result.outdatedFiles.length + result.missingFiles.length > 0 ? "diverged" : "synchronized"}`
       );
       if (options.listNewFiles || options.listNewFilesPattern) {
         console.log(`  ${icons.info} New files: ${listedExtraFiles.length}`);
       }
       console.log();
 
-      if (!result.isValid || hasListedExtraFiles) {
+      if (isTemplateSource ? hasListedExtraFiles : (!result.isValid || hasListedExtraFiles)) {
         process.exit(1);
       }
       return;
@@ -685,17 +708,31 @@ templateCommand
       console.log(`  ${icons.check} All files synchronized`);
     } else {
       if (result.missingFiles.length > 0) {
-        console.log(`  ${icons.cross} Missing files (${result.missingFiles.length}):`);
-        for (const file of result.missingFiles) {
-          console.log(`    ${chalk.red("-")} ${file}`);
+        if (isTemplateSource) {
+          console.log(`  ${icons.info} Missing files (${result.missingFiles.length}):`);
+          for (const file of result.missingFiles) {
+            console.log(`    ${chalk.dim("-")} ${file}`);
+          }
+        } else {
+          console.log(`  ${icons.cross} Missing files (${result.missingFiles.length}):`);
+          for (const file of result.missingFiles) {
+            console.log(`    ${chalk.red("-")} ${file}`);
+          }
         }
         console.log();
       }
 
       if (result.outdatedFiles.length > 0) {
-        console.log(`  ${icons.warning} Outdated files (${result.outdatedFiles.length}):`);
-        for (const file of result.outdatedFiles) {
-          console.log(`    ${chalk.yellow("~")} ${file}`);
+        if (isTemplateSource) {
+          console.log(`  ${icons.info} Outdated files (${result.outdatedFiles.length}):`);
+          for (const file of result.outdatedFiles) {
+            console.log(`    ${chalk.dim("~")} ${file}`);
+          }
+        } else {
+          console.log(`  ${icons.warning} Outdated files (${result.outdatedFiles.length}):`);
+          for (const file of result.outdatedFiles) {
+            console.log(`    ${chalk.yellow("~")} ${file}`);
+          }
         }
         console.log();
       }
@@ -720,8 +757,8 @@ templateCommand
       }
     }
 
-    // Exit with error if any issues
-    if (!result.isValid || hasListedExtraFiles) {
+    // Exit with error if any issues (template sources only fail for extra files)
+    if (isTemplateSource ? hasListedExtraFiles : (!result.isValid || hasListedExtraFiles)) {
       process.exit(1);
     }
   });

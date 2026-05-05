@@ -23,6 +23,7 @@ import { UnresolvedTemplateRule } from "./rules/unresolved-template.js";
 import { MdformatRule } from "./rules/mdformat.js";
 import { RepoTypeContractRule } from "./rules/repo-type-contract.js";
 import { LayoutDirectivesRule } from "./rules/layout-directives.js";
+import { AppliedDirectivesInTemplateRule } from "./rules/applied-directives-in-template.js";
 
 /**
  * Built-in rules — seeded into the registry once at module load
@@ -42,6 +43,7 @@ const BUILTIN_RULES: Array<new () => DocumentRule> = [
   MdformatRule,
   RepoTypeContractRule,
   LayoutDirectivesRule,
+  AppliedDirectivesInTemplateRule,
 ];
 
 for (const RuleClass of BUILTIN_RULES) {

@@ -4,7 +4,7 @@
  * Uses the `gh` CLI for GitHub operations.
  */
 
-import { execSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   type IssueModel,
   type Milestone,
@@ -339,17 +339,19 @@ export class GitHubCLIBackend implements GitHubBackend {
    * Run gh command and return stdout
    */
   private runGh(args: string[]): string {
-    try {
-      const result = execSync(`gh ${args.join(" ")}`, {
-        cwd: this.repoPath,
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-      return result;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new GitHubBackendError(`gh command failed: ${message}`, this.name);
+    const result = spawnSync("gh", args, {
+      cwd: this.repoPath,
+      encoding: "utf-8",
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    if (result.error) {
+      throw new GitHubBackendError(`gh command failed: ${result.error.message}`, this.name);
     }
+    if (result.status !== 0) {
+      const stderr = result.stderr ?? "";
+      throw new GitHubBackendError(`gh command failed (exit ${result.status ?? "?"}): ${stderr}`, this.name);
+    }
+    return result.stdout ?? "";
   }
 
   /**
