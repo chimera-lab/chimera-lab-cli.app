@@ -406,7 +406,7 @@ graphDocsCommand
         const relPath = relative(repoRoot, filePath);
         const countLabel = chalk.dim(`(${doc.headers.length} headers)`);
         console.log();
-        console.log(`  ${chalk.cyan(relPath)} ${countLabel}`);
+        console.log(`  ${chalk.bold.cyan(relPath)} ${countLabel}`);
 
         if (doc.headers.length === 0) {
           output.warning(":warning: No headers found in this file");
@@ -449,7 +449,7 @@ graphDocsCommand
 
         const countLabel = chalk.dim(`(${doc.headers.length} headers)`);
         console.log();
-        console.log(`  ${chalk.cyan(relPath)} ${countLabel}`);
+        console.log(`  ${chalk.bold.cyan(relPath)} ${countLabel}`);
 
         for (const h of doc.headers) {
           const isTyped = isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined;
