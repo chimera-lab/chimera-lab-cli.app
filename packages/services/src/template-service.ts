@@ -775,7 +775,9 @@ export class TemplateService {
     let upstreamHash: string | null = null;
 
     if (await templateGit.isRepo()) {
-      localHash = await templateGit.getRevisionHash("HEAD");
+      // Use meta.json applied hash as "local" so this aligns with template status "Applied".
+      // Fall back to git HEAD when no meta hash is recorded (fresh install).
+      localHash = this.readTemplateHashFromMeta(repoPath) ?? await templateGit.getRevisionHash("HEAD");
       try {
         // Fetch to update remote-tracking refs without changing working tree
         await templateGit.getRawGit().fetch();
@@ -787,7 +789,7 @@ export class TemplateService {
         }
       } catch {
         // Fetch failed (offline or no remote) — use current HEAD
-        upstreamHash = localHash;
+        upstreamHash = await templateGit.getRevisionHash("HEAD") ?? localHash;
       }
     } else {
       // Non-git template: compare saved hash against content hash
