@@ -551,13 +551,33 @@ templateCommand
     console.log();
     console.log(`  ${icons.bullet} Local template: ${chalk.cyan(detection.templateName)}`);
     console.log(`  ${icons.bullet} Location: ${chalk.dim(detection.templatePath)}`);
+    console.log(`  ${icons.bullet} Files: ${chalk.cyan(String(files.length))}`);
     console.log();
 
-    printTable(
-      ["File", "Path"],
-      files.map((file) => [file.name, file.path]),
-      [40, 60]
-    );
+    // Group files by directory and print as a tree
+    const groups = new Map<string, string[]>();
+    for (const file of files) {
+      const dir = file.path;
+      if (!groups.has(dir)) groups.set(dir, []);
+      groups.get(dir)!.push(file.name);
+    }
+
+    // Sort: root (".") first, then alphabetically
+    const sortedDirs = Array.from(groups.keys()).sort((a, b) => {
+      if (a === ".") return -1;
+      if (b === ".") return 1;
+      return a.localeCompare(b);
+    });
+
+    for (const dir of sortedDirs) {
+      const dirFiles = groups.get(dir)!;
+      const label = dir === "." ? chalk.bold.dim("/") : chalk.bold.dim(`${dir}/`);
+      console.log(`  ${label}`);
+      for (const name of dirFiles) {
+        console.log(`    ${name}`);
+      }
+      console.log();
+    }
   });
 
 templateCommand
