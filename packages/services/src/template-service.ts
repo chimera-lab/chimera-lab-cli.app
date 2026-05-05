@@ -23,11 +23,7 @@ import {
   type ValidationRulesConfig,
   type RepoSuffix,
 } from "@chimera-lab/core";
-import {
-  DEFAULT_TEMPLATE_DIRS,
-  DEFAULT_TEMPLATE_FILES,
-  RepoFileSelectionService,
-} from "./repo-file-selection-service.js";
+import { RepoFileSelectionService } from "./repo-file-selection-service.js";
 import { GitClient } from "./git-client.js";
 
 /**
@@ -146,15 +142,7 @@ const SUFFIX_TO_TEMPLATE: Record<RepoSuffix, string> = {
   ".org": "org.template",
 };
 
-/**
- * Files to always copy from template
- */
-const TEMPLATE_FILES = DEFAULT_TEMPLATE_FILES;
 
-/**
- * Directories to sync from template
- */
-const TEMPLATE_DIRS = DEFAULT_TEMPLATE_DIRS;
 
 /**
  * Template Service
@@ -374,7 +362,7 @@ export class TemplateService {
    */
   listTemplateFiles(templatePath: string): Array<{ name: string; path: string }> {
     const selector = new RepoFileSelectionService(templatePath);
-    return selector.listManagedTemplateEntries(templatePath, TEMPLATE_FILES, TEMPLATE_DIRS);
+    return selector.listManagedTemplateEntries(templatePath);
   }
 
   /**
@@ -500,11 +488,7 @@ export class TemplateService {
       const managedSet = new Set(allManagedFiles);
       // Use default discovery to find repo-side managed candidates
       const selector = new RepoFileSelectionService(repoPath);
-      const repoManagedCandidates = selector.listManagedTemplateFiles(
-        templatePath,
-        TEMPLATE_FILES,
-        TEMPLATE_DIRS
-      );
+      const repoManagedCandidates = selector.listManagedTemplateFiles(templatePath);
       for (const file of repoManagedCandidates) {
         if (!managedSet.has(file)) {
           const repoFile = join(repoPath, file);
@@ -670,7 +654,7 @@ export class TemplateService {
         .sort((a, b) => a.localeCompare(b));
     }
     const selector = new RepoFileSelectionService(templatePath);
-    return selector.listManagedTemplateFiles(templatePath, TEMPLATE_FILES, TEMPLATE_DIRS);
+    return selector.listManagedTemplateFiles(templatePath);
   }
 
   /**
@@ -831,11 +815,7 @@ export class TemplateService {
 
     // Files that exist in repo under default managed patterns but are no longer in template
     const selector = new RepoFileSelectionService(repoPath);
-    const repoCandidates = selector.listManagedTemplateFiles(
-      templatePath,
-      TEMPLATE_FILES,
-      TEMPLATE_DIRS
-    );
+    const repoCandidates = selector.listManagedTemplateFiles(templatePath);
     const managedSet = new Set(managedFiles);
     const deletableFiles = repoCandidates.filter(
       (f) => !managedSet.has(f) && existsSync(join(repoPath, f))

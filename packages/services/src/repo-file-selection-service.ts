@@ -72,46 +72,14 @@ export class RepoFileSelectionService {
     return Array.from(matched).sort((a, b) => a.localeCompare(b));
   }
 
-  listManagedTemplateFiles(
-    templatePath: string,
-    templateFiles: string[] = DEFAULT_TEMPLATE_FILES,
-    templateDirs: string[] = DEFAULT_TEMPLATE_DIRS,
-    extraPatterns: string[] = DEFAULT_TEMPLATE_PATTERNS
-  ): string[] {
+  listManagedTemplateFiles(templatePath: string): string[] {
     const managedFiles = new Set<string>();
-
-    for (const file of templateFiles) {
-      const fullPath = join(templatePath, file);
-      if (existsSync(fullPath) && statSync(fullPath).isFile()) {
-        managedFiles.add(this.normalizePath(file));
-      }
-    }
-
-    for (const dir of templateDirs) {
-      const dirPath = join(templatePath, dir);
-      if (!existsSync(dirPath) || !statSync(dirPath).isDirectory()) {
-        continue;
-      }
-
-      this.collectDirectoryFiles(dirPath, dir, managedFiles);
-    }
-
-    if (extraPatterns.length > 0) {
-      for (const file of this.listManagedTemplateFilesByGlobs(templatePath, extraPatterns)) {
-        managedFiles.add(file);
-      }
-    }
-
+    this.collectDirectoryFiles(templatePath, "", managedFiles);
     return Array.from(managedFiles).sort((left, right) => left.localeCompare(right));
   }
 
-  listManagedTemplateEntries(
-    templatePath: string,
-    templateFiles: string[] = DEFAULT_TEMPLATE_FILES,
-    templateDirs: string[] = DEFAULT_TEMPLATE_DIRS,
-    extraPatterns: string[] = DEFAULT_TEMPLATE_PATTERNS
-  ): Array<{ name: string; path: string }> {
-    return this.listManagedTemplateFiles(templatePath, templateFiles, templateDirs, extraPatterns).map((file) => ({
+  listManagedTemplateEntries(templatePath: string): Array<{ name: string; path: string }> {
+    return this.listManagedTemplateFiles(templatePath).map((file) => ({
       name: basename(file),
       path: dirname(file) === "." ? "." : dirname(file),
     }));
@@ -164,6 +132,10 @@ export class RepoFileSelectionService {
     const entries = readdirSync(dirPath, { withFileTypes: true });
 
     for (const entry of entries) {
+      if (entry.name === ".git" || entry.name === ".chimera-lab") {
+        continue;
+      }
+
       const entryPath = join(dirPath, entry.name);
       const entryRelativePath = relativePath ? join(relativePath, entry.name) : entry.name;
 

@@ -23,7 +23,7 @@ describe("RepoFileSelectionService", () => {
     vi.restoreAllMocks();
   });
 
-  it("lists managed template files from top-level files and managed directories", () => {
+  it("lists all files in the template directory tree", () => {
     const service = new RepoFileSelectionService(repoDir, {
       listFiles: vi.fn().mockResolvedValue([]),
       getSubmodulePaths: vi.fn().mockResolvedValue([]),
