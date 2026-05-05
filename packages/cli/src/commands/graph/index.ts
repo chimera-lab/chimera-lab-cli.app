@@ -12,12 +12,12 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { mkdirSync, existsSync } from "node:fs";
-import { join, relative, basename, dirname } from "node:path";
+import { mkdirSync, existsSync, readFileSync } from "node:fs";
+import { join, relative, basename, dirname, resolve } from "node:path";
 import { globSync } from "glob";
 import { getOrgService, getPathResolver } from "@chimera-lab/services";
 import { discoverAgents } from "@chimera-lab/documents";
-import { GraphvizGenerator } from "@chimera-lab/core";
+import { GraphvizGenerator, getASTParser, isTypedHeader, matchVariableHeader } from "@chimera-lab/core";
 import type { RenderFormat } from "@chimera-lab/core";
 import { output } from "../../utils/console.js";
 import { agentsRelationCommand } from "./agents-relation.js";
@@ -381,16 +381,56 @@ const graphDocsCommand = new Command("docs").description(
 
 graphDocsCommand
   .command("structure")
-  .description("Show documentation .md files grouped by directory")
+  .description("Show documentation .md files grouped by directory, or typed headers in a single file")
   .option("-f, --format <format>", "Output format (tree, dot, png, svg)", "tree")
   .option("-o, --output-file <path>", "Output file path")
   .option("--repo <path>", "Repository path (default: repo root or cwd)")
+  .option("--file <path>", "Show typed headers tree for a specific .md file")
   .action(
-    async (options: { format: string; outputFile?: string; repo?: string }) => {
+    async (options: { format: string; outputFile?: string; repo?: string; file?: string }) => {
       const resolver = getPathResolver();
       const repoRoot =
         options.repo ?? (await resolver.getRepoPath()) ?? process.cwd();
 
+      // ── single-file mode: show typed headers ────────────────────────────
+      if (options.file) {
+        const filePath = resolve(options.file);
+        if (!existsSync(filePath)) {
+          output.error(`File not found: ${filePath}`);
+          process.exit(1);
+        }
+
+        const content = readFileSync(filePath, "utf-8");
+        const parser = getASTParser();
+        const doc = parser.parseDocument(content, filePath);
+        const headers = doc.headers;
+
+        const typed = headers.filter(
+          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
+        );
+
+        const relPath = relative(repoRoot, filePath);
+        const countLabel = chalk.dim(`(${typed.length} typed headers)`);
+        console.log();
+        console.log(`  ${chalk.cyan(relPath)} ${countLabel}`);
+
+        if (typed.length === 0) {
+          output.warning("No typed headers found in this file");
+          return;
+        }
+
+        console.log();
+        for (const h of typed) {
+          const indent = "  ".repeat(h.level);
+          const level = chalk.dim(`h${h.level}`);
+          const emoji = h.emoji ? chalk.yellow(h.emoji) + " " : "";
+          console.log(`  ${indent}└── ${level}  ${emoji}${h.text}`);
+        }
+        console.log();
+        return;
+      }
+
+      // ── directory mode: show .md files grouped by dir ───────────────────
       if (!existsSync(repoRoot)) {
         output.error(`Path not found: ${repoRoot}`);
         process.exit(1);
