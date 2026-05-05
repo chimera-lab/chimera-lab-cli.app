@@ -19,6 +19,7 @@ import {
 import {
   listTypedHeaders,
   ALL_TYPED_HEADERS,
+  OrgSettingsSchema,
   RepoSettingsSchema,
   type RepoSettings,
   renderEmojiText,
@@ -26,6 +27,54 @@ import {
 import { listRuleNames, getRuleMetadata } from "@chimera-lab/rules";
 import { output, printTable, icons } from "../utils/console.js";
 import { promptForMissingSettings } from "../utils/settings-prompt.js";
+
+/**
+ * Read a value at a dotted path from a plain object.
+ * Returns `undefined` when any segment is missing.
+ */
+function getJsonPath(obj: unknown, path: string): unknown {
+  const parts = path.split(".");
+  let cur: unknown = obj;
+  for (const part of parts) {
+    if (cur === null || typeof cur !== "object" || Array.isArray(cur)) return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+
+/**
+ * Set a value at a dotted path in a plain object (mutates a deep copy).
+ * Intermediate objects are created as needed.
+ */
+function setJsonPath(obj: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> {
+  const parts = path.split(".");
+  const result: Record<string, unknown> = { ...obj };
+  let cur: Record<string, unknown> = result;
+  for (let i = 0; i < parts.length - 1; i++) {
+    const part = parts[i]!;
+    const next = cur[part];
+    cur[part] = (next !== null && typeof next === "object" && !Array.isArray(next))
+      ? { ...(next as Record<string, unknown>) }
+      : {};
+    cur = cur[part] as Record<string, unknown>;
+  }
+  cur[parts[parts.length - 1]!] = value;
+  return result;
+}
+
+/**
+ * Parse a CLI value string: try JSON.parse for objects/arrays/numbers/booleans,
+ * fall back to plain string.
+ */
+function parseCliValue(raw: string): unknown {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[") ||
+      trimmed === "true" || trimmed === "false" || trimmed === "null" ||
+      /^-?\d/.test(trimmed)) {
+    try { return JSON.parse(trimmed); } catch { /* fallthrough */ }
+  }
+  return raw;
+}
 
 /**
  * Detect keys in raw data that are not defined in a Zod schema shape.
@@ -392,6 +441,53 @@ orgConfigCommand
     console.log(`  ${icons.bullet} Name: ${config.name ?? "(unknown)"}`);
     console.log(`  ${icons.bullet} Version: ${config.version ?? "(unknown)"}`);
     console.log(`  ${icons.bullet} Path: ${configFile}`);
+  });
+
+orgConfigCommand
+  .command("get <key>")
+  .description("Get a configuration field value (dotted path, e.g. org.name)")
+  .option("--json", "Output as raw JSON")
+  .action(async (key: string, options: { json?: boolean }) => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+    if (!orgPath) { output.error("Could not find organization root"); process.exit(1); }
+    const service = new SettingsService(orgPath);
+    const { raw } = service.loadSettingsWithValidation();
+    const value = getJsonPath(raw, key);
+    if (value === undefined) {
+      output.error(`Key not found: ${key}`);
+      process.exit(1);
+    }
+    if (options.json || typeof value !== "string") {
+      console.log(JSON.stringify(value, null, 2));
+    } else {
+      console.log(value);
+    }
+  });
+
+orgConfigCommand
+  .command("set <key> <value>")
+  .description("Set a configuration field value (dotted path, e.g. org.name \"chimera-lab\")")
+  .action(async (key: string, value: string) => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+    if (!orgPath) { output.error("Could not find organization root"); process.exit(1); }
+    const service = new SettingsService(orgPath);
+    const { raw } = service.loadSettingsWithValidation();
+    const base = (raw !== null && typeof raw === "object" && !Array.isArray(raw))
+      ? (raw as Record<string, unknown>)
+      : {};
+    const updated = setJsonPath(base, key, parseCliValue(value));
+    const parsed = OrgSettingsSchema.safeParse(updated);
+    if (!parsed.success) {
+      output.error("Updated config failed schema validation");
+      for (const issue of parsed.error.issues) {
+        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+      }
+      process.exit(1);
+    }
+    service.saveSettings(parsed.data as RepoSettings);
+    output.success(`Set ${key} in org config`);
   });
 
 orgConfigCommand
@@ -769,6 +865,53 @@ repoConfigCommand
     } else {
       output.warning("No settings found. Run: cmr config repo init");
     }
+  });
+
+repoConfigCommand
+  .command("get <key>")
+  .description("Get a configuration field value (dotted path, e.g. template)")
+  .option("--json", "Output as raw JSON")
+  .action(async (key: string, options: { json?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    if (!repoPath) { output.error("Not in a git repository"); process.exit(1); }
+    const service = new SettingsService(repoPath);
+    const { raw } = service.loadSettingsWithValidation();
+    const value = getJsonPath(raw, key);
+    if (value === undefined) {
+      output.error(`Key not found: ${key}`);
+      process.exit(1);
+    }
+    if (options.json || typeof value !== "string") {
+      console.log(JSON.stringify(value, null, 2));
+    } else {
+      console.log(value);
+    }
+  });
+
+repoConfigCommand
+  .command("set <key> <value>")
+  .description("Set a configuration field value (dotted path, e.g. template my.template)")
+  .action(async (key: string, value: string) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    if (!repoPath) { output.error("Not in a git repository"); process.exit(1); }
+    const service = new SettingsService(repoPath);
+    const { raw } = service.loadSettingsWithValidation();
+    const base = (raw !== null && typeof raw === "object" && !Array.isArray(raw))
+      ? (raw as Record<string, unknown>)
+      : {};
+    const updated = setJsonPath(base, key, parseCliValue(value));
+    const parsed = RepoSettingsSchema.safeParse(updated);
+    if (!parsed.success) {
+      output.error("Updated config failed schema validation");
+      for (const issue of parsed.error.issues) {
+        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+      }
+      process.exit(1);
+    }
+    service.saveSettings(parsed.data);
+    output.success(`Set ${key} in repo config`);
   });
 
 repoConfigCommand

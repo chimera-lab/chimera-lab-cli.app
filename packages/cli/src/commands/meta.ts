@@ -16,6 +16,20 @@ import { output, icons } from "../utils/console.js";
 import { promptForMissingMetadata } from "../utils/metadata-prompt.js";
 
 /**
+ * Read a value at a dotted path from a plain object.
+ * Returns `undefined` when any segment is missing.
+ */
+function getJsonPath(obj: unknown, path: string): unknown {
+  const parts = path.split(".");
+  let cur: unknown = obj;
+  for (const part of parts) {
+    if (cur === null || typeof cur !== "object" || Array.isArray(cur)) return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+
+/**
  * Detect keys in raw data that are not defined in a Zod schema shape.
  */
 function detectUnknownKeys(raw: unknown, schemaShape: Record<string, unknown>): string[] {
@@ -551,6 +565,34 @@ metaCommand
       }
     }
   );
+
+metaCommand
+  .command("get <key>")
+  .description(
+    "Get a single metadata field value (dotted path, e.g. `cmr meta get description`)"
+  )
+  .option("--json", "Output as raw JSON")
+  .action(async (key: string, options: { json?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const service = new SettingsService(repoPath);
+    const { raw } = service.loadMetadataWithValidation();
+    const value = getJsonPath(raw, key);
+    if (value === undefined) {
+      output.error(`Key not found: ${key}`);
+      process.exit(1);
+    }
+    if (options.json || typeof value !== "string") {
+      console.log(JSON.stringify(value, null, 2));
+    } else {
+      console.log(value);
+    }
+  });
 
 metaCommand
   .command("set <key> <value>")
