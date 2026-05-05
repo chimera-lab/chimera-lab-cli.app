@@ -17,7 +17,7 @@ import { join, relative, basename, dirname, resolve } from "node:path";
 import { globSync } from "glob";
 import { getOrgService, getPathResolver } from "@chimera-lab/services";
 import { discoverAgents } from "@chimera-lab/documents";
-import { GraphvizGenerator, getASTParser, isTypedHeader, matchVariableHeader } from "@chimera-lab/core";
+import { GraphvizGenerator, getASTParser, isTypedHeader, matchVariableHeader, renderEmojiText } from "@chimera-lab/core";
 import type { RenderFormat } from "@chimera-lab/core";
 import { output } from "../../utils/console.js";
 import { agentsRelationCommand } from "./agents-relation.js";
@@ -381,7 +381,7 @@ const graphDocsCommand = new Command("docs").description(
 
 graphDocsCommand
   .command("structure [file]")
-  .description("Show typed headers in a .md file, or list .md files grouped by directory")
+  .description("Show all headers in a .md file (or all .md files), highlighting typed ones")
   .option("-f, --format <format>", "Output format (tree, dot, png, svg)", "tree")
   .option("-o, --output-file <path>", "Output file path")
   .option("--repo <path>", "Repository path (default: repo root or cwd)")
@@ -403,26 +403,24 @@ graphDocsCommand
         const parser = getASTParser();
         const doc = parser.parseDocument(content, filePath);
 
-        const typed = doc.headers.filter(
-          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
-        );
-
         const relPath = relative(repoRoot, filePath);
-        const countLabel = chalk.dim(`(${typed.length} typed headers)`);
+        const countLabel = chalk.dim(`(${doc.headers.length} headers)`);
         console.log();
         console.log(`  ${chalk.cyan(relPath)} ${countLabel}`);
 
-        if (typed.length === 0) {
-          output.warning("No typed headers found in this file");
+        if (doc.headers.length === 0) {
+          output.warning(":warning: No headers found in this file");
           return;
         }
 
         console.log();
-        for (const h of typed) {
+        for (const h of doc.headers) {
+          const isTyped = isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined;
           const indent = "  ".repeat(h.level);
           const level = chalk.dim(`h${h.level}`);
-          const emoji = h.emoji ? chalk.yellow(h.emoji) + " " : "";
-          console.log(`  ${indent}└── ${level}  ${emoji}${h.text}`);
+          const renderedText = renderEmojiText(h.rawText);
+          const line = `  ${indent}└── ${level}  ${renderedText}`;
+          console.log(isTyped ? line : chalk.dim(line));
         }
         console.log();
         return;
@@ -448,19 +446,18 @@ graphDocsCommand
         const relPath = relative(repoRoot, absFile);
         const content = readFileSync(absFile, "utf-8");
         const doc = parser.parseDocument(content, absFile);
-        const typed = doc.headers.filter(
-          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
-        );
 
-        const countLabel = chalk.dim(`(${typed.length} typed headers)`);
+        const countLabel = chalk.dim(`(${doc.headers.length} headers)`);
         console.log();
         console.log(`  ${chalk.cyan(relPath)} ${countLabel}`);
 
-        for (const h of typed) {
+        for (const h of doc.headers) {
+          const isTyped = isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined;
           const indent = "  ".repeat(h.level);
           const level = chalk.dim(`h${h.level}`);
-          const emoji = h.emoji ? chalk.yellow(h.emoji) + " " : "";
-          console.log(`  ${indent}└── ${level}  ${emoji}${h.text}`);
+          const renderedText = renderEmojiText(h.rawText);
+          const line = `  ${indent}└── ${level}  ${renderedText}`;
+          console.log(isTyped ? line : chalk.dim(line));
         }
       }
       console.log();
