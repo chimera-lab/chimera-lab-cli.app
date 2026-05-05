@@ -373,6 +373,44 @@ graphRepoCommand
 // graph docs
 // ============================================================================
 
+type Header = { level: number; text: string; rawText: string };
+
+function isLastSibling(headers: Header[], i: number): boolean {
+  const level = headers[i]!.level;
+  for (let j = i + 1; j < headers.length; j++) {
+    if (headers[j]!.level < level) return true;
+    if (headers[j]!.level === level) return false;
+  }
+  return true;
+}
+
+function hasMoreAtLevel(headers: Header[], i: number, level: number): boolean {
+  for (let j = i + 1; j < headers.length; j++) {
+    if (headers[j]!.level < level) return false;
+    if (headers[j]!.level === level) return true;
+  }
+  return false;
+}
+
+function renderHeaderTree(
+  headers: Header[],
+  isTypedFn: (h: Header) => boolean,
+): void {
+  for (let i = 0; i < headers.length; i++) {
+    const h = headers[i]!;
+    const connector = isLastSibling(headers, i) ? "└──" : "├──";
+    let prefix = "";
+    for (let depth = 1; depth < h.level; depth++) {
+      prefix += hasMoreAtLevel(headers, i, depth) ? "│   " : "    ";
+    }
+    const isTyped = isTypedFn(h);
+    const level = chalk.dim(`h${h.level}`);
+    const renderedText = renderEmojiText(h.rawText);
+    const line = `  ${prefix}${connector} ${level}  ${renderedText}`;
+    console.log(isTyped ? chalk.bold(line) : line);
+  }
+}
+
 const graphDocsCommand = new Command("docs").description(
   "Documentation structure graphs",
 );
@@ -414,14 +452,10 @@ graphDocsCommand
         }
 
         console.log();
-        for (const h of doc.headers) {
-          const isTyped = isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined;
-          const indent = "  ".repeat(h.level);
-          const level = chalk.dim(`h${h.level}`);
-          const renderedText = renderEmojiText(h.rawText);
-          const line = `  ${indent}└── ${level}  ${renderedText}`;
-          console.log(isTyped ? chalk.bold(line) : line);
-        }
+        renderHeaderTree(
+          doc.headers,
+          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
+        );
         console.log();
         return;
       }
@@ -451,14 +485,10 @@ graphDocsCommand
         console.log();
         console.log(`  ${chalk.bold.cyan(relPath)} ${countLabel}`);
 
-        for (const h of doc.headers) {
-          const isTyped = isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined;
-          const indent = "  ".repeat(h.level);
-          const level = chalk.dim(`h${h.level}`);
-          const renderedText = renderEmojiText(h.rawText);
-          const line = `  ${indent}└── ${level}  ${renderedText}`;
-          console.log(isTyped ? chalk.bold(line) : line);
-        }
+        renderHeaderTree(
+          doc.headers,
+          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
+        );
       }
       console.log();
     },
