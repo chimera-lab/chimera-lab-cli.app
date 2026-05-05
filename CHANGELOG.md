@@ -23,6 +23,7 @@
 - `cmr repo template status` — `.template` repos no longer show diverged managed files as a yellow warning; divergence is shown as dim info "expected — template source".
 - `cmr repo template status` — unresolved placeholder count is suppressed for `.template` repos (pending directives are expected in template skeletons).
 - `cmr repo template diff` — `.template` repos no longer exit 1 for outdated managed files; output uses info icons and a note "template source — divergence expected".
+- `cmr repo template update` — "Applied" hash now uses `meta.json templateHash` (last CMR upgrade/reset) for git templates, consistent with `template status`; previously used submodule `HEAD`, which diverged when the submodule was updated externally without running `cmr repo template upgrade`.
 
 #### :notebook: Added
 
