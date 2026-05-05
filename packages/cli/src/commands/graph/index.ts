@@ -420,7 +420,7 @@ graphDocsCommand
           const level = chalk.dim(`h${h.level}`);
           const renderedText = renderEmojiText(h.rawText);
           const line = `  ${indent}└── ${level}  ${renderedText}`;
-          console.log(isTyped ? line : chalk.dim(line));
+          console.log(isTyped ? chalk.bold(line) : line);
         }
         console.log();
         return;
@@ -457,7 +457,7 @@ graphDocsCommand
           const level = chalk.dim(`h${h.level}`);
           const renderedText = renderEmojiText(h.rawText);
           const line = `  ${indent}└── ${level}  ${renderedText}`;
-          console.log(isTyped ? line : chalk.dim(line));
+          console.log(isTyped ? chalk.bold(line) : line);
         }
       }
       console.log();
