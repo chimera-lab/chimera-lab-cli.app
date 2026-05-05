@@ -8,7 +8,7 @@ const CHIMERA_LAB_DIR = ".chimera-lab";
 const META_FILE = "meta.json";
 
 export interface ResourceStoreConfig<T> {
-  /** Which file to store in */
+  /** Which file to store definitions in */
   file: "meta" | "settings";
   /** Section key within the file (e.g. "issues", "labels", "milestones") */
   section: string;
@@ -16,6 +16,12 @@ export interface ResourceStoreConfig<T> {
   orgInheritance: boolean;
   /** Extract a matching key from an item (e.g. title.toLowerCase()) */
   matchKey: (item: T) => string;
+  /**
+   * If set, the `sync` command writes fetched items to meta.json under
+   * `repo.<syncSection>` instead of the definitions file. Synced state is
+   * kept separate from canonical definitions.
+   */
+  syncSection?: string;
 }
 
 export class ResourceStore<T> {
@@ -40,6 +46,77 @@ export class ResourceStore<T> {
     }
   }
 
+  /** Returns true if this store has a dedicated sync section in meta.json. */
+  hasSyncSection(): boolean {
+    return this.config.syncSection !== undefined;
+  }
+
+  /**
+   * Load synced groups from meta.json (`repo.<syncSection>`).
+   * Only valid when `hasSyncSection()` is true.
+   */
+  loadSyncGroups(repoPath: string): Record<string, T[]> {
+    const section = this.config.syncSection;
+    if (!section) return {};
+    const metaPath = join(repoPath, CHIMERA_LAB_DIR, META_FILE);
+    if (!existsSync(metaPath)) return {};
+
+    const parsed = readJsonFile(metaPath);
+    const meta = asRecord(parsed.data);
+    if (!meta) return {};
+
+    const repo = asRecord(meta["repo"]);
+    const sectionData = repo ? asRecord(repo[section]) : null;
+    if (!sectionData) return {};
+
+    const groups: Record<string, T[]> = {};
+    for (const [key, value] of Object.entries(sectionData)) {
+      if (Array.isArray(value)) {
+        groups[key] = value.filter(
+          (item): item is T => typeof item === "object" && item !== null
+        );
+      }
+    }
+    return groups;
+  }
+
+  /**
+   * Save synced groups to meta.json (`repo.<syncSection>`).
+   * Only valid when `hasSyncSection()` is true.
+   */
+  saveSyncGroups(repoPath: string, groups: Record<string, T[]>): void {
+    const section = this.config.syncSection;
+    if (!section) return;
+
+    const metaDir = join(repoPath, CHIMERA_LAB_DIR);
+    mkdirSync(metaDir, { recursive: true });
+    const metaPath = join(metaDir, META_FILE);
+
+    const existing = readJsonFile(metaPath).data;
+    const existingMeta = asRecord(existing);
+    const meta: Record<string, unknown> = existingMeta
+      ? { ...existingMeta }
+      : {};
+
+    const existingRepo = asRecord(meta["repo"]);
+    const repo: Record<string, unknown> = existingRepo
+      ? { ...existingRepo }
+      : {};
+
+    repo[section] = groups;
+    meta["repo"] = repo;
+
+    const result = writeJsonFile(metaPath, meta, {
+      pretty: true,
+      trailingNewline: true,
+      atomic: true,
+    });
+
+    if (!result.success) {
+      throw new Error(result.error?.message ?? `Failed to write ${metaPath}`);
+    }
+  }
+
   resolveEffective(
     repoPath: string,
     orgPath?: string | null,
@@ -54,7 +131,15 @@ export class ResourceStore<T> {
     }
 
     const orgGroups = this.loadGroups(orgPath);
-    const merged = this.mergeGroups(orgGroups, repoGroups);
+
+    // Opt-in: if repo explicitly declares the section key in its definitions
+    // file, only inherit the org groups the repo lists by name.
+    // If repo has no section key at all, inherit all org groups (backward compat).
+    const useOptIn =
+      this.config.file === "settings" && this.hasSettingsSection(repoPath);
+    const merged = useOptIn
+      ? this.mergeGroupsOptIn(orgGroups, repoGroups)
+      : this.mergeGroups(orgGroups, repoGroups);
 
     return group !== undefined ? this.filterByGroup(merged, group) : merged;
   }
@@ -94,6 +179,17 @@ export class ResourceStore<T> {
   }
 
   // -- Private helpers --------------------------------------------------------
+
+  /**
+   * Returns true if the repo's settings file explicitly contains the section
+   * key. Used to activate opt-in inheritance (vs. inherit-all fallback).
+   */
+  private hasSettingsSection(repoPath: string): boolean {
+    const svc = new SettingsService(repoPath);
+    const settings = svc.loadSettings();
+    if (!settings) return false;
+    return this.config.section in (settings as Record<string, unknown>);
+  }
 
   private loadMetaGroups(repoPath: string): Record<string, T[]> {
     const metaPath = join(repoPath, CHIMERA_LAB_DIR, META_FILE);
@@ -198,6 +294,23 @@ export class ResourceStore<T> {
 
     const merged: Record<string, T[]> = {};
     for (const name of allGroupNames) {
+      const orgItems = orgGroups[name] ?? [];
+      const repoItems = repoGroups[name] ?? [];
+      merged[name] = this.mergeItems(orgItems, repoItems);
+    }
+    return merged;
+  }
+
+  /**
+   * Opt-in merge: only inherit org groups whose names are explicitly listed as
+   * keys in repoGroups. Groups from org that repo does not list are excluded.
+   */
+  private mergeGroupsOptIn(
+    orgGroups: Record<string, T[]>,
+    repoGroups: Record<string, T[]>
+  ): Record<string, T[]> {
+    const merged: Record<string, T[]> = {};
+    for (const name of Object.keys(repoGroups)) {
       const orgItems = orgGroups[name] ?? [];
       const repoItems = repoGroups[name] ?? [];
       merged[name] = this.mergeItems(orgItems, repoItems);

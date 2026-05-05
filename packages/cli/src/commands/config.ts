@@ -69,8 +69,8 @@ function setJsonPath(obj: Record<string, unknown>, path: string, value: unknown)
 function parseCliValue(raw: string): unknown {
   const trimmed = raw.trim();
   if (trimmed.startsWith("{") || trimmed.startsWith("[") ||
-      trimmed === "true" || trimmed === "false" || trimmed === "null" ||
-      /^-?\d/.test(trimmed)) {
+    trimmed === "true" || trimmed === "false" || trimmed === "null" ||
+    /^-?\d/.test(trimmed)) {
     try { return JSON.parse(trimmed); } catch { /* fallthrough */ }
   }
   return raw;

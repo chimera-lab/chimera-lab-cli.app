@@ -628,9 +628,15 @@ export function createResourceCommand<TLocal, TRemote>(
         const targetGroup =
           (options[groupKey] as string | undefined) ?? "synced";
 
-        const groups = adapter.store.loadGroups(repoPath);
-        groups[targetGroup] = localItems;
-        adapter.store.saveGroups(repoPath, groups);
+        if (adapter.store.hasSyncSection()) {
+          const syncGroups = adapter.store.loadSyncGroups(repoPath);
+          syncGroups[targetGroup] = localItems;
+          adapter.store.saveSyncGroups(repoPath, syncGroups);
+        } else {
+          const groups = adapter.store.loadGroups(repoPath);
+          groups[targetGroup] = localItems;
+          adapter.store.saveGroups(repoPath, groups);
+        }
 
         spinner.succeed(
           `Synced ${localItems.length} ${adapter.name} into ${adapter.groupLabel} '${targetGroup}'`

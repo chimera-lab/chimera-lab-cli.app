@@ -219,7 +219,7 @@ describe("issues local operations", () => {
 
   beforeEach(() => {
     repoDir = makeTmpDir("issues");
-    writeMeta(repoDir, {});
+    writeSettings(repoDir, {});
     mockGetRepoPath.mockResolvedValue(repoDir);
     mockGetOrgPath.mockResolvedValue(null);
   });
@@ -234,9 +234,8 @@ describe("issues local operations", () => {
       "plan", "-t", "Fix login bug", "-m", "v1.0",
     ]);
 
-    const meta = readMeta(repoDir);
-    const repo = meta["repo"] as Record<string, unknown>;
-    const issues = repo["issues"] as Record<string, unknown[]>;
+    const settings = readSettings(repoDir);
+    const issues = settings["issues"] as Record<string, unknown[]>;
     expect(issues["v1.0"]).toHaveLength(1);
 
     const issue = issues["v1.0"]![0] as Record<string, unknown>;
@@ -251,9 +250,8 @@ describe("issues local operations", () => {
       "plan", "-t", "Standalone task", "-m", "unassigned",
     ]);
 
-    const meta = readMeta(repoDir);
-    const repo = meta["repo"] as Record<string, unknown>;
-    const issues = repo["issues"] as Record<string, unknown[]>;
+    const settings = readSettings(repoDir);
+    const issues = settings["issues"] as Record<string, unknown[]>;
     expect(issues["unassigned"]).toHaveLength(1);
   });
 
@@ -263,9 +261,8 @@ describe("issues local operations", () => {
       "plan", "-t", "Labeled issue", "--labels", "bug,urgent", "-m", "backlog",
     ]);
 
-    const meta = readMeta(repoDir);
-    const repo = meta["repo"] as Record<string, unknown>;
-    const issues = repo["issues"] as Record<string, unknown[]>;
+    const settings = readSettings(repoDir);
+    const issues = settings["issues"] as Record<string, unknown[]>;
     const items = issues["backlog"]!;
     const issue = items[0] as Record<string, unknown>;
     expect(issue["labels"]).toEqual(["bug", "urgent"]);
@@ -273,22 +270,19 @@ describe("issues local operations", () => {
 
   it("plan increments localId across calls", async () => {
     // Pre-seed one issue, then plan another to verify ID increments
-    writeMeta(repoDir, {
-      repo: {
-        issues: {
-          sprint: [
-            { localId: 3, title: "Existing", state: "open", labels: [], status: "planned" },
-          ],
-        },
+    writeSettings(repoDir, {
+      issues: {
+        sprint: [
+          { localId: 3, title: "Existing", state: "open", labels: [], status: "planned" },
+        ],
       },
     });
 
     const { issuesCommand } = await import("./issues.js");
     await runCommand(issuesCommand, ["plan", "-t", "Next one", "-m", "sprint"]);
 
-    const meta = readMeta(repoDir);
-    const repo = meta["repo"] as Record<string, unknown>;
-    const issues = repo["issues"] as Record<string, unknown[]>;
+    const settings = readSettings(repoDir);
+    const issues = settings["issues"] as Record<string, unknown[]>;
     const items = issues["sprint"]!;
     expect(items).toHaveLength(2);
 
@@ -298,14 +292,12 @@ describe("issues local operations", () => {
   });
 
   it("list --local shows planned issues", async () => {
-    writeMeta(repoDir, {
-      repo: {
-        issues: {
-          "v1.0": [
-            { localId: 1, title: "Issue A", state: "open", labels: [], status: "planned" },
-            { localId: 2, title: "Issue B", state: "open", labels: ["bug"], status: "planned" },
-          ],
-        },
+    writeSettings(repoDir, {
+      issues: {
+        "v1.0": [
+          { localId: 1, title: "Issue A", state: "open", labels: [], status: "planned" },
+          { localId: 2, title: "Issue B", state: "open", labels: ["bug"], status: "planned" },
+        ],
       },
     });
 
@@ -317,13 +309,11 @@ describe("issues local operations", () => {
   });
 
   it("list --local --json outputs valid JSON", async () => {
-    writeMeta(repoDir, {
-      repo: {
-        issues: {
-          "v1.0": [
-            { localId: 1, title: "Issue A", state: "open", labels: [], status: "planned" },
-          ],
-        },
+    writeSettings(repoDir, {
+      issues: {
+        "v1.0": [
+          { localId: 1, title: "Issue A", state: "open", labels: [], status: "planned" },
+        ],
       },
     });
 
@@ -350,23 +340,20 @@ describe("issues local operations", () => {
   });
 
   it("delete --local removes an issue by title", async () => {
-    writeMeta(repoDir, {
-      repo: {
-        issues: {
-          "v1.0": [
-            { localId: 1, title: "Keep me", state: "open", labels: [], status: "planned" },
-            { localId: 2, title: "Delete me", state: "open", labels: [], status: "planned" },
-          ],
-        },
+    writeSettings(repoDir, {
+      issues: {
+        "v1.0": [
+          { localId: 1, title: "Keep me", state: "open", labels: [], status: "planned" },
+          { localId: 2, title: "Delete me", state: "open", labels: [], status: "planned" },
+        ],
       },
     });
 
     const { issuesCommand } = await import("./issues.js");
     await runCommand(issuesCommand, ["delete", "--local", "Delete me"]);
 
-    const meta = readMeta(repoDir);
-    const repo = meta["repo"] as Record<string, unknown>;
-    const issues = repo["issues"] as Record<string, unknown[]>;
+    const settings = readSettings(repoDir);
+    const issues = settings["issues"] as Record<string, unknown[]>;
     expect(issues["v1.0"]).toHaveLength(1);
 
     const remaining = issues["v1.0"]![0] as Record<string, unknown>;

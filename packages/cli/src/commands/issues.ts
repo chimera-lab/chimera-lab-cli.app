@@ -26,10 +26,11 @@ interface IssueState {
 // -- Store --------------------------------------------------------------------
 
 const issueStore = new ResourceStore<IssueState>({
-  file: "meta",
+  file: "settings",
   section: "issues",
-  orgInheritance: false,
+  orgInheritance: true,
   matchKey: (i) => (i.title ?? "").toLowerCase(),
+  syncSection: "issues",
 });
 
 // -- Adapter ------------------------------------------------------------------

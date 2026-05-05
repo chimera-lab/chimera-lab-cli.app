@@ -889,7 +889,7 @@ templateCommand
     const localShort = result.localHash ? result.localHash.slice(0, 12) : chalk.dim("(none)");
     const upstreamShort = result.upstreamHash ? result.upstreamHash.slice(0, 12) : chalk.dim("(none)");
     const hashesMatch = result.localHash && result.upstreamHash && result.localHash === result.upstreamHash;
-    console.log(`  ${icons.bullet} Local:    ${localShort}`);
+    console.log(`  ${icons.bullet} Applied:  ${localShort}`);
     console.log(`  ${icons.bullet} Remote:   ${upstreamShort}`);
     console.log(
       `  ${hashesMatch ? icons.check : icons.info} Hashes:   ${hashesMatch ? chalk.green("match") : chalk.yellow("differ")}`
