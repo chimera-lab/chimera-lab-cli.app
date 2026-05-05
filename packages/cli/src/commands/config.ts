@@ -1112,10 +1112,22 @@ configCommand
       const { scope, service } = await resolveScopeAndService(options.at);
       const current = service.loadSettings() ?? ({} as RepoSettings);
 
+      // When at repo scope, skip fields already covered by org settings so the
+      // user isn't prompted for values the org already provides.
+      let onlyKeys: string[] | undefined;
+      if (scope === "repo") {
+        const resolved = await getConfigResolver().resolve();
+        const effectiveSettings = resolved.effective.vars?.length
+          ? { ...current, vars: resolved.effective.vars } as RepoSettings
+          : current;
+        onlyKeys = listMissingSettings(effectiveSettings, { onlyImportant: options.importantOnly ?? true }).map(f => f.key);
+      }
+
       const result = await promptForMissingSettings({
         onlyImportant: options.importantOnly,
         nonInteractive: options.nonInteractive,
         current,
+        only: onlyKeys,
       });
 
       const parsed = RepoSettingsSchema.safeParse(result.settings);
@@ -1221,7 +1233,16 @@ configCommand
     async (options: { at?: "org" | "repo"; importantOnly?: boolean; json?: boolean }) => {
       const { scope, service } = await resolveScopeAndService(options.at);
       const current = service.loadSettings();
-      const missing = listMissingSettings(current, {
+      // When at repo scope, check the effective merged config (org + repo) so
+      // fields already set at org level don't appear as missing.
+      let checkSettings = current;
+      if (scope === "repo") {
+        const resolved = await getConfigResolver().resolve();
+        if (resolved.effective.vars?.length) {
+          checkSettings = { ...(current ?? {}), vars: resolved.effective.vars } as RepoSettings;
+        }
+      }
+      const missing = listMissingSettings(checkSettings, {
         onlyImportant: options.importantOnly,
       });
 
