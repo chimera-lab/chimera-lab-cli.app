@@ -14,6 +14,20 @@
 
 ## :notebook: Notes
 
+### :notebook: [Unreleased] - Template-Type Design Gap & Shell-Quoting Fixes
+
+#### :notebook: Fixed
+
+- `cmr repo labels apply` — `--description` values with spaces no longer split by the shell; `runGh` now uses `spawnSync` with an args array instead of `execSync` with string interpolation.
+- `cmr repo milestones apply` — milestone titles with spaces (e.g. `1 - Ideating`) no longer cause "too many arguments" errors; same root-cause fix as labels.
+- `cmr repo template status` — `.template` repos no longer show diverged managed files as a yellow warning; divergence is shown as dim info "expected — template source".
+- `cmr repo template status` — unresolved placeholder count is suppressed for `.template` repos (pending directives are expected in template skeletons).
+- `cmr repo template diff` — `.template` repos no longer exit 1 for outdated managed files; output uses info icons and a note "template source — divergence expected".
+
+#### :notebook: Added
+
+- `applied-directives-in-template` rule in `@chimera-lab/rules` — errors on any `applied` attribute found in a directive comment inside a `.template` repo; suggests `cmr docs render clear` to reset. Templates must ship with all directives in pending state.
+
 ### :notebook: [Unreleased] - AppRegistry Extensibility
 
 #### :notebook: Added
