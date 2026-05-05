@@ -428,13 +428,12 @@ graphDocsCommand
         return;
       }
 
-      // ── directory mode: show .md files grouped by dir ───────────────────
+      // ── all-files mode: show typed headers for every .md file ───────────
       if (!existsSync(repoRoot)) {
         output.error(`Path not found: ${repoRoot}`);
         process.exit(1);
       }
 
-      // Discover all .md files, excluding noise
       const pattern = join(repoRoot, "**/*.md");
       const ignore = [
         join(repoRoot, "node_modules/**"),
@@ -442,61 +441,29 @@ graphDocsCommand
         join(repoRoot, "dist/**"),
         join(repoRoot, "**/node_modules/**"),
       ];
-      const files = globSync(pattern, { ignore });
+      const files = globSync(pattern, { ignore }).sort();
+      const parser = getASTParser();
 
-      // Group by directory relative to repoRoot
-      const dirs = new Map<string, string[]>();
-      for (const file of files) {
-        const rel = relative(repoRoot, file);
-        const dir = dirname(rel) === "." ? "." : dirname(rel);
-        if (!dirs.has(dir)) dirs.set(dir, []);
-        dirs.get(dir)!.push(basename(file));
-      }
-
-      if (options.format === "tree") {
-        // ── tree view ──
-        const sortedDirs = [...dirs.keys()].sort();
-        for (const dir of sortedDirs) {
-          const fileList = dirs.get(dir)!;
-          const dirLabel = chalk.cyan(`${dir}/`);
-          const countLabel = chalk.dim(`(${fileList.length} files)`);
-          console.log(`  ${dirLabel} ${countLabel}`);
-          for (const file of fileList.sort()) {
-            console.log(`    └── ${chalk.magenta(file)}`);
-          }
-        }
-      } else {
-        // ── graphviz ──
-        ensureGraphviz();
-        const outPath = resolveOutputPath(
-          repoRoot,
-          "docs-structure",
-          options.format,
-          options.outputFile,
+      for (const absFile of files) {
+        const relPath = relative(repoRoot, absFile);
+        const content = readFileSync(absFile, "utf-8");
+        const doc = parser.parseDocument(content, absFile);
+        const typed = doc.headers.filter(
+          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
         );
 
-        const graph = GraphvizGenerator.createDigraph(
-          "docs_structure",
-          "Documentation Structure Graph",
-        );
+        const countLabel = chalk.dim(`(${typed.length} typed headers)`);
+        console.log();
+        console.log(`  ${chalk.cyan(relPath)} ${countLabel}`);
 
-        for (const [dir, fileList] of dirs) {
-          const dirId = `dir_${dir.replace(/[^a-zA-Z0-9]/g, "_")}`;
-          const label = `${dir}/\\n(${fileList.length} files)`;
-          GraphvizGenerator.addNode(graph, dirId, label, "topic");
-
-          for (const file of fileList) {
-            const fileId = `${dirId}_${file.replace(/[^a-zA-Z0-9]/g, "_")}`;
-            GraphvizGenerator.addNode(graph, fileId, file, "default", "note");
-            GraphvizGenerator.addEdge(graph, dirId, fileId, undefined, "dependency");
-          }
-        }
-
-        GraphvizGenerator.render(graph, options.format as RenderFormat, outPath);
-        if (outPath) {
-          output.success(`Graph saved to: ${outPath}`);
+        for (const h of typed) {
+          const indent = "  ".repeat(h.level);
+          const level = chalk.dim(`h${h.level}`);
+          const emoji = h.emoji ? chalk.yellow(h.emoji) + " " : "";
+          console.log(`  ${indent}└── ${level}  ${emoji}${h.text}`);
         }
       }
+      console.log();
     },
   );
 
