@@ -956,7 +956,7 @@ renderCommand
   .option("--apply", "Write cleared output to files (default: dry-run only)")
   .option("--output", "Print cleared content to stdout instead of writing to files")
   .option("--concurrency <n>", "Number of files to process in parallel", "4")
-  .option("--types <types...>", "Directive types to clear: badges, llm, flat-cmr, fragment, toc, table, list (default: all)")
+  .option("--types <types...>", "Directive types to clear: badges, llm, flat-cmr, fragment, toc, table, list, var (default: all)")
   .action(
     async (
       files: string[],
@@ -974,7 +974,7 @@ renderCommand
         process.exit(1);
       }
 
-      const clearTypes = new Set(options.types ?? ["badges", "llm", "flat-cmr", "fragment", "toc", "table", "list"]);
+      const clearTypes = new Set(options.types ?? ["badges", "llm", "flat-cmr", "fragment", "toc", "table", "list", "var"]);
       const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
       const ignore = await getIgnorePatterns(cwd);
 
@@ -1065,6 +1065,23 @@ renderCommand
       }
 
       /**
+       * Clear a var directive: strip `applied` attribute and empty the content.
+       * Var directives are inline — no block placeholder is inserted.
+       */
+      function clearVarDirective(
+        content: string,
+        directive: { rawOpen: string; rawClose: string }
+      ): string {
+        const { rawOpen, rawClose } = directive;
+        const openIdx = content.indexOf(rawOpen);
+        if (openIdx < 0) return content;
+        const closeIdx = content.indexOf(rawClose, openIdx + rawOpen.length);
+        if (closeIdx < 0) return content;
+        const newOpen = removeApplied(rawOpen);
+        return content.slice(0, openIdx) + newOpen + rawClose + content.slice(closeIdx + rawClose.length);
+      }
+
+      /**
        * Replace an applied directive's body with an inline-code placeholder
        * and remove the `applied` attribute from the opening tag.
        */
@@ -1105,11 +1122,18 @@ renderCommand
 
         for (const node of nodes) {
           if (!clearTypes.has(node.type)) continue;
-          if (!node.applied && node.innerContent.trim().length > 0 && !/^\s*`directive:\s/.test(node.innerContent)) continue;
+          // Already in placeholder state — skip
           if (/^\s*`directive:\s/.test(node.innerContent)) continue;
 
+          // var is inline: only clear when applied; no block placeholder
+          if (node.type === "var") {
+            if (!node.applied) continue;
+          }
+
           const before = content;
-          if (node.type === "table" || node.type === "list") {
+          if (node.type === "var") {
+            content = clearVarDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
+          } else if (node.type === "table" || node.type === "list") {
             content = clearTableDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
           } else {
             content = clearDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
