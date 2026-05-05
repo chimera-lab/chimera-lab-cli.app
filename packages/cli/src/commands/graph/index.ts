@@ -380,21 +380,20 @@ const graphDocsCommand = new Command("docs").description(
 // ── graph docs structure ────────────────────────────────────────────────────
 
 graphDocsCommand
-  .command("structure")
-  .description("Show documentation .md files grouped by directory, or typed headers in a single file")
+  .command("structure [file]")
+  .description("Show typed headers in a .md file, or list .md files grouped by directory")
   .option("-f, --format <format>", "Output format (tree, dot, png, svg)", "tree")
   .option("-o, --output-file <path>", "Output file path")
   .option("--repo <path>", "Repository path (default: repo root or cwd)")
-  .option("--file <path>", "Show typed headers tree for a specific .md file")
   .action(
-    async (options: { format: string; outputFile?: string; repo?: string; file?: string }) => {
+    async (file: string | undefined, options: { format: string; outputFile?: string; repo?: string }) => {
       const resolver = getPathResolver();
       const repoRoot =
         options.repo ?? (await resolver.getRepoPath()) ?? process.cwd();
 
       // ── single-file mode: show typed headers ────────────────────────────
-      if (options.file) {
-        const filePath = resolve(options.file);
+      if (file) {
+        const filePath = resolve(file);
         if (!existsSync(filePath)) {
           output.error(`File not found: ${filePath}`);
           process.exit(1);
@@ -403,9 +402,8 @@ graphDocsCommand
         const content = readFileSync(filePath, "utf-8");
         const parser = getASTParser();
         const doc = parser.parseDocument(content, filePath);
-        const headers = doc.headers;
 
-        const typed = headers.filter(
+        const typed = doc.headers.filter(
           (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
         );
 
