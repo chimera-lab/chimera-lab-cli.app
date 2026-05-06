@@ -845,9 +845,14 @@ const renderCommand = docsCommand
           }
 
           if (llmBackend) {
-            // Unique session name for this run
+            // Unique session name for this run — all files share the same session
             const { randomUUID } = await import("node:crypto");
             const sessionName = `cmr-${randomUUID().slice(0, 8)}`;
+            spinner.stop();
+            console.log(
+              `${icons.info} ${chalk.dim("LLM session")} ${chalk.cyan(sessionName)} · ${llmTasks.length} file(s)`
+            );
+            spinner.start();
 
             for (let fi = 0; fi < llmTasks.length; fi++) {
               const task = llmTasks[fi]!;

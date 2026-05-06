@@ -42,58 +42,55 @@ function isCopilotAvailable(): boolean {
 }
 
 /**
- * Strip agent interaction logs from gh copilot output and remove duplicate draft iterations.
+ * Parse JSONL output from `copilot --output-format json` and return the
+ * content of the final assistant message (phase === "final_answer").
  *
- * gh copilot -p runs in agentic mode: the raw stdout includes tool-call markers
- * (● Writer, │ Read, └ Todo), meta-commentary, and multiple draft iterations of the
- * same content. This function removes all of that and returns only the final text.
+ * JSONL schema relevant to us:
+ *   assistant.message_start  → data.messageId, data.phase ("planning" | "final_answer" | ...)
+ *   assistant.message        → data.messageId, data.content (full assembled text)
+ *
+ * Strategy: build a map of messageId → phase from start events,
+ * then find the assistant.message whose phase is "final_answer".
+ * Fallback: use the LAST assistant.message if no final_answer phase is found.
  */
-function cleanCopilotOutput(raw: string): string {
-  const lines = raw.split("\n");
-  const filtered: string[] = [];
-  let inCodeBlock = false;
+function extractAssistantContent(jsonl: string): string | null {
+  const phases = new Map<string, string>(); // messageId → phase
+  const messages: Array<{ messageId: string; content: string }> = [];
 
-  for (const line of lines) {
-    // Track fenced code blocks — never filter content inside them
-    if (/^```/.test(line)) {
-      inCodeBlock = !inCodeBlock;
-      filtered.push(line);
+  for (const raw of jsonl.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    let obj: Record<string, unknown>;
+    try {
+      obj = JSON.parse(line) as Record<string, unknown>;
+    } catch {
       continue;
     }
-    if (inCodeBlock) {
-      filtered.push(line);
-      continue;
+    const type = obj["type"] as string | undefined;
+    const data = obj["data"] as Record<string, unknown> | undefined;
+    if (!type || !data) continue;
+
+    if (type === "assistant.message_start") {
+      const id = data["messageId"] as string | undefined;
+      const phase = data["phase"] as string | undefined;
+      if (id && phase) phases.set(id, phase);
+    } else if (type === "assistant.message") {
+      const id = data["messageId"] as string | undefined;
+      const content = data["content"] as string | undefined;
+      if (id && typeof content === "string") {
+        messages.push({ messageId: id, content });
+      }
     }
-
-    // Agent action markers: ● Writer ..., ● skill(...), ● Read ..., ● Search ...
-    if (/^●\s/.test(line)) continue;
-    // Tree indentation lines produced by tool-call output (│ ├ └ with leading spaces)
-    if (/^\s+[│├└]/.test(line)) continue;
-    // Meta-commentary lines the agent adds before/after generating content
-    if (/^I(?:'m| am| found| checked| pulled|'ve)\s/i.test(line.trimStart())) continue;
-    if (/^No actionable task/i.test(line)) continue;
-
-    filtered.push(line);
   }
 
-  // Collapse runs of blank lines to a single blank line
-  const text = filtered.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  if (!text) return raw; // fallback: nothing survived — return original
+  if (messages.length === 0) return null;
 
-  // Deduplicate paragraphs: when the model iterates over multiple drafts the
-  // same paragraph block may appear several times. Keep only the last occurrence.
-  const parts = text.split(/\n\n+/);
-  const lastIndexOf = new Map<string, number>();
-  parts.forEach((p, i) => {
-    const key = p.trim();
-    if (key) lastIndexOf.set(key, i);
-  });
-  const deduped = parts.filter((p, i) => {
-    const key = p.trim();
-    return key !== "" && (lastIndexOf.get(key) ?? -1) === i;
-  });
+  // Prefer the final_answer phase message
+  const finalAnswer = messages.find((m) => phases.get(m.messageId) === "final_answer");
+  if (finalAnswer) return finalAnswer.content.trim();
 
-  return deduped.join("\n\n");
+  // Fallback: last assistant message
+  return messages[messages.length - 1]!.content.trim();
 }
 
 /**
@@ -126,13 +123,13 @@ function runCopilotPrompt(
     };
 
     // Build argument list:
-    //   --name <name>   → start a new named session
-    //   --resume <name> → continue an existing session
-    //   --allow-all-tools → allow file-reading tools without confirmation
-    //   --no-ask-user   → agent never pauses to ask questions
-    //   -s              → silent: suppress stats footer in output
-    //   -p <prompt>     → non-interactive prompt
-    const args: string[] = [];
+    //   --output-format json → JSONL output: structured events, no text noise
+    //   --name <name>        → start a new named session
+    //   --resume <name>      → continue an existing session
+    //   --allow-all-tools    → allow file-reading tools without confirmation
+    //   --no-ask-user        → agent never pauses to ask questions
+    //   -p <prompt>          → non-interactive prompt
+    const args: string[] = ["--output-format", "json"];
     if (opts?.session) {
       if (opts.session.resume) {
         args.push("--resume", opts.session.name);
@@ -140,7 +137,7 @@ function runCopilotPrompt(
         args.push("--name", opts.session.name);
       }
     }
-    args.push("--allow-all-tools", "--no-ask-user", "-s", "-p", prompt);
+    args.push("--allow-all-tools", "--no-ask-user", "-p", prompt);
 
     const proc = spawn("copilot", args, {
       stdio: ["pipe", "pipe", "pipe"],
@@ -149,8 +146,8 @@ function runCopilotPrompt(
 
     const timer = setTimeout(() => {
       proc.kill("SIGTERM");
-      settle({ success: false, error: "copilot timed out (120s)" });
-    }, 120000);
+      settle({ success: false, error: "copilot timed out (300s)" });
+    }, 300000);
 
     proc.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
     proc.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
@@ -162,8 +159,13 @@ function runCopilotPrompt(
         settle({ success: false, error: stderr.trim() || "copilot failed" });
         return;
       }
-      const cleaned = cleanCopilotOutput(stdout.trim());
-      settle({ success: true, content: cleaned });
+      // Parse JSONL stdout to extract the final assistant message content
+      const content = extractAssistantContent(stdout);
+      if (!content) {
+        settle({ success: false, error: "copilot returned no assistant message" });
+        return;
+      }
+      settle({ success: true, content });
     });
 
     proc.on("error", (err) => {
