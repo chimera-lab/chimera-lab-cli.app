@@ -18,6 +18,15 @@ export interface LLMCompletionOptions {
   temperature?: number;
   /** Abort signal to cancel the request */
   signal?: AbortSignal;
+  /**
+   * Named session for multi-turn conversations.
+   * - resume: false → start a new session with --name <name>
+   * - resume: true  → continue an existing session with --resume <name>
+   */
+  session?: {
+    name: string;
+    resume: boolean;
+  };
 }
 
 /**

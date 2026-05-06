@@ -324,7 +324,7 @@ function buildBatchGenerationPrompt(fileContent: string, blocks: Record<string, 
 }
 
 /**
- * Describes LLM work for one file within the global per-execution batch call.
+ * Describes LLM work for one file within the session-based execution.
  */
 interface LLMFileTask {
   filePath: string;
@@ -335,56 +335,53 @@ interface LLMFileTask {
 }
 
 /**
- * Build one batch prompt covering every file that has pending LLM directives.
- * Response key format: "fileIndex.blockIndex" (e.g. "0.0", "1.2").
+ * Build the setup prompt for the first turn of a multi-turn LLM session.
+ * Establishes the JSON response format and includes the first file to generate.
  */
-function buildMultiFileBatchPrompt(tasks: LLMFileTask[], cwd: string): string {
-  const lines: string[] = [
+function buildSessionSetupPrompt(task: LLMFileTask, cwd: string): string {
+  const rel = task.filePath.startsWith(cwd + "/") ? task.filePath.slice(cwd.length + 1) : task.filePath;
+  return [
     "You are filling documentation sections for a software project repository.",
     "Use #codebase to inspect the repository structure and key files before writing.",
     "",
+    "For each file I send you, respond with ONLY a JSON object mapping block indices to generated markdown content.",
+    "Requirements:",
+    "- Write markdown body content only — no section headings, no preamble, no meta-commentary",
+    "- Ensure all sections flow naturally when the document is read from start to finish",
+    "- Match the tone, style, and detail level already present in each document",
+    "- Be concise, accurate, and professional",
+    "- Do not repeat information already visible in surrounding sections",
+    "- Escape all newlines inside JSON string values as \\n — do NOT emit literal newlines inside strings",
+    "- Your entire response must be a single line starting with { and ending with }",
+    "- No code fences, no explanation, no other text before or after the JSON",
+    "",
+    `Example: {"0":"First paragraph.\\n\\nSecond paragraph.","1":"content for block 1"}`,
+    "",
+    ...buildFileSectionLines(task, rel),
+  ].join("\n");
+}
+
+/**
+ * Build a continuation prompt for subsequent files in the same session.
+ * The session already has context and format instructions from the setup turn.
+ */
+function buildFileResumePrompt(task: LLMFileTask, cwd: string): string {
+  const rel = task.filePath.startsWith(cwd + "/") ? task.filePath.slice(cwd.length + 1) : task.filePath;
+  return buildFileSectionLines(task, rel).join("\n");
+}
+
+function buildFileSectionLines(task: LLMFileTask, rel: string): string[] {
+  return [
+    `## File: ${rel}`,
+    "",
+    "```markdown",
+    task.content,
+    "```",
+    "",
+    "## Blocks to fill:",
+    "",
+    JSON.stringify(task.blocks),
   ];
-
-  for (let fi = 0; fi < tasks.length; fi++) {
-    const task = tasks[fi]!;
-    const rel = task.filePath.startsWith(cwd + "/")
-      ? task.filePath.slice(cwd.length + 1)
-      : task.filePath;
-    const blocksJson = JSON.stringify(task.blocks, null, 2);
-
-    lines.push(`## File ${fi}: ${rel}`);
-    lines.push("");
-    lines.push("```markdown");
-    lines.push(task.content);
-    lines.push("```");
-    lines.push("");
-    lines.push(`### Blocks to fill for File ${fi}:`);
-    lines.push("");
-    lines.push("```json");
-    lines.push(blocksJson);
-    lines.push("```");
-    lines.push("");
-  }
-
-  lines.push("## Requirements");
-  lines.push("");
-  lines.push("- Write markdown body content only — no section headings, no preamble, no meta-commentary.");
-  lines.push("- Ensure all sections in each file flow naturally when read from start to finish.");
-  lines.push("- Match the tone, style, and detail level already present in each document.");
-  lines.push("- Be concise, accurate, and professional.");
-  lines.push("- Do not repeat information already visible in the surrounding sections.");
-  lines.push("");
-  lines.push("## Response format");
-  lines.push("");
-  lines.push(`Keys use the format "fileIndex.blockIndex" (e.g. "0.0" for file 0 block 0, "1.2" for file 1 block 2).`);
-  lines.push("Respond with ONLY a valid JSON object. No explanation. No code fences. No other text. No prose.");
-  lines.push("IMPORTANT: Escape all newlines inside JSON string values as \\n — do NOT emit literal newlines inside strings.");
-  lines.push("");
-  lines.push(`Example: {"0.0":"content for file 0 block 0","1.0":"content for file 1 block 0"}`);
-  lines.push("");
-  lines.push("Your entire response must be a single line starting with { and ending with }.");
-
-  return lines.join("\n");
 }
 
 export async function renderLLMDirectives(
@@ -813,9 +810,10 @@ const renderCommand = docsCommand
       };
 
       // ── Global LLM pre-computation ─────────────────────────────────────────
-      // Scan every target file for pending LLM directives, build one mega-prompt
-      // covering all of them, make a SINGLE gh copilot call, and distribute
-      // results back per file. This ensures one conversation per execution.
+      // Scan every target file for pending LLM directives.
+      // Open a single named copilot session, send a setup message + one message
+      // per file, and collect JSON results. Errors are reported per-file so a
+      // single timeout does not kill the entire run.
       if (!skip.has("llm")) {
         const { findLLMDirectives: _scanLLM } = await import("@chimera-lab/core");
         const llmTasks: LLMFileTask[] = [];
@@ -832,51 +830,70 @@ const renderCommand = docsCommand
         }
 
         if (llmTasks.length > 0) {
-          // Initialise every task file as null (batch attempted, result pending)
+          // Initialise every task file as null (pending)
           for (const task of llmTasks) globalLLMResults.set(task.filePath, null);
 
-          const totalBlocks = llmTasks.reduce((s, t) => s + Object.keys(t.blocks).length, 0);
-          spinner.text = chalk.dim(`LLM batch: ${llmTasks.length} file(s), ${totalBlocks} block(s)…`);
-
-          let globalBatchError: string | undefined;
+          // Acquire backend once — errors here prevent all LLM work
+          let llmBackend: import("../../../services/src/llm/backend.js").LLMBackend | undefined;
           try {
-            const llmBackend = await getLLMBackend();
-            const builder = new ContextBuilder(cwd);
-            const codebaseCtx = builder.buildCodebaseContext();
-            const batchPrompt = buildMultiFileBatchPrompt(llmTasks, cwd);
-            const batchResult = await llmBackend.complete({
-              prompt: batchPrompt,
-              context: codebaseCtx || undefined,
-            });
-
-            if (batchResult.success && batchResult.content) {
-              const responseBlocks = extractJsonFromLLMOutput(batchResult.content);
-              if (responseBlocks) {
-                for (let fi = 0; fi < llmTasks.length; fi++) {
-                  const task = llmTasks[fi]!;
-                  const fileResults: Record<string, string> = {};
-                  const blockCount = Object.keys(task.blocks).length;
-                  for (let bi = 0; bi < blockCount; bi++) {
-                    const val = responseBlocks[`${fi}.${bi}`];
-                    if (val !== undefined) fileResults[String(bi)] = val;
-                  }
-                  globalLLMResults.set(task.filePath, fileResults);
-                }
-              } else {
-                globalBatchError = "LLM response is not valid JSON";
-              }
-            } else {
-              globalBatchError = batchResult.error ?? "LLM backend returned no content";
-            }
+            llmBackend = await getLLMBackend();
           } catch (err) {
-            globalBatchError = err instanceof Error ? err.message : String(err);
-          }
-
-          if (globalBatchError) {
+            const errMsg = err instanceof Error ? err.message : String(err);
             spinner.stop();
-            console.log(`${icons.cross} ${chalk.red("LLM batch failed:")} ${chalk.dim(globalBatchError)}`);
+            console.log(`${icons.cross} ${chalk.red("LLM backend unavailable:")} ${chalk.dim(errMsg)}`);
             spinner.start();
           }
+
+          if (llmBackend) {
+            // Unique session name for this run
+            const { randomUUID } = await import("node:crypto");
+            const sessionName = `cmr-${randomUUID().slice(0, 8)}`;
+
+            for (let fi = 0; fi < llmTasks.length; fi++) {
+              const task = llmTasks[fi]!;
+              const rel = task.filePath.startsWith(cwd + "/")
+                ? task.filePath.slice(cwd.length + 1)
+                : task.filePath;
+              const blockCount = Object.keys(task.blocks).length;
+              spinner.text =
+                chalk.dim(`LLM [${fi + 1}/${llmTasks.length}]`) +
+                ` ${chalk.bold(rel)}` +
+                chalk.dim(` · ${blockCount} block${blockCount === 1 ? "" : "s"}…`);
+
+              try {
+                const result = await llmBackend.complete({
+                  prompt: fi === 0
+                    ? buildSessionSetupPrompt(task, cwd)
+                    : buildFileResumePrompt(task, cwd),
+                  session: { name: sessionName, resume: fi > 0 },
+                });
+
+                if (result.success && result.content) {
+                  const parsed = extractJsonFromLLMOutput(result.content);
+                  if (parsed) {
+                    globalLLMResults.set(task.filePath, parsed);
+                  } else {
+                    spinner.stop();
+                    console.log(
+                      `${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim("response is not valid JSON")}`
+                    );
+                    spinner.start();
+                  }
+                } else {
+                  const errMsg = result.error ?? "backend returned no content";
+                  spinner.stop();
+                  console.log(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim(errMsg)}`);
+                  spinner.start();
+                }
+              } catch (err) {
+                const errMsg = err instanceof Error ? err.message : String(err);
+                spinner.stop();
+                console.log(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim(errMsg)}`);
+                spinner.start();
+              }
+            }
+          }
+
           refreshSpinner();
         }
       }

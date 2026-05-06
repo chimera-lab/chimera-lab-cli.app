@@ -1,11 +1,12 @@
 /**
  * GitHub Copilot CLI Backend
  *
- * Uses `gh copilot` commands for LLM operations.
- * gh copilot is now built-in to gh CLI (not an extension).
+ * Uses `copilot` CLI for LLM operations with multi-turn session support.
+ * Sessions are started with --name and resumed with --resume, enabling
+ * multiple files to share the same conversation context.
  */
 
-import { execSync, spawn, spawnSync } from "node:child_process";
+import { spawnSync, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import type {
   LLMBackend,
@@ -25,30 +26,14 @@ export function killAllActiveProcesses(): void {
 }
 
 /**
- * Check if gh copilot is available (built-in or installed)
+ * Check if the copilot CLI binary is available.
  */
-function isGhCopilotAvailable(): boolean {
+function isCopilotAvailable(): boolean {
   try {
-    // gh copilot --help returns 0 if available
-    const result = spawnSync("gh", ["copilot", "--help"], {
+    const result = spawnSync("copilot", ["--version"], {
       encoding: "utf-8",
       timeout: 5000,
       stdio: ["pipe", "pipe", "pipe"],
-    });
-    return result.status === 0;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Check if gh is authenticated
- */
-function isGhAuthenticated(): boolean {
-  try {
-    const result = spawnSync("gh", ["auth", "status"], {
-      encoding: "utf-8",
-      timeout: 5000,
     });
     return result.status === 0;
   } catch {
@@ -112,12 +97,19 @@ function cleanCopilotOutput(raw: string): string {
 }
 
 /**
- * Run gh copilot with a prompt (async — does not block the event loop).
+ * Run copilot with a prompt (async — does not block the event loop).
+ * Supports multi-turn sessions via --name (start) / --resume (continue).
  * Registers the child process in `activeProcesses` so it can be killed on abort.
  */
-function runCopilotPrompt(prompt: string, signal?: AbortSignal): Promise<LLMCompletionResult> {
+function runCopilotPrompt(
+  prompt: string,
+  opts?: {
+    session?: { name: string; resume: boolean };
+    signal?: AbortSignal;
+  }
+): Promise<LLMCompletionResult> {
   return new Promise((resolve) => {
-    if (signal?.aborted) {
+    if (opts?.signal?.aborted) {
       resolve({ success: false, error: "Aborted" });
       return;
     }
@@ -133,14 +125,31 @@ function runCopilotPrompt(prompt: string, signal?: AbortSignal): Promise<LLMComp
       }
     };
 
-    const proc = spawn("gh", ["copilot", "-p", prompt], {
+    // Build argument list:
+    //   --name <name>   → start a new named session
+    //   --resume <name> → continue an existing session
+    //   --allow-all-tools → allow file-reading tools without confirmation
+    //   --no-ask-user   → agent never pauses to ask questions
+    //   -s              → silent: suppress stats footer in output
+    //   -p <prompt>     → non-interactive prompt
+    const args: string[] = [];
+    if (opts?.session) {
+      if (opts.session.resume) {
+        args.push("--resume", opts.session.name);
+      } else {
+        args.push("--name", opts.session.name);
+      }
+    }
+    args.push("--allow-all-tools", "--no-ask-user", "-s", "-p", prompt);
+
+    const proc = spawn("copilot", args, {
       stdio: ["pipe", "pipe", "pipe"],
     });
     activeProcesses.add(proc);
 
     const timer = setTimeout(() => {
       proc.kill("SIGTERM");
-      settle({ success: false, error: "gh copilot timed out (120s)" });
+      settle({ success: false, error: "copilot timed out (120s)" });
     }, 120000);
 
     proc.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
@@ -150,27 +159,20 @@ function runCopilotPrompt(prompt: string, signal?: AbortSignal): Promise<LLMComp
       clearTimeout(timer);
       activeProcesses.delete(proc);
       if (code !== 0) {
-        settle({ success: false, error: stderr.trim() || "gh copilot failed" });
+        settle({ success: false, error: stderr.trim() || "copilot failed" });
         return;
       }
-      // Remove trailing stats footer (Changes / Requests / Tokens lines)
-      const lines = stdout.trim().split("\n");
-      const withoutStats: string[] = [];
-      for (const line of lines) {
-        if (line.startsWith("Changes") || line.startsWith("Requests") || line.startsWith("Tokens")) break;
-        withoutStats.push(line);
-      }
-      const cleaned = cleanCopilotOutput(withoutStats.join("\n"));
+      const cleaned = cleanCopilotOutput(stdout.trim());
       settle({ success: true, content: cleaned });
     });
 
     proc.on("error", (err) => {
       clearTimeout(timer);
       activeProcesses.delete(proc);
-      settle({ success: false, error: `Failed to run gh copilot: ${err.message}` });
+      settle({ success: false, error: `Failed to run copilot: ${err.message}` });
     });
 
-    signal?.addEventListener("abort", () => {
+    opts?.signal?.addEventListener("abort", () => {
       clearTimeout(timer);
       proc.kill("SIGTERM");
       activeProcesses.delete(proc);
@@ -188,26 +190,10 @@ export class GhCopilotBackend implements LLMBackend {
   private _availabilityError: string = "";
 
   async isAvailable(): Promise<boolean> {
-    // Check gh is installed
-    try {
-      execSync("which gh", { encoding: "utf-8" });
-    } catch {
-      this._availabilityError = "gh CLI not installed. Install from https://cli.github.com/";
+    if (!isCopilotAvailable()) {
+      this._availabilityError = "copilot CLI not installed. Install from https://github.com/github/copilot-cli or run: npm install -g @github-copilot/cli";
       return false;
     }
-
-    // Check authentication
-    if (!isGhAuthenticated()) {
-      this._availabilityError = "gh not authenticated. Run: gh auth login";
-      return false;
-    }
-
-    // Check gh copilot is available (built-in since gh 2.x)
-    if (!isGhCopilotAvailable()) {
-      this._availabilityError = "gh copilot not available. Update gh CLI: gh upgrade";
-      return false;
-    }
-
     return true;
   }
 
@@ -216,13 +202,14 @@ export class GhCopilotBackend implements LLMBackend {
   }
 
   async complete(options: LLMCompletionOptions): Promise<LLMCompletionResult> {
-    // Build full prompt with context
     let fullPrompt = options.prompt;
     if (options.context) {
       fullPrompt = `Context:\n${options.context}\n\nRequest:\n${options.prompt}`;
     }
-
-    return runCopilotPrompt(fullPrompt, options.signal);
+    return runCopilotPrompt(fullPrompt, {
+      session: options.session,
+      signal: options.signal,
+    });
   }
 
   async explain(code: string): Promise<LLMCompletionResult> {
