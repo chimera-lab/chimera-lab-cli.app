@@ -790,6 +790,7 @@ const renderCommand = docsCommand
       let done = 0;
       let inFlight = 0;
       let renderedCount = 0;
+      let upToDateCount = 0;
       const unresolvedDirectives: Array<{ file: string; prompt: string; error?: string }> = [];
       let aborted = false;
 
@@ -1107,25 +1108,32 @@ const renderCommand = docsCommand
         }
 
         const hasErrors = logs.some((l) => l.includes(icons.cross));
-        if (!aborted && (content !== original || hasErrors)) {
+        const changed = content !== original;
+        // Show block if: content changed, errors present, or --overwrite was used
+        // and we actually processed some directives (logs exist) but values were unchanged.
+        const upToDate = !changed && !hasErrors && logs.length > 0;
+        if (!aborted && (changed || hasErrors || upToDate)) {
           if (options.output) {
-            if (content !== original) {
+            if (changed) {
               if (renderedCount > 0) process.stdout.write("\n");
               process.stdout.write(`--- ${relativePath} ---\n`);
               process.stdout.write(content);
             }
           } else if (options.apply) {
-            if (content !== original) {
+            if (changed) {
               const { writeFileSync } = await import("node:fs");
               writeFileSync(file, content);
             }
-            const prefix = content !== original ? icons.check : icons.cross;
+            const prefix = changed ? icons.check : (hasErrors ? icons.cross : chalk.dim(icons.check));
             printBlock([`${prefix} ${chalk.bold(relativePath)}`, ...logs, ""]);
           } else {
-            const prefix = content !== original ? `${chalk.dim("dry-run")} ${icons.check}` : icons.cross;
+            const prefix = changed
+              ? `${chalk.dim("dry-run")} ${icons.check}`
+              : (hasErrors ? icons.cross : `${chalk.dim("dry-run")} ${chalk.dim(icons.check)}`);
             printBlock([`${prefix} ${chalk.bold(relativePath)}`, ...logs, ""]);
           }
-          if (content !== original) renderedCount++;
+          if (changed) renderedCount++;
+          else if (upToDate) upToDateCount++;
         }
       }
 
@@ -1150,7 +1158,7 @@ const renderCommand = docsCommand
       spinner.stop();
 
       if (!options.output) {
-        if (renderedCount === 0 && unresolvedDirectives.length === 0) {
+        if (renderedCount === 0 && upToDateCount === 0 && unresolvedDirectives.length === 0) {
           output.success("No pending directives found");
         } else if (renderedCount > 0) {
           if (options.apply) {
@@ -1158,6 +1166,8 @@ const renderCommand = docsCommand
           } else {
             output.info(`Would render ${renderedCount} file(s) (use --apply to write)`);
           }
+        } else if (upToDateCount > 0 && unresolvedDirectives.length === 0) {
+          output.success(`${upToDateCount} file(s) already up to date`);
         }
       }
 
