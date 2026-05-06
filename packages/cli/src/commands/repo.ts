@@ -207,7 +207,7 @@ function getListedExtraFiles(
 templateCommand
   .command("install")
   .description("Install template reference for current repository")
-  .argument("<template>", "Template name to install")
+  .argument("[template]", "Template name to install (inferred via detect if omitted)")
   .option("-r, --remote <url>", "Remote template URL")
   .option("--submodule", "Add template as git submodule")
   .option("--no-submodule", "Do not add template as git submodule")
@@ -216,7 +216,7 @@ templateCommand
   .option("--no-meta-init", "Skip the interactive `meta init` step after install")
   .action(
     async (
-      templateName: string,
+      templateArg: string | undefined,
       options: {
         remote?: string;
         submodule?: boolean;
@@ -232,6 +232,24 @@ templateCommand
       if (!repoPath) {
         output.error("Not in a git repository");
         process.exit(1);
+      }
+
+      let templateName = templateArg;
+
+      // If no template argument provided, infer via detect
+      if (!templateName) {
+        if (!orgPath) {
+          output.error("No template argument given and could not find organization root to detect template");
+          process.exit(1);
+        }
+        const templateService = new TemplateService(orgPath);
+        const detected = templateService.detect(repoPath);
+        if (!detected.templateName) {
+          output.error("No template argument given and no template could be detected for this repository");
+          process.exit(1);
+        }
+        templateName = detected.templateName;
+        output.dim(`Detected template: ${templateName}`);
       }
 
       const settings = new SettingsService(repoPath);
