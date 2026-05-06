@@ -157,6 +157,64 @@ describe("renderLLMDirectives", () => {
     expect(onUnresolved).toHaveBeenCalledWith("LLM backend unavailable", "backend down");
   });
 
+  it("uses precomputedResults when provided instead of calling backend", async () => {
+    const onStart = vi.fn();
+    const onComplete = vi.fn();
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const result = await renderLLMDirectives(
+      '<!-- <llm prompt="write summary"> --><!-- </llm> -->\n',
+      process.cwd(),
+      {
+        precomputedResults: { "0": "Pre-computed content" },
+        onStart,
+        onComplete,
+      }
+    );
+
+    expect(result.hasUnresolved).toBe(false);
+    expect(result.content).toContain("Pre-computed content");
+    // Neither getLLMBackend nor the mock complete() should have been called
+    expect(getLLMBackendMock).not.toHaveBeenCalled();
+    expect(completeMock).not.toHaveBeenCalled();
+    expect(onStart).toHaveBeenCalledWith(["write summary"]);
+    expect(onComplete).toHaveBeenCalledWith(["write summary"]);
+  });
+
+  it("reports unresolved when precomputedResults is null (global batch failed)", async () => {
+    const onUnresolved = vi.fn();
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const result = await renderLLMDirectives(
+      '<!-- <llm prompt="Overview"> --><!-- </llm> -->\n',
+      process.cwd(),
+      { precomputedResults: null, onUnresolved }
+    );
+
+    expect(result.hasUnresolved).toBe(true);
+    expect(getLLMBackendMock).not.toHaveBeenCalled();
+    expect(completeMock).not.toHaveBeenCalled();
+    expect(onUnresolved).toHaveBeenCalledWith("LLM batch generation failed");
+  });
+
+  it("reports unresolved per block when precomputedResults is empty (missing blocks)", async () => {
+    const onUnresolved = vi.fn();
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const result = await renderLLMDirectives(
+      '<!-- <llm prompt="Overview"> --><!-- </llm> -->\n',
+      process.cwd(),
+      { precomputedResults: {}, onUnresolved }
+    );
+
+    expect(result.hasUnresolved).toBe(true);
+    expect(completeMock).not.toHaveBeenCalled();
+    expect(onUnresolved).toHaveBeenCalledWith(
+      expect.stringContaining("Unresolved LLM directive"),
+      expect.stringContaining("Block 0 missing")
+    );
+  });
+
   it("uses the backend passed via options instead of calling getLLMBackend", async () => {
     const directBackendComplete = vi.fn().mockResolvedValue({ success: true, content: '{"0":"Direct backend content"}' });
     const directBackend = { name: "direct-mock", complete: directBackendComplete };

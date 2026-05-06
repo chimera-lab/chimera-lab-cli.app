@@ -170,8 +170,18 @@ function extractSection(content: string, headerName: string): string | null {
 }
 
 export interface RenderLLMOptions {
-  /** Pre-created backend to reuse (shared across files for the same execution). When omitted a new backend is resolved on every call. */
+  /**
+   * Pre-created backend. Used only in the direct (per-file) call path —
+   * the global batch path acquires its own backend instance.
+   */
   backend?: LLMBackend;
+  /**
+   * Pre-computed block results from the global batch call.
+   * - `undefined`: use the direct backend call path (testing / programmatic use)
+   * - `null`: global batch was attempted but failed → report unresolved, no backend call
+   * - `Record`: batch succeeded → use these results directly, skip backend call
+   */
+  precomputedResults?: Record<string, string> | null;
   overwriteApplied?: boolean;
   headerPrompts?: Record<string, string>;
   onStart?: (prompts: string[]) => void;
@@ -313,6 +323,70 @@ function buildBatchGenerationPrompt(fileContent: string, blocks: Record<string, 
   ].join("\n");
 }
 
+/**
+ * Describes LLM work for one file within the global per-execution batch call.
+ */
+interface LLMFileTask {
+  filePath: string;
+  /** Original file content — used as document context in the prompt. */
+  content: string;
+  /** blockIndex → effective prompt string */
+  blocks: Record<string, string>;
+}
+
+/**
+ * Build one batch prompt covering every file that has pending LLM directives.
+ * Response key format: "fileIndex.blockIndex" (e.g. "0.0", "1.2").
+ */
+function buildMultiFileBatchPrompt(tasks: LLMFileTask[], cwd: string): string {
+  const lines: string[] = [
+    "You are filling documentation sections for a software project repository.",
+    "Use #codebase to inspect the repository structure and key files before writing.",
+    "",
+  ];
+
+  for (let fi = 0; fi < tasks.length; fi++) {
+    const task = tasks[fi]!;
+    const rel = task.filePath.startsWith(cwd + "/")
+      ? task.filePath.slice(cwd.length + 1)
+      : task.filePath;
+    const blocksJson = JSON.stringify(task.blocks, null, 2);
+
+    lines.push(`## File ${fi}: ${rel}`);
+    lines.push("");
+    lines.push("```markdown");
+    lines.push(task.content);
+    lines.push("```");
+    lines.push("");
+    lines.push(`### Blocks to fill for File ${fi}:`);
+    lines.push("");
+    lines.push("```json");
+    lines.push(blocksJson);
+    lines.push("```");
+    lines.push("");
+  }
+
+  lines.push("## Requirements");
+  lines.push("");
+  lines.push("- Write markdown body content only — no section headings, no preamble, no meta-commentary.");
+  lines.push("- Ensure all sections in each file flow naturally when read from start to finish.");
+  lines.push("- Match the tone, style, and detail level already present in each document.");
+  lines.push("- Be concise, accurate, and professional.");
+  lines.push("- Do not repeat information already visible in the surrounding sections.");
+  lines.push("");
+  lines.push("## Response format");
+  lines.push("");
+  lines.push(`Keys use the format "fileIndex.blockIndex" (e.g. "0.0" for file 0 block 0, "1.2" for file 1 block 2).`);
+  lines.push("Respond with ONLY a valid JSON object. No explanation. No code fences. No other text. No prose.");
+  lines.push("IMPORTANT: Escape all newlines inside JSON string values as \\n — do NOT emit literal newlines inside strings.");
+  lines.push("");
+  lines.push(`Example: {"0.0":"content for file 0 block 0","1.0":"content for file 1 block 0"}`);
+  lines.push("");
+  lines.push("Your entire response must be a single line starting with { and ending with }.");
+
+  return lines.join("\n");
+}
+
 export async function renderLLMDirectives(
   input: string,
   cwd: string,
@@ -328,24 +402,7 @@ export async function renderLLMDirectives(
     return { content: input, hasUnresolved: false };
   }
 
-  let backend: LLMBackend;
-  if (options.backend) {
-    backend = options.backend;
-  } else {
-    try {
-      backend = await getLLMBackend();
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      options.onUnresolved?.("LLM backend unavailable", errorMessage);
-      return { content: input, hasUnresolved: true };
-    }
-  }
-
-  // Build the codebase context once for the entire batch
-  const builder = new ContextBuilder(cwd);
-  const codebaseContext = builder.buildCodebaseContext();
-
-  // Build blocks JSON: { "0": "effective prompt 0", "1": "effective prompt 1", ... }
+  // Build blocks map — needed for onStart in both paths
   const blocks: Record<string, string> = {};
   for (let i = 0; i < pending.length; i++) {
     const directive = pending[i]!;
@@ -359,29 +416,51 @@ export async function renderLLMDirectives(
   const promptNames = pending.map((d) => d.prompt);
   options.onStart?.(promptNames);
 
-  const batchPrompt = buildBatchGenerationPrompt(input, blocks);
+  let responseBlocks: Record<string, string>;
 
-  const result = await backend.complete({
-    prompt: batchPrompt,
-    context: codebaseContext || undefined,
-  });
+  if (options.precomputedResults !== undefined) {
+    // ── Global batch path ───────────────────────────────────────────────────
+    // Results were pre-computed before the file loop by a single LLM call.
+    if (options.precomputedResults === null) {
+      options.onUnresolved?.("LLM batch generation failed");
+      return { content: input, hasUnresolved: true };
+    }
+    responseBlocks = options.precomputedResults;
+  } else {
+    // ── Direct backend call path (tests / programmatic use) ─────────────────
+    let backend: LLMBackend;
+    if (options.backend) {
+      backend = options.backend;
+    } else {
+      try {
+        backend = await getLLMBackend();
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        options.onUnresolved?.("LLM backend unavailable", errorMessage);
+        return { content: input, hasUnresolved: true };
+      }
+    }
 
-  if (!result.success || !result.content) {
-    options.onUnresolved?.(
-      `LLM batch generation failed`,
-      result.error
-    );
-    return { content: input, hasUnresolved: true };
-  }
+    const builder = new ContextBuilder(cwd);
+    const codebaseContext = builder.buildCodebaseContext();
+    const batchPrompt = buildBatchGenerationPrompt(input, blocks);
 
-  const responseBlocks = extractJsonFromLLMOutput(result.content);
+    const result = await backend.complete({
+      prompt: batchPrompt,
+      context: codebaseContext || undefined,
+    });
 
-  if (!responseBlocks) {
-    options.onUnresolved?.(
-      `LLM response is not valid JSON`,
-      result.content.slice(0, 200)
-    );
-    return { content: input, hasUnresolved: true };
+    if (!result.success || !result.content) {
+      options.onUnresolved?.("LLM batch generation failed", result.error);
+      return { content: input, hasUnresolved: true };
+    }
+
+    const extracted = extractJsonFromLLMOutput(result.content);
+    if (!extracted) {
+      options.onUnresolved?.("LLM response is not valid JSON", result.content.slice(0, 200));
+      return { content: input, hasUnresolved: true };
+    }
+    responseBlocks = extracted;
   }
 
   let content = input;
@@ -702,15 +781,10 @@ const renderCommand = docsCommand
       const cmrResolver = skip.has("cmr") ? null : new CmrDirectiveResolver();
       const tocResolver = skip.has("toc") ? null : new TocDirectiveResolver();
       const layoutResolver = skip.has("layout") ? null : new LayoutDirectiveResolver();
-      // Create LLM backend once for the entire execution so all files share the same session context.
-      let llmBackend: LLMBackend | undefined;
-      if (!skip.has("llm")) {
-        try {
-          llmBackend = await getLLMBackend();
-        } catch {
-          // Will be reported per-file via onUnresolved when renderLLMDirectives falls back.
-        }
-      }
+
+      // Global LLM results: populated before the worker pool by a single batch call.
+      // filePath → blockIndex → content  |  null means batch was attempted but failed.
+      const globalLLMResults = new Map<string, Record<string, string> | null>();
 
       const total = targetFiles.length;
       let done = 0;
@@ -736,6 +810,67 @@ const renderCommand = docsCommand
         spinner.start();
         refreshSpinner();
       };
+
+      // ── Global LLM pre-computation ─────────────────────────────────────────
+      // Scan every target file for pending LLM directives, build one mega-prompt
+      // covering all of them, make a SINGLE gh copilot call, and distribute
+      // results back per file. This ensures one conversation per execution.
+      if (!skip.has("llm")) {
+        const { findLLMDirectives: _scanLLM } = await import("@chimera-lab/core");
+        const llmTasks: LLMFileTask[] = [];
+
+        for (const filePath of targetFiles) {
+          const fc = readFileSync(filePath, "utf-8");
+          const pending = _scanLLM(fc).filter((d) => !d.applied || options.overwrite);
+          if (pending.length === 0) continue;
+          const blocks: Record<string, string> = {};
+          for (let i = 0; i < pending.length; i++) {
+            blocks[String(i)] = pending[i]!.prompt;
+          }
+          llmTasks.push({ filePath, content: fc, blocks });
+        }
+
+        if (llmTasks.length > 0) {
+          // Initialise every task file as null (batch attempted, result pending)
+          for (const task of llmTasks) globalLLMResults.set(task.filePath, null);
+
+          const totalBlocks = llmTasks.reduce((s, t) => s + Object.keys(t.blocks).length, 0);
+          spinner.text = chalk.dim(`LLM batch: ${llmTasks.length} file(s), ${totalBlocks} block(s)…`);
+
+          try {
+            const llmBackend = await getLLMBackend();
+            const builder = new ContextBuilder(cwd);
+            const codebaseCtx = builder.buildCodebaseContext();
+            const batchPrompt = buildMultiFileBatchPrompt(llmTasks, cwd);
+            const batchResult = await llmBackend.complete({
+              prompt: batchPrompt,
+              context: codebaseCtx || undefined,
+            });
+
+            if (batchResult.success && batchResult.content) {
+              const responseBlocks = extractJsonFromLLMOutput(batchResult.content);
+              if (responseBlocks) {
+                for (let fi = 0; fi < llmTasks.length; fi++) {
+                  const task = llmTasks[fi]!;
+                  const fileResults: Record<string, string> = {};
+                  const blockCount = Object.keys(task.blocks).length;
+                  for (let bi = 0; bi < blockCount; bi++) {
+                    const val = responseBlocks[`${fi}.${bi}`];
+                    if (val !== undefined) fileResults[String(bi)] = val;
+                  }
+                  globalLLMResults.set(task.filePath, fileResults);
+                }
+              }
+              // else: JSON parse failed → all task files stay null
+            }
+            // else: backend call failed → all task files stay null
+          } catch {
+            // Backend unavailable → all task files stay null
+          }
+
+          refreshSpinner();
+        }
+      }
 
       // Worker pool queue
       const queue = targetFiles.map((file, i) => ({ file, i }));
@@ -918,7 +1053,7 @@ const renderCommand = docsCommand
         // 5. LLM directives (single batch call for all pending blocks)
         if (!skip.has("llm")) {
           const llmResult = await renderLLMDirectives(content, cwd, {
-            backend: llmBackend,
+            precomputedResults: globalLLMResults.get(file),
             overwriteApplied: options.overwrite,
             onStart: (prompts) => {
               spinner.text = chalk.dim(`[${done}/${total}]`) + ` ${chalk.bold(relativePath)}` +

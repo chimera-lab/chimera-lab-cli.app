@@ -1,6 +1,6 @@
 # :file_folder: Contributing
 
-This guide explains how to prepare your environment, configure <!-- <var key="repo.name"> --><!-- </var> -->, and contribute changes consistently.
+This guide explains how to prepare your environment, configure <!-- <var key="repo.name" applied> -->chimera-lab-cli.app<!-- </var> -->, and contribute changes consistently.
 
 ## :book: Table of Contents
 
@@ -16,13 +16,13 @@ We keep contributions simple: satisfy prerequisites, configure the project, then
 
 ## :clipboard: Requirements
 
-- Git installed and able to authenticate with the <!-- <var key="org.name"> --><!-- </var> --> repository.
+- Git installed and able to authenticate with the <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> --> repository.
 - Development environment that matches project language/runtime.
 - Access to required secrets or environment variables when applicable.
 
 ## :wrench: Configuration
 
-1. Clone <!-- <var key="repo.name"> --><!-- </var> --> and install dependencies per the project README.
+1. Clone <!-- <var key="repo.name" applied> -->chimera-lab-cli.app<!-- </var> --> and install dependencies per the project README.
 2. Set any required environment variables or secret files locally (do not commit secrets).
 3. Run lint and test commands once to ensure the base setup passes.
 
