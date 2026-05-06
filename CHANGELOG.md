@@ -3,9 +3,17 @@
 ## :book: Table of Contents
 
 - [:file_folder: Changelog](./#file_folder-changelog)
+  - [[Unreleased]](./#unreleased)
+    - [Fixed](./#fixed)
   - [:notebook: Notes](./#notebook-notes)
     - [:notebook: v0.0.1 – <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->](./#notebook-v001-orgname)
     - [:notebook: v0.0.2 – AI Usage](./#notebook-v002-ai-usage)
+
+## [Unreleased]
+
+### Fixed
+
+- `cmr repo template upgrade`: fetch and pull the latest template submodule commit before applying managed files — previously, the submodule was never advanced, causing upgrades to always apply stale template files
 
 ## :notebook: Notes
 
