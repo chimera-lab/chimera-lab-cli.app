@@ -262,20 +262,47 @@ export class GitClient {
   }
 
   /**
-   * Get submodule paths for use in glob ignore patterns
-   * Returns paths with /** suffix for glob compatibility
+   * Get submodule paths for use in glob ignore patterns.
+   * Uses `git ls-files --stage` to find gitlink entries (mode 160000),
+   * which is reliable even when .gitmodules is inconsistent with the index.
+   * Returns paths with /** suffix for glob compatibility.
    */
   async getSubmoduleIgnorePatterns(): Promise<string[]> {
-    const submodules = await this.listSubmodules();
-    return submodules.map((s) => `${s.path}/**`);
+    const paths = await this.listSubmodulePathsFromIndex();
+    return paths.map((p) => `${p}/**`);
   }
 
   /**
-   * Get plain submodule paths.
+   * Get plain submodule paths (sorted).
    */
   async getSubmodulePaths(): Promise<string[]> {
-    const submodules = await this.listSubmodules();
-    return submodules.map((s) => s.path).sort((left, right) => left.localeCompare(right));
+    const paths = await this.listSubmodulePathsFromIndex();
+    return paths.sort((a, b) => a.localeCompare(b));
+  }
+
+  /**
+   * List submodule paths from the git index (mode 160000 entries).
+   * Does not rely on .gitmodules parsing — avoids fatal errors from
+   * inconsistent or partially-registered submodule configurations.
+   */
+  async listSubmodulePathsFromIndex(): Promise<string[]> {
+    try {
+      const output = await this.git.raw(["ls-files", "--stage"]);
+      const paths: string[] = [];
+      for (const line of output.split("\n")) {
+        // Format: <mode> <hash> <stage>\t<path>
+        if (line.startsWith("160000 ")) {
+          const tab = line.indexOf("\t");
+          if (tab >= 0) {
+            const p = line.slice(tab + 1).trim();
+            if (p) paths.push(p);
+          }
+        }
+      }
+      return paths;
+    } catch {
+      return [];
+    }
   }
 
   /**
