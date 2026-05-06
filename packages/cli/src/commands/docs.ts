@@ -790,7 +790,7 @@ const renderCommand = docsCommand
       let done = 0;
       let inFlight = 0;
       let renderedCount = 0;
-      let unresolvedCount = 0;
+      const unresolvedDirectives: Array<{ file: string; prompt: string; error?: string }> = [];
       let aborted = false;
 
       const useSpinner = !options.output;
@@ -837,6 +837,7 @@ const renderCommand = docsCommand
           const totalBlocks = llmTasks.reduce((s, t) => s + Object.keys(t.blocks).length, 0);
           spinner.text = chalk.dim(`LLM batch: ${llmTasks.length} file(s), ${totalBlocks} block(s)…`);
 
+          let globalBatchError: string | undefined;
           try {
             const llmBackend = await getLLMBackend();
             const builder = new ContextBuilder(cwd);
@@ -860,14 +861,21 @@ const renderCommand = docsCommand
                   }
                   globalLLMResults.set(task.filePath, fileResults);
                 }
+              } else {
+                globalBatchError = "LLM response is not valid JSON";
               }
-              // else: JSON parse failed → all task files stay null
+            } else {
+              globalBatchError = batchResult.error ?? "LLM backend returned no content";
             }
-            // else: backend call failed → all task files stay null
-          } catch {
-            // Backend unavailable → all task files stay null
+          } catch (err) {
+            globalBatchError = err instanceof Error ? err.message : String(err);
           }
 
+          if (globalBatchError) {
+            spinner.stop();
+            console.log(`${icons.cross} ${chalk.red("LLM batch failed:")} ${chalk.dim(globalBatchError)}`);
+            spinner.start();
+          }
           refreshSpinner();
         }
       }
@@ -1062,16 +1070,23 @@ const renderCommand = docsCommand
                 chalk.dim(` · llm (${prompts.length} block${prompts.length === 1 ? "" : "s"})…`);
             },
             onComplete: (prompts) => {
-              fileLog(`  ${icons.check} ${chalk.dim("llm")} ${chalk.dim(`(${prompts.length})`)}`);
+              for (const prompt of prompts) {
+                const preview = prompt.length > 50 ? prompt.slice(0, 49) + "\u2026" : prompt;
+                fileLog(`  ${icons.check} ${chalk.dim("llm")} ${chalk.cyan(preview)}`);
+              }
               refreshSpinner();
             },
-            onUnresolved: (msg) => {
-              fileLog(`  ${icons.cross} ${chalk.dim("llm")} ${chalk.red(msg)}`);
+            onUnresolved: (msg, error) => {
+              const detail = error ? chalk.dim(`: ${error.length > 120 ? error.slice(0, 119) + "\u2026" : error}`) : "";
+              fileLog(`  ${icons.cross} ${chalk.dim("llm")} ${chalk.red(msg)}${detail}`);
+              // Extract prompt name from "Unresolved LLM directive: <!-- <llm prompt=\"...\"" pattern
+              const promptMatch = msg.match(/llm prompt="([^"]+)"/);
+              const promptName = promptMatch?.[1] ?? msg.replace(/^Unresolved LLM directive:\s*/i, "").slice(0, 60);
+              unresolvedDirectives.push({ file: relativePath, prompt: promptName, error });
               refreshSpinner();
             },
           });
           content = llmResult.content;
-          if (llmResult.hasUnresolved) unresolvedCount++;
         }
 
         // 6. TOC directives
@@ -1091,19 +1106,26 @@ const renderCommand = docsCommand
           }
         }
 
-        if (!aborted && content !== original) {
+        const hasErrors = logs.some((l) => l.includes(icons.cross));
+        if (!aborted && (content !== original || hasErrors)) {
           if (options.output) {
-            if (renderedCount > 0) process.stdout.write("\n");
-            process.stdout.write(`--- ${relativePath} ---\n`);
-            process.stdout.write(content);
+            if (content !== original) {
+              if (renderedCount > 0) process.stdout.write("\n");
+              process.stdout.write(`--- ${relativePath} ---\n`);
+              process.stdout.write(content);
+            }
           } else if (options.apply) {
-            const { writeFileSync } = await import("node:fs");
-            writeFileSync(file, content);
-            printBlock([`${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
+            if (content !== original) {
+              const { writeFileSync } = await import("node:fs");
+              writeFileSync(file, content);
+            }
+            const prefix = content !== original ? icons.check : icons.cross;
+            printBlock([`${prefix} ${chalk.bold(relativePath)}`, ...logs, ""]);
           } else {
-            printBlock([`${chalk.dim("dry-run")} ${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
+            const prefix = content !== original ? `${chalk.dim("dry-run")} ${icons.check}` : icons.cross;
+            printBlock([`${prefix} ${chalk.bold(relativePath)}`, ...logs, ""]);
           }
-          renderedCount++;
+          if (content !== original) renderedCount++;
         }
       }
 
@@ -1128,17 +1150,33 @@ const renderCommand = docsCommand
       spinner.stop();
 
       if (!options.output) {
-        if (renderedCount === 0) {
+        if (renderedCount === 0 && unresolvedDirectives.length === 0) {
           output.success("No pending directives found");
-        } else if (options.apply) {
-          output.success(`Rendered ${renderedCount} file(s)`);
-        } else {
-          output.info(`Would render ${renderedCount} file(s) (use --apply to write)`);
+        } else if (renderedCount > 0) {
+          if (options.apply) {
+            output.success(`Rendered ${renderedCount} file(s)`);
+          } else {
+            output.info(`Would render ${renderedCount} file(s) (use --apply to write)`);
+          }
         }
       }
 
-      if (unresolvedCount > 0) {
-        output.error(`${unresolvedCount} unresolved LLM directive(s)`);
+      if (unresolvedDirectives.length > 0) {
+        console.log();
+        output.error(`${unresolvedDirectives.length} unresolved LLM directive(s):`);
+        // Group by file
+        const byFile = new Map<string, string[]>();
+        for (const { file, prompt } of unresolvedDirectives) {
+          if (!byFile.has(file)) byFile.set(file, []);
+          byFile.get(file)!.push(prompt);
+        }
+        for (const [file, prompts] of byFile) {
+          console.log(`  ${chalk.bold(file)}`);
+          for (const p of prompts) {
+            console.log(`    ${chalk.dim("•")} ${chalk.yellow(p)}`);
+          }
+        }
+        console.log();
         process.exit(1);
       }
     }
