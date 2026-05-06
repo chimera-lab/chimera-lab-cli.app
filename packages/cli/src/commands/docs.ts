@@ -834,7 +834,7 @@ const renderCommand = docsCommand
           for (const task of llmTasks) globalLLMResults.set(task.filePath, null);
 
           // Acquire backend once — errors here prevent all LLM work
-          let llmBackend: import("../../../services/src/llm/backend.js").LLMBackend | undefined;
+          let llmBackend: LLMBackend | undefined;
           try {
             llmBackend = await getLLMBackend();
           } catch (err) {
