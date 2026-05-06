@@ -35,8 +35,11 @@ describe("FragmentResolver section modes", () => {
           fragment: "overview",
           mode: "section" as const,
         },
+        applied: false,
         line: 1,
-        raw: "<!-- fragment<file.section@./README.md#overview> -->",
+        rawOpen: "<!-- fragment<file.section@./README.md#overview> -->",
+        rawClose: "<!-- </fragment> -->",
+        innerContent: "",
       };
       const contentDirective = {
         type: "fragment" as const,
@@ -47,8 +50,11 @@ describe("FragmentResolver section modes", () => {
           fragment: "overview",
           mode: "content" as const,
         },
+        applied: false,
         line: 1,
-        raw: "<!-- fragment<file.content@./README.md#overview> -->",
+        rawOpen: "<!-- fragment<file.content@./README.md#overview> -->",
+        rawClose: "<!-- </fragment> -->",
+        innerContent: "",
       };
       const headerDirective = {
         type: "fragment" as const,
@@ -59,8 +65,11 @@ describe("FragmentResolver section modes", () => {
           fragment: "overview",
           mode: "header" as const,
         },
+        applied: false,
         line: 1,
-        raw: "<!-- fragment<file.header@./README.md#overview> -->",
+        rawOpen: "<!-- fragment<file.header@./README.md#overview> -->",
+        rawClose: "<!-- </fragment> -->",
+        innerContent: "",
       };
 
       const section = await resolver.resolve(sectionDirective);

@@ -7,7 +7,9 @@ function makeDirective(applied = false): TocDirective {
     type: "toc",
     applied,
     line: 1,
-    raw: applied ? "<!-- toc;applied -->" : "<!-- toc -->",
+    rawOpen: applied ? "<!-- <toc applied> -->" : "<!-- <toc> -->",
+    rawClose: "<!-- </toc> -->",
+    innerContent: "",
   };
 }
 
