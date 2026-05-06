@@ -379,6 +379,19 @@ export class GitClient {
   }
 
   /**
+   * Checkout a local branch. If the branch doesn't exist locally yet, create it
+   * tracking origin/<branch> (detached HEAD → branch).
+   */
+  async checkout(branch: string): Promise<void> {
+    try {
+      await this.git.checkout(branch);
+    } catch {
+      // Branch doesn't exist locally — create it tracking the remote
+      await this.git.raw(["checkout", "-B", branch, `origin/${branch}`]);
+    }
+  }
+
+  /**
    * Fetch latest from remote for a submodule.
    * @param absoluteSubmodulePath - absolute filesystem path to the submodule directory
    */
