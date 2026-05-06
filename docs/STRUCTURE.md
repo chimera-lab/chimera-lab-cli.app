@@ -1,24 +1,25 @@
-# :file\_folder: Repository Structure
+# :file_folder: Repository Structure
 
 ## :book: Table of Contents
 
-- [:file\_folder: Repository Structure](./#file_folder-repository-structure)
+- [:file_folder: Repository Structure](./#file_folder-repository-structure)
   - [:telescope: Overview](./#telescope-overview)
-  - [:building\_construction: Structure](./#building_construction-structure)
-    - [:building\_construction: Root Level](./#building_construction-root-level)
-    - [:building\_construction: `.chimera-lab/` Directory](./#building_construction-chimera-lab-directory)
-    - [:building\_construction: `.github/` Directory](./#building_construction-github-directory)
-    - [:building\_construction: Documentation Hierarchy](./#building_construction-documentation-hierarchy)
-    - [:building\_construction: Configuration Hierarchy](./#building_construction-configuration-hierarchy)
+  - [:building_construction: Structure](./#building_construction-structure)
+    - [:building_construction: Root Level](./#building_construction-root-level)
+    - [:building_construction: `.chimera-lab/` Directory](./#building_construction-chimera-lab-directory)
+    - [:building_construction: `.github/` Directory](./#building_construction-github-directory)
+    - [:building_construction: `docs/` Directory](./#building_construction-docs-directory)
+    - [:building_construction: Documentation Hierarchy](./#building_construction-documentation-hierarchy)
+    - [:building_construction: Configuration Hierarchy](./#building_construction-configuration-hierarchy)
   - [:books: References](./#books-references)
 
 ## :telescope: Overview
 
-This document describes the detailed structure and organization of repository files and directories.
+<!-- <llm prompt="Structure.Overview"> --><!-- </llm> -->
 
-## :building\_construction: Structure
+## :building_construction: Structure
 
-### :building\_construction: Root Level
+### :building_construction: Root Level
 
 ```text
 repository/
@@ -35,7 +36,7 @@ repository/
 └── LICENSE                 # License terms
 ```
 
-### :building\_construction: `.chimera-lab/` Directory
+### :building_construction: `.chimera-lab/` Directory
 
 Configuration and metadata:
 
@@ -44,60 +45,64 @@ Configuration and metadata:
 ├── meta.json               # Repository metadata
 │   ├── description         # Short description
 │   ├── tags                # Category tags
-│   ├── repo.template       # Template name
-│   ├── repo.issues.repo    # Local/planned issues
-│   ├── repo.issues.synced  # Last synced GitHub issues
+│   ├── template            # Template name
 │   └── remote_template     # Template repository info
 └── settings.json           # Configuration
-  ├── template            # Template manifest reference
-  ├── labels              # Label definitions (org/repo)
-  ├── milestones          # Milestone definitions (org/repo)
-  └── validation          # Documentation rules
+    ├── custom_variables    # Template variables
+    └── validation_rules    # Documentation rules
 ```
 
-### :building\_construction: `.github/` Directory
+### :building_construction: `.github/` Directory
 
-GitHub workflows and documentation:
+GitHub workflows and automation:
 
 ```text
 .github/
 ├── agents/                 # AI agent definitions
 │   ├── *.agent.md          # Agent files
 │   └── README.md           # Agents overview
-├── knowledge/              # Knowledge base documents
-│   ├── *.knowledge.md      # Knowledge files
-│   └── README.md           # Knowledge overview
-├── docs/                   # Detailed documentation
-│   ├── ARCHITECTURE.md     # Technical architecture
-│   ├── DEVELOPMENT.md      # Development workflow
-│   ├── ORGANIZATION.md     # Organization structure
-│   └── STRUCTURE.md        # This file
 ├── prompts/                # Prompt templates
 │   └── *.prompt.md         # Prompt files
 └── workflows/              # GitHub Actions (if applicable)
     └── *.yml               # Workflow definitions
 ```
 
-### :building\_construction: Documentation Hierarchy
+### :building_construction: `docs/` Directory
+
+Documentation and knowledge base:
+
+```text
+docs/
+├── ARCHITECTURE.md         # Technical architecture
+├── ORGANIZATION.md         # Organization structure
+├── ROADMAP.md              # Project roadmap
+├── STRUCTURE.md            # Repository structure (this file)
+├── diagrams/               # Diagrams and visual assets
+└── knowledge/              # Knowledge base
+    └── *.knowledge.md      # Knowledge files
+```
+
+### :building_construction: Documentation Hierarchy
 
 ```text
 README.md (entry point)
 ├── docs/knowledge/*.knowledge.md (concepts)
-└── .github/docs/*.md (detailed guides)
+└── docs/*.md (detailed guides)
     ├── ARCHITECTURE.md
-    ├── DEVELOPMENT.md
-    └── ORGANIZATION.md
+    ├── ORGANIZATION.md
+    ├── ROADMAP.md
+    └── STRUCTURE.md
 ```
 
-### :building\_construction: Configuration Hierarchy
+### :building_construction: Configuration Hierarchy
 
 ```text
 .chimera-lab/meta.json (metadata)
 └── .chimera-lab/settings.json (configuration)
-  └── labels/milestones/validation/template
+    └── custom_variables (template overrides)
 ```
 
 ## :books: References
 
-- [:page\_facing\_up: ORGANIZATION.md](ORGANIZATION.md)
-- [:page\_facing\_up: ../../README.md](../../README.md)
+- [:page_facing_up: ORGANIZATION.md](ORGANIZATION.md)
+- [:page_facing_up: ../../README.md](../../README.md)

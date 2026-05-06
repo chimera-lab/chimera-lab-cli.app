@@ -62,6 +62,7 @@ import {
   BadgesResolver,
   resolveCodeDirectives,
   resolveLinkDirectives,
+  type LLMBackend,
 } from "@chimera-lab/services";
 import { output, icons } from "../utils/console.js";
 import { getIgnorePatterns } from "../utils/submodules.js";
@@ -169,6 +170,8 @@ function extractSection(content: string, headerName: string): string | null {
 }
 
 export interface RenderLLMOptions {
+  /** Pre-created backend to reuse (shared across files for the same execution). When omitted a new backend is resolved on every call. */
+  backend?: LLMBackend;
   overwriteApplied?: boolean;
   headerPrompts?: Record<string, string>;
   onStart?: (prompts: string[]) => void;
@@ -182,13 +185,53 @@ export interface RenderLLMResult {
 }
 
 /**
+ * Fix literal CR/LF characters inside JSON string values so the document
+ * can be parsed even when the model emits bare newlines within strings.
+ */
+function normalizeJsonNewlines(raw: string): string {
+  let result = "";
+  let inString = false;
+  let escape = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]!;
+    if (escape) {
+      result += ch;
+      escape = false;
+      continue;
+    }
+    if (ch === "\\") {
+      result += ch;
+      if (inString) escape = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      result += ch;
+      continue;
+    }
+    if (inString && ch === "\n") {
+      result += "\\n";
+      continue;
+    }
+    if (inString && ch === "\r") {
+      result += "\\r";
+      continue;
+    }
+    result += ch;
+  }
+  return result;
+}
+
+/**
  * Extract a JSON object from LLM output that may include prose, code fences, or trailing text.
  * Returns null when no valid JSON object is found.
  */
 function extractJsonFromLLMOutput(raw: string): Record<string, string> | null {
+  const normalized = normalizeJsonNewlines(raw.trim());
+
   // Try direct parse first (model output is already clean JSON)
   try {
-    const parsed = JSON.parse(raw.trim()) as unknown;
+    const parsed = JSON.parse(normalized) as unknown;
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return parsed as Record<string, string>;
     }
@@ -198,19 +241,19 @@ function extractJsonFromLLMOutput(raw: string): Record<string, string> | null {
   const fenced = raw.match(/```(?:json)?\s*\n([\s\S]*?)```/);
   if (fenced?.[1]) {
     try {
-      const parsed = JSON.parse(fenced[1].trim()) as unknown;
+      const parsed = JSON.parse(normalizeJsonNewlines(fenced[1].trim())) as unknown;
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         return parsed as Record<string, string>;
       }
     } catch { /* fall through */ }
   }
 
-  // Find the first `{` and matching `}` in the raw output
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
+  // Find the first `{` and matching `}` in the normalized output
+  const start = normalized.indexOf("{");
+  const end = normalized.lastIndexOf("}");
   if (start !== -1 && end > start) {
     try {
-      const parsed = JSON.parse(raw.slice(start, end + 1)) as unknown;
+      const parsed = JSON.parse(normalized.slice(start, end + 1)) as unknown;
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         return parsed as Record<string, string>;
       }
@@ -260,10 +303,13 @@ function buildBatchGenerationPrompt(fileContent: string, blocks: Record<string, 
     `- Do not repeat information already visible in the surrounding sections.`,
     ``,
     `Respond with ONLY a valid JSON object mapping each block index to its generated markdown body.`,
-    `No explanation. No code fences. No other text.`,
+    `No explanation. No code fences. No other text. No prose before or after the JSON.`,
+    `IMPORTANT: Escape all newlines inside JSON string values as \\n — do NOT emit literal newlines inside strings.`,
     ``,
     `Example response format:`,
-    `{"0":"content for block 0","1":"content for block 1"}`,
+    `{"0":"First paragraph.\\n\\nSecond paragraph.","1":"content for block 1"}`,
+    ``,
+    `Your entire response must be a single line starting with { and ending with }.`,
   ].join("\n");
 }
 
@@ -282,13 +328,17 @@ export async function renderLLMDirectives(
     return { content: input, hasUnresolved: false };
   }
 
-  let backend;
-  try {
-    backend = await getLLMBackend();
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    options.onUnresolved?.("LLM backend unavailable", errorMessage);
-    return { content: input, hasUnresolved: true };
+  let backend: LLMBackend;
+  if (options.backend) {
+    backend = options.backend;
+  } else {
+    try {
+      backend = await getLLMBackend();
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      options.onUnresolved?.("LLM backend unavailable", errorMessage);
+      return { content: input, hasUnresolved: true };
+    }
   }
 
   // Build the codebase context once for the entire batch
@@ -652,6 +702,15 @@ const renderCommand = docsCommand
       const cmrResolver = skip.has("cmr") ? null : new CmrDirectiveResolver();
       const tocResolver = skip.has("toc") ? null : new TocDirectiveResolver();
       const layoutResolver = skip.has("layout") ? null : new LayoutDirectiveResolver();
+      // Create LLM backend once for the entire execution so all files share the same session context.
+      let llmBackend: LLMBackend | undefined;
+      if (!skip.has("llm")) {
+        try {
+          llmBackend = await getLLMBackend();
+        } catch {
+          // Will be reported per-file via onUnresolved when renderLLMDirectives falls back.
+        }
+      }
 
       const total = targetFiles.length;
       let done = 0;
@@ -859,6 +918,7 @@ const renderCommand = docsCommand
         // 5. LLM directives (single batch call for all pending blocks)
         if (!skip.has("llm")) {
           const llmResult = await renderLLMDirectives(content, cwd, {
+            backend: llmBackend,
             overwriteApplied: options.overwrite,
             onStart: (prompts) => {
               spinner.text = chalk.dim(`[${done}/${total}]`) + ` ${chalk.bold(relativePath)}` +

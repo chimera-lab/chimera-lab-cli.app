@@ -1,0 +1,222 @@
+/**
+ * OrgGitHubService
+ *
+ * Fetches org-level GitHub repository data with disk cache.
+ * Works with or without a token (graceful degradation).
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { execSync } from "node:child_process";
+const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const CACHE_DIR = join(homedir(), ".cache", "chimera-lab", "github");
+export class OrgGitHubService {
+    owner;
+    token;
+    baseUrl = "https://api.github.com";
+    constructor(owner, token) {
+        this.owner = owner;
+        this.token = token ?? process.env["GITHUB_TOKEN"] ?? null;
+    }
+    /** Fetch all public org repos, sorted by stars desc */
+    async getOrgRepos() {
+        const cacheKey = `org-repos-${this.owner}`;
+        const cached = this.loadCache(cacheKey);
+        if (cached)
+            return cached;
+        const headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        };
+        if (this.token) {
+            headers["Authorization"] = `Bearer ${this.token}`;
+        }
+        // Paginate through all org repos
+        const allRepos = [];
+        let page = 1;
+        while (true) {
+            const url = `${this.baseUrl}/orgs/${this.owner}/repos?per_page=100&type=public&sort=pushed&page=${page}`;
+            const res = await fetch(url, { headers });
+            if (!res.ok)
+                break;
+            const data = await res.json();
+            if (!Array.isArray(data) || data.length === 0)
+                break;
+            for (const r of data) {
+                const repo = r;
+                allRepos.push({
+                    name: String(repo["name"] ?? ""),
+                    fullName: String(repo["full_name"] ?? ""),
+                    description: repo["description"] != null ? String(repo["description"]) : null,
+                    language: repo["language"] != null ? String(repo["language"]) : null,
+                    stars: Number(repo["stargazers_count"] ?? 0),
+                    forks: Number(repo["forks_count"] ?? 0),
+                    openIssues: Number(repo["open_issues_count"] ?? 0),
+                    pushedAt: repo["pushed_at"] != null ? String(repo["pushed_at"]) : null,
+                    htmlUrl: String(repo["html_url"] ?? ""),
+                    topics: Array.isArray(repo["topics"]) ? repo["topics"].map(String) : [],
+                    isArchived: Boolean(repo["archived"] ?? false),
+                    isFork: Boolean(repo["fork"] ?? false),
+                });
+            }
+            if (data.length < 100)
+                break;
+            page++;
+        }
+        this.saveCache(cacheKey, allRepos);
+        return allRepos;
+    }
+    /** Fetch pinned repos via GraphQL */
+    async getPinnedRepos() {
+        if (!this.token)
+            return [];
+        const cacheKey = `pinned-${this.owner}`;
+        const cached = this.loadCache(cacheKey);
+        if (cached)
+            return cached;
+        const query = `
+      query($org: String!) {
+        organization(login: $org) {
+          pinnedItems(first: 6, types: [REPOSITORY]) {
+            nodes {
+              ... on Repository {
+                name
+                description
+                stargazerCount
+                primaryLanguage { name }
+                url
+              }
+            }
+          }
+        }
+      }
+    `;
+        const res = await fetch("https://api.github.com/graphql", {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${this.token}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ query, variables: { org: this.owner } }),
+        });
+        if (!res.ok)
+            return [];
+        const json = await res.json();
+        const orgNode = (json["data"]?.["organization"]);
+        const items = orgNode?.["pinnedItems"]?.["nodes"] ?? [];
+        const pinned = items.map((node) => {
+            const n = node;
+            return {
+                name: String(n["name"] ?? ""),
+                description: n["description"] != null ? String(n["description"]) : null,
+                stars: Number(n["stargazerCount"] ?? 0),
+                language: n["primaryLanguage"]?.["name"] != null
+                    ? String(n["primaryLanguage"]["name"])
+                    : null,
+                htmlUrl: String(n["url"] ?? ""),
+            };
+        });
+        this.saveCache(cacheKey, pinned);
+        return pinned;
+    }
+    /** Fetch latest release for each non-archived, non-fork repo; return top `count` by publish date */
+    async getRecentReleases(owner, count) {
+        const repos = await this.getOrgRepos();
+        // limit to 30 repos to avoid rate limiting
+        const candidates = repos.filter(r => !r.isArchived && !r.isFork).slice(0, 30);
+        const results = [];
+        for (const repo of candidates) {
+            const cacheKey = `release-${owner}-${repo.name}`;
+            const cached = this.loadCache(cacheKey);
+            if (cached) {
+                results.push(cached);
+                continue;
+            }
+            try {
+                const headers = {
+                    "Accept": "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28",
+                };
+                if (this.token)
+                    headers["Authorization"] = `Bearer ${this.token}`;
+                const res = await fetch(`${this.baseUrl}/repos/${owner}/${repo.name}/releases/latest`, { headers });
+                if (!res.ok)
+                    continue;
+                const data = await res.json();
+                const rel = {
+                    repo: repo.name,
+                    tagName: String(data["tag_name"] ?? ""),
+                    publishedAt: data["published_at"] != null ? String(data["published_at"]) : null,
+                    htmlUrl: String(data["html_url"] ?? ""),
+                };
+                this.saveCache(cacheKey, rel);
+                results.push(rel);
+            }
+            catch { /* ignore per-repo failures */ }
+        }
+        return results
+            .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
+            .slice(0, count);
+    }
+    loadCache(key) {
+        try {
+            const file = join(CACHE_DIR, `${key}.json`);
+            if (!existsSync(file))
+                return null;
+            const raw = JSON.parse(readFileSync(file, "utf-8"));
+            if (Date.now() - raw.ts > CACHE_TTL_MS)
+                return null;
+            return raw.data;
+        }
+        catch {
+            return null;
+        }
+    }
+    saveCache(key, data) {
+        try {
+            mkdirSync(CACHE_DIR, { recursive: true });
+            const file = join(CACHE_DIR, `${key}.json`);
+            writeFileSync(file, JSON.stringify({ ts: Date.now(), data }), "utf-8");
+        }
+        catch { /* ignore cache write failures */ }
+    }
+}
+/**
+ * Read org owner from:
+ * 1. `.chimera-lab/meta.json` → `org.github_owner` or `org.name`
+ * 2. `git remote get-url origin` → parse GitHub owner
+ * 3. Fallback: `"chimera-lab"`
+ */
+export function getOrgOwner() {
+    // 1. Try .chimera-lab/meta.json
+    try {
+        const metaPath = join(process.cwd(), ".chimera-lab", "meta.json");
+        if (existsSync(metaPath)) {
+            const meta = JSON.parse(readFileSync(metaPath, "utf-8"));
+            const org = meta["org"];
+            if (org) {
+                const githubOwner = org["github_owner"];
+                if (githubOwner && typeof githubOwner === "string")
+                    return githubOwner;
+                const orgName = org["name"];
+                if (orgName && typeof orgName === "string")
+                    return orgName;
+            }
+        }
+    }
+    catch { /* fall through */ }
+    // 2. Try git remote URL
+    try {
+        const remote = execSync("git remote get-url origin 2>/dev/null", {
+            encoding: "utf-8",
+            stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+        const match = remote.match(/github\.com[:/]([^/]+)\//);
+        if (match?.[1])
+            return match[1];
+    }
+    catch { /* fall through */ }
+    // 3. Ultimate fallback
+    return "chimera-lab";
+}
+//# sourceMappingURL=org-github-service.js.map

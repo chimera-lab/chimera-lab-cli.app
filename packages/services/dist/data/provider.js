@@ -1,0 +1,113 @@
+/**
+ * DataProvider — unified data-fetching abstraction for layout directives.
+ *
+ * A `DataProvider` resolves a `<data>` node (which wraps a data-producing
+ * child directive such as `<cmr>`) into a plain JavaScript value — always a
+ * `Record<string, unknown>` or an `unknown[]` that binding expressions can
+ * then traverse.
+ *
+ * Architecture:
+ *   DataProviderRegistry (singleton)
+ *     └── CmrDataProvider   (handles <cmr> children)
+ *
+ * Phase 2 will add `FragmentDataProvider` and `VarDataProvider`.
+ */
+import { defaultRegistry } from "../directives/index.js";
+// ─── Registry ─────────────────────────────────────────────────────────────────
+export class DataProviderRegistry {
+    providers = new Map();
+    register(provider) {
+        this.providers.set(provider.id, provider);
+    }
+    /**
+     * Find the provider that handles the given `<data>` node's child type.
+     */
+    find(childType) {
+        return this.providers.get(childType);
+    }
+    /**
+     * Resolve a `<data>` node using the appropriate registered provider.
+     * Returns `{}` (empty object) when no provider matches or on soft errors.
+     */
+    async resolve(node, ctx) {
+        const provider = this.find(node.child.type);
+        if (!provider)
+            return {};
+        try {
+            return await provider.resolve(node, ctx);
+        }
+        catch {
+            return {};
+        }
+    }
+}
+/** Singleton registry — providers register themselves at module load time */
+export const defaultDataProviderRegistry = new DataProviderRegistry();
+// ─── CmrDataProvider ──────────────────────────────────────────────────────────
+/**
+ * Resolves `<data>` nodes whose child is a `<cmr>` directive.
+ *
+ * Delegates to the CMR handler registry, forcing `output=json`.  If the
+ * handler returns a JSON string it is parsed; if it already returns a
+ * structured object (Phase 2 handler upgrade) it is used directly.
+ *
+ * Cache key: `cmr:<cmd-string>` within the current `RenderContext`.
+ */
+export class CmrDataProvider {
+    id = "cmr";
+    async resolve(node, ctx) {
+        const cmrNode = node.child;
+        // Build the cache key from the full command string
+        const cacheKey = `cmr:${cmrNode.command}`;
+        if (ctx.cache.has(cacheKey)) {
+            return ctx.cache.get(cacheKey);
+        }
+        // Force output=json in params
+        const params = {
+            ...cmrNode.parsed.params,
+            output: "json",
+        };
+        // Build a synthetic CmrDirective compatible with the existing registry
+        const syntheticDirective = {
+            type: "cmr",
+            command: cmrNode.command,
+            parsed: {
+                group: cmrNode.parsed.group,
+                subcommand: cmrNode.parsed.subcommand,
+                params,
+            },
+            applied: cmrNode.applied,
+            line: 0,
+            rawOpen: cmrNode.rawOpen,
+            rawClose: cmrNode.rawClose,
+            innerContent: cmrNode.innerContent,
+        };
+        const entry = defaultRegistry.resolve(syntheticDirective);
+        if (!entry) {
+            const result = {};
+            ctx.cache.set(cacheKey, result);
+            return result;
+        }
+        let resolved = {};
+        try {
+            const handlerResult = await entry.handler(params);
+            if (handlerResult.success && handlerResult.content !== undefined) {
+                // Try to parse as JSON; fall back to wrapping as `{ items: rawString }`
+                try {
+                    resolved = JSON.parse(handlerResult.content);
+                }
+                catch {
+                    resolved = { items: handlerResult.content };
+                }
+            }
+        }
+        catch {
+            resolved = {};
+        }
+        ctx.cache.set(cacheKey, resolved);
+        return resolved;
+    }
+}
+// Register the default CMR provider
+defaultDataProviderRegistry.register(new CmrDataProvider());
+//# sourceMappingURL=provider.js.map

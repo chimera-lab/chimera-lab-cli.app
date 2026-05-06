@@ -157,6 +157,40 @@ describe("renderLLMDirectives", () => {
     expect(onUnresolved).toHaveBeenCalledWith("LLM backend unavailable", "backend down");
   });
 
+  it("uses the backend passed via options instead of calling getLLMBackend", async () => {
+    const directBackendComplete = vi.fn().mockResolvedValue({ success: true, content: '{"0":"Direct backend content"}' });
+    const directBackend = { name: "direct-mock", complete: directBackendComplete };
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const result = await renderLLMDirectives(
+      '<!-- <llm prompt="write summary"> --><!-- </llm> -->\n',
+      process.cwd(),
+      { backend: directBackend as never }
+    );
+
+    expect(result.hasUnresolved).toBe(false);
+    expect(result.content).toContain("Direct backend content");
+    // The pre-provided backend was used — getLLMBackend must not have been called
+    expect(getLLMBackendMock).not.toHaveBeenCalled();
+    expect(directBackendComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles LLM response with literal newlines inside JSON string values", async () => {
+    // Model emits literal newlines inside the JSON string (invalid JSON) instead of \\n escapes
+    const rawWithLiteralNewlines = '{"0":"First paragraph.\n\nSecond paragraph."}';
+    completeMock.mockResolvedValue({ success: true, content: rawWithLiteralNewlines });
+    const { renderLLMDirectives } = await import("./docs.js");
+
+    const result = await renderLLMDirectives(
+      '<!-- <llm prompt="Overview"> --><!-- </llm> -->\n',
+      process.cwd()
+    );
+
+    expect(result.hasUnresolved).toBe(false);
+    expect(result.content).toContain("First paragraph.");
+    expect(result.content).toContain("Second paragraph.");
+  });
+
   it("marks unresolved when LLM response is not valid JSON", async () => {
     completeMock.mockResolvedValue({ success: true, content: "Not JSON at all" });
     const onUnresolved = vi.fn();

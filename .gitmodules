@@ -1,6 +1,3 @@
-[submodule "test.repository"]
-	path = tests/test.repository
-	url = git@github.com:chimera-lab/test.repository.git
 [submodule ".chimera-lab/.template"]
 	path = .chimera-lab/.template
-	url = git@github.com:chimera-lab/app.template.git
+	url = git@github.com:chimera-lab/repository.template.git

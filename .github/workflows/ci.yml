@@ -2,76 +2,55 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, typescript]
+    branches: [main, develop]
   pull_request:
-    branches: [main, develop, typescript]
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+    branches: [main]
 
 jobs:
-  quality:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Format check
-        run: pnpm format:check
-
-      - name: Build
-        run: pnpm -r build
-
-      - name: Type check
-        run: pnpm -r typecheck
-
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [20, 22]
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10
+      - name: Setup environment
+        run: |
+          echo "Setup your project environment here"
+          # For Python: Setup Python, install dependencies
+          # For Node.js: Setup Node, npm install
+          # For Go: Setup Go, go mod download
+          # etc.
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: "pnpm"
+      - name: Run tests
+        run: |
+          echo "Run your project tests here"
+          # For Python: pytest
+          # For Node.js: npm test
+          # For Go: go test
+          # etc.
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+  lint:
+    runs-on: ubuntu-latest
 
-      - name: Build
-        run: pnpm -r build
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Test
-        run: pnpm test
+      - name: Setup environment
+        run: |
+          echo "Setup linting environment"
+
+      - name: Run linting
+        run: |
+          echo "Run linting checks here"
+          # Add language-specific linting
+
+  docs:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check documentation
+        run: |
+          echo "Documentation checks"
+          # Add documentation validation

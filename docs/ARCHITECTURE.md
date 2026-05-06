@@ -1,21 +1,25 @@
-# :file\_folder: Architecture
+# :file_folder: Architecture
 
 ## :book: Table of Contents
 
-- [:file\_folder: Architecture](./#file_folder-architecture)
+- [:file_folder: Architecture](./#file_folder-architecture)
   - [:telescope: Overview](./#telescope-overview)
-  - [:building\_construction: Structure](./#building_construction-structure)
-  - [:triangular\_ruler: Technologies](./#triangular_ruler-technologies)
+  - [:building_construction: Structure](./#building_construction-structure)
+  - [:triangular_ruler: Technologies](./#triangular_ruler-technologies)
   - [:books: References](./#books-references)
 
 ## :telescope: Overview
 
-This document describes the technical architecture and design decisions for this repository.
+<!-- <llm prompt="Architecture.Overview"> --><!-- </llm> -->
 
-## :building\_construction: Structure
+## :building_construction: Structure
 
-## :triangular\_ruler: Technologies
+<!-- <llm prompt="Architecture.Structure"> --><!-- </llm> -->
+
+## :triangular_ruler: Technologies
+
+<!-- <llm prompt="Architecture.Technologies"> --><!-- </llm> -->
 
 ## :books: References
 
-- [:page\_facing\_up: ../../README.md](../../README.md)
+- [:page_facing_up: ../../README.md](../../README.md)
