@@ -785,6 +785,99 @@ templateCommand
   });
 
 /**
+ * repo template clear - Remove extra files (files not in the template)
+ */
+templateCommand
+  .command("clear")
+  .description("Remove files in the repository that are not part of the template")
+  .option("--dry-run", "Show what would be removed without making changes")
+  .option("-p, --pattern <glob>", "Only remove files matching this glob pattern")
+  .option("-y, --yes", "Skip confirmation prompt")
+  .action(async (options: { dryRun?: boolean; pattern?: string; yes?: boolean }) => {
+    const spinner = ora("Detecting template...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    spinner.text = "Computing extra files...";
+    const result = await templateService.validate(repoPath, detection.templatePath);
+    spinner.stop();
+
+    let extraFiles = result.extraFiles;
+    if (options.pattern) {
+      extraFiles = extraFiles.filter((f) => matchesGlobPattern(f, options.pattern!));
+    }
+
+    if (extraFiles.length === 0) {
+      const suffix = options.pattern ? ` matching '${options.pattern}'` : "";
+      output.info(`No extra files found${suffix}`);
+      return;
+    }
+
+    output.heading("Template Clear");
+    console.log();
+    const suffix = options.pattern ? ` matching '${options.pattern}'` : "";
+    console.log(`  ${icons.info} Extra files to remove${suffix} (${extraFiles.length}):`);
+    for (const file of extraFiles) {
+      console.log(`    ${chalk.red("-")} ${file}`);
+    }
+    console.log();
+
+    if (options.dryRun) {
+      console.log(`  ${icons.info} Dry run — no files removed`);
+      return;
+    }
+
+    if (!options.yes) {
+      const { default: readline } = await import("node:readline");
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await new Promise<string>((resolve) => {
+        rl.question(`  Remove ${extraFiles.length} file(s)? [y/N] `, resolve);
+      });
+      rl.close();
+      if (answer.trim().toLowerCase() !== "y") {
+        console.log(`  ${icons.info} Cancelled`);
+        return;
+      }
+    }
+
+    let removed = 0;
+    let failed = 0;
+    for (const file of extraFiles) {
+      const absPath = join(repoPath, file);
+      try {
+        rmSync(absPath, { recursive: true, force: true });
+        console.log(`  ${icons.check} Removed: ${chalk.dim(file)}`);
+        removed++;
+      } catch (err) {
+        console.log(`  ${icons.cross} Failed:  ${chalk.red(file)} — ${err instanceof Error ? err.message : String(err)}`);
+        failed++;
+      }
+    }
+
+    console.log();
+    if (failed === 0) {
+      console.log(`  ${icons.check} Removed ${removed} file(s)`);
+    } else {
+      console.log(`  ${icons.warning} Removed ${removed} file(s), ${failed} failed`);
+    }
+  });
+
+/**
  * repo template reset - Reset files from template
  */
 templateCommand
