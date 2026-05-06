@@ -8,18 +8,7 @@ description: Execute git operations with SSH setup and submodule sync
 
 ## :book: Table of Contents
 
-- [:file\_folder: Git Commit](./#file_folder-git-commit)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world\_map: Guides](./#world_map-guides)
-    - [:compass: SSH Setup](./#compass-ssh-setup)
-      - [:compass: Verify SSH Access](./#compass-verify-ssh-access)
-      - [:compass: Setup SSH Key](./#compass-setup-ssh-key)
-    - [:compass: Git Operations](./#compass-git-operations)
-      - [:compass: Check Changes](./#compass-check-changes)
-      - [:compass: Sync Remote](./#compass-sync-remote)
-      - [:compass: Commit Changes](./#compass-commit-changes)
-      - [:compass: Push](./#compass-push)
-    - [:compass: Output](./#compass-output)
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

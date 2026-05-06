@@ -7,12 +7,11 @@ description: Automation rules and template application patterns
 
 ## :book: Table of Contents
 
-- [:file\_folder: Automation Knowledge](./#file_folder-automation-knowledge)
-  - [:book: Table of Contents](./#book-table-of-contents)
+- [:file_folder: Automation Knowledge](./#file_folder-automation-knowledge)
   - [:telescope: Overview](./#telescope-overview)
-  - [:triangular\_ruler: Technologies](./#triangular_ruler-technologies)
-    - [:triangular\_ruler: `cmr`](./#triangular_ruler-cmr)
-  - [:world\_map: Guides](./#world_map-guides)
+  - [:triangular_ruler: Technologies](./#triangular_ruler-technologies)
+    - [:triangular_ruler: `cmr`](./#triangular_ruler-cmr)
+  - [:world_map: Guides](./#world_map-guides)
   - [:books: References](./#books-references)
 
 ## :telescope: Overview

@@ -1,9 +1,8 @@
-# :file_folder: Repository Structure
+# :file\_folder: Repository Structure
 
 ## :book: Table of Contents
 
 - [:file\_folder: Repository Structure](./#file_folder-repository-structure)
-  - [:book: Table of Contents](./#book-table-of-contents)
   - [:telescope: Overview](./#telescope-overview)
   - [:building\_construction: Structure](./#building_construction-structure)
     - [:building\_construction: Root Level](./#building_construction-root-level)
@@ -17,9 +16,9 @@
 
 This document describes the detailed structure and organization of repository files and directories.
 
-## :building_construction: Structure
+## :building\_construction: Structure
 
-### :building_construction: Root Level
+### :building\_construction: Root Level
 
 ```text
 repository/
@@ -36,7 +35,7 @@ repository/
 └── LICENSE                 # License terms
 ```
 
-### :building_construction: `.chimera-lab/` Directory
+### :building\_construction: `.chimera-lab/` Directory
 
 Configuration and metadata:
 
@@ -45,14 +44,18 @@ Configuration and metadata:
 ├── meta.json               # Repository metadata
 │   ├── description         # Short description
 │   ├── tags                # Category tags
-│   ├── template            # Template name
+│   ├── repo.template       # Template name
+│   ├── repo.issues.repo    # Local/planned issues
+│   ├── repo.issues.synced  # Last synced GitHub issues
 │   └── remote_template     # Template repository info
 └── settings.json           # Configuration
-    ├── custom_variables    # Template variables
-    └── validation_rules    # Documentation rules
+  ├── template            # Template manifest reference
+  ├── labels              # Label definitions (org/repo)
+  ├── milestones          # Milestone definitions (org/repo)
+  └── validation          # Documentation rules
 ```
 
-### :building_construction: `.github/` Directory
+### :building\_construction: `.github/` Directory
 
 GitHub workflows and documentation:
 
@@ -75,26 +78,26 @@ GitHub workflows and documentation:
     └── *.yml               # Workflow definitions
 ```
 
-### :building_construction: Documentation Hierarchy
+### :building\_construction: Documentation Hierarchy
 
 ```text
 README.md (entry point)
-├── .github/knowledge/*.knowledge.md (concepts)
+├── docs/knowledge/*.knowledge.md (concepts)
 └── .github/docs/*.md (detailed guides)
     ├── ARCHITECTURE.md
     ├── DEVELOPMENT.md
     └── ORGANIZATION.md
 ```
 
-### :building_construction: Configuration Hierarchy
+### :building\_construction: Configuration Hierarchy
 
 ```text
 .chimera-lab/meta.json (metadata)
 └── .chimera-lab/settings.json (configuration)
-    └── custom_variables (template overrides)
+  └── labels/milestones/validation/template
 ```
 
 ## :books: References
 
-- [:page_facing_up: ORGANIZATION.md](ORGANIZATION.md)
-- [:page_facing_up: ../../README.md](../../README.md)
+- [:page\_facing\_up: ORGANIZATION.md](ORGANIZATION.md)
+- [:page\_facing\_up: ../../README.md](../../README.md)

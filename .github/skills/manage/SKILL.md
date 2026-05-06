@@ -7,15 +7,7 @@ description: Repository, template, and CMR CLI operations management
 
 ## :book: Table of Contents
 
-- [:file_folder: Manage](./#file_folder-manage)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:world_map: Guides](./#world_map-guides)
-    - [:world_map: Repository Operations](./#world_map-repository-operations)
-    - [:world_map: Template Management](./#world_map-template-management)
-    - [:world_map: CMR CLI Usage](./#world_map-cmr-cli-usage)
-    - [:world_map: Output](./#world_map-output)
-  - [:books: References](./#books-references)
+<!-- <toc> --><!-- </toc> -->
 
 ## :telescope: Overview
 
@@ -33,7 +25,7 @@ Manage handles repository operations, template inheritance, and CMR CLI workflow
 ### :world_map: Template Management
 
 - Template inheritance: child → parent → `repository.template`.
-- Use `cmr repo template validate` to check synchronization.
+- Use `cmr repo template diff` to check synchronization.
 - Use `cmr repo template update` to apply upstream changes.
 - Modify at the highest appropriate level to avoid duplication.
 

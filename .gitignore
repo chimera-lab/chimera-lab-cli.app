@@ -11,14 +11,12 @@ Thumbs.db
 
 # Dependencies
 node_modules/
-__pycache__/
-*.pyc
-vendor/
 
 # Build
 dist/
 build/
 *.log
+*.tsbuildinfo
 
 # Env
 .env
@@ -27,4 +25,3 @@ build/
 # Temp
 *.tmp
 *.bak
-.venv/

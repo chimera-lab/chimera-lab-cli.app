@@ -8,14 +8,7 @@ description: Validate and improve documentation files
 
 ## :book: Table of Contents
 
-- [:file\_folder: Fix Docs](./#file_folder-fix-docs)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world\_map: Guides](./#world_map-guides)
-    - [:compass: Documentation Review](./#compass-documentation-review)
-      - [:compass: Discover Files](./#compass-discover-files)
-      - [:compass: Validate Content](./#compass-validate-content)
-      - [:compass: Check Quality](./#compass-check-quality)
-    - [:compass: Output](./#compass-output)
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

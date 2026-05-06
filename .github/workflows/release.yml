@@ -3,116 +3,89 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  # Build Python wheel (works on all platforms)
-  build-wheel:
+  verify:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install build tools
-        run: pip install build twine
-
-      - name: Build wheel and sdist
-        run: python -m build
-
-      - name: Upload wheel artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-wheel
-          path: dist/*
-
-  # Build standalone executables for each platform
-  build-binaries:
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            asset_name: cmr-linux-amd64
-          - os: windows-latest
-            asset_name: cmr-windows-amd64.exe
-          - os: macos-latest
-            asset_name: cmr-macos-amd64
-
-    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
-          python-version: '3.12'
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
 
       - name: Install dependencies
-        run: |
-          pip install -e .
-          pip install pyinstaller
+        run: pnpm install --frozen-lockfile
 
-      - name: Build executable
-        run: |
-          pyinstaller --onefile --name ${{ matrix.asset_name }} --add-data "src/cmrlab:cmrlab" src/cmrlab/__main__.py
-        shell: bash
+      - name: Lint
+        run: pnpm lint
 
-      - name: Upload binary artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.asset_name }}
-          path: dist/${{ matrix.asset_name }}*
+      - name: Format check
+        run: pnpm format:check
 
-  # Create GitHub Release with all assets
+      - name: Build
+        run: pnpm -r build
+
+      - name: Type check
+        run: pnpm -r typecheck
+
+      - name: Test
+        run: pnpm test
+
   release:
-    needs: [build-wheel, build-binaries]
+    needs: verify
     runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+      packages: write
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
-          path: artifacts
+          version: 10
 
-      - name: List artifacts
-        run: find artifacts -type f
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+          registry-url: "https://npm.pkg.github.com"
 
-      - name: Create Release
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm -r build
+
+      - name: Publish to GitHub Packages
+        run: pnpm -r publish --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v1
         with:
-          files: |
-            artifacts/python-wheel/*
-            artifacts/cmr-linux-amd64/*
-            artifacts/cmr-windows-amd64.exe/*
-            artifacts/cmr-macos-amd64/*
           generate_release_notes: true
-          draft: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  # Optional: Publish to PyPI
-  # publish-pypi:
-  #   needs: [build-wheel]
-  #   runs-on: ubuntu-latest
-  #   environment: pypi
-  #
-  #   steps:
-  #     - name: Download wheel
-  #       uses: actions/download-artifact@v4
-  #       with:
-  #         name: python-wheel
-  #         path: dist
-  #
-  #     - name: Publish to PyPI
-  #       uses: pypa/gh-action-pypi-publish@release/v1
-  #       with:
-  #         password: ${{ secrets.PYPI_API_TOKEN }}

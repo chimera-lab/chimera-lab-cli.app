@@ -1,0 +1,228 @@
+/**
+ * Repository and organization types
+ */
+
+import { z } from "zod";
+import { getAllSuffixes, REPO_TYPE_REGISTRY } from "./repo-type-registry.js";
+
+/**
+ * Repository suffix types (naming convention)
+ * Derived from REPO_TYPE_REGISTRY — add new types there, not here.
+ */
+const _suffixValues = getAllSuffixes().map(s => `.${s}`) as [string, ...string[]];
+export const RepoSuffixSchema = z.enum(_suffixValues);
+
+export type RepoSuffix = z.infer<typeof RepoSuffixSchema>;
+
+/**
+ * Suffix descriptions for documentation.
+ * Derived from REPO_TYPE_REGISTRY.
+ */
+export const SUFFIX_DESCRIPTIONS: Record<string, string> = Object.fromEntries(
+  REPO_TYPE_REGISTRY.map(t => [t.suffix, t.description])
+);
+
+/**
+ * Repository model
+ */
+export const RepoModelSchema = z.object({
+  /** Repository name (e.g., "chimera-lab-cli.app") */
+  name: z.string(),
+  /** Full path on filesystem */
+  path: z.string(),
+  /** Repository suffix type */
+  suffix: RepoSuffixSchema.optional(),
+  /** Template type this repo uses */
+  template: z.string().optional(),
+  /** Hierarchy level (0 = root) */
+  level: z.number().int().min(0).default(0),
+  /** Whether this is a planned/placeholder repo */
+  isPlanned: z.boolean().default(false),
+  /** Whether this is a template repository */
+  isTemplate: z.boolean().default(false),
+  /** Remote URL */
+  remoteUrl: z.string().optional(),
+  /** Default branch */
+  defaultBranch: z.string().default("main"),
+});
+
+export type RepoModel = z.infer<typeof RepoModelSchema>;
+
+/**
+ * Organization configuration
+ */
+export const OrgConfigSchema = z.object({
+  /** Organization name */
+  name: z.string(),
+  /** Organization root path */
+  rootPath: z.string(),
+  /** GitHub organization owner */
+  githubOwner: z.string().optional(),
+});
+
+export type OrgConfig = z.infer<typeof OrgConfigSchema>;
+
+/**
+ * Label definition (stored in settings.json under `labels`)
+ */
+export const LabelDefinitionSchema = z.object({
+  /** Label name */
+  name: z.string(),
+  /** Hex color without # (e.g. "ededed") */
+  color: z.string().regex(/^[0-9a-fA-F]{6}$/, "Must be 6 hex digits"),
+  /** Optional description */
+  description: z.string().optional(),
+});
+
+export type LabelDefinition = z.infer<typeof LabelDefinitionSchema>;
+
+/**
+ * Milestone definition (stored in settings.json under `milestones`)
+ */
+export const MilestoneDefinitionSchema = z.object({
+  /** Milestone title */
+  title: z.string(),
+  /** Optional description */
+  description: z.string().optional(),
+  /** Optional due date (ISO date string, e.g. "2026-06-01") */
+  dueOn: z.string().optional(),
+});
+
+export type MilestoneDefinition = z.infer<typeof MilestoneDefinitionSchema>;
+
+/**
+ * Repository metadata (from .chimera-lab/meta.json)
+ */
+export const RepoMetadataSchema = z.object({
+  /** Metadata schema version */
+  version: z
+    .union([
+      z.number().int().min(1),
+      z.string().regex(/^\d+\.\d+\.\d+$/, "Must be semantic version (e.g. 1.0.0)"),
+    ])
+    .optional(),
+  /** Repository description */
+  description: z.string().optional(),
+  /** Tags/keywords */
+  tags: z.array(z.string()).optional(),
+  /** Authors/maintainers */
+  authors: z.array(z.string()).optional(),
+  /** Creation timestamp */
+  createdAt: z.string().optional(),
+  /** Last update timestamp */
+  updatedAt: z.string().optional(),
+  /** Repository configuration */
+  repo: z
+    .object({
+      template: z.string().nullable().optional(),
+      templateHash: z.string().nullable().optional(),
+      name: z.string().optional(),
+      type: z.string().optional(),
+      /** Project this repo belongs to */
+      project: z.string().optional(),
+    })
+    .passthrough()
+    .optional(),
+}).passthrough();
+
+export type RepoMetadata = z.infer<typeof RepoMetadataSchema>;
+
+/**
+ * Template file entry in manifest
+ */
+export const TemplateFileEntrySchema = z.object({
+  /** Source file path relative to template root */
+  source: z.string(),
+  /** Target file path relative to destination root */
+  target: z.string(),
+  /** Whether to overwrite existing files */
+  overwrite: z.boolean().optional().default(false),
+  /** Processing mode: 'copy' (binary) or 'render' (template) */
+  mode: z.enum(["copy", "render"]).optional().default("render"),
+});
+
+export type TemplateFileEntry = z.infer<typeof TemplateFileEntrySchema>;
+
+/**
+ * Template manifest structure
+ */
+export const TemplateManifestSchema = z.object({
+  /** Template name */
+  name: z.string(),
+  /** Template version */
+  version: z.string(),
+  /** Description */
+  description: z.string().optional(),
+  /** Files included in template (simple paths or file entries) */
+  files: z.array(z.union([z.string(), TemplateFileEntrySchema])).optional(),
+  /** Validation rules configuration */
+  validation: z.record(z.unknown()).optional(),
+  /** Submodule configuration */
+  submodules: z.array(z.string()).optional(),
+});
+
+export type TemplateManifest = z.infer<typeof TemplateManifestSchema>;
+
+/**
+ * Result of a single repair-origin checkpoint
+ */
+export const RepairOriginCheckpointSchema = z.object({
+  /** Unique checkpoint identifier */
+  id: z.string(),
+  /** Human-readable label */
+  label: z.string(),
+  /** Execution status */
+  status: z.enum(["pending", "running", "done", "failed", "skipped"]),
+  /** Error message if status is 'failed' */
+  error: z.string().optional(),
+});
+
+export type RepairOriginCheckpoint = z.infer<typeof RepairOriginCheckpointSchema>;
+
+/**
+ * Result of the repair-origin preflight checks
+ */
+export const RepairOriginPreflightResultSchema = z.object({
+  /** Whether the working tree is clean (no uncommitted changes) */
+  workingTreeClean: z.boolean(),
+  /** Whether the GitHub remote is reachable */
+  remoteReachable: z.boolean(),
+  /** Whether the GitHub repo currently lacks a template_repository link */
+  githubTemplateMissing: z.boolean(),
+  /** Detected owner from remote URL */
+  owner: z.string().nullable(),
+  /** Canonical repository name (from remote) */
+  repoName: z.string().nullable(),
+  /** Resolved template name (from .chimera-lab settings or suffix) */
+  templateName: z.string().nullable(),
+  /** List of human-readable issues that would block execution */
+  issues: z.array(z.string()),
+  /** Whether all checks passed and execution can proceed */
+  canProceed: z.boolean(),
+});
+
+export type RepairOriginPreflightResult = z.infer<typeof RepairOriginPreflightResultSchema>;
+
+/**
+ * Overall result of the repair-origin operation
+ */
+export const RepairOriginResultSchema = z.object({
+  /** Whether the full operation succeeded */
+  success: z.boolean(),
+  /** Executed checkpoints with their statuses */
+  checkpoints: z.array(RepairOriginCheckpointSchema),
+  /** Path to the local mirror backup */
+  backupMirrorPath: z.string().nullable(),
+  /** Path to the git bundle backup */
+  backupBundlePath: z.string().nullable(),
+  /** Name the old remote repo was archived as */
+  archivedRepoName: z.string().nullable(),
+  /** Name of the newly created repo */
+  newRepoName: z.string().nullable(),
+  /** New remote URL to use */
+  newRemoteUrl: z.string().nullable(),
+  /** Error message if success is false */
+  error: z.string().optional(),
+});
+
+export type RepairOriginResult = z.infer<typeof RepairOriginResultSchema>;

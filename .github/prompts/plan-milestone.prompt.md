@@ -8,17 +8,7 @@ description: Plan and structure a milestone with MVP and tasks
 
 ## :book: Table of Contents
 
-- [:file\_folder: Plan Milestone](./#file_folder-plan-milestone)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world\_map: Guides](./#world_map-guides)
-    - [:compass: MVP Definition](./#compass-mvp-definition)
-      - [:compass: Define Scope](./#compass-define-scope)
-      - [:compass: MVP Requirements](./#compass-mvp-requirements)
-    - [:compass: Issue Prioritization](./#compass-issue-prioritization)
-      - [:compass: Identify Issues](./#compass-identify-issues)
-      - [:compass: Order Dependencies](./#compass-order-dependencies)
-    - [:compass: Decomposition](./#compass-decomposition)
-    - [:compass: Output](./#compass-output)
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

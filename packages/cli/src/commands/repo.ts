@@ -1,0 +1,1486 @@
+/**
+ * Repo command group
+ *
+ * Commands: info, template
+ */
+
+import { Command } from "commander";
+import { existsSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { join, basename } from "node:path";
+import chalk from "chalk";
+import inquirer from "inquirer";
+import ora from "ora";
+import {
+  getPathResolver,
+  SettingsService,
+  TemplateService,
+  GitClient,
+  RepairOriginService,
+} from "@chimera-lab/services";
+import { discoverAll, getDocumentCounts } from "@chimera-lab/documents";
+import { inferRepoType, resolveRepoTypePolicy } from "@chimera-lab/core";
+import { output, printTable, icons } from "../utils/console.js";
+import { runMetaInit } from "./meta.js";
+
+export const repoCommand = new Command("repo").description(
+  "Repository management"
+);
+
+/**
+ * repo info - Show repository information
+ */
+repoCommand
+  .command("info")
+  .description("Show current repository information")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const spinner = ora("Loading repository info...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      spinner.fail("Not in a git repository");
+      process.exit(1);
+    }
+
+    const settings = new SettingsService(repoPath);
+    const git = new GitClient(repoPath);
+
+    // Get submodule ignore patterns
+    const ignore = await git.getSubmoduleIgnorePatterns();
+
+    const [branch, status, remoteUrl, docCounts] = await Promise.all([
+      git.getCurrentBranch(),
+      git.getStatus(),
+      git.getRemoteUrl(),
+      Promise.resolve(getDocumentCounts(repoPath, { ignore })),
+    ]);
+
+    const info = {
+      path: repoPath,
+      branch,
+      isClean: status.isClean,
+      remoteUrl,
+      settings: settings.loadSettings(),
+      metadata: settings.loadMetadata(),
+      documents: docCounts,
+    };
+
+    spinner.stop();
+
+    if (options.json) {
+      console.log(JSON.stringify(info, null, 2));
+      return;
+    }
+
+    output.heading("Repository Info");
+    console.log();
+
+    console.log(`  ${icons.bullet} Path: ${repoPath}`);
+    console.log(`  ${icons.bullet} Branch: ${chalk.cyan(branch)}`);
+    console.log(
+      `  ${icons.bullet} Status: ${status.isClean ? chalk.green("clean") : chalk.yellow("modified")}`
+    );
+    console.log(`  ${icons.bullet} Remote: ${remoteUrl ?? chalk.dim("(none)")}`);
+    console.log();
+
+    output.heading("Documents");
+    for (const [type, count] of Object.entries(docCounts)) {
+      console.log(`  ${icons.bullet} ${type}: ${count}`);
+    }
+  });
+
+/**
+ * repo init - Bootstrap a chimera-lab repository.
+ *
+ * Creates `.chimera-lab/`, optionally installs a template, then runs the
+ * `meta init` flow to fill in description / tags / type interactively.
+ */
+repoCommand
+  .command("init")
+  .description("Bootstrap a chimera-lab repository (settings + meta init)")
+  .option("-t, --template <name>", "Install this template before initializing meta")
+  .option("--important-only", "Only prompt for important metadata fields", false)
+  .option("--non-interactive", "Skip interactive prompts; only apply inferences", false)
+  .action(
+    async (options: {
+      template?: string;
+      importantOnly?: boolean;
+      nonInteractive?: boolean;
+    }) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
+
+      output.heading("Repository Init");
+      console.log();
+      console.log(`  ${icons.bullet} Repository: ${chalk.cyan(basename(repoPath))}`);
+
+      const settings = new SettingsService(repoPath);
+      settings.ensureSettingsDir();
+      console.log(`  ${icons.check} Settings dir: ${chalk.dim(".chimera-lab/")}`);
+
+      if (options.template) {
+        console.log();
+        console.log(`  ${icons.bullet} Installing template: ${chalk.bold(options.template)}`);
+        const remoteUrl = buildTemplateRemoteUrl(options.template);
+        const orgPath = await resolver.getOrgPath();
+        const templateService = orgPath ? new TemplateService(orgPath) : null;
+        const templatePath = templateService?.findTemplatePath(options.template) ?? null;
+        const templateHash = templatePath && templateService
+          ? await templateService.resolveTemplateHash(templatePath)
+          : null;
+
+        const currentMeta = settings.loadMetadata() ?? {};
+        settings.saveMetadata({
+          ...currentMeta,
+          repo: {
+            ...(currentMeta.repo ?? {}),
+            template: options.template,
+            templateHash,
+          },
+        });
+
+        const templateRefPath = join(settings.getSettingsDir(), ".template");
+        if (!safeIsDirectory(templateRefPath) && !existsSync(templateRefPath)) {
+          writeFileSync(templateRefPath, `${options.template}\n`);
+        }
+        console.log(`  ${icons.check} Template installed: ${chalk.cyan(options.template)}`);
+        console.log(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}`);
+      }
+
+      console.log();
+      try {
+        await runMetaInit({
+          importantOnly: options.importantOnly,
+          nonInteractive: options.nonInteractive,
+        });
+      } catch (err) {
+        output.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
+
+      console.log();
+      output.success("Repository initialized");
+      output.info("Next: run `cmr docs render` to materialize templates and `cmr docs check` to validate.");
+    }
+  );
+
+/**
+ * repo template - Template subcommand group
+ */
+const templateCommand = new Command("template").description(
+  "Template operations"
+);
+
+function matchesGlobPattern(filePath: string, pattern: string): boolean {
+  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  const regexPattern = escaped
+    .replace(/\*\*/g, "::DOUBLE_STAR::")
+    .replace(/\*/g, "[^/]*")
+    .replace(/::DOUBLE_STAR::/g, ".*")
+    .replace(/\?/g, ".");
+
+  return new RegExp(`^${regexPattern}$`).test(filePath);
+}
+
+function getListedExtraFiles(
+  extraFiles: string[],
+  listNewFiles?: boolean,
+  listNewFilesPattern?: string
+): string[] {
+  if (!listNewFiles && !listNewFilesPattern) {
+    return [];
+  }
+
+  if (!listNewFilesPattern) {
+    return extraFiles;
+  }
+
+  return extraFiles.filter((file) => matchesGlobPattern(file, listNewFilesPattern));
+}
+
+templateCommand
+  .command("install")
+  .description("Install template reference for current repository")
+  .argument("<template>", "Template name to install")
+  .option("-r, --remote <url>", "Remote template URL")
+  .option("--submodule", "Add template as git submodule")
+  .option("--no-submodule", "Do not add template as git submodule")
+  .option("--copy-docs", "Copy template files after install when template is available")
+  .option("-f, --force", "Replace existing template without confirmation")
+  .option("--no-meta-init", "Skip the interactive `meta init` step after install")
+  .action(
+    async (
+      templateName: string,
+      options: {
+        remote?: string;
+        submodule?: boolean;
+        copyDocs?: boolean;
+        force?: boolean;
+        metaInit?: boolean;
+      }
+    ) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
+
+      const settings = new SettingsService(repoPath);
+      settings.ensureSettingsDir();
+      const currentSettings = settings.loadSettings() ?? {};
+      const currentMeta = settings.loadMetadata() ?? {};
+      const currentTemplate = currentMeta.repo?.template?.trim();
+
+      if (currentTemplate && currentTemplate !== templateName && !options.force) {
+        const answer = await inquirer.prompt<{ replace: boolean }>([
+          {
+            type: "confirm",
+            name: "replace",
+            message: `Repository already has template '${currentTemplate}'. Replace it?`,
+            default: false,
+          },
+        ]);
+
+        if (!answer.replace) {
+          output.warning("Cancelled by user");
+          return;
+        }
+      }
+
+      const remoteUrl = options.remote ?? buildTemplateRemoteUrl(templateName);
+
+      const templateService = orgPath ? new TemplateService(orgPath) : null;
+      const templatePath = templateService?.findTemplatePath(templateName) ?? null;
+      const templateHash = templatePath && templateService
+        ? await templateService.resolveTemplateHash(templatePath)
+        : null;
+      const templateRefPath = join(settings.getSettingsDir(), ".template");
+
+      let submoduleAdded = false;
+      let submoduleSkippedReason: string | null = null;
+
+      if (options.submodule !== false && remoteUrl) {
+        const submoduleResult = await installTemplateSubmodule(repoPath, remoteUrl, templateRefPath);
+        submoduleAdded = submoduleResult.added;
+        submoduleSkippedReason = submoduleResult.reason ?? null;
+      }
+
+      // Write to meta.json → repo.template (source of truth, Python baseline)
+      settings.saveMetadata({
+        ...currentMeta,
+        repo: {
+          ...(currentMeta.repo ?? {}),
+          template: templateName,
+          templateHash,
+        },
+      });
+
+      let savedAsFile = false;
+      const templateRefIsDirectory = safeIsDirectory(templateRefPath);
+      if (!templateRefIsDirectory) {
+        writeFileSync(templateRefPath, `${templateName}\n`);
+        savedAsFile = true;
+      }
+
+      output.heading("Template Install");
+      console.log();
+      console.log(`  ${icons.check} Installed template reference: ${chalk.bold(templateName)}`);
+      console.log(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}`);
+      console.log(
+        `  ${icons.bullet} Saved: ${savedAsFile ? chalk.cyan(relativePathFromRepo(repoPath, templateRefPath)) : chalk.dim("settings.json only (.template is a directory)")}`
+      );
+
+      if (submoduleAdded) {
+        console.log(`  ${icons.check} Submodule: ${chalk.cyan(".chimera-lab/.template")}`);
+      } else if (options.submodule !== false) {
+        console.log(`  ${icons.info} Submodule: ${chalk.dim(submoduleSkippedReason ?? "not added")}`);
+      }
+
+      if (templatePath) {
+        console.log(`  ${icons.bullet} Resolved: ${templatePath}`);
+      } else {
+        console.log(`  ${icons.warning} Saved as fake template reference (template not resolved in organization)`);
+      }
+
+      if (options.copyDocs && templatePath) {
+        const result = templateService?.reset(repoPath, templatePath, {
+          overwrite: false,
+        });
+
+        if (result) {
+          console.log();
+          console.log(`  ${icons.check} Copied template files: ${result.resetFiles.length}`);
+        }
+      }
+
+      // After install, surface missing metadata so the new repo lands in
+      // a renderable state. Skipped with `--no-meta-init`.
+      if (options.metaInit !== false) {
+        console.log();
+        try {
+          await runMetaInit({ silent: false });
+        } catch (err) {
+          output.warning(
+            `meta init skipped: ${err instanceof Error ? err.message : String(err)}`
+          );
+        }
+      }
+    });
+
+templateCommand
+  .command("uninstall")
+  .description("Remove template reference from current repository")
+  .option("--submodule", "Remove template submodule if present")
+  .option("--no-submodule", "Keep template submodule on disk")
+  .action(async (options: { submodule?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    const settings = new SettingsService(repoPath);
+    settings.ensureSettingsDir();
+
+    const currentSettings = settings.loadSettings() ?? {};
+    const currentMeta = settings.loadMetadata() ?? {};
+    const currentTemplate = currentMeta.repo?.template;
+    const templateRefPath = join(settings.getSettingsDir(), ".template");
+
+    if (!currentTemplate && !existsSync(templateRefPath)) {
+      output.warning("No template is configured for this repository");
+      return;
+    }
+
+    // Clear from meta.json → repo.template (source of truth)
+    const nextMeta = { ...currentMeta };
+    if (nextMeta.repo) {
+      nextMeta.repo = { ...nextMeta.repo, template: null, templateHash: null };
+    }
+    settings.saveMetadata(nextMeta);
+
+    const nextSettings = { ...currentSettings };
+    settings.saveSettings(nextSettings);
+
+    let removedFile = false;
+    if (existsSync(templateRefPath) && !safeIsDirectory(templateRefPath)) {
+      unlinkSync(templateRefPath);
+      removedFile = true;
+    }
+
+    let removedSubmodule = false;
+    if (options.submodule !== false && safeIsDirectory(templateRefPath)) {
+      removedSubmodule = await uninstallTemplateSubmodule(repoPath);
+    }
+
+    output.heading("Template Uninstall");
+    console.log();
+    console.log(`  ${icons.check} Removed template setting${currentTemplate ? `: ${chalk.bold(currentTemplate)}` : ""}`);
+    if (removedFile) {
+      console.log(`  ${icons.check} Removed file reference: ${chalk.cyan(relativePathFromRepo(repoPath, templateRefPath))}`);
+    }
+    if (removedSubmodule) {
+      console.log(`  ${icons.check} Removed submodule: ${chalk.cyan(".chimera-lab/.template")}`);
+    } else if (safeIsDirectory(templateRefPath)) {
+      console.log(`  ${icons.info} Submodule retained: ${chalk.dim(".chimera-lab/.template")}`);
+    }
+  });
+
+templateCommand
+  .command("detect")
+  .description("Detect template for current repository and save to meta.json")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const result = templateService.detect(repoPath);
+
+    if (!result.templateName) {
+      output.warning("No template detected for this repository");
+      return;
+    }
+
+    // Check whether the template was already saved or was auto-detected from suffix
+    const alreadySaved = templateService.readInstalledTemplateName(repoPath);
+
+    if (!alreadySaved) {
+      // Save detected template to meta.json
+      const settings = new SettingsService(repoPath);
+      settings.ensureSettingsDir();
+      const currentMeta = settings.loadMetadata() ?? {};
+      settings.saveMetadata({
+        ...currentMeta,
+        repo: {
+          ...(currentMeta.repo ?? {}),
+          template: result.templateName,
+        },
+      });
+    }
+
+    output.heading("Template Detect");
+    console.log();
+    console.log(`  ${icons.bullet} Template: ${chalk.bold(result.templateName)}`);
+    console.log(
+      `  ${icons.bullet} Source: ${alreadySaved ? chalk.cyan("installed reference") : chalk.dim("suffix detection") + chalk.green(" → saved to meta.json")}`
+    );
+    if (result.templatePath) {
+      console.log(`  ${icons.bullet} Path: ${chalk.dim(result.templatePath)}`);
+    } else {
+      console.log(`  ${icons.warning} Template not available locally`);
+    }
+  });
+
+templateCommand
+  .command("status")
+  .description("Show full status of the current repository template")
+  .action(async () => {
+    const spinner = ora("Loading template status...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      const meta = new SettingsService(repoPath).loadMetadata();
+      if (meta?.repo?.type === "template") {
+        spinner.stop();
+        output.info("This repository is a template baseline — it has no parent template.");
+        process.exit(0);
+      }
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    const status = await templateService.getStatus(
+      repoPath,
+      detection.templateName,
+      detection.templatePath
+    );
+    spinner.stop();
+
+    const repoType = inferRepoType(basename(repoPath));
+    const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
+
+    output.heading("Template Status");
+    console.log();
+    console.log(`  ${icons.bullet} Template:  ${chalk.bold(status.templateName)}`);
+    console.log(`  ${icons.bullet} Branch:    ${status.branch ?? chalk.dim("(not set)")}`);
+    console.log(`  ${icons.bullet} Manifest:  ${status.manifestPresent ? chalk.green("found") : chalk.yellow("not found")}`);
+    console.log(`  ${icons.bullet} Files:     ${status.managedFileCount} managed`);
+    console.log();
+
+    const localShort = status.localHash ? status.localHash.slice(0, 12) : chalk.dim("(none)");
+    const upstreamShort = status.upstreamHash ? status.upstreamHash.slice(0, 12) : chalk.dim("(none)");
+    console.log(`  ${icons.bullet} Applied:   ${localShort}`);
+    console.log(`  ${icons.bullet} Current:   ${upstreamShort}`);
+    console.log(
+      `  ${status.isUpToDate ? icons.check : icons.warning} Sync:      ${status.isUpToDate ? chalk.green("up to date") : chalk.yellow("upgrade available")}`
+    );
+
+    if (status.divergedFileCount > 0) {
+      if (repoTypePolicy.isTemplateSource) {
+        console.log(
+          `  ${icons.info} Diverged:  ${chalk.dim(`${status.divergedFileCount} file(s) diverge from parent template (expected — template source)`)}`
+        );
+      } else {
+        console.log(
+          `  ${icons.warning} Diverged:  ${chalk.yellow(`${status.divergedFileCount} file(s) differ from template`)}`
+        );
+      }
+    } else {
+      console.log(`  ${icons.check} Files:     ${chalk.green("synchronized")}`);
+    }
+
+    if (status.unresolvedFileCount > 0) {
+      if (repoTypePolicy.isTemplateSource) {
+        console.log(
+          `  ${icons.info} Unresolved: ${chalk.dim(`${status.unresolvedFileCount} file(s) with unresolved placeholders (expected — template source)`)}`
+        );
+      } else {
+        console.log(
+          `  ${icons.warning} Unresolved: ${chalk.yellow(`${status.unresolvedFileCount} file(s) with unresolved placeholders`)}`
+        );
+      }
+    }
+  });
+
+templateCommand
+  .command("show")
+  .description("Show files available in the current repository template")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      output.error("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName) {
+      output.warning("This repository does not have a template configured");
+      output.dim("Use 'cmr repo template install <name>' to add a template");
+      return;
+    }
+
+    if (!detection.templatePath) {
+      output.warning(`Template '${detection.templateName}' is configured but not available locally`);
+      return;
+    }
+
+    const files = templateService.listTemplateFiles(detection.templatePath);
+
+    if (files.length === 0) {
+      output.warning(`No template files found in ${detection.templateName}`);
+      return;
+    }
+
+    output.heading("Template Information");
+    console.log();
+    console.log(`  ${icons.bullet} Local template: ${chalk.cyan(detection.templateName)}`);
+    console.log(`  ${icons.bullet} Location: ${chalk.dim(detection.templatePath)}`);
+    console.log(`  ${icons.bullet} Files: ${chalk.cyan(String(files.length))}`);
+    console.log();
+
+    // Group files by directory and print as a tree
+    const groups = new Map<string, string[]>();
+    for (const file of files) {
+      const dir = file.path;
+      if (!groups.has(dir)) groups.set(dir, []);
+      groups.get(dir)!.push(file.name);
+    }
+
+    // Sort: root (".") first, then alphabetically
+    const sortedDirs = Array.from(groups.keys()).sort((a, b) => {
+      if (a === ".") return -1;
+      if (b === ".") return 1;
+      return a.localeCompare(b);
+    });
+
+    for (const dir of sortedDirs) {
+      const dirFiles = groups.get(dir)!;
+      const label = dir === "." ? chalk.bold.dim("/") : chalk.bold.dim(`${dir}/`);
+      console.log(`  ${label}`);
+      for (const name of dirFiles) {
+        console.log(`    ${name}`);
+      }
+      console.log();
+    }
+  });
+
+templateCommand
+  .command("list")
+  .description("List available templates in the organization")
+  .action(async () => {
+    const resolver = getPathResolver();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const templates = templateService.listTemplates();
+
+    if (templates.length === 0) {
+      output.warning("No templates found");
+      return;
+    }
+
+    output.heading(`Templates (${templates.length})`);
+    console.log();
+
+    for (const template of templates) {
+      console.log(`  ${icons.bullet} ${template.name}`);
+      console.log(`    ${chalk.dim(template.path)}`);
+    }
+  });
+
+/**
+ * repo template diff - Show differences between template and repository
+ */
+templateCommand
+  .command("diff")
+  .description("Show differences between template and repository")
+  .option("--summary", "Show summary only")
+  .option("--list-new-files", "List files in repository that don't exist in template")
+  .option("--list-new-files-pattern <glob>", "Filter new files by glob pattern (e.g., '*.md', 'docs/**')")
+  .action(async (options: { summary?: boolean; listNewFiles?: boolean; listNewFilesPattern?: string }) => {
+    const spinner = ora("Computing template differences...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      const meta = new SettingsService(repoPath).loadMetadata();
+      if (meta?.repo?.type === "template") {
+        spinner.stop();
+        output.info("This repository is a template baseline — it has no parent template.");
+        process.exit(0);
+      }
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    const result = await templateService.validate(repoPath, detection.templatePath);
+    const listedExtraFiles = getListedExtraFiles(
+      result.extraFiles,
+      options.listNewFiles,
+      options.listNewFilesPattern
+    );
+    const hasListedExtraFiles = listedExtraFiles.length > 0;
+    spinner.stop();
+
+    const repoType = inferRepoType(basename(repoPath));
+    const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
+    const isTemplateSource = repoTypePolicy.isTemplateSource ?? false;
+
+    output.heading("Template Diff");
+    console.log();
+    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    if (isTemplateSource) {
+      console.log(`  ${icons.info} This repository is a template source — managed file divergence is expected.`);
+    }
+    console.log();
+
+    // Summary only mode
+    if (options.summary) {
+      console.log(
+        `  ${result.isValid ? icons.check : (isTemplateSource ? icons.info : icons.cross)} Managed files: ${result.outdatedFiles.length + result.missingFiles.length > 0 ? "diverged" : "synchronized"}`
+      );
+      if (options.listNewFiles || options.listNewFilesPattern) {
+        console.log(`  ${icons.info} New files: ${listedExtraFiles.length}`);
+      }
+      console.log();
+
+      if (isTemplateSource ? hasListedExtraFiles : (!result.isValid || hasListedExtraFiles)) {
+        process.exit(1);
+      }
+      return;
+    }
+
+    // Full diff output
+    if (result.isValid && !hasListedExtraFiles) {
+      console.log(`  ${icons.check} All files synchronized`);
+    } else {
+      if (result.missingFiles.length > 0) {
+        if (isTemplateSource) {
+          console.log(`  ${icons.info} Missing files (${result.missingFiles.length}):`);
+          for (const file of result.missingFiles) {
+            console.log(`    ${chalk.dim("-")} ${file}`);
+          }
+        } else {
+          console.log(`  ${icons.cross} Missing files (${result.missingFiles.length}):`);
+          for (const file of result.missingFiles) {
+            console.log(`    ${chalk.red("-")} ${file}`);
+          }
+        }
+        console.log();
+      }
+
+      if (result.outdatedFiles.length > 0) {
+        if (isTemplateSource) {
+          console.log(`  ${icons.info} Outdated files (${result.outdatedFiles.length}):`);
+          for (const file of result.outdatedFiles) {
+            console.log(`    ${chalk.dim("~")} ${file}`);
+          }
+        } else {
+          console.log(`  ${icons.warning} Outdated files (${result.outdatedFiles.length}):`);
+          for (const file of result.outdatedFiles) {
+            console.log(`    ${chalk.yellow("~")} ${file}`);
+          }
+        }
+        console.log();
+      }
+
+      if (options.listNewFiles || options.listNewFilesPattern) {
+        if (listedExtraFiles.length > 0) {
+          const suffix = options.listNewFilesPattern
+            ? ` matching '${options.listNewFilesPattern}'`
+            : "";
+          console.log(`  ${icons.info} New files (${listedExtraFiles.length})${suffix}:`);
+          for (const file of listedExtraFiles) {
+            console.log(`    ${chalk.cyan("+")} ${file}`);
+          }
+          console.log();
+        } else {
+          const suffix = options.listNewFilesPattern
+            ? ` matching '${options.listNewFilesPattern}'`
+            : "";
+          console.log(`  ${icons.info} No new files found${suffix}`);
+          console.log();
+        }
+      }
+    }
+
+    // Exit with error if any issues (template sources only fail for extra files)
+    if (isTemplateSource ? hasListedExtraFiles : (!result.isValid || hasListedExtraFiles)) {
+      process.exit(1);
+    }
+  });
+
+/**
+ * repo template reset - Reset files from template
+ */
+templateCommand
+  .command("reset")
+  .description("Reset documentation from template")
+  .option("--dry-run", "Show what would be reset without making changes")
+  .option("--overwrite", "Overwrite existing files (default: copy all)")
+  .option("-y, --yes", "Skip confirmation prompts")
+  .option("-p, --pattern <glob>", "Only reset files matching this glob (e.g. README.md, docs/**)")
+  .action(async (options: { dryRun?: boolean; overwrite?: boolean; yes?: boolean; pattern?: string }) => {
+    const spinner = ora("Detecting template...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      const meta = new SettingsService(repoPath).loadMetadata();
+      if (meta?.repo?.type === "template") {
+        spinner.stop();
+        output.info("This repository is a template baseline — it has no parent template.");
+        process.exit(0);
+      }
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    const result = templateService.reset(repoPath, detection.templatePath, {
+      dryRun: options.dryRun,
+      overwrite: options.overwrite,
+      pattern: options.pattern,
+    });
+
+    if (!options.dryRun) {
+      const settings = new SettingsService(repoPath);
+      const currentMeta = settings.loadMetadata() ?? {};
+      settings.saveMetadata({
+        ...currentMeta,
+        repo: {
+          ...(currentMeta.repo ?? {}),
+          template: detection.templateName,
+          templateHash: await templateService.resolveTemplateHash(detection.templatePath),
+        },
+      });
+    }
+
+    spinner.stop();
+
+    output.heading("Template Reset");
+    console.log();
+    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    console.log();
+
+    if (options.dryRun) {
+      output.info("Dry-run mode: no changes made");
+      console.log();
+    }
+
+    if (result.resetFiles.length > 0) {
+      console.log(
+        `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would reset" : "Reset"} ${result.resetFiles.length} files:`
+      );
+      for (const file of result.resetFiles) {
+        console.log(`    ${chalk.green("+")} ${file}`);
+      }
+    } else {
+      console.log(`  ${icons.info} No files to reset`);
+    }
+  });
+
+/**
+ * repo template update - Check for pending template updates (read-only, like apt update)
+ */
+templateCommand
+  .command("update")
+  .description("Check for pending template updates (no file writes)")
+  .option("-b, --branch <branch>", "Check updates against a specific branch")
+  .action(async (options: { branch?: string }) => {
+    const spinner = ora("Checking for template updates...").start();
+
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+
+    if (!repoPath || !orgPath) {
+      spinner.fail("Not in a valid repository");
+      process.exit(1);
+    }
+
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+
+    if (!detection.templateName || !detection.templatePath) {
+      const meta = new SettingsService(repoPath).loadMetadata();
+      if (meta?.repo?.type === "template") {
+        spinner.stop();
+        output.info("This repository is a template baseline — it has no parent template.");
+        process.exit(0);
+      }
+      spinner.fail("No template detected for this repository");
+      process.exit(1);
+    }
+
+    const result = await templateService.checkUpdates(repoPath, detection.templatePath);
+    spinner.stop();
+
+    output.heading("Template Update");
+    console.log();
+    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    if (options.branch) {
+      console.log(`  ${icons.bullet} Branch: ${chalk.cyan(options.branch)}`);
+    }
+    console.log();
+
+    const localShort = result.localHash ? result.localHash.slice(0, 12) : chalk.dim("(none)");
+    const upstreamShort = result.upstreamHash ? result.upstreamHash.slice(0, 12) : chalk.dim("(none)");
+    const hashesMatch = result.localHash && result.upstreamHash && result.localHash === result.upstreamHash;
+    console.log(`  ${icons.bullet} Applied:  ${localShort}`);
+    console.log(`  ${icons.bullet} Remote:   ${upstreamShort}`);
+    console.log(
+      `  ${hashesMatch ? icons.check : icons.info} Hashes:   ${hashesMatch ? chalk.green("match") : chalk.yellow("differ")}`
+    );
+    console.log();
+
+    if (!result.hasUpdates) {
+      console.log(`  ${icons.check} No pending updates — repository is up to date`);
+      return;
+    }
+
+    if (result.addableFiles.length > 0) {
+      console.log(`  ${icons.info} New files (${result.addableFiles.length}):`);
+      for (const file of result.addableFiles) {
+        console.log(`    ${chalk.green("+")} ${file}`);
+      }
+      console.log();
+    }
+
+    if (result.updatableFiles.length > 0) {
+      console.log(`  ${icons.warning} Changed files (${result.updatableFiles.length}):`);
+      for (const file of result.updatableFiles) {
+        console.log(`    ${chalk.yellow("~")} ${file}`);
+      }
+      console.log();
+    }
+
+    if (result.deletableFiles.length > 0) {
+      console.log(`  ${icons.info} Removable files (${result.deletableFiles.length}):`);
+      for (const file of result.deletableFiles) {
+        console.log(`    ${chalk.red("-")} ${file}`);
+      }
+      console.log();
+    }
+
+    output.dim("Run 'cmr repo template upgrade' to apply these changes.");
+  });
+
+/**
+ * repo template upgrade - Apply template updates (like apt upgrade)
+ */
+templateCommand
+  .command("upgrade")
+  .description("Apply template updates to the repository")
+  .option("-b, --branch <branch>", "Switch template to this branch before upgrading")
+  .option("--dry-run", "Show what would be changed without making changes")
+  .option("--overwrite", "Overwrite locally modified files")
+  .option("-y, --yes", "Skip confirmation prompts")
+  .option("-i, --interactive", "Confirm each file change individually")
+  .option("--delete", "Also remove files no longer managed by the template")
+  .option("-f, --force", "Apply even with uncommitted changes")
+  .action(
+    async (options: {
+      branch?: string;
+      dryRun?: boolean;
+      overwrite?: boolean;
+      yes?: boolean;
+      interactive?: boolean;
+      delete?: boolean;
+      force?: boolean;
+    }) => {
+      const spinner = ora("Detecting template...").start();
+
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath || !orgPath) {
+        spinner.fail("Not in a valid repository");
+        process.exit(1);
+      }
+
+      const git = new GitClient(repoPath);
+
+      // Safety check: uncommitted changes
+      // Allow dirty tree when all changes are in template-managed files (e.g. after docs fix)
+      if (!options.force && !options.dryRun) {
+        const hasChanges = await git.hasChanges();
+        if (hasChanges) {
+          const templateService0 = new TemplateService(orgPath);
+          const detection0 = templateService0.detect(repoPath);
+          let hasExternalChanges = true;
+          if (detection0.templatePath) {
+            const managedPaths = new Set(
+              templateService0.listTemplateFiles(detection0.templatePath).map((f) => f.path)
+            );
+            const status = await git.getStatus();
+            const allChanged = [...status.modified, ...status.created, ...status.deleted, ...status.staged];
+            hasExternalChanges = allChanged.some((f) => !managedPaths.has(f));
+          }
+          if (hasExternalChanges) {
+            spinner.fail("Working tree has uncommitted changes. Use --force to proceed anyway.");
+            process.exit(1);
+          }
+          // Only template-managed files are dirty — safe to proceed
+          spinner.text = "Uncommitted changes are in template-managed files — proceeding...";
+        }
+      }
+
+      const templateService = new TemplateService(orgPath);
+      const detection = templateService.detect(repoPath);
+
+      if (!detection.templateName || !detection.templatePath) {
+        const meta = new SettingsService(repoPath).loadMetadata();
+        if (meta?.repo?.type === "template") {
+          spinner.stop();
+          output.info("This repository is a template baseline — it has no parent template.");
+          process.exit(0);
+        }
+        spinner.fail("No template detected for this repository");
+        process.exit(1);
+      }
+
+      // Branch switch: re-register submodule on new branch
+      if (options.branch && !options.dryRun) {
+        spinner.text = `Switching template to branch '${options.branch}'...`;
+        const submodules = await git.listSubmodules();
+        const templateSub = submodules.find((s) => s.path === ".chimera-lab/.template");
+        if (templateSub) {
+          try {
+            await git.reRegisterSubmodule(".chimera-lab/.template", templateSub.url, options.branch);
+            spinner.succeed(`Switched template to branch '${options.branch}'`);
+          } catch (err) {
+            spinner.fail(
+              `Failed to switch branch: ${err instanceof Error ? err.message : String(err)}`
+            );
+            process.exit(1);
+          }
+        } else {
+          spinner.warn("No template submodule found — branch switch skipped");
+        }
+      }
+
+      spinner.text = "Computing pending changes...";
+
+      // In interactive or delete mode, get the pending list first
+      let acceptedFiles: string[] | undefined;
+
+      if (options.interactive || options.delete) {
+        const check = await templateService.checkUpdates(repoPath, detection.templatePath);
+        spinner.stop();
+
+        if (options.interactive) {
+          const pendingFiles = [...check.addableFiles, ...check.updatableFiles];
+          if (pendingFiles.length === 0 && check.deletableFiles.length === 0) {
+            output.info("No pending changes — repository is up to date");
+            return;
+          }
+
+          acceptedFiles = [];
+          if (pendingFiles.length > 0) {
+            console.log();
+            output.heading("Interactive Upgrade");
+            console.log();
+
+            for (const file of pendingFiles) {
+              const isNew = check.addableFiles.includes(file);
+              const label = isNew ? chalk.green("+ new") : chalk.yellow("~ changed");
+              const { accept } = await inquirer.prompt<{ accept: boolean }>([
+                {
+                  type: "confirm",
+                  name: "accept",
+                  message: `  [${label}] ${file}`,
+                  default: true,
+                },
+              ]);
+              if (accept) {
+                acceptedFiles.push(file);
+              }
+            }
+          }
+
+          // Handle deletions in interactive mode
+          if (options.delete && check.deletableFiles.length > 0) {
+            console.log();
+            const deletionAccepted: string[] = [];
+            for (const file of check.deletableFiles) {
+              const { accept } = await inquirer.prompt<{ accept: boolean }>([
+                {
+                  type: "confirm",
+                  name: "accept",
+                  message: `  [${chalk.red("- remove")}] ${file}`,
+                  default: false,
+                },
+              ]);
+              if (accept) {
+                deletionAccepted.push(file);
+              }
+            }
+            // Set delete flag to only accepted deletions by filtering via accepted files
+            // (upgrade will handle --delete based on the full managed set)
+            if (deletionAccepted.length === 0) {
+              options = { ...options, delete: false };
+            }
+          }
+        } else if (options.delete && check.deletableFiles.length > 0 && !options.yes) {
+          // Non-interactive delete: confirm before removing files
+          spinner.stop();
+          console.log();
+          console.log(`  ${icons.warning} The following files will be removed:`);
+          for (const file of check.deletableFiles) {
+            console.log(`    ${chalk.red("-")} ${file}`);
+          }
+          console.log();
+
+          const { confirmed } = await inquirer.prompt<{ confirmed: boolean }>([
+            {
+              type: "confirm",
+              name: "confirmed",
+              message: `Remove ${check.deletableFiles.length} file(s)?`,
+              default: false,
+            },
+          ]);
+
+          if (!confirmed) {
+            output.warning("Deletion cancelled — running upgrade without --delete");
+            options = { ...options, delete: false };
+          }
+        }
+      } else {
+        spinner.stop();
+      }
+
+      const result = templateService.upgrade(repoPath, detection.templatePath, {
+        dryRun: options.dryRun,
+        overwrite: options.overwrite,
+        delete: options.delete,
+        files: acceptedFiles,
+      });
+
+      if (!options.dryRun) {
+        const settings = new SettingsService(repoPath);
+        const currentMeta = settings.loadMetadata() ?? {};
+        settings.saveMetadata({
+          ...currentMeta,
+          repo: {
+            ...(currentMeta.repo ?? {}),
+            template: detection.templateName,
+            templateHash: await templateService.resolveTemplateHash(detection.templatePath),
+          },
+        });
+      }
+
+      output.heading("Template Upgrade");
+      console.log();
+      console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+      if (options.branch) {
+        console.log(`  ${icons.bullet} Branch: ${chalk.cyan(options.branch)}`);
+      }
+      console.log();
+
+      if (options.dryRun) {
+        output.info("Dry-run mode: no changes made");
+        console.log();
+      }
+
+      if (result.addedFiles.length > 0) {
+        console.log(
+          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would add" : "Added"} ${result.addedFiles.length} files:`
+        );
+        for (const file of result.addedFiles) {
+          console.log(`    ${chalk.green("+")} ${file}`);
+        }
+        console.log();
+      }
+
+      if (result.updatedFiles.length > 0) {
+        console.log(
+          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would update" : "Updated"} ${result.updatedFiles.length} files:`
+        );
+        for (const file of result.updatedFiles) {
+          console.log(`    ${chalk.cyan("~")} ${file}`);
+        }
+        console.log();
+      }
+
+      if (result.skippedFiles.length > 0) {
+        console.log(`  ${icons.info} Skipped ${result.skippedFiles.length} locally modified files`);
+        output.dim("Use --overwrite to update modified files.");
+        console.log();
+      }
+
+      if (result.deletedFiles.length > 0) {
+        console.log(
+          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would remove" : "Removed"} ${result.deletedFiles.length} files:`
+        );
+        for (const file of result.deletedFiles) {
+          console.log(`    ${chalk.red("-")} ${file}`);
+        }
+        console.log();
+      }
+
+      if (
+        result.addedFiles.length === 0 &&
+        result.updatedFiles.length === 0 &&
+        result.deletedFiles.length === 0
+      ) {
+        console.log(`  ${icons.info} No changes — repository is up to date`);
+      }
+    }
+  );
+
+templateCommand
+  .command("repair-origin")
+  .description(
+    "Repair GitHub template origin for a repository created without a template.\n\n" +
+    "Creates a local backup, archives the old remote repo, creates a new repo from\n" +
+    "the correct template, and pushes the existing history to the new repo."
+  )
+  .option("--dry-run", "Show preflight results and checkpoint plan without making any changes")
+  .option("--template <name>", "Explicit template name to use (e.g. org.template) — overrides auto-detection")
+  .option("--backup-dir <path>", "Directory for local backups (default: ~/.chimera-lab/backups/<date>)")
+  .option("--skip-backup", "Skip local backup step (requires --force)")
+  .option("--force", "Skip safety guards (required for --skip-backup)")
+  .option("-y, --yes", "Skip interactive confirmation prompts")
+  .action(
+    async (options: {
+      dryRun?: boolean;
+      template?: string;
+      backupDir?: string;
+      skipBackup?: boolean;
+      force?: boolean;
+      yes?: boolean;
+    }) => {
+      if (options.skipBackup && !options.force) {
+        output.error("--skip-backup requires --force");
+        process.exit(1);
+      }
+
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
+
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
+
+      // ── Preflight ──────────────────────────────────────────────────────────
+      const spinner = ora("Running preflight checks...").start();
+      const service = new RepairOriginService(orgPath ?? repoPath);
+      const preflight = await service.runPreflight(repoPath, options.template);
+      spinner.stop();
+
+      output.heading("Repair Origin — Preflight");
+      console.log();
+      console.log(
+        `  ${preflight.workingTreeClean ? icons.check : icons.cross} Working tree: ${preflight.workingTreeClean ? chalk.green("clean") : chalk.red("dirty")
+        }`
+      );
+      console.log(
+        `  ${preflight.remoteReachable ? icons.check : icons.cross} GitHub remote: ${preflight.remoteReachable ? chalk.green("reachable") : chalk.red("unreachable")
+        }`
+      );
+      console.log(
+        `  ${preflight.githubTemplateMissing ? icons.check : icons.warning} Template origin: ${preflight.githubTemplateMissing ? chalk.green("missing (repair needed)") : chalk.yellow("already set")
+        }`
+      );
+      if (preflight.owner && preflight.repoName) {
+        console.log(
+          `  ${icons.bullet} Repository: ${chalk.cyan(`${preflight.owner}/${preflight.repoName}`)}`
+        );
+      }
+      if (preflight.templateName) {
+        console.log(`  ${icons.bullet} Template: ${chalk.cyan(preflight.templateName)}`);
+      }
+      console.log();
+
+      if (preflight.issues.length > 0) {
+        output.warning("Preflight issues found:");
+        for (const issue of preflight.issues) {
+          console.log(`  ${icons.cross} ${chalk.red(issue)}`);
+        }
+        console.log();
+      }
+
+      if (!preflight.canProceed) {
+        output.error("Preflight failed — resolve issues above before retrying");
+        process.exit(1);
+      }
+
+      // ── Checkpoint plan (dry-run) ──────────────────────────────────────────
+      const plan = service.buildCheckpointPlan(preflight);
+
+      if (options.dryRun) {
+        output.info("Dry-run mode: no changes will be made");
+        console.log();
+        output.heading("Execution Plan");
+        console.log();
+        for (let i = 0; i < plan.length; i++) {
+          console.log(`  ${chalk.dim(`${i + 1}.`)} ${plan[i]!.label}`);
+        }
+        console.log();
+        return;
+      }
+
+      // ── Confirmation ───────────────────────────────────────────────────────
+      if (!options.yes) {
+        console.log(
+          chalk.yellow(
+            `  ${icons.warning} This operation will archive the remote repo and create a new one.`
+          )
+        );
+        console.log(
+          chalk.dim(
+            `     A local backup will be created before any remote changes are made.`
+          )
+        );
+        console.log();
+
+        const { confirmed } = await inquirer.prompt<{ confirmed: boolean }>([
+          {
+            type: "confirm",
+            name: "confirmed",
+            message: `Proceed with repair-origin for ${preflight.owner}/${preflight.repoName}?`,
+            default: false,
+          },
+        ]);
+
+        if (!confirmed) {
+          output.warning("Cancelled by user");
+          process.exit(0);
+        }
+        console.log();
+      }
+
+      // ── Execute checkpoints ────────────────────────────────────────────────
+      output.heading("Repair Origin — Executing");
+      console.log();
+
+      const checkpointSpinners = new Map<string, ReturnType<typeof ora>>();
+      for (const cp of plan) {
+        const s = ora(`  ${cp.label}`).start();
+        checkpointSpinners.set(cp.id, s);
+        s.stop(); // we'll manage state via result
+      }
+
+      // Run with single overall spinner (ora doesn't support multi-line well)
+      const execSpinner = ora("Starting...").start();
+
+      const result = await service.execute(repoPath, preflight, {
+        backupDir: options.backupDir,
+        skipBackup: options.skipBackup,
+        force: options.force,
+        dryRun: false,
+      });
+
+      execSpinner.stop();
+      console.log();
+
+      // Print checkpoint results
+      for (const cp of result.checkpoints) {
+        const statusIcon =
+          cp.status === "done"
+            ? icons.check
+            : cp.status === "skipped"
+              ? icons.info
+              : cp.status === "failed"
+                ? icons.cross
+                : icons.bullet;
+        const statusColor =
+          cp.status === "done"
+            ? chalk.green
+            : cp.status === "skipped"
+              ? chalk.dim
+              : cp.status === "failed"
+                ? chalk.red
+                : chalk.white;
+        console.log(`  ${statusIcon} ${statusColor(cp.label)}`);
+        if (cp.error) {
+          console.log(`    ${chalk.red(cp.error)}`);
+        }
+      }
+      console.log();
+
+      if (!result.success) {
+        output.error(result.error ?? "Repair failed");
+        console.log();
+        console.log(chalk.yellow("  Rollback instructions are included in the error message above."));
+        if (result.backupBundlePath) {
+          console.log(
+            `  ${icons.bullet} Local backup bundle: ${chalk.cyan(result.backupBundlePath)}`
+          );
+        }
+        if (result.backupMirrorPath) {
+          console.log(
+            `  ${icons.bullet} Local mirror backup: ${chalk.cyan(result.backupMirrorPath)}`
+          );
+        }
+        process.exit(1);
+      }
+
+      // ── Success summary ───────────────────────────────────────────────────
+      output.success("Repair complete!");
+      console.log();
+      if (result.archivedRepoName) {
+        console.log(
+          `  ${icons.bullet} Archived old repo as: ${chalk.dim(result.archivedRepoName)}`
+        );
+      }
+      if (result.newRemoteUrl) {
+        console.log(
+          `  ${icons.check} New remote URL: ${chalk.cyan(result.newRemoteUrl)}`
+        );
+      }
+      if (result.backupBundlePath) {
+        console.log(
+          `  ${icons.bullet} Bundle backup: ${chalk.cyan(result.backupBundlePath)}`
+        );
+      }
+      if (result.backupMirrorPath) {
+        console.log(
+          `  ${icons.bullet} Mirror backup: ${chalk.cyan(result.backupMirrorPath)}`
+        );
+      }
+      console.log();
+    }
+  );
+
+repoCommand.addCommand(templateCommand);
+
+function relativePathFromRepo(repoPath: string, targetPath: string): string {
+  if (targetPath.startsWith(repoPath)) {
+    return targetPath.slice(repoPath.length + 1);
+  }
+
+  return targetPath;
+}
+
+function safeIsDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function buildTemplateRemoteUrl(templateName: string): string {
+  return `git@github.com:chimera-lab/${templateName}.git`;
+}
+
+async function installTemplateSubmodule(
+  repoPath: string,
+  remoteUrl: string,
+  templateRefPath: string
+): Promise<{ added: boolean; reason?: string }> {
+  const git = new GitClient(repoPath).getRawGit();
+  const relativeTemplatePath = ".chimera-lab/.template";
+
+  if (safeIsDirectory(templateRefPath)) {
+    return { added: false, reason: "already exists" };
+  }
+
+  if (existsSync(templateRefPath)) {
+    unlinkSync(templateRefPath);
+  }
+
+  try {
+    await git.raw(["submodule", "add", remoteUrl, relativeTemplatePath]);
+    await git.raw(["submodule", "update", "--init", relativeTemplatePath]);
+    return { added: true };
+  } catch (error) {
+    return {
+      added: false,
+      reason: error instanceof Error ? error.message : "failed to add submodule",
+    };
+  }
+}
+
+async function uninstallTemplateSubmodule(repoPath: string): Promise<boolean> {
+  const git = new GitClient(repoPath).getRawGit();
+  const relativeTemplatePath = ".chimera-lab/.template";
+  const gitModulesPath = join(repoPath, ".git", "modules", ".chimera-lab", ".template");
+  const templateRefPath = join(repoPath, relativeTemplatePath);
+
+  try {
+    await git.raw(["submodule", "deinit", "-f", relativeTemplatePath]);
+  } catch {
+    // Best effort.
+  }
+
+  try {
+    await git.raw(["rm", "-f", relativeTemplatePath]);
+  } catch {
+    try {
+      rmSync(templateRefPath, { recursive: true, force: true });
+    } catch {
+      return false;
+    }
+  }
+
+  rmSync(gitModulesPath, { recursive: true, force: true });
+  return true;
+}

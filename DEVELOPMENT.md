@@ -1,9 +1,8 @@
-# :file_folder: Development Environment Setup
+# :file\_folder: Development Environment Setup
 
 ## :book: Table of Contents
 
 - [:file\_folder: Development Environment Setup](./#file_folder-development-environment-setup)
-  - [:book: Table of Contents](./#book-table-of-contents)
   - [:clipboard: Requirements](./#clipboard-requirements)
   - [:inbox\_tray: Installation](./#inbox_tray-installation)
     - [:inbox\_tray: Clone the repository](./#inbox_tray-clone-the-repository)
@@ -28,28 +27,28 @@
 - Your project's runtime environment (Node.js, Python, Go, etc.)
 - VS Code (recommended) or your preferred editor
 
-## :inbox_tray: Installation
+## :inbox\_tray: Installation
 
-### :inbox_tray: Clone the repository
+### :inbox\_tray: Clone the repository
 
 ```bash
 git clone <repository-url>
 cd <repository-name>
 ```
 
-### :inbox_tray: Create development environment
+### :inbox\_tray: Create development environment
 
 ```bash
 ```
 
-### :inbox_tray: Install dependencies
+### :inbox\_tray: Install dependencies
 
 ```bash
 # Use the appropriate command for your project type
 make install
 ```
 
-### :inbox_tray: Install pre-commit hooks (optional but recommended)
+### :inbox\_tray: Install pre-commit hooks (optional but recommended)
 
 ```bash
 pre-commit install
@@ -115,21 +114,21 @@ If using VS Code, the workspace is pre-configured with:
 - **Debug configurations** for your project type
 - **Task definitions** for common operations
 
-## :control_knobs: Customization
+## :control\_knobs: Customization
 
 ```bash
 ```
 
-## :hammer_and_wrench: Common Problems
+## :hammer\_and\_wrench: Common Problems
 
-### :hammer_and_wrench: Dependency errors
+### :hammer\_and\_wrench: Dependency errors
 
 Ensure you've installed all required dependencies
 
-### :hammer_and_wrench: Pre-commit failures
+### :hammer\_and\_wrench: Pre-commit failures
 
 Run `pre-commit run --all-files` to fix
 
-### :hammer_and_wrench: Test failures
+### :hammer\_and\_wrench: Test failures
 
 Check that all dependencies are correctly installed

@@ -8,17 +8,7 @@ description: Create executable task lists from GitHub issues
 
 ## :book: Table of Contents
 
-- [:file\_folder: Plan Execution](./#file_folder-plan-execution)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:world\_map: Guides](./#world_map-guides)
-    - [:compass: Issue Analysis](./#compass-issue-analysis)
-      - [:compass: Fetch Issues](./#compass-fetch-issues)
-      - [:compass: Analyze Each](./#compass-analyze-each)
-      - [:compass: Validate Decomposition](./#compass-validate-decomposition)
-    - [:compass: Task Planning](./#compass-task-planning)
-      - [:compass: Create Task List](./#compass-create-task-list)
-      - [:compass: Order Tasks](./#compass-order-tasks)
-    - [:compass: Output](./#compass-output)
+<!-- <toc> --><!-- </toc> -->
 
 ## :world_map: Guides
 

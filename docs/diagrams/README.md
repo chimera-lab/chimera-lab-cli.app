@@ -1,47 +1,46 @@
-# :file_folder: Architecture Diagrams - chimera-lab-cli
+# :file\_folder: Architecture Diagrams - chimera-lab-cli
 
 ## :book: Table of Contents
 
-- [:file_folder: Architecture Diagrams - chimera-lab-cli](./#file_folder-architecture-diagrams---chimera-lab-cli)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:book: 📖 How to Read These Diagrams](./#book-how-to-read-these-diagrams)
-  - [:book: 📁 Diagram Files](./#book-diagram-files)
-    - [:book: 1. **index.puml** - Architecture Overview 🗺️](./#book-1-indexpuml---architecture-overview)
-    - [:book: 2. **types.puml** - Data Models (Pydantic) 📦](./#book-2-typespuml---data-models-pydantic)
-    - [:book: 3. **core.puml** - Core Infrastructure ⚙️](./#book-3-corepuml---core-infrastructure)
-    - [:book: 4. **services.puml** - Services Layer 🏗️](./#book-4-servicespuml---services-layer)
-    - [:book: 5. **commands.puml** - CLI Layer 🖥️](./#book-5-commandspuml---cli-layer)
-    - [:book: 6. **validators-fixers.puml** - Validation & Fixing 🔍](./#book-6-validators-fixerspuml---validation-fixing)
-  - [:book: 🚀 Usage](./#book-usage)
-    - [:book: Generate PNG/SVG](./#book-generate-pngsvg)
-    - [:book: View in VS Code](./#book-view-in-vs-code)
-    - [:book: Online Viewer](./#book-online-viewer)
-  - [:book: 🎯 Quick Reference](./#book-quick-reference)
-    - [:book: I want to understand](./#book-i-want-to-understand)
-    - [:book: I want to add](./#book-i-want-to-add)
-  - [:book: 🏛️ Key Architecture Insights](./#book-key-architecture-insights)
-    - [:book: Layered Architecture (Top-Down)](./#book-layered-architecture-top-down)
-    - [:book: Configuration Hierarchy](./#book-configuration-hierarchy)
-    - [:book: Template System](./#book-template-system)
-    - [:book: Markdown Processing (AST-based)](./#book-markdown-processing-ast-based)
-  - [:book: 📊 Architecture Statistics](./#book-architecture-statistics)
-  - [:book: 🔗 Cross-References](./#book-cross-references)
-  - [:book: Usage](./#book-usage-1)
-    - [:book: Generate PNG/SVG](./#book-generate-pngsvg-1)
-    - [:book: View in VS Code](./#book-view-in-vs-code-1)
-    - [:book: Online Viewer](./#book-online-viewer-1)
-  - [:book: Key Architecture Insights](./#book-key-architecture-insights-1)
-    - [:book: Layered Architecture](./#book-layered-architecture)
-    - [:book: Configuration Hierarchy](./#book-configuration-hierarchy-1)
-    - [:book: Template System](./#book-template-system-1)
-    - [:book: Markdown Processing](./#book-markdown-processing)
-  - [:book: Components Ready for Reuse](./#book-components-ready-for-reuse)
-    - [:book: ✅ Definitely Keep (High Quality)](./#book-definitely-keep-high-quality)
-    - [:book: 🔄 Refactor with Caution](./#book-refactor-with-caution)
-    - [:book: ❌ Consider Replacing](./#book-consider-replacing)
-  - [:book: Reflection Quality: ~85-90%](./#book-reflection-quality-85-90)
+- [:file\_folder: Architecture Diagrams - chimera-lab-cli](./#file_folder-architecture-diagrams-chimera-lab-cli)
+  - [:loudspeaker: 📖 Introduction](./#loudspeaker-introduction)
+  - [:page\_facing\_up: Files](./#page_facing_up-files)
+    - [:page\_facing\_up: 1. **index.puml** - Architecture Overview 🗺️](./#page_facing_up-1-indexpuml-architecture-overview)
+    - [:page\_facing\_up: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦](./#page_facing_up-2-typespuml-data-models-zod-typescript-types)
+    - [:page\_facing\_up: 3. **core.puml** - Core Infrastructure ⚙️](./#page_facing_up-3-corepuml-core-infrastructure)
+    - [:page\_facing\_up: 4. **services.puml** - Services Layer 🏗️](./#page_facing_up-4-servicespuml-services-layer)
+    - [:page\_facing\_up: 5. **commands.puml** - CLI Layer 🖥️](./#page_facing_up-5-commandspuml-cli-layer)
+    - [:page\_facing\_up: 6. **validators-fixers.puml** - Validation & Fixing 🔍](./#page_facing_up-6-validators-fixerspuml-validation-fixing)
+  - [:keyboard: Usage](./#keyboard-usage)
+    - [:keyboard: Generate PNG/SVG](./#keyboard-generate-pngsvg)
+    - [:keyboard: View in VS Code](./#keyboard-view-in-vs-code)
+    - [:keyboard: Online Viewer](./#keyboard-online-viewer)
+  - [:books: References](./#books-references)
+    - [:books: I want to understand](./#books-i-want-to-understand)
+    - [:books: I want to add](./#books-i-want-to-add)
+  - [:telescope: Overview](./#telescope-overview)
+    - [:telescope: Layered Architecture (Top-Down)](./#telescope-layered-architecture-top-down)
+    - [:telescope: Configuration Hierarchy](./#telescope-configuration-hierarchy)
+    - [:telescope: Template System](./#telescope-template-system)
+    - [:telescope: Markdown Processing (AST-based)](./#telescope-markdown-processing-ast-based)
+  - [:notebook: Notes](./#notebook-notes)
+  - [:books: 🔗 References](./#books-references)
+  - [:keyboard: Usage](./#keyboard-usage)
+    - [:keyboard: Generate PNG/SVG](./#keyboard-generate-pngsvg)
+    - [:keyboard: View in VS Code](./#keyboard-view-in-vs-code)
+    - [:keyboard: Online Viewer](./#keyboard-online-viewer)
+  - [:telescope: Overview](./#telescope-overview)
+    - [:telescope: Layered Architecture](./#telescope-layered-architecture)
+    - [:telescope: Configuration Hierarchy](./#telescope-configuration-hierarchy)
+    - [:telescope: Template System](./#telescope-template-system)
+    - [:telescope: Markdown Processing](./#telescope-markdown-processing)
+  - [:jigsaw: Components](./#jigsaw-components)
+    - [:jigsaw: ✅ Definitely Keep (High Quality)](./#jigsaw-definitely-keep-high-quality)
+    - [:jigsaw: 🔄 Refactor with Caution](./#jigsaw-refactor-with-caution)
+    - [:jigsaw: ❌ Consider Replacing](./#jigsaw-consider-replacing)
+  - [:notebook: Notes](./#notebook-notes)
 
-## :book: 📖 How to Read These Diagrams
+## :loudspeaker: 📖 Introduction
 
 This is a **modular architecture documentation** split into 7 diagrams:
 
@@ -61,11 +60,11 @@ This is a **modular architecture documentation** split into 7 diagrams:
 
 **Validation & Fixing** (`validators-fixers.puml`) is a separate concern that integrates with Core and CLI.
 
-______________________________________________________________________
+***
 
-## :book: 📁 Diagram Files
+## :page\_facing\_up: Files
 
-### :book: 1. **index.puml** - Architecture Overview 🗺️
+### :page\_facing\_up: 1. **index.puml** - Architecture Overview 🗺️
 
 **Start here! High-level view of all layers and their relationships.**
 
@@ -82,11 +81,11 @@ Shows:
 - Explaining the system to new developers
 - Planning where new features belong
 
-______________________________________________________________________
+***
 
-### :book: 2. **types.puml** - Data Models (Pydantic) 📦
+### :page\_facing\_up: 2. **types.puml** - Data Models (Zod + TypeScript Types) 📦
 
-**All Pydantic models and data structures.**
+**All Zod schemas and TypeScript data models.**
 
 Covers **11 namespaces**:
 
@@ -105,12 +104,12 @@ Covers **11 namespaces**:
 **When to use**:
 
 - Understanding data structures
-- Adding new Pydantic models
+- Adding new Zod schemas/TypeScript types
 - Checking field names and types
 
-______________________________________________________________________
+***
 
-### :book: 3. **core.puml** - Core Infrastructure ⚙️
+### :page\_facing\_up: 3. **core.puml** - Core Infrastructure ⚙️
 
 **Reusable utilities and infrastructure components.**
 
@@ -124,8 +123,8 @@ Covers **5 namespaces**:
 
 **Key Features**:
 
-- AST-based markdown parsing (replaces ~300 lines of regex)
-- Content-based caching (~6x speedup)
+- AST-based markdown parsing (replaces \~300 lines of regex)
+- Content-based caching (\~6x speedup)
 - 31 typed headers with emoji shortcodes
 - Path discovery with caching
 
@@ -135,9 +134,9 @@ Covers **5 namespaces**:
 - Adding new core utilities
 - Checking path resolution logic
 
-______________________________________________________________________
+***
 
-### :book: 4. **services.puml** - Services Layer 🏗️
+### :page\_facing\_up: 4. **services.puml** - Services Layer 🏗️
 
 **Business logic and orchestration.**
 
@@ -164,11 +163,11 @@ Covers **6 namespaces**:
 - Adding new services
 - Checking GitHub integration
 
-______________________________________________________________________
+***
 
-### :book: 5. **commands.puml** - CLI Layer 🖥️
+### :page\_facing\_up: 5. **commands.puml** - CLI Layer 🖥️
 
-**Typer command groups (thin orchestration layer).**
+**Commander.js command groups (thin orchestration layer).**
 
 Covers **8 command groups** (60+ commands):
 
@@ -189,9 +188,9 @@ Covers **8 command groups** (60+ commands):
 - Adding new commands
 - Checking command arguments/options
 
-______________________________________________________________________
+***
 
-### :book: 6. **validators-fixers.puml** - Validation & Fixing 🔍
+### :page\_facing\_up: 6. **validators-fixers.puml** - Validation & Fixing 🔍
 
 **17 validators and automated fixing.**
 
@@ -209,7 +208,7 @@ Covers:
 
 **Key Features**:
 
-- AST-based validation (~6x faster with cache)
+- AST-based validation (\~6x faster with cache)
 - TypedHeaderValidator enforces 31 typed headers (v0.4.0+)
 - Dry-run mode for safe fixes
 - Integrated with `cmr docs check/fix`
@@ -220,11 +219,11 @@ Covers:
 - Adding new validators
 - Checking fix logic
 
-______________________________________________________________________
+***
 
-## :book: 🚀 Usage
+## :keyboard: Usage
 
-### :book: Generate PNG/SVG
+### :keyboard: Generate PNG/SVG
 
 ```bash
 # Install PlantUML
@@ -236,21 +235,21 @@ plantuml -tpng *.puml
 plantuml -tsvg *.puml
 ```
 
-### :book: View in VS Code
+### :keyboard: View in VS Code
 
 Install extension: **jebbs.plantuml**
 
 Open any `.puml` file and press `Alt+D` to preview.
 
-### :book: Online Viewer
+### :keyboard: Online Viewer
 
 Paste `.puml` content at: <http://www.plantuml.com/plantuml/uml/>
 
-______________________________________________________________________
+***
 
-## :book: 🎯 Quick Reference
+## :books: References
 
-### :book: I want to understand
+### :books: I want to understand
 
 | Topic                          | Start with                        | Then check                   |
 | ------------------------------ | --------------------------------- | ---------------------------- |
@@ -264,34 +263,34 @@ ______________________________________________________________________
 | **Template system**            | `services.puml` (TemplateService) | `types.puml` (TemplateRules) |
 | **Configuration hierarchy**    | `services.puml` (ConfigService)   | `types.puml` (config)        |
 
-### :book: I want to add
+### :books: I want to add
 
-| Feature                | Check diagrams             | Key classes             |
-| ---------------------- | -------------------------- | ----------------------- |
-| **New CLI command**    | `commands.puml`            | CLI, \*Commands classes |
-| **New service**        | `services.puml`            | ServiceRegistry         |
-| **New Pydantic model** | `types.puml`               | -                       |
-| **New validator**      | `validators-fixers.puml`   | BaseValidator           |
-| **New core utility**   | `core.puml`                | -                       |
-| **GitHub operation**   | `services.puml` (backends) | GitHubOperationsService |
+| Feature                 | Check diagrams             | Key classes             |
+| ----------------------- | -------------------------- | ----------------------- |
+| **New CLI command**     | `commands.puml`            | CLI, \*Commands classes |
+| **New service**         | `services.puml`            | ServiceRegistry         |
+| **New Zod schema/type** | `types.puml`               | -                       |
+| **New validator**       | `validators-fixers.puml`   | BaseValidator           |
+| **New core utility**    | `core.puml`                | -                       |
+| **GitHub operation**    | `services.puml` (backends) | GitHubOperationsService |
 
-______________________________________________________________________
+***
 
-## :book: 🏛️ Key Architecture Insights
+## :telescope: Overview
 
-### :book: Layered Architecture (Top-Down)
+### :telescope: Layered Architecture (Top-Down)
 
 ```carbon
-CLI Commands (Typer)          → Thin orchestration, Rich output
+CLI Commands (Commander.js)          → Thin orchestration, formatted output
     ↓ delegates to
 Services (Business Logic)      → GitHub sync, config merging, template sync
     ↓ uses utilities from
 Core Infrastructure           → AST parsing, path discovery, caching
     ↓ operates on
-Pydantic Models              → Data validation, type safety
+Type Models (Zod + TS)              → Data validation, type safety
 ```
 
-### :book: Configuration Hierarchy
+### :telescope: Configuration Hierarchy
 
 ```gas
 .chimera-lab/settings.json  (org level - defaults)
@@ -301,7 +300,7 @@ Pydantic Models              → Data validation, type safety
 Effective Configuration     (runtime merge, repo wins)
 ```
 
-### :book: Template System
+### :telescope: Template System
 
 ```gas
 meta.json (template: "repository.template")
@@ -311,23 +310,21 @@ meta.json (template: "repository.template")
 Repository root             (template files copied)
 ```
 
-### :book: Markdown Processing (AST-based)
+### :telescope: Markdown Processing (AST-based)
 
-```
+```text
 Content → MarkdownASTParser.parse()
     ↓
 Tokens (cached by SHA256)
-    ↓
+    ## :book: 🔗 References
 Extract: Headers, Links, CodeBlocks
-    ↓
+    ## :book: Notes
 Validators use extracted elements
     ↓
 Fixers modify content (AST-aware)
 ```
 
-______________________________________________________________________
-
-## :book: 📊 Architecture Statistics
+## :notebook: Notes
 
 - **Namespaces**: 28
 - **Classes**: 150+
@@ -339,9 +336,9 @@ ______________________________________________________________________
 
 **Fidelity**: 100% - All classes, methods, and relationships documented with full signatures.
 
-______________________________________________________________________
+***
 
-## :book: 🔗 Cross-References
+## :books: 🔗 References
 
 Each diagram includes **"See Also"** notes linking to related diagrams. Follow these to understand connections between layers.
 
@@ -353,9 +350,9 @@ Each diagram includes **"See Also"** notes linking to related diagrams. Follow t
 4. Understand data: `types.puml` (models)
 5. Check utilities: `core.puml` (infrastructure)
 
-## :book: Usage
+## :keyboard: Usage
 
-### :book: Generate PNG/SVG
+### :keyboard: Generate PNG/SVG
 
 ```bash
 # Install PlantUML
@@ -367,39 +364,39 @@ for f in *.puml; do plantuml -tpng "$f"; done
 for f in *.puml; do plantuml -tsvg "$f"; done
 ```
 
-### :book: View in VS Code
+### :keyboard: View in VS Code
 
 Install extension: `jebbs.plantuml`
 
-### :book: Online Viewer
+### :keyboard: Online Viewer
 
 Paste `.puml` content at: <http://www.plantuml.com/plantuml/uml/>
 
-## :book: Key Architecture Insights
+## :telescope: Overview
 
-### :book: Layered Architecture
+### :telescope: Layered Architecture
 
-```
-CLI Commands (Typer)
+```text
+CLI Commands (Commander.js)
     ↓
 Services (Business Logic)
-    ↓
+    ## :book: Components
 Core Infrastructure (Utilities)
-    ↓
-Pydantic Models (Data Validation)
+    ## :book: 📊 Notes
+Type Models (Zod + TS) (Data Validation)
 ```
 
-### :book: Configuration Hierarchy
+### :telescope: Configuration Hierarchy
 
 ```gas
 .chimera-lab/settings.json  (org level - defaults)
     ↓
 .chimera-lab/settings.json  (repo level - overrides)
-    ↓
+## :book: Overview
 Effective Configuration (runtime merge)
 ```
 
-### :book: Template System
+### :telescope: Template System
 
 ```gas
 meta.json (template: "repository.template")
@@ -409,25 +406,25 @@ meta.json (template: "repository.template")
 template files synced to repo root
 ```
 
-### :book: Markdown Processing
+### :telescope: Markdown Processing
 
-```
+```text
 Content → MarkdownASTParser.parse()
     ↓
 Tokens (cached by SHA256)
     ↓
 Extract: Headers, Links, CodeBlocks
-    ↓
+    ## :book: Components
 Validators use extracted elements
 ```
 
-## :book: Components Ready for Reuse
+## :jigsaw: Components
 
 Based on the architecture analysis, these components are well-designed for reuse in a refactor:
 
-### :book: ✅ Definitely Keep (High Quality)
+### :jigsaw: ✅ Definitely Keep (High Quality)
 
-1. **All Pydantic Models** (`types/`)
+1. **All Type Models (Zod + TS)** (`types/`)
 
    - `ConsolidatedMetadata`, `RepoMetadata`, `OrgMetadata`
    - `IssueModel`, `LabelModel`, `MilestoneModel`
@@ -448,25 +445,25 @@ Based on the architecture analysis, these components are well-designed for reuse
    - `TypedHeaders` - 31 typed headers registry
    - `core/metadata.py` - Load/save helpers
 
-### :book: 🔄 Refactor with Caution
+### :jigsaw: 🔄 Refactor with Caution
 
 1. **Command Layer** (`commands/`)
 
    - Extract business logic to services
    - Commands should be thin orchestrators
-   - Keep Typer structure but simplify
+   - Keep Commander structure but simplify
 
 2. **GitHub Backend Abstraction**
 
    - Good design (CLI vs API)
    - May need API updates
 
-### :book: ❌ Consider Replacing
+### :jigsaw: ❌ Consider Replacing
 
 1. **Validators** (if redesigning validation system)
 2. **Old configuration patterns** (already being replaced)
 
-## :book: Reflection Quality: ~85-90%
+## :notebook: Notes
 
 This represents the actual codebase with:
 
@@ -480,7 +477,7 @@ This represents the actual codebase with:
 
 **Accuracy**: High for Models, Services, Core. Medium for Commands (intentionally simplified).
 
-______________________________________________________________________
+***
 
 **Generated**: 2026-01-22\
 **Source**: chimera-lab-cli v0.4.0 codebase analysis\

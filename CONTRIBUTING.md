@@ -1,15 +1,14 @@
-# :file_folder: Contributing
+## :busts\_in\_silhouette: Contributing
 
 This guide explains how to prepare your environment, configure the project, and contribute changes consistently.
 
 ## :book: Table of Contents
 
-- [:file\_folder: Contributing](./#file_folder-contributing)
-  - [:book: Table of Contents](./#book-table-of-contents)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:clipboard: Requirements](./#clipboard-requirements)
-  - [:wrench: Configuration](./#wrench-configuration)
-  - [:memo: To-Do List](./#memo-to-do-list)
+- [:busts\_in\_silhouette: Contributing](./#busts_in_silhouette-contributing)
+- [:telescope: Overview](./#telescope-overview)
+- [:clipboard: Requirements](./#clipboard-requirements)
+- [:wrench: Configuration](./#wrench-configuration)
+- [:memo: To-Do List](./#memo-to-do-list)
 
 ## :telescope: Overview
 
