@@ -750,9 +750,12 @@ const renderCommand = docsCommand
       const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
       // Merge policy skipRenderPhases into the CLI --skip set.
       // Note: RenderPhase uses "var" but the skip-set convention uses "vars".
+      // --force bypasses policy-level phase skips (e.g. to render inside a template repo).
       const skip = new Set(options.skip ?? []);
-      for (const phase of repoTypePolicy.skipRenderPhases ?? []) {
-        skip.add(phase === "var" ? "vars" : phase);
+      if (!options.force) {
+        for (const phase of repoTypePolicy.skipRenderPhases ?? []) {
+          skip.add(phase === "var" ? "vars" : phase);
+        }
       }
       const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
       const ignore = await getIgnorePatterns(cwd);
