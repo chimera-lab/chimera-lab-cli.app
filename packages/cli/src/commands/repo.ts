@@ -1041,6 +1041,22 @@ templateCommand
         }
       }
 
+      // Pull template submodule to the latest remote commit before applying files.
+      // Only runs when the template is the local git submodule (not a bare org-level path).
+      if (!options.dryRun) {
+        const templateSubPath = join(repoPath, ".chimera-lab", ".template");
+        if (detection.templatePath === templateSubPath && safeIsDirectory(templateSubPath)) {
+          spinner.text = "Pulling latest template from remote...";
+          try {
+            await git.updateSubmoduleRemote(".chimera-lab/.template");
+          } catch (err) {
+            spinner.warn(
+              `Could not pull template submodule (offline?): ${err instanceof Error ? err.message : String(err)}`
+            );
+          }
+        }
+      }
+
       spinner.text = "Computing pending changes...";
 
       // In interactive or delete mode, get the pending list first

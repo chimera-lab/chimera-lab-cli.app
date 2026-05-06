@@ -196,6 +196,15 @@ export class GitClient {
   }
 
   /**
+   * Pull a submodule to the latest remote commit on its configured branch.
+   * Equivalent to `git submodule update --remote -- <path>`.
+   * @param submodulePath - relative path of the submodule (e.g. ".chimera-lab/.template")
+   */
+  async updateSubmoduleRemote(submodulePath: string): Promise<void> {
+    await this.git.raw(["submodule", "update", "--remote", "--", submodulePath]);
+  }
+
+  /**
    * Initialize specific submodules (or all when omitted)
    */
   async initSubmodules(paths?: string[], recursive = false): Promise<void> {
