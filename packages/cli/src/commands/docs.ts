@@ -939,12 +939,12 @@ const renderCommand = docsCommand
             if (result !== null) {
               content = replaceDirectiveContent(content, directive, `\n\n${result.markdown}\n\n`, { markApplied: true });
               resolved++;
+              fileLog(`  ${icons.check} ${chalk.dim("badges")} ${chalk.cyan(directive.name)}`);
               if (result.missing.length > 0) {
                 fileLog(`  ${icons.warning} ${chalk.dim("badges")} ${chalk.yellow(`missing: ${result.missing.join(", ")}`)}`);
               }
             }
           }
-          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("badges")} ${chalk.dim(`(${resolved})`)}`);
         }
 
         // 0.9. <link> directives
@@ -971,12 +971,13 @@ const renderCommand = docsCommand
                 stripWrapper: inUrl,
               });
               resolved++;
+              const preview = value.length > 48 ? value.slice(0, 47) + "\u2026" : value;
+              fileLog(`  ${icons.check} ${chalk.dim("var")} ${chalk.cyan(directive.key)} ${chalk.dim("\u2192")} ${chalk.green(preview)}`);
             } else {
               // Nudge user once per missing important settings key.
               maybeWarnMissingSetting(directive.key, { source: "rendering" });
             }
           }
-          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("var")} ${chalk.dim(`(${resolved})`)}`);
         }
 
         // 1.5. <code> directive resolution
@@ -999,9 +1000,9 @@ const renderCommand = docsCommand
             if (result.success && result.content !== undefined) {
               content = replaceDirectiveContent(content, directive, result.content, { markApplied: true });
               resolved++;
+              fileLog(`  ${icons.check} ${chalk.dim("i18n")} ${chalk.cyan(directive.reference)}`);
             }
           }
-          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("i18n")} ${chalk.dim(`(${resolved})`)}`);
         }
 
         // 3. Fragment directives
@@ -1015,9 +1016,10 @@ const renderCommand = docsCommand
             if (result.success && result.content !== undefined) {
               content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
               resolved++;
+              const src = directive.source.length > 50 ? directive.source.slice(0, 49) + "\u2026" : directive.source;
+              fileLog(`  ${icons.check} ${chalk.dim("fragment")} ${chalk.cyan(src)}`);
             }
           }
-          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("fragment")} ${chalk.dim(`(${resolved})`)}`);
         }
 
         // 4. CMR directives
@@ -1045,9 +1047,9 @@ const renderCommand = docsCommand
               const body = result.omit ? "" : `\n\n${result.content}\n\n`;
               content = replaceDirectiveContent(content, directive, body, { markApplied: true });
               resolved++;
+              fileLog(`  ${icons.check} ${chalk.dim("cmr")} ${chalk.cyan(directive.command)}`);
             }
           }
-          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("cmr")} ${chalk.dim(`(${resolved})`)}`);
         }
 
         // 5. LLM directives (single batch call for all pending blocks)
@@ -1083,9 +1085,10 @@ const renderCommand = docsCommand
             if (result.success && result.content !== undefined) {
               content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
               resolved++;
+              const entryCount = result.content.split("\n").filter((l) => l.trim().startsWith("- ")).length;
+              fileLog(`  ${icons.check} ${chalk.dim("toc")} ${chalk.dim(`(${entryCount} entr${entryCount === 1 ? "y" : "ies"})`)}`);
             }
           }
-          if (resolved > 0) fileLog(`  ${icons.check} ${chalk.dim("toc")} ${chalk.dim(`(${resolved})`)}`);
         }
 
         if (!aborted && content !== original) {
@@ -1335,7 +1338,11 @@ renderCommand
           }
           if (content !== before) {
             const tag = innerTag(node.rawOpen);
-            logs.push(`  ${icons.check} ${chalk.dim("clear")} ${chalk.dim(tag)}`);
+            const oldVal = node.innerContent.trim();
+            const snippet = oldVal.length > 0 && !/^\s*`directive:\s/.test(oldVal)
+              ? chalk.dim(" \u2190 ") + chalk.dim(oldVal.replace(/\s*\n\s*/g, " ").slice(0, 60) + (oldVal.replace(/\s*\n\s*/g, " ").length > 60 ? "\u2026" : ""))
+              : "";
+            logs.push(`  ${icons.check} ${chalk.dim("clear")} ${chalk.dim(tag)}${snippet}`);
             cleared++;
           }
         }
