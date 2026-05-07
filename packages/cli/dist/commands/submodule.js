@@ -6,7 +6,9 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { getPathResolver, GitClient, ForeachExecutor } from "@chimera-lab/services";
+import { getPathResolver, GitClient, ForeachExecutor, extractMarkdownFragment } from "@chimera-lab/services";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { output, printTable, icons } from "../utils/console.js";
 export const submoduleCommand = new Command("submodule").description("Manage git submodules");
 const TEMPLATE_SUBMODULE_PATH = ".chimera-lab/.template";
@@ -37,23 +39,59 @@ submoduleCommand
         const filteredSubmodules = options.includeTemplate
             ? submodules
             : submodules.filter((sub) => !isTemplateSubmodulePath(sub.path));
+        // Parse fragment spec: "file.md#anchor"
+        let fragmentFile = null;
+        let fragmentAnchor = null;
+        if (options.fragment) {
+            const hashIdx = options.fragment.indexOf("#");
+            if (hashIdx > 0) {
+                fragmentFile = options.fragment.slice(0, hashIdx).trim();
+                fragmentAnchor = options.fragment.slice(hashIdx + 1).trim();
+            }
+        }
+        const enriched = filteredSubmodules.map((sub) => {
+            if (!fragmentFile || !fragmentAnchor)
+                return sub;
+            const absolutePath = resolve(repoPath, sub.path, fragmentFile);
+            let description = null;
+            if (existsSync(absolutePath)) {
+                try {
+                    const content = readFileSync(absolutePath, "utf-8");
+                    const section = extractMarkdownFragment(content, fragmentAnchor, "content");
+                    if (section) {
+                        const stripped = section
+                            .replace(/<!--[\s\S]*?-->/g, "")
+                            .replace(/`directive:[^`]*`/g, "")
+                            .trim();
+                        description = stripped.split(/\n\n/)[0]?.trim() || null;
+                    }
+                }
+                catch {
+                    // leave description null
+                }
+            }
+            return { ...sub, description };
+        });
         spinner.stop();
         if (options.json) {
-            console.log(JSON.stringify(filteredSubmodules, null, 2));
+            console.log(JSON.stringify(enriched, null, 2));
             return;
         }
-        if (filteredSubmodules.length === 0) {
+        if (enriched.length === 0) {
             output.info("No submodules found");
             return;
         }
-        output.heading(`Submodules (${filteredSubmodules.length})`);
+        output.heading(`Submodules (${enriched.length})`);
         console.log();
-        for (const sub of filteredSubmodules) {
+        for (const sub of enriched) {
             console.log(`  ${icons.bullet} ${chalk.cyan(sub.name)}`);
             console.log(`    ${chalk.dim("Path:")} ${sub.path}`);
             console.log(`    ${chalk.dim("URL:")} ${sub.url}`);
             if (sub.branch) {
                 console.log(`    ${chalk.dim("Branch:")} ${sub.branch}`);
+            }
+            if ("description" in sub && sub.description) {
+                console.log(`    ${chalk.dim("Overview:")} ${sub.description}`);
             }
             console.log();
         }
