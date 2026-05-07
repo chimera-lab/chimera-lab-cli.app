@@ -97,8 +97,17 @@ export class LayoutDirectiveResolver {
       // Build the block-scoped binding scope by resolving all <data> children
       const scope: BindingScope = {};
       for (const dataNode of node.dataChildren) {
-        const value = await defaultDataProviderRegistry.resolve(dataNode, ctx);
-        scope[dataNode.name] = value;
+        try {
+          const value = await defaultDataProviderRegistry.resolve(dataNode, ctx);
+          scope[dataNode.name] = value;
+        } catch (error) {
+          // Log data resolution error but continue with fallback {}
+          const errorMsg = error instanceof Error ? error.message : String(error);
+          console.warn(
+            `⚠ Failed to resolve <data name="${dataNode.name}"> in ${options.cwd}: ${errorMsg}`
+          );
+          scope[dataNode.name] = {};
+        }
       }
 
       // Render via the visitor

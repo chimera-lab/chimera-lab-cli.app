@@ -1075,7 +1075,14 @@ const renderCommand = docsCommand
             .map((n) => n as unknown as CmrDirective);
           for (const directive of cmrDirectives) {
             const result = await cmrResolver.resolve(directive);
-            if (result.success && result.content !== undefined) {
+            if (!result.success) {
+              // CMR directive failed: treat as fatal error
+              fileLog(`  ${icons.cross} ${chalk.red("cmr")} ${chalk.cyan(directive.command)} ${chalk.red(result.error || "unknown error")}`);
+              throw new Error(
+                `CMR directive failed in ${relativePath}: ${directive.command}\n${result.error}`
+              );
+            }
+            if (result.content !== undefined) {
               // When a handler returns omit:true, render an empty body (no
               // placeholder) and leave the surrounding H3 heading in place.
               const body = result.omit ? "" : `\n\n${result.content}\n\n`;

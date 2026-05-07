@@ -108,4 +108,28 @@ describe("cmr directives", () => {
     expect(result[0]!.applied).toBe(true);
     expect(result[0]!.parsed.params).toEqual({ suffix: "app" });
   });
+
+  it("skips cmr directive with empty cmd", () => {
+    const content = '<!-- <cmr cmd=""> --><!-- </cmr> -->\n';
+    const result = findCmrDirectives(content);
+    expect(result).toHaveLength(0);
+  });
+
+  it("skips cmr directive with missing cmd", () => {
+    const content = '<!-- <cmr> --><!-- </cmr> -->\n';
+    const result = findCmrDirectives(content);
+    expect(result).toHaveLength(0);
+  });
+
+  it("skips cmr directive with malformed cmd (no subcommand)", () => {
+    const content = '<!-- <cmr cmd="orphaned"> --><!-- </cmr> -->\n';
+    const result = findCmrDirectives(content);
+    expect(result).toHaveLength(0);
+  });
+
+  it("skips cmr directive with only dots", () => {
+    const content = '<!-- <cmr cmd="."> --><!-- </cmr> -->\n';
+    const result = findCmrDirectives(content);
+    expect(result).toHaveLength(0);
+  });
 });

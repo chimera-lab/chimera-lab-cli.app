@@ -229,7 +229,7 @@ describe("CmrDirectiveResolver", () => {
   it("returns error for unknown command", async () => {
     const result = await resolver.resolve(makeCmrDirective("unknown.cmd"));
     expect(result.success).toBe(false);
-    expect(result.error).toContain("Unknown cmr command");
+    expect(result.error).toContain("CMR command not found");
   });
 
   it("resolves org.types wrapped in <details>", async () => {
@@ -302,4 +302,24 @@ describe("CmrDirectiveResolver", () => {
     expect(result.omit).toBe(true);
     expect(result.content).toBe("");
   });
+
+  it("returns error when handler result missing error message", async () => {
+    const { defaultRegistry } = await import("./directives/registry.js");
+    defaultRegistry.register({
+      group: "test",
+      subcommand: "no-error",
+      handler: async () => ({ success: false } as any),
+    });
+    const result = await resolver.resolve(makeCmrDirective("test.no-error"));
+    expect(result.success).toBe(false);
+    expect(result.error).toBe("Handler failed without error message");
+  });
+
+  it("returns error when command not found", async () => {
+    const result = await resolver.resolve(makeCmrDirective("nonexistent.command"));
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("CMR command not found");
+    expect(result.error).toContain("nonexistent.command");
+  });
 });
+

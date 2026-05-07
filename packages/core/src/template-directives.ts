@@ -422,15 +422,29 @@ function parseFragmentSource(source: string): FragmentDirective["parsed"] | null
 /**
  * Parse a CMR command string.
  * Format: group.subcommand  or  group.subcommand[key=value,key2=value2]
+ * Validates that group and subcommand are non-empty.
+ * Throws if cmd is malformed.
  */
 function parseCmrCommand(command: string): CmrDirective["parsed"] {
+  if (!command || typeof command !== "string" || command.trim().length === 0) {
+    throw new Error(`Invalid CMR command: empty or malformed cmd attribute`);
+  }
+
   const bracketMatch = command.match(/^([^[]+)(?:\[([^\]]*)\])?$/);
   const dotCommand = bracketMatch?.[1] ?? command;
   const paramStr = bracketMatch?.[2];
 
   const parts = dotCommand.split(".");
-  const group = parts[0] ?? "";
-  const subcommand = parts.slice(1).join(".") || "";
+  const group = parts[0]?.trim() ?? "";
+  const subcommand = parts.slice(1).join(".").trim() || "";
+
+  // Validate that both group and subcommand are present and non-empty
+  if (!group || !subcommand) {
+    throw new Error(
+      `Invalid CMR command "${command}": expected format "group.subcommand[params]", ` +
+      `got group="${group}", subcommand="${subcommand}"`
+    );
+  }
 
   const params: Record<string, string> = {};
   if (paramStr) {
@@ -488,7 +502,13 @@ function buildDirective(
     case "cmr": {
       const cmd = typeof attrs["cmd"] === "string" ? attrs["cmd"] : "";
       if (!cmd) return null;
-      const parsed = parseCmrCommand(cmd);
+      let parsed: CmrDirective["parsed"];
+      try {
+        parsed = parseCmrCommand(cmd);
+      } catch (error) {
+        // Invalid cmd format: skip this directive
+        return null;
+      }
       return { type, command: cmd, parsed, applied, line, rawOpen, rawClose, innerContent };
     }
     case "toc": {
