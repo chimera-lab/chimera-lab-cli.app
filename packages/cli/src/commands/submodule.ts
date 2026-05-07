@@ -64,7 +64,20 @@ submoduleCommand
       }
 
       const enriched = filteredSubmodules.map((sub) => {
-        if (!fragmentFile || !fragmentAnchor) return sub;
+        // Build HTTPS link with pinned commit hash
+        const httpsBase = sub.url
+          ? sub.url
+              .replace(/^git@([^:]+):(.+?)(?:\.git)?$/, "https://$1/$2")
+              .replace(/\.git$/, "")
+          : "";
+        const githubSlug = httpsBase.match(/^https?:\/\/[^/]+\/([^/]+\/[^/]+?)(?:\/.*)?$/)?.[1] ?? null;
+        const httpLink = httpsBase
+          ? (sub.hash ? `${httpsBase}/tree/${sub.hash}` : httpsBase)
+          : null;
+
+        if (!fragmentFile || !fragmentAnchor) {
+          return { ...sub, http_link: httpLink, github_slug: githubSlug };
+        }
         const absolutePath = resolve(repoPath, sub.path, fragmentFile!);
         let description: string | null = null;
         if (existsSync(absolutePath)) {
@@ -82,7 +95,7 @@ submoduleCommand
             // leave description null
           }
         }
-        return { ...sub, description };
+        return { ...sub, http_link: httpLink, github_slug: githubSlug, description };
       });
 
       spinner.stop();

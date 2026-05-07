@@ -23,6 +23,33 @@ import { evalBindingAsArray } from "@chimera-lab/core";
 import type { DirectiveVisitor, BindingScope } from "./visitor.js";
 import { mdTable } from "../directives/utils.js";
 
+/** Shields.io badge types supported by the `badges` card attribute. */
+const BADGE_BUILDERS: Record<string, (slug: string) => string> = {
+  license: (s) =>
+    `[![License](https://img.shields.io/github/license/${s}?style=flat-square)](https://github.com/${s}/blob/main/LICENSE)`,
+  "last-commit": (s) =>
+    `[![Last commit](https://img.shields.io/github/last-commit/${s}?style=flat-square)](https://github.com/${s}/commits)`,
+  issues: (s) =>
+    `[![Issues](https://img.shields.io/github/issues/${s}?style=flat-square)](https://github.com/${s}/issues)`,
+  stars: (s) =>
+    `[![Stars](https://img.shields.io/github/stars/${s}?style=flat-square)](https://github.com/${s}/stargazers)`,
+};
+
+/**
+ * Build shields.io badge markdown for a given `owner/repo` slug and a
+ * comma-separated list of badge type names (e.g. `"license,last-commit"`).
+ * Unknown types are silently skipped.
+ */
+function buildGithubBadges(slug: string, spec: string): string {
+  return spec
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => BADGE_BUILDERS[t]?.(slug) ?? "")
+    .filter(Boolean)
+    .join(" ");
+}
+
 export class MarkdownVisitor implements DirectiveVisitor<string> {
   visitList(node: ListNode, scope: BindingScope): string {
     const textExpr = node.attrs["text"];
@@ -81,6 +108,8 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
     const headerExpr = node.attrs["header"];
     const linkExpr = node.attrs["link"];
     const contextExpr = node.attrs["context"];
+    const repoExpr = node.attrs["repo"];
+    const badgesSpec = node.attrs["badges"];
 
     if (!headerExpr) {
       return "_[card: missing required `header` attribute]_";
@@ -89,6 +118,7 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
     const headers = evalBindingAsArray(headerExpr, scope);
     const links = linkExpr ? evalBindingAsArray(linkExpr, scope) : [];
     const contexts = contextExpr ? evalBindingAsArray(contextExpr, scope) : [];
+    const repos = repoExpr ? evalBindingAsArray(repoExpr, scope) : [];
 
     const itemCount = headers.length;
     if (itemCount === 0) {
@@ -110,6 +140,7 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
       const headerVal = headers[idx] ?? "";
       const linkVal = links[idx] ?? "";
       const contextVal = contexts[idx] ?? "";
+      const repoSlug = repos[idx] ?? "";
 
       const renderedRows: string[] = [];
 
@@ -126,12 +157,18 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
             if (contextVal) {
               renderedRows.push(contextVal);
             }
+          } else if (field === "badges") {
+            if (badgesSpec && repoSlug) {
+              const badgeMarkdown = buildGithubBadges(repoSlug, badgesSpec);
+              if (badgeMarkdown) renderedRows.push(badgeMarkdown);
+            }
           }
         } else {
           // Multiple fields on same row
           const hasHeader = rowFields.includes("header");
           const hasLink = rowFields.includes("link");
           const hasContext = rowFields.includes("context");
+          const hasBadges = rowFields.includes("badges");
 
           if (hasHeader && hasLink) {
             // Heading with embedded link
@@ -144,6 +181,18 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
             const parts: string[] = [];
             if (contextVal) parts.push(contextVal);
             if (linkVal) parts.push(`[${headerVal}](${linkVal})`);
+            if (parts.length > 0) renderedRows.push(parts.join(" "));
+          } else if (hasBadges) {
+            const parts: string[] = [];
+            for (const f of rowFields) {
+              if (f === "header" && headerVal) parts.push(headerVal);
+              else if (f === "link" && linkVal) parts.push(`[${headerVal}](${linkVal})`);
+              else if (f === "context" && contextVal) parts.push(contextVal);
+              else if (f === "badges" && badgesSpec && repoSlug) {
+                const badgeMarkdown = buildGithubBadges(repoSlug, badgesSpec);
+                if (badgeMarkdown) parts.push(badgeMarkdown);
+              }
+            }
             if (parts.length > 0) renderedRows.push(parts.join(" "));
           } else {
             // Generic: render each field value separated by space

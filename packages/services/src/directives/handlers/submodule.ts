@@ -75,6 +75,29 @@ function readSubmoduleFragment(
   }
 }
 
+/**
+ * Convert a git remote URL (SSH or HTTPS) to a plain HTTPS URL (no .git suffix).
+ * Returns the input unchanged when it cannot be normalised.
+ */
+function gitUrlToHttps(url: string): string {
+  // SSH: git@github.com:owner/repo  or  git@github.com:owner/repo.git
+  const sshMatch = url.match(/^git@([^:]+):(.+?)(?:\.git)?$/);
+  if (sshMatch) {
+    return `https://${sshMatch[1]}/${sshMatch[2]}`;
+  }
+  // HTTPS: may have a trailing .git
+  return url.replace(/\.git$/, "");
+}
+
+/**
+ * Extract the `owner/repo` slug from an HTTPS URL.
+ * e.g. `https://github.com/chimera-lab/foo.app` → `"chimera-lab/foo.app"`
+ */
+function extractGithubSlug(httpsUrl: string): string | null {
+  const match = httpsUrl.match(/^https?:\/\/[^/]+\/([^/]+\/[^/]+?)(?:\/.*)?$/);
+  return match?.[1] ?? null;
+}
+
 defaultRegistry.register({
   group: "submodule",
   subcommand: "list",
@@ -100,19 +123,24 @@ defaultRegistry.register({
 
     const items = submodules.map((sub) => {
       const suffix = resolver.getSuffix(sub.name);
-      const strippedName = suffix ? sub.name.replace(suffix, "") : sub.name;
-      const displayName = strippedName.length > 0 ? strippedName : sub.name;
       const typeName = suffix ? suffix.replace(".", "") : "";
       const path = `${sub.path}/`;
       const description = fragmentOpt
         ? readSubmoduleFragment(cwd, sub.path, fragmentOpt.file, fragmentOpt.anchor)
         : null;
+      // Build full HTTPS link including the pinned commit hash
+      const httpsBase = sub.url ? gitUrlToHttps(sub.url) : "";
+      const githubSlug = httpsBase ? extractGithubSlug(httpsBase) : null;
+      const httpLink = httpsBase
+        ? (sub.hash ? `${httpsBase}/tree/${sub.hash}` : httpsBase)
+        : null;
       return {
-        name: displayName,
-        fullName: sub.name,
+        name: sub.name,
         type: typeName,
         path,
         url: `./${path}`,
+        http_link: httpLink,
+        github_slug: githubSlug,
         ...(fragmentOpt !== null ? { description } : {}),
       };
     });

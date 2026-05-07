@@ -141,7 +141,7 @@ export class GitClient {
    * List submodules
    */
   async listSubmodules(): Promise<
-    Array<{ name: string; path: string; url: string; branch?: string }>
+    Array<{ name: string; path: string; url: string; branch?: string; hash: string }>
   > {
     try {
       const output = await this.git.raw(["submodule", "status"]);
@@ -152,6 +152,7 @@ export class GitClient {
       for (const line of lines) {
         const match = line.match(/^[\s+-]?([a-f0-9]+)\s+(\S+)/);
         if (match) {
+          const hash = match[1] ?? "";
           const path = match[2] ?? "";
           const name = path.split("/").pop() ?? path;
 
@@ -175,7 +176,7 @@ export class GitClient {
             // Ignore config read errors
           }
 
-          submodules.push({ name, path, url, branch });
+          submodules.push({ name, path, url, branch, hash });
         }
       }
 

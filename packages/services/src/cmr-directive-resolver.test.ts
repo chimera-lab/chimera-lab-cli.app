@@ -287,7 +287,7 @@ describe("CmrDirectiveResolver", () => {
     const parsed = JSON.parse(result.content || "{}");
     expect(Array.isArray(parsed.items)).toBe(true);
     expect(parsed.items[0]).toMatchObject({
-      name: "arts",
+      name: "arts.topic",
       type: "topic",
       path: "arts.topic/",
       url: "./arts.topic/",
