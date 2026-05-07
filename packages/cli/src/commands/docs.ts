@@ -1239,7 +1239,7 @@ renderCommand
   .option("--apply", "Write cleared output to files (default: dry-run only)")
   .option("--output", "Print cleared content to stdout instead of writing to files")
   .option("--concurrency <n>", "Number of files to process in parallel", "4")
-  .option("--types <types...>", "Directive types to clear: badges, llm, flat-cmr, fragment, toc, table, list, var (default: all)")
+  .option("--types <types...>", "Directive types to clear: badges, llm, flat-cmr, fragment, toc, table, list, card, var (default: all)")
   .action(
     async (
       files: string[],
@@ -1257,7 +1257,7 @@ renderCommand
         process.exit(1);
       }
 
-      const clearTypes = new Set(options.types ?? ["badges", "llm", "flat-cmr", "fragment", "toc", "table", "list", "var"]);
+      const clearTypes = new Set(options.types ?? ["badges", "llm", "flat-cmr", "fragment", "toc", "table", "list", "card", "var"]);
       const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
       const ignore = await getIgnorePatterns(cwd);
 
@@ -1416,7 +1416,7 @@ renderCommand
           const before = content;
           if (node.type === "var") {
             content = clearVarDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
-          } else if (node.type === "table" || node.type === "list") {
+          } else if (node.type === "table" || node.type === "list" || node.type === "card") {
             content = clearTableDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
           } else {
             content = clearDirective(content, { rawOpen: node.rawOpen, rawClose: node.rawClose });
