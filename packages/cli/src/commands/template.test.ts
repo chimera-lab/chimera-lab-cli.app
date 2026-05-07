@@ -48,18 +48,18 @@ describe("syncDirectives", () => {
     it("dry-run: already present — returns alreadyPresent, no file change", () => {
       writeReadme(
         repoDir,
-        `# My Topic\n\n<!-- <cmr cmd="org.submodules"> --><!-- </cmr> -->\n`
+        `# My Topic\n\n<!-- <cmr cmd="submodule.list"> --><!-- </cmr> -->\n`
       );
 
       const result = syncDirectives(repoDir, { dryRun: true });
 
-      expect(result.alreadyPresent).toContain("org.submodules");
+      expect(result.alreadyPresent).toContain("submodule.list");
       expect(result.injected).toHaveLength(0);
 
       // File must not be modified in dry-run
       const diskContent = readReadme(repoDir);
-      expect(diskContent).toContain('<!-- <cmr cmd="org.submodules"> -->');
-      const occurrences = (diskContent.match(/<!-- <cmr cmd="org\.submodules"/g) ?? []).length;
+      expect(diskContent).toContain('<!-- <cmr cmd="submodule.list"> -->');
+      const occurrences = (diskContent.match(/<!-- <cmr cmd="submodule\.list"/g) ?? []).length;
       expect(occurrences).toBe(1);
     });
 
@@ -68,15 +68,15 @@ describe("syncDirectives", () => {
 
       const result = syncDirectives(repoDir, { dryRun: true });
 
-      expect(result.injected).toContain("org.submodules");
+      expect(result.injected).toContain("submodule.list");
       expect(result.alreadyPresent).toHaveLength(0);
 
       // File must NOT be modified in dry-run
       const diskContent = readReadme(repoDir);
-      expect(diskContent).not.toContain('<!-- <cmr cmd="org.submodules"');
+      expect(diskContent).not.toContain('<!-- <cmr cmd="submodule.list"');
 
       // Returned content should contain the directive even though disk is unchanged
-      expect(result.content).toContain('<!-- <cmr cmd="org.submodules"');
+      expect(result.content).toContain('<!-- <cmr cmd="submodule.list"');
     });
 
     it("injects missing directive when not in dry-run mode", () => {
@@ -84,9 +84,9 @@ describe("syncDirectives", () => {
 
       const result = syncDirectives(repoDir);
 
-      expect(result.injected).toContain("org.submodules");
+      expect(result.injected).toContain("submodule.list");
       const diskContent = readReadme(repoDir);
-      expect(diskContent).toContain('<!-- <cmr cmd="org.submodules"> --><!-- </cmr> -->');
+      expect(diskContent).toContain('<!-- <cmr cmd="submodule.list"> --><!-- </cmr> -->');
     });
 
     it("idempotent: running twice produces the same file content", () => {
@@ -100,9 +100,9 @@ describe("syncDirectives", () => {
 
       expect(afterSecond).toBe(afterFirst);
       expect(second.injected).toHaveLength(0);
-      expect(second.alreadyPresent).toContain("org.submodules");
+      expect(second.alreadyPresent).toContain("submodule.list");
 
-      const occurrences = (afterSecond.match(/<!-- <cmr cmd="org\.submodules"/g) ?? []).length;
+      const occurrences = (afterSecond.match(/<!-- <cmr cmd="submodule\.list"/g) ?? []).length;
       expect(occurrences).toBe(1);
     });
 
@@ -114,7 +114,7 @@ describe("syncDirectives", () => {
       syncDirectives(repoDir);
 
       const content = readReadme(repoDir);
-      const directiveIdx = content.indexOf('<!-- <cmr cmd="org.submodules"');
+      const directiveIdx = content.indexOf('<!-- <cmr cmd="submodule.list"');
       const llmCloseIdx = content.lastIndexOf("<!-- </llm> -->");
       expect(directiveIdx).toBeGreaterThan(-1);
       expect(directiveIdx).toBeLessThan(llmCloseIdx);
@@ -151,9 +151,9 @@ describe("syncDirectives", () => {
 
       const result = syncDirectives(repoDir, { readmePath: customPath });
 
-      expect(result.injected).toContain("org.submodules");
+      expect(result.injected).toContain("submodule.list");
       const diskContent = readFileSync(customPath, "utf-8");
-      expect(diskContent).toContain('<!-- <cmr cmd="org.submodules"');
+      expect(diskContent).toContain('<!-- <cmr cmd="submodule.list"');
     });
   });
 });

@@ -70,7 +70,11 @@ export class TocRule extends BaseRule {
 
     for (const header of tocHeaders) {
       const indent = "  ".repeat(Math.max(0, header.level - firstLevel));
-      const displayText = header.rawText || header.text;
+      const raw = header.rawText || header.text;
+      // Strip markdown link syntax [text](url) → text to avoid nested brackets
+      // in TOC entries (e.g. `### :emoji: [name](url)` → `[:emoji: name](anchor)`).
+      // Nested links are invalid markdown and would be escaped by formatters.
+      const displayText = raw.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
       const anchor = this.buildAnchor(header);
       lines.push(`${indent}- [${displayText}](${anchor})`);
     }

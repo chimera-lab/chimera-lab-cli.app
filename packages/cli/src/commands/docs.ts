@@ -1122,11 +1122,16 @@ const renderCommand = docsCommand
           content = llmResult.content;
         }
 
-        // 6. TOC directives
+        // 6. TOC directives — re-parse from the fully-rendered content so that
+        //    ranges are accurate after all other phases may have inserted content.
+        //    Always overwrite the TOC when other phases changed content this run,
+        //    because headers may have been added/removed by layout or CMR phases.
         if (tocResolver) {
           let resolved = 0;
-          const tocDirectives = nodes
-            .filter((n): n is TocNode => n.type === "toc" && (options.overwrite || !n.applied))
+          const contentChangedBeforeToc = content !== original;
+          const freshNodes = parseAllDirectives(content);
+          const tocDirectives = freshNodes
+            .filter((n): n is TocNode => n.type === "toc" && (options.overwrite || contentChangedBeforeToc || !n.applied))
             .map((n) => n as unknown as TocDirective);
           for (const directive of tocDirectives) {
             const result = tocResolver.resolve(directive, content);
