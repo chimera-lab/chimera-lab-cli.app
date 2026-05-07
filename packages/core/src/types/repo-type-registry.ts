@@ -106,7 +106,7 @@ export const REPO_TYPE_REGISTRY: readonly RepoTypeDefinition[] = [
     defaultTemplate: "topic.template",
     parentTemplates: ["topic.template", "repository.template"],
     capabilities: ["submodules", "aggregates-children"],
-    requiredDirectives: ["org.submodules"],
+    requiredDirectives: ["submodule.list"],
     recommendedDirectives: ["org.list", "topic.index"],
     headerSections: ["Overview", "Requirements"],
     policy: {},

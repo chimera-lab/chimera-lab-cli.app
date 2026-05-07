@@ -54,7 +54,11 @@ export class RepoTypeContractRule extends BaseRule {
         // 4. Check that every required directive is present in the document
         const { content } = document;
         for (const directive of definition.requiredDirectives) {
-            if (!content.includes(`<!-- <cmr cmd="${directive}"`)) {
+            // Match prefix only — the cmd value may have params appended, e.g.
+            // `submodule.list[output=json,...]` — so we do not require the closing `"`
+            // immediately after the directive name.
+            const prefix = `<!-- <cmr cmd="${directive}`;
+            if (!content.includes(prefix)) {
                 issues.push(this.createIssue(`Missing required directive for .${repoType} repos: <!-- <cmr cmd="${directive}"> -->`));
             }
         }

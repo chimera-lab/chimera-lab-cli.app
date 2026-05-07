@@ -33,9 +33,11 @@ describe("RepoTypeContractRule", () => {
     const content = [
       "# My Topic",
       "",
-      '<!-- <cmr cmd="org.submodules" applied> -->',
-      "- [sub](./sub/)",
-      "<!-- </cmr> -->",
+      '<!-- <card header="submodules.items.*.name" link="submodules.items.*.url"> -->',
+      '<!-- <data name="submodules"> -->',
+      '<!-- <cmr cmd="submodule.list[output=json]" applied> --><!-- </cmr> -->',
+      '<!-- </data> -->',
+      '<!-- </card> -->',
     ].join("\n");
     const ctx = makeContext(content, "/repos/my-repo.topic");
     expect(rule.check(ctx)).toHaveLength(0);
@@ -47,7 +49,7 @@ describe("RepoTypeContractRule", () => {
     const issues = rule.check(ctx);
     expect(issues).toHaveLength(1);
     expect(issues[0]?.severity).toBe("error");
-    expect(issues[0]?.message).toContain("org.submodules");
+    expect(issues[0]?.message).toContain("submodule.list");
     expect(issues[0]?.message).toContain(".topic");
   });
 
