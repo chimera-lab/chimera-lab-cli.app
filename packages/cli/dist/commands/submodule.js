@@ -9,6 +9,11 @@ import ora from "ora";
 import { getPathResolver, GitClient, ForeachExecutor } from "@chimera-lab/services";
 import { output, printTable, icons } from "../utils/console.js";
 export const submoduleCommand = new Command("submodule").description("Manage git submodules");
+const TEMPLATE_SUBMODULE_PATH = ".chimera-lab/.template";
+function isTemplateSubmodulePath(submodulePath) {
+    return (submodulePath === TEMPLATE_SUBMODULE_PATH ||
+        submodulePath.endsWith(`/${TEMPLATE_SUBMODULE_PATH}`));
+}
 /**
  * submodule list - List submodules
  */
@@ -16,6 +21,7 @@ submoduleCommand
     .command("list")
     .description("List repository submodules")
     .option("--json", "Output as JSON")
+    .option("--include-template", "Include template submodule (.chimera-lab/.template)")
     .action(async (options) => {
     const spinner = ora("Loading submodules...").start();
     try {
@@ -27,18 +33,21 @@ submoduleCommand
         }
         const git = new GitClient(repoPath);
         const submodules = await git.listSubmodules();
+        const filteredSubmodules = options.includeTemplate
+            ? submodules
+            : submodules.filter((sub) => !isTemplateSubmodulePath(sub.path));
         spinner.stop();
         if (options.json) {
-            console.log(JSON.stringify(submodules, null, 2));
+            console.log(JSON.stringify(filteredSubmodules, null, 2));
             return;
         }
-        if (submodules.length === 0) {
+        if (filteredSubmodules.length === 0) {
             output.info("No submodules found");
             return;
         }
-        output.heading(`Submodules (${submodules.length})`);
+        output.heading(`Submodules (${filteredSubmodules.length})`);
         console.log();
-        for (const sub of submodules) {
+        for (const sub of filteredSubmodules) {
             console.log(`  ${icons.bullet} ${chalk.cyan(sub.name)}`);
             console.log(`    ${chalk.dim("Path:")} ${sub.path}`);
             console.log(`    ${chalk.dim("URL:")} ${sub.url}`);

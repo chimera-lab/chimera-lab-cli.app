@@ -1,8 +1,9 @@
 /**
  * GitHub Copilot CLI Backend
  *
- * Uses `gh copilot` commands for LLM operations.
- * gh copilot is now built-in to gh CLI (not an extension).
+ * Uses `copilot` CLI for LLM operations with multi-turn session support.
+ * Sessions are started with --name and resumed with --resume, enabling
+ * multiple files to share the same conversation context.
  */
 import type { LLMBackend, LLMCompletionOptions, LLMCompletionResult } from "./backend.js";
 /** Kill every running gh copilot subprocess immediately. */

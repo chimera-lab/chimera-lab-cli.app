@@ -29,10 +29,10 @@ export class DirectiveParseError extends Error {
 // ─── Regex patterns ──────────────────────────────────────────────────────────
 // Open: <!-- <tagName attrs...> -->
 // Supports: key="value"  key='value'  barekey (applied)
-const LAYOUT_OPEN_RE = /<!--\s*<(list|table|data|cmr|code|var|link)\b([^>]*?)>\s*-->/g;
+const LAYOUT_OPEN_RE = /<!--\s*<(list|table|card|data|cmr|code|var|link)\b([^>]*?)>\s*-->/g;
 // Close: <!-- </tagName> --> or <!-- </tagName attrs...> -->
 // Optional attrs in close tag are allowed (e.g. <!-- </data name="X"> -->) and ignored.
-const LAYOUT_CLOSE_RE = /<!--\s*<\/(list|table|data|cmr|code|var|link)(?:\s[^>]*)?\s*>\s*-->/g;
+const LAYOUT_CLOSE_RE = /<!--\s*<\/(list|table|card|data|cmr|code|var|link)(?:\s[^>]*)?\s*>\s*-->/g;
 // ─── Attribute parser ────────────────────────────────────────────────────────
 function parseAttrs(attrStr) {
     const attrs = {};
@@ -179,6 +179,37 @@ export function parseLayoutDirectives(src) {
         }
         throw new DirectiveParseError(`Unclosed <table> tag`, lineAt(src, openToken.offset), openToken.offset);
     }
+    function parseCard(openToken) {
+        const dataChildren = [];
+        while (i < tokens.length) {
+            const tok = tokens[i];
+            if (tok.kind === "open" && tok.tag === "data") {
+                i++;
+                dataChildren.push(parseData(tok));
+                continue;
+            }
+            if (tok.kind === "close" && tok.tag === "card") {
+                i++;
+                const range = {
+                    start: openToken.offset,
+                    end: tok.offset + tok.raw.length,
+                };
+                const innerContent = extractInnerContent(src, openToken, tok);
+                return {
+                    type: "card",
+                    attrs: openToken.attrs,
+                    rawOpen: openToken.raw,
+                    rawClose: tok.raw,
+                    range,
+                    applied: openToken.attrs["applied"] === "true",
+                    dataChildren,
+                    innerContent,
+                };
+            }
+            i++;
+        }
+        throw new DirectiveParseError(`Unclosed <card> tag`, lineAt(src, openToken.offset), openToken.offset);
+    }
     function parseData(openToken) {
         const name = openToken.attrs["name"];
         if (!name) {
@@ -256,6 +287,10 @@ export function parseLayoutDirectives(src) {
         }
         if (tok.kind === "open" && tok.tag === "table") {
             result.push(parseTable(tok));
+            continue;
+        }
+        if (tok.kind === "open" && tok.tag === "card") {
+            result.push(parseCard(tok));
             continue;
         }
         // Close tags / nested data|cmr at top level → ignore (malformed, skip)

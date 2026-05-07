@@ -5,29 +5,38 @@
  * DirectiveRegistry and producing markdown output.
  */
 import { defaultRegistry } from "./directives/index.js";
-/**
- * CMR Directive Resolver
- */
 export class CmrDirectiveResolver {
     /**
      * Resolve a single CMR directive to markdown content
      */
     async resolve(directive) {
-        const { params } = directive.parsed;
+        const { group, subcommand, params } = directive.parsed;
+        // Validate parsed directive structure
+        if (!group || !subcommand) {
+            return {
+                success: false,
+                error: `CMR directive malformed: group or subcommand is empty`,
+            };
+        }
         const entry = defaultRegistry.resolve(directive);
         if (!entry) {
             return {
                 success: false,
-                error: `Unknown cmr command: ${directive.parsed.group}.${directive.parsed.subcommand}`,
+                error: `CMR command not found: ${group}.${subcommand}. Check that the command is registered.`,
             };
         }
         try {
-            return await entry.handler(params);
+            const result = await entry.handler(params);
+            // Ensure result conforms to CmrResolveResult
+            if (!result.success && !result.error) {
+                result.error = "Handler failed without error message";
+            }
+            return result;
         }
         catch (error) {
             return {
                 success: false,
-                error: error instanceof Error ? error.message : String(error),
+                error: `CMR handler error: ${error instanceof Error ? error.message : String(error)}`,
             };
         }
     }

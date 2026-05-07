@@ -111,6 +111,7 @@ vi.mock("./git-client.js", () => {
         return [
           { name: "arts.topic", path: "arts.topic" },
           { name: "chimera-lab-cli.app", path: "original.topic/chimera-lab-cli.app" },
+          { name: ".template", path: ".chimera-lab/.template" },
         ];
       }
     },
@@ -267,6 +268,39 @@ describe("CmrDirectiveResolver", () => {
     expect(result.content).toContain("topic");
     expect(result.content).toContain("chimera-lab-cli");
     expect(result.content).toContain("app");
+  });
+
+  it("resolves submodule.list to submodule table", async () => {
+    const result = await resolver.resolve(makeCmrDirective("submodule.list"));
+    expect(result.success).toBe(true);
+    expect(result.content).toContain("| Name | Type | Path |");
+    expect(result.content).toContain("arts");
+    expect(result.content).toContain("topic");
+    expect(result.content).toContain("chimera-lab-cli");
+    expect(result.content).toContain("app");
+    expect(result.content).not.toContain(".chimera-lab/.template");
+  });
+
+  it("resolves submodule.list[output=json] with structured items", async () => {
+    const result = await resolver.resolve(makeCmrDirective("submodule.list[output=json]"));
+    expect(result.success).toBe(true);
+    const parsed = JSON.parse(result.content || "{}");
+    expect(Array.isArray(parsed.items)).toBe(true);
+    expect(parsed.items[0]).toMatchObject({
+      name: "arts",
+      type: "topic",
+      path: "arts.topic/",
+      url: "./arts.topic/",
+    });
+    expect(parsed.items.some((item: { path: string }) => item.path === ".chimera-lab/.template/")).toBe(false);
+  });
+
+  it("resolves submodule.list including template when requested", async () => {
+    const result = await resolver.resolve(makeCmrDirective("submodule.list[output=json,include-template=true]"));
+    expect(result.success).toBe(true);
+    const parsed = JSON.parse(result.content || "{}");
+    expect(Array.isArray(parsed.items)).toBe(true);
+    expect(parsed.items.some((item: { path: string }) => item.path === ".chimera-lab/.template/")).toBe(true);
   });
 
   it("resolves org.tools to a table of apps and packages", async () => {

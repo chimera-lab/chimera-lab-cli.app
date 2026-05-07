@@ -5,7 +5,7 @@
  */
 import { Command } from "commander";
 import { existsSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { join, basename } from "node:path";
+import { join, basename, dirname } from "node:path";
 import chalk from "chalk";
 import inquirer from "inquirer";
 import ora from "ora";
@@ -215,10 +215,12 @@ templateCommand
         : null;
     const templateRefPath = join(settings.getSettingsDir(), ".template");
     let submoduleAdded = false;
+    let submoduleReplaced = false;
     let submoduleSkippedReason = null;
     if (options.submodule !== false && remoteUrl) {
         const submoduleResult = await installTemplateSubmodule(repoPath, remoteUrl, templateRefPath);
         submoduleAdded = submoduleResult.added;
+        submoduleReplaced = submoduleResult.replaced ?? false;
         submoduleSkippedReason = submoduleResult.reason ?? null;
     }
     // Write to meta.json → repo.template (source of truth, Python baseline)
@@ -242,7 +244,8 @@ templateCommand
     console.log(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}`);
     console.log(`  ${icons.bullet} Saved: ${savedAsFile ? chalk.cyan(relativePathFromRepo(repoPath, templateRefPath)) : chalk.dim("settings.json only (.template is a directory)")}`);
     if (submoduleAdded) {
-        console.log(`  ${icons.check} Submodule: ${chalk.cyan(".chimera-lab/.template")}`);
+        const verb = submoduleReplaced ? "Replaced" : "Added";
+        console.log(`  ${icons.check} Submodule: ${verb} ${chalk.cyan(".chimera-lab/.template")} → ${chalk.blue(remoteUrl)}`);
     }
     else if (options.submodule !== false) {
         console.log(`  ${icons.info} Submodule: ${chalk.dim(submoduleSkippedReason ?? "not added")}`);
@@ -632,6 +635,88 @@ templateCommand
     }
 });
 /**
+ * repo template clear - Remove extra files (files not in the template)
+ */
+templateCommand
+    .command("clear")
+    .description("Remove files in the repository that are not part of the template")
+    .option("--dry-run", "Show what would be removed without making changes")
+    .option("-p, --pattern <glob>", "Only remove files matching this glob pattern")
+    .option("-y, --yes", "Skip confirmation prompt")
+    .action(async (options) => {
+    const spinner = ora("Detecting template...").start();
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
+    const orgPath = await resolver.getOrgPath();
+    if (!repoPath || !orgPath) {
+        spinner.fail("Not in a valid repository");
+        process.exit(1);
+    }
+    const templateService = new TemplateService(orgPath);
+    const detection = templateService.detect(repoPath);
+    if (!detection.templateName || !detection.templatePath) {
+        spinner.fail("No template detected for this repository");
+        process.exit(1);
+    }
+    spinner.text = "Computing extra files...";
+    const result = await templateService.validate(repoPath, detection.templatePath);
+    spinner.stop();
+    let extraFiles = result.extraFiles;
+    if (options.pattern) {
+        extraFiles = extraFiles.filter((f) => matchesGlobPattern(f, options.pattern));
+    }
+    if (extraFiles.length === 0) {
+        const suffix = options.pattern ? ` matching '${options.pattern}'` : "";
+        output.info(`No extra files found${suffix}`);
+        return;
+    }
+    output.heading("Template Clear");
+    console.log();
+    const suffix = options.pattern ? ` matching '${options.pattern}'` : "";
+    console.log(`  ${icons.info} Extra files to remove${suffix} (${extraFiles.length}):`);
+    for (const file of extraFiles) {
+        console.log(`    ${chalk.red("-")} ${file}`);
+    }
+    console.log();
+    if (options.dryRun) {
+        console.log(`  ${icons.info} Dry run — no files removed`);
+        return;
+    }
+    if (!options.yes) {
+        const { default: readline } = await import("node:readline");
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+        const answer = await new Promise((resolve) => {
+            rl.question(`  Remove ${extraFiles.length} file(s)? [y/N] `, resolve);
+        });
+        rl.close();
+        if (answer.trim().toLowerCase() !== "y") {
+            console.log(`  ${icons.info} Cancelled`);
+            return;
+        }
+    }
+    let removed = 0;
+    let failed = 0;
+    for (const file of extraFiles) {
+        const absPath = join(repoPath, file);
+        try {
+            rmSync(absPath, { recursive: true, force: true });
+            console.log(`  ${icons.check} Removed: ${chalk.dim(file)}`);
+            removed++;
+        }
+        catch (err) {
+            console.log(`  ${icons.cross} Failed:  ${chalk.red(file)} — ${err instanceof Error ? err.message : String(err)}`);
+            failed++;
+        }
+    }
+    console.log();
+    if (failed === 0) {
+        console.log(`  ${icons.check} Removed ${removed} file(s)`);
+    }
+    else {
+        console.log(`  ${icons.warning} Removed ${removed} file(s), ${failed} failed`);
+    }
+});
+/**
  * repo template reset - Reset files from template
  */
 templateCommand
@@ -727,7 +812,7 @@ templateCommand
         process.exit(1);
     }
     const result = await templateService.checkUpdates(repoPath, detection.templatePath);
-    spinner.stop();
+    spinner.succeed("Fetched remote template refs");
     output.heading("Template Update");
     console.log();
     console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
@@ -826,23 +911,33 @@ templateCommand
         spinner.fail("No template detected for this repository");
         process.exit(1);
     }
-    // Branch switch: re-register submodule on new branch
-    if (options.branch && !options.dryRun) {
-        spinner.text = `Switching template to branch '${options.branch}'...`;
-        const submodules = await git.listSubmodules();
-        const templateSub = submodules.find((s) => s.path === ".chimera-lab/.template");
-        if (templateSub) {
+    // Fetch + checkout + pull inside .chimera-lab/.template directly.
+    // Works whether the directory is a registered git submodule or a plain clone,
+    // and handles detached HEAD state (common in submodules after 'git submodule update').
+    if (!options.dryRun) {
+        const templateSubPath = join(repoPath, ".chimera-lab", ".template");
+        if (detection.templatePath === templateSubPath && safeIsDirectory(templateSubPath)) {
             try {
-                await git.reRegisterSubmodule(".chimera-lab/.template", templateSub.url, options.branch);
-                spinner.succeed(`Switched template to branch '${options.branch}'`);
+                const templateGit = new GitClient(templateSubPath);
+                if (await templateGit.isRepo()) {
+                    // Determine target branch: -b option → .gitmodules config → "main"
+                    const branch = options.branch ??
+                        (await git.getSubmoduleBranch(".chimera-lab/.template")) ??
+                        "main";
+                    spinner.text = `Fetching template (branch '${branch}')...`;
+                    await templateGit.getRawGit().fetch();
+                    // Checkout the branch (exits detached HEAD, creates local branch if needed)
+                    spinner.text = `Checking out template branch '${branch}'...`;
+                    await templateGit.checkout(branch);
+                    // Pull to advance to the latest remote commit
+                    spinner.text = `Pulling template branch '${branch}'...`;
+                    await templateGit.pull("origin", branch);
+                    spinner.succeed(`Template updated to latest '${branch}'`);
+                }
             }
             catch (err) {
-                spinner.fail(`Failed to switch branch: ${err instanceof Error ? err.message : String(err)}`);
-                process.exit(1);
+                spinner.warn(`Could not pull template (offline?): ${err instanceof Error ? err.message : String(err)}`);
             }
-        }
-        else {
-            spinner.warn("No template submodule found — branch switch skipped");
         }
     }
     spinner.text = "Computing pending changes...";
@@ -1157,14 +1252,76 @@ function safeIsDirectory(path) {
         return false;
     }
 }
+/**
+ * Remove the git modules cache for .chimera-lab/.template.
+ *
+ * Resolves the real git dir via `git rev-parse --git-dir` so this works
+ * both for normal repos and for repos that are themselves submodules (where
+ * `.git` is a file pointing to the parent's `.git/modules/<name>` dir).
+ *
+ * Also handles the edge case where `.git/modules/.chimera-lab` is a file
+ * rather than a directory (partial crash from a previous uninstall).
+ */
+async function cleanGitModulesCache(repoPath) {
+    let gitDir;
+    try {
+        const raw = new GitClient(repoPath).getRawGit();
+        const result = (await raw.revparse(["--git-dir"])).trim();
+        // result is either an absolute path or relative to repoPath
+        gitDir = result.startsWith("/") ? result : join(repoPath, result);
+    }
+    catch {
+        // Fallback: assume conventional .git directory
+        gitDir = join(repoPath, ".git");
+    }
+    const gitModulesPath = join(gitDir, "modules", ".chimera-lab", ".template");
+    const gitModulesParent = dirname(gitModulesPath); // <gitDir>/modules/.chimera-lab
+    try {
+        rmSync(gitModulesPath, { recursive: true, force: true });
+    }
+    catch {
+        // gitModulesPath is unreachable — likely because the parent .chimera-lab entry
+        // is a file rather than a directory. Remove the parent file instead.
+        try {
+            if (existsSync(gitModulesParent) && !statSync(gitModulesParent).isDirectory()) {
+                unlinkSync(gitModulesParent);
+            }
+        }
+        catch { /* best effort */ }
+    }
+}
 function buildTemplateRemoteUrl(templateName) {
     return `git@github.com:chimera-lab/${templateName}.git`;
 }
 async function installTemplateSubmodule(repoPath, remoteUrl, templateRefPath) {
     const git = new GitClient(repoPath).getRawGit();
     const relativeTemplatePath = ".chimera-lab/.template";
-    if (safeIsDirectory(templateRefPath)) {
-        return { added: false, reason: "already exists" };
+    const wasReplacing = safeIsDirectory(templateRefPath);
+    if (wasReplacing) {
+        // Check if the existing directory already points to the same remote
+        try {
+            const templateGit = new GitClient(templateRefPath);
+            if (await templateGit.isRepo()) {
+                const existingRemote = await templateGit.getRemoteUrl("origin");
+                if (existingRemote && existingRemote.trim() === remoteUrl.trim()) {
+                    return { added: false, reason: "already exists" };
+                }
+            }
+        }
+        catch {
+            // Can't read remote — fall through to full removal and re-add
+        }
+        // Remote differs (or unreadable) — run full uninstall before re-adding
+        const removed = await uninstallTemplateSubmodule(repoPath);
+        if (!removed) {
+            return { added: false, reason: "failed to remove existing submodule" };
+        }
+    }
+    else {
+        // Working tree directory doesn't exist, but a stale .git/modules cache
+        // may remain (e.g. from a previously crashed uninstall). Clear it now
+        // so git submodule add does not reuse the old cached repo.
+        await cleanGitModulesCache(repoPath);
     }
     if (existsSync(templateRefPath)) {
         unlinkSync(templateRefPath);
@@ -1172,7 +1329,7 @@ async function installTemplateSubmodule(repoPath, remoteUrl, templateRefPath) {
     try {
         await git.raw(["submodule", "add", remoteUrl, relativeTemplatePath]);
         await git.raw(["submodule", "update", "--init", relativeTemplatePath]);
-        return { added: true };
+        return { added: true, replaced: wasReplacing };
     }
     catch (error) {
         return {
@@ -1184,7 +1341,6 @@ async function installTemplateSubmodule(repoPath, remoteUrl, templateRefPath) {
 async function uninstallTemplateSubmodule(repoPath) {
     const git = new GitClient(repoPath).getRawGit();
     const relativeTemplatePath = ".chimera-lab/.template";
-    const gitModulesPath = join(repoPath, ".git", "modules", ".chimera-lab", ".template");
     const templateRefPath = join(repoPath, relativeTemplatePath);
     try {
         await git.raw(["submodule", "deinit", "-f", relativeTemplatePath]);
@@ -1203,7 +1359,7 @@ async function uninstallTemplateSubmodule(repoPath) {
             return false;
         }
     }
-    rmSync(gitModulesPath, { recursive: true, force: true });
+    await cleanGitModulesCache(repoPath);
     return true;
 }
 //# sourceMappingURL=repo.js.map

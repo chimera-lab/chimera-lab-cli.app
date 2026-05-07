@@ -152,6 +152,14 @@ export class GitClient {
         await this.git.raw(args);
     }
     /**
+     * Pull a submodule to the latest remote commit on its configured branch.
+     * Equivalent to `git submodule update --remote -- <path>`.
+     * @param submodulePath - relative path of the submodule (e.g. ".chimera-lab/.template")
+     */
+    async updateSubmoduleRemote(submodulePath) {
+        await this.git.raw(["submodule", "update", "--remote", "--", submodulePath]);
+    }
+    /**
      * Initialize specific submodules (or all when omitted)
      */
     async initSubmodules(paths, recursive = false) {
@@ -294,6 +302,19 @@ export class GitClient {
      */
     getRawGit() {
         return this.git;
+    }
+    /**
+     * Checkout a local branch. If the branch doesn't exist locally yet, create it
+     * tracking origin/<branch> (detached HEAD → branch).
+     */
+    async checkout(branch) {
+        try {
+            await this.git.checkout(branch);
+        }
+        catch {
+            // Branch doesn't exist locally — create it tracking the remote
+            await this.git.raw(["checkout", "-B", branch, `origin/${branch}`]);
+        }
     }
     /**
      * Fetch latest from remote for a submodule.

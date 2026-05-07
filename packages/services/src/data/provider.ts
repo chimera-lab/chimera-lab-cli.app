@@ -140,7 +140,7 @@ export class CmrDataProvider implements DataProvider {
     let resolved: unknown;
     try {
       const handlerResult = await entry.handler(params);
-      
+
       // Check if handler succeeded
       if (!handlerResult.success) {
         throw new Error(

@@ -229,52 +229,51 @@ function buildBatchGenerationPrompt(fileContent, blocks) {
     ].join("\n");
 }
 /**
- * Build one batch prompt covering every file that has pending LLM directives.
- * Response key format: "fileIndex.blockIndex" (e.g. "0.0", "1.2").
+ * Build the setup prompt for the first turn of a multi-turn LLM session.
+ * Establishes the JSON response format and includes the first file to generate.
  */
-function buildMultiFileBatchPrompt(tasks, cwd) {
-    const lines = [
+function buildSessionSetupPrompt(task, cwd) {
+    const rel = task.filePath.startsWith(cwd + "/") ? task.filePath.slice(cwd.length + 1) : task.filePath;
+    return [
         "You are filling documentation sections for a software project repository.",
         "Use #codebase to inspect the repository structure and key files before writing.",
         "",
+        "For each file I send you, respond with ONLY a JSON object mapping block indices to generated markdown content.",
+        "Requirements:",
+        "- Write markdown body content only — no section headings, no preamble, no meta-commentary",
+        "- Ensure all sections flow naturally when the document is read from start to finish",
+        "- Match the tone, style, and detail level already present in each document",
+        "- Be concise, accurate, and professional",
+        "- Do not repeat information already visible in surrounding sections",
+        "- Escape all newlines inside JSON string values as \\n — do NOT emit literal newlines inside strings",
+        "- Your entire response must be a single line starting with { and ending with }",
+        "- No code fences, no explanation, no other text before or after the JSON",
+        "",
+        `Example: {"0":"First paragraph.\\n\\nSecond paragraph.","1":"content for block 1"}`,
+        "",
+        ...buildFileSectionLines(task, rel),
+    ].join("\n");
+}
+/**
+ * Build a continuation prompt for subsequent files in the same session.
+ * The session already has context and format instructions from the setup turn.
+ */
+function buildFileResumePrompt(task, cwd) {
+    const rel = task.filePath.startsWith(cwd + "/") ? task.filePath.slice(cwd.length + 1) : task.filePath;
+    return buildFileSectionLines(task, rel).join("\n");
+}
+function buildFileSectionLines(task, rel) {
+    return [
+        `## File: ${rel}`,
+        "",
+        "```markdown",
+        task.content,
+        "```",
+        "",
+        "## Blocks to fill:",
+        "",
+        JSON.stringify(task.blocks),
     ];
-    for (let fi = 0; fi < tasks.length; fi++) {
-        const task = tasks[fi];
-        const rel = task.filePath.startsWith(cwd + "/")
-            ? task.filePath.slice(cwd.length + 1)
-            : task.filePath;
-        const blocksJson = JSON.stringify(task.blocks, null, 2);
-        lines.push(`## File ${fi}: ${rel}`);
-        lines.push("");
-        lines.push("```markdown");
-        lines.push(task.content);
-        lines.push("```");
-        lines.push("");
-        lines.push(`### Blocks to fill for File ${fi}:`);
-        lines.push("");
-        lines.push("```json");
-        lines.push(blocksJson);
-        lines.push("```");
-        lines.push("");
-    }
-    lines.push("## Requirements");
-    lines.push("");
-    lines.push("- Write markdown body content only — no section headings, no preamble, no meta-commentary.");
-    lines.push("- Ensure all sections in each file flow naturally when read from start to finish.");
-    lines.push("- Match the tone, style, and detail level already present in each document.");
-    lines.push("- Be concise, accurate, and professional.");
-    lines.push("- Do not repeat information already visible in the surrounding sections.");
-    lines.push("");
-    lines.push("## Response format");
-    lines.push("");
-    lines.push(`Keys use the format "fileIndex.blockIndex" (e.g. "0.0" for file 0 block 0, "1.2" for file 1 block 2).`);
-    lines.push("Respond with ONLY a valid JSON object. No explanation. No code fences. No other text. No prose.");
-    lines.push("IMPORTANT: Escape all newlines inside JSON string values as \\n — do NOT emit literal newlines inside strings.");
-    lines.push("");
-    lines.push(`Example: {"0.0":"content for file 0 block 0","1.0":"content for file 1 block 0"}`);
-    lines.push("");
-    lines.push("Your entire response must be a single line starting with { and ending with }.");
-    return lines.join("\n");
 }
 export async function renderLLMDirectives(input, cwd, options = {}) {
     const { findLLMDirectives } = await import("@chimera-lab/core");
@@ -556,9 +555,12 @@ const renderCommand = docsCommand
     const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
     // Merge policy skipRenderPhases into the CLI --skip set.
     // Note: RenderPhase uses "var" but the skip-set convention uses "vars".
+    // --force bypasses policy-level phase skips (e.g. to render inside a template repo).
     const skip = new Set(options.skip ?? []);
-    for (const phase of repoTypePolicy.skipRenderPhases ?? []) {
-        skip.add(phase === "var" ? "vars" : phase);
+    if (!options.force) {
+        for (const phase of repoTypePolicy.skipRenderPhases ?? []) {
+            skip.add(phase === "var" ? "vars" : phase);
+        }
     }
     const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
     const ignore = await getIgnorePatterns(cwd);
@@ -589,7 +591,8 @@ const renderCommand = docsCommand
     let done = 0;
     let inFlight = 0;
     let renderedCount = 0;
-    let unresolvedCount = 0;
+    let upToDateCount = 0;
+    const unresolvedDirectives = [];
     let aborted = false;
     const useSpinner = !options.output;
     const spinner = useSpinner
@@ -607,9 +610,10 @@ const renderCommand = docsCommand
         refreshSpinner();
     };
     // ── Global LLM pre-computation ─────────────────────────────────────────
-    // Scan every target file for pending LLM directives, build one mega-prompt
-    // covering all of them, make a SINGLE gh copilot call, and distribute
-    // results back per file. This ensures one conversation per execution.
+    // Scan every target file for pending LLM directives.
+    // Open a single named copilot session, send a setup message + one message
+    // per file, and collect JSON results. Errors are reported per-file so a
+    // single timeout does not kill the entire run.
     if (!skip.has("llm")) {
         const { findLLMDirectives: _scanLLM } = await import("@chimera-lab/core");
         const llmTasks = [];
@@ -625,41 +629,69 @@ const renderCommand = docsCommand
             llmTasks.push({ filePath, content: fc, blocks });
         }
         if (llmTasks.length > 0) {
-            // Initialise every task file as null (batch attempted, result pending)
+            // Initialise every task file as null (pending)
             for (const task of llmTasks)
                 globalLLMResults.set(task.filePath, null);
-            const totalBlocks = llmTasks.reduce((s, t) => s + Object.keys(t.blocks).length, 0);
-            spinner.text = chalk.dim(`LLM batch: ${llmTasks.length} file(s), ${totalBlocks} block(s)…`);
+            // Acquire backend once — errors here prevent all LLM work
+            let llmBackend;
             try {
-                const llmBackend = await getLLMBackend();
-                const builder = new ContextBuilder(cwd);
-                const codebaseCtx = builder.buildCodebaseContext();
-                const batchPrompt = buildMultiFileBatchPrompt(llmTasks, cwd);
-                const batchResult = await llmBackend.complete({
-                    prompt: batchPrompt,
-                    context: codebaseCtx || undefined,
-                });
-                if (batchResult.success && batchResult.content) {
-                    const responseBlocks = extractJsonFromLLMOutput(batchResult.content);
-                    if (responseBlocks) {
-                        for (let fi = 0; fi < llmTasks.length; fi++) {
-                            const task = llmTasks[fi];
-                            const fileResults = {};
-                            const blockCount = Object.keys(task.blocks).length;
-                            for (let bi = 0; bi < blockCount; bi++) {
-                                const val = responseBlocks[`${fi}.${bi}`];
-                                if (val !== undefined)
-                                    fileResults[String(bi)] = val;
+                llmBackend = await getLLMBackend();
+            }
+            catch (err) {
+                const errMsg = err instanceof Error ? err.message : String(err);
+                spinner.stop();
+                console.log(`${icons.cross} ${chalk.red("LLM backend unavailable:")} ${chalk.dim(errMsg)}`);
+                spinner.start();
+            }
+            if (llmBackend) {
+                // Unique session name for this run — all files share the same session
+                const { randomUUID } = await import("node:crypto");
+                const sessionName = `cmr-${randomUUID().slice(0, 8)}`;
+                spinner.stop();
+                console.log(`${icons.info} ${chalk.dim("LLM session")} ${chalk.cyan(sessionName)} · ${llmTasks.length} file(s)`);
+                spinner.start();
+                for (let fi = 0; fi < llmTasks.length; fi++) {
+                    const task = llmTasks[fi];
+                    const rel = task.filePath.startsWith(cwd + "/")
+                        ? task.filePath.slice(cwd.length + 1)
+                        : task.filePath;
+                    const blockCount = Object.keys(task.blocks).length;
+                    spinner.text =
+                        chalk.dim(`LLM [${fi + 1}/${llmTasks.length}]`) +
+                            ` ${chalk.bold(rel)}` +
+                            chalk.dim(` · ${blockCount} block${blockCount === 1 ? "" : "s"}…`);
+                    try {
+                        const result = await llmBackend.complete({
+                            prompt: fi === 0
+                                ? buildSessionSetupPrompt(task, cwd)
+                                : buildFileResumePrompt(task, cwd),
+                            session: { name: sessionName, resume: fi > 0 },
+                        });
+                        if (result.success && result.content) {
+                            const parsed = extractJsonFromLLMOutput(result.content);
+                            if (parsed) {
+                                globalLLMResults.set(task.filePath, parsed);
                             }
-                            globalLLMResults.set(task.filePath, fileResults);
+                            else {
+                                spinner.stop();
+                                console.log(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim("response is not valid JSON")}`);
+                                spinner.start();
+                            }
+                        }
+                        else {
+                            const errMsg = result.error ?? "backend returned no content";
+                            spinner.stop();
+                            console.log(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim(errMsg)}`);
+                            spinner.start();
                         }
                     }
-                    // else: JSON parse failed → all task files stay null
+                    catch (err) {
+                        const errMsg = err instanceof Error ? err.message : String(err);
+                        spinner.stop();
+                        console.log(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim(errMsg)}`);
+                        spinner.start();
+                    }
                 }
-                // else: backend call failed → all task files stay null
-            }
-            catch {
-                // Backend unavailable → all task files stay null
             }
             refreshSpinner();
         }
@@ -688,7 +720,7 @@ const renderCommand = docsCommand
         const nodes = parseAllDirectives(content);
         // 0. Layout directives: <!-- <list ...> --> / <!-- <table ...> -->
         if (layoutResolver) {
-            const layoutNodes = nodes.filter((n) => (n.type === "list" || n.type === "table") && (options.overwrite || !n.applied));
+            const layoutNodes = nodes.filter((n) => (n.type === "list" || n.type === "table" || n.type === "card") && (options.overwrite || !n.applied));
             if (layoutNodes.length > 0) {
                 const layoutResult = await layoutResolver.resolve(content, {
                     cwd,
@@ -723,13 +755,12 @@ const renderCommand = docsCommand
                 if (result !== null) {
                     content = replaceDirectiveContent(content, directive, `\n\n${result.markdown}\n\n`, { markApplied: true });
                     resolved++;
+                    fileLog(`  ${icons.check} ${chalk.dim("badges")} ${chalk.cyan(directive.name)}`);
                     if (result.missing.length > 0) {
                         fileLog(`  ${icons.warning} ${chalk.dim("badges")} ${chalk.yellow(`missing: ${result.missing.join(", ")}`)}`);
                     }
                 }
             }
-            if (resolved > 0)
-                fileLog(`  ${icons.check} ${chalk.dim("badges")} ${chalk.dim(`(${resolved})`)}`);
         }
         // 0.9. <link> directives
         if (!skip.has("link")) {
@@ -754,14 +785,14 @@ const renderCommand = docsCommand
                         stripWrapper: inUrl,
                     });
                     resolved++;
+                    const preview = value.length > 48 ? value.slice(0, 47) + "\u2026" : value;
+                    fileLog(`  ${icons.check} ${chalk.dim("var")} ${chalk.cyan(directive.key)} ${chalk.dim("\u2192")} ${chalk.green(preview)}`);
                 }
                 else {
                     // Nudge user once per missing important settings key.
                     maybeWarnMissingSetting(directive.key, { source: "rendering" });
                 }
             }
-            if (resolved > 0)
-                fileLog(`  ${icons.check} ${chalk.dim("var")} ${chalk.dim(`(${resolved})`)}`);
         }
         // 1.5. <code> directive resolution
         if (!skip.has("code")) {
@@ -782,10 +813,9 @@ const renderCommand = docsCommand
                 if (result.success && result.content !== undefined) {
                     content = replaceDirectiveContent(content, directive, result.content, { markApplied: true });
                     resolved++;
+                    fileLog(`  ${icons.check} ${chalk.dim("i18n")} ${chalk.cyan(directive.reference)}`);
                 }
             }
-            if (resolved > 0)
-                fileLog(`  ${icons.check} ${chalk.dim("i18n")} ${chalk.dim(`(${resolved})`)}`);
         }
         // 3. Fragment directives
         if (fragmentResolver) {
@@ -798,10 +828,10 @@ const renderCommand = docsCommand
                 if (result.success && result.content !== undefined) {
                     content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
                     resolved++;
+                    const src = directive.source.length > 50 ? directive.source.slice(0, 49) + "\u2026" : directive.source;
+                    fileLog(`  ${icons.check} ${chalk.dim("fragment")} ${chalk.cyan(src)}`);
                 }
             }
-            if (resolved > 0)
-                fileLog(`  ${icons.check} ${chalk.dim("fragment")} ${chalk.dim(`(${resolved})`)}`);
         }
         // 4. CMR directives
         if (cmrResolver) {
@@ -810,7 +840,7 @@ const renderCommand = docsCommand
             // source range falls inside a layout (table/list) node so they are
             // not double-rendered by both the layout pass and this flat pass.
             const layoutRanges = nodes
-                .filter((n) => n.type === "list" || n.type === "table")
+                .filter((n) => n.type === "list" || n.type === "table" || n.type === "card")
                 .map((n) => n.range);
             const isInsideLayout = (n) => layoutRanges.some((r) => n.range.start >= r.start && n.range.end <= r.end);
             const cmrDirectives = nodes
@@ -818,16 +848,20 @@ const renderCommand = docsCommand
                 .map((n) => n);
             for (const directive of cmrDirectives) {
                 const result = await cmrResolver.resolve(directive);
-                if (result.success && result.content !== undefined) {
+                if (!result.success) {
+                    // CMR directive failed: treat as fatal error
+                    fileLog(`  ${icons.cross} ${chalk.red("cmr")} ${chalk.cyan(directive.command)} ${chalk.red(result.error || "unknown error")}`);
+                    throw new Error(`CMR directive failed in ${relativePath}: ${directive.command}\n${result.error}`);
+                }
+                if (result.content !== undefined) {
                     // When a handler returns omit:true, render an empty body (no
                     // placeholder) and leave the surrounding H3 heading in place.
                     const body = result.omit ? "" : `\n\n${result.content}\n\n`;
                     content = replaceDirectiveContent(content, directive, body, { markApplied: true });
                     resolved++;
+                    fileLog(`  ${icons.check} ${chalk.dim("cmr")} ${chalk.cyan(directive.command)}`);
                 }
             }
-            if (resolved > 0)
-                fileLog(`  ${icons.check} ${chalk.dim("cmr")} ${chalk.dim(`(${resolved})`)}`);
         }
         // 5. LLM directives (single batch call for all pending blocks)
         if (!skip.has("llm")) {
@@ -839,17 +873,23 @@ const renderCommand = docsCommand
                         chalk.dim(` · llm (${prompts.length} block${prompts.length === 1 ? "" : "s"})…`);
                 },
                 onComplete: (prompts) => {
-                    fileLog(`  ${icons.check} ${chalk.dim("llm")} ${chalk.dim(`(${prompts.length})`)}`);
+                    for (const prompt of prompts) {
+                        const preview = prompt.length > 50 ? prompt.slice(0, 49) + "\u2026" : prompt;
+                        fileLog(`  ${icons.check} ${chalk.dim("llm")} ${chalk.cyan(preview)}`);
+                    }
                     refreshSpinner();
                 },
-                onUnresolved: (msg) => {
-                    fileLog(`  ${icons.cross} ${chalk.dim("llm")} ${chalk.red(msg)}`);
+                onUnresolved: (msg, error) => {
+                    const detail = error ? chalk.dim(`: ${error.length > 120 ? error.slice(0, 119) + "\u2026" : error}`) : "";
+                    fileLog(`  ${icons.cross} ${chalk.dim("llm")} ${chalk.red(msg)}${detail}`);
+                    // Extract prompt name from "Unresolved LLM directive: <!-- <llm prompt=\"...\"" pattern
+                    const promptMatch = msg.match(/llm prompt="([^"]+)"/);
+                    const promptName = promptMatch?.[1] ?? msg.replace(/^Unresolved LLM directive:\s*/i, "").slice(0, 60);
+                    unresolvedDirectives.push({ file: relativePath, prompt: promptName, error });
                     refreshSpinner();
                 },
             });
             content = llmResult.content;
-            if (llmResult.hasUnresolved)
-                unresolvedCount++;
         }
         // 6. TOC directives
         if (tocResolver) {
@@ -862,27 +902,43 @@ const renderCommand = docsCommand
                 if (result.success && result.content !== undefined) {
                     content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
                     resolved++;
+                    const entryCount = result.content.split("\n").filter((l) => l.trim().startsWith("- ")).length;
+                    fileLog(`  ${icons.check} ${chalk.dim("toc")} ${chalk.dim(`(${entryCount} entr${entryCount === 1 ? "y" : "ies"})`)}`);
                 }
             }
-            if (resolved > 0)
-                fileLog(`  ${icons.check} ${chalk.dim("toc")} ${chalk.dim(`(${resolved})`)}`);
         }
-        if (!aborted && content !== original) {
+        const hasErrors = logs.some((l) => l.includes(icons.cross));
+        const changed = content !== original;
+        // Show block if: content changed, errors present, or --overwrite was used
+        // and we actually processed some directives (logs exist) but values were unchanged.
+        const upToDate = !changed && !hasErrors && logs.length > 0;
+        if (!aborted && (changed || hasErrors || upToDate)) {
             if (options.output) {
-                if (renderedCount > 0)
-                    process.stdout.write("\n");
-                process.stdout.write(`--- ${relativePath} ---\n`);
-                process.stdout.write(content);
+                if (changed) {
+                    if (renderedCount > 0)
+                        process.stdout.write("\n");
+                    process.stdout.write(`--- ${relativePath} ---\n`);
+                    process.stdout.write(content);
+                }
             }
             else if (options.apply) {
-                const { writeFileSync } = await import("node:fs");
-                writeFileSync(file, content);
-                printBlock([`${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
+                if (changed) {
+                    const { writeFileSync } = await import("node:fs");
+                    writeFileSync(file, content);
+                }
+                const prefix = changed ? icons.check : (hasErrors ? icons.cross : chalk.dim(icons.check));
+                printBlock([`${prefix} ${chalk.bold(relativePath)}`, ...logs, ""]);
             }
             else {
-                printBlock([`${chalk.dim("dry-run")} ${icons.check} ${chalk.bold(relativePath)}`, ...logs, ""]);
+                const prefix = changed
+                    ? `${chalk.dim("dry-run")} ${icons.check}`
+                    : (hasErrors ? icons.cross : `${chalk.dim("dry-run")} ${chalk.dim(icons.check)}`);
+                printBlock([`${prefix} ${chalk.bold(relativePath)}`, ...logs, ""]);
             }
-            renderedCount++;
+            if (changed)
+                renderedCount++;
+            else if (upToDate)
+                upToDateCount++;
         }
     }
     async function worker() {
@@ -901,18 +957,38 @@ const renderCommand = docsCommand
     process.off("SIGTERM", cleanup);
     spinner.stop();
     if (!options.output) {
-        if (renderedCount === 0) {
+        if (renderedCount === 0 && upToDateCount === 0 && unresolvedDirectives.length === 0) {
             output.success("No pending directives found");
         }
-        else if (options.apply) {
-            output.success(`Rendered ${renderedCount} file(s)`);
+        else if (renderedCount > 0) {
+            if (options.apply) {
+                output.success(`Rendered ${renderedCount} file(s)`);
+            }
+            else {
+                output.info(`Would render ${renderedCount} file(s) (use --apply to write)`);
+            }
         }
-        else {
-            output.info(`Would render ${renderedCount} file(s) (use --apply to write)`);
+        else if (upToDateCount > 0 && unresolvedDirectives.length === 0) {
+            output.success(`${upToDateCount} file(s) already up to date`);
         }
     }
-    if (unresolvedCount > 0) {
-        output.error(`${unresolvedCount} unresolved LLM directive(s)`);
+    if (unresolvedDirectives.length > 0) {
+        console.log();
+        output.error(`${unresolvedDirectives.length} unresolved LLM directive(s):`);
+        // Group by file
+        const byFile = new Map();
+        for (const { file, prompt } of unresolvedDirectives) {
+            if (!byFile.has(file))
+                byFile.set(file, []);
+            byFile.get(file).push(prompt);
+        }
+        for (const [file, prompts] of byFile) {
+            console.log(`  ${chalk.bold(file)}`);
+            for (const p of prompts) {
+                console.log(`    ${chalk.dim("•")} ${chalk.yellow(p)}`);
+            }
+        }
+        console.log();
         process.exit(1);
     }
 });
@@ -1080,7 +1156,11 @@ renderCommand
             }
             if (content !== before) {
                 const tag = innerTag(node.rawOpen);
-                logs.push(`  ${icons.check} ${chalk.dim("clear")} ${chalk.dim(tag)}`);
+                const oldVal = node.innerContent.trim();
+                const snippet = oldVal.length > 0 && !/^\s*`directive:\s/.test(oldVal)
+                    ? chalk.dim(" \u2190 ") + chalk.dim(oldVal.replace(/\s*\n\s*/g, " ").slice(0, 60) + (oldVal.replace(/\s*\n\s*/g, " ").length > 60 ? "\u2026" : ""))
+                    : "";
+                logs.push(`  ${icons.check} ${chalk.dim("clear")} ${chalk.dim(tag)}${snippet}`);
                 cleared++;
             }
         }

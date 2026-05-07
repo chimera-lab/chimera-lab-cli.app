@@ -10,10 +10,16 @@
  *
  * `<table>` output:
  *   GFM pipe table using `mdTable()` from directives/utils.
+ *
+ * `<card>` output:
+ *   Structured Markdown blocks per item, controlled by the `layout` attribute
+ *   (grid-template-area syntax: `,` = new row, `|` = same row).
+ *   Default layout: `"header,context,link"`.
+ *   Heading level controlled by the `level` attribute (default: `"3"`).
  */
 
-import type { ListNode, TableNode } from "@chimera-lab/core";
-import { evalBindingAsArray, evalBindingAsString } from "@chimera-lab/core";
+import type { ListNode, TableNode, CardNode } from "@chimera-lab/core";
+import { evalBindingAsArray } from "@chimera-lab/core";
 import type { DirectiveVisitor, BindingScope } from "./visitor.js";
 import { mdTable } from "../directives/utils.js";
 
@@ -69,5 +75,92 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
     }
 
     return mdTable(headers, rows);
+  }
+
+  visitCard(node: CardNode, scope: BindingScope): string {
+    const headerExpr = node.attrs["header"];
+    const linkExpr = node.attrs["link"];
+    const contextExpr = node.attrs["context"];
+
+    if (!headerExpr) {
+      return "_[card: missing required `header` attribute]_";
+    }
+
+    const headers = evalBindingAsArray(headerExpr, scope);
+    const links = linkExpr ? evalBindingAsArray(linkExpr, scope) : [];
+    const contexts = contextExpr ? evalBindingAsArray(contextExpr, scope) : [];
+
+    const itemCount = headers.length;
+    if (itemCount === 0) {
+      return "_No items._";
+    }
+
+    // Parse layout string: rows separated by ",", fields in same row by "|"
+    const layoutStr = node.attrs["layout"] ?? "header,context,link";
+    const rows = layoutStr.split(",").map((row) =>
+      row.trim().split("|").map((f) => f.trim())
+    );
+
+    const levelNum = parseInt(node.attrs["level"] ?? "3", 10);
+    const hashes = "#".repeat(Math.max(1, Math.min(6, levelNum)));
+
+    const itemBlocks: string[] = [];
+
+    for (let idx = 0; idx < itemCount; idx++) {
+      const headerVal = headers[idx] ?? "";
+      const linkVal = links[idx] ?? "";
+      const contextVal = contexts[idx] ?? "";
+
+      const renderedRows: string[] = [];
+
+      for (const rowFields of rows) {
+        if (rowFields.length === 1) {
+          const field = rowFields[0]!;
+          if (field === "header") {
+            renderedRows.push(`${hashes} ${headerVal}`);
+          } else if (field === "link") {
+            if (linkVal) {
+              renderedRows.push(`[${headerVal}](${linkVal})`);
+            }
+          } else if (field === "context") {
+            if (contextVal) {
+              renderedRows.push(contextVal);
+            }
+          }
+        } else {
+          // Multiple fields on same row
+          const hasHeader = rowFields.includes("header");
+          const hasLink = rowFields.includes("link");
+          const hasContext = rowFields.includes("context");
+
+          if (hasHeader && hasLink) {
+            // Heading with embedded link
+            if (linkVal) {
+              renderedRows.push(`${hashes} [${headerVal}](${linkVal})`);
+            } else {
+              renderedRows.push(`${hashes} ${headerVal}`);
+            }
+          } else if (hasContext && hasLink) {
+            const parts: string[] = [];
+            if (contextVal) parts.push(contextVal);
+            if (linkVal) parts.push(`[${headerVal}](${linkVal})`);
+            if (parts.length > 0) renderedRows.push(parts.join(" "));
+          } else {
+            // Generic: render each field value separated by space
+            const parts: string[] = [];
+            for (const f of rowFields) {
+              if (f === "header" && headerVal) parts.push(headerVal);
+              else if (f === "link" && linkVal) parts.push(`[${headerVal}](${linkVal})`);
+              else if (f === "context" && contextVal) parts.push(contextVal);
+            }
+            if (parts.length > 0) renderedRows.push(parts.join(" "));
+          }
+        }
+      }
+
+      itemBlocks.push(renderedRows.filter(Boolean).join("\n\n"));
+    }
+
+    return itemBlocks.join("\n\n");
   }
 }

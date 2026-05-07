@@ -11,7 +11,7 @@
  * their inputs — no side-effects, no I/O.
  */
 
-import type { ListNode, TableNode } from "@chimera-lab/core";
+import type { ListNode, TableNode, CardNode } from "@chimera-lab/core";
 
 // ─── Shared context ────────────────────────────────────────────────────────────
 
@@ -32,4 +32,5 @@ export type BindingScope = Record<string, unknown>;
 export interface DirectiveVisitor<T> {
   visitList?(node: ListNode, scope: BindingScope): T;
   visitTable?(node: TableNode, scope: BindingScope): T;
+  visitCard?(node: CardNode, scope: BindingScope): T;
 }

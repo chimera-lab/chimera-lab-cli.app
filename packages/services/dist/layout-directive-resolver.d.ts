@@ -1,7 +1,7 @@
 /**
  * LayoutDirectiveResolver
  *
- * End-to-end resolver for `<list>` and `<table>` layout directives.
+ * End-to-end resolver for `<list>`, `<table>`, and `<card>` layout directives.
  *
  * Pipeline (per file):
  *   1. Parse the markdown source with the recursive-descent parser.

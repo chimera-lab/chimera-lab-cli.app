@@ -936,7 +936,7 @@ const renderCommand = docsCommand
         // 0. Layout directives: <!-- <list ...> --> / <!-- <table ...> -->
         if (layoutResolver) {
           const layoutNodes = nodes.filter(
-            (n) => (n.type === "list" || n.type === "table") && (options.overwrite || !n.applied)
+            (n) => (n.type === "list" || n.type === "table" || n.type === "card") && (options.overwrite || !n.applied)
           );
           if (layoutNodes.length > 0) {
             const layoutResult = await layoutResolver.resolve(content, {
@@ -1063,7 +1063,7 @@ const renderCommand = docsCommand
           // source range falls inside a layout (table/list) node so they are
           // not double-rendered by both the layout pass and this flat pass.
           const layoutRanges = nodes
-            .filter((n) => n.type === "list" || n.type === "table")
+            .filter((n) => n.type === "list" || n.type === "table" || n.type === "card")
             .map((n) => n.range);
           const isInsideLayout = (n: FlatCmrNode) =>
             layoutRanges.some((r) => n.range.start >= r.start && n.range.end <= r.end);

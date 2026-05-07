@@ -19,9 +19,6 @@ export interface CmrResolveResult {
      */
     omit?: boolean;
 }
-/**
- * CMR Directive Resolver
- */
 export declare class CmrDirectiveResolver {
     /**
      * Resolve a single CMR directive to markdown content

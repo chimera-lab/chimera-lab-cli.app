@@ -84,6 +84,12 @@ export declare class GitClient {
      */
     updateSubmodules(init?: boolean, recursive?: boolean): Promise<void>;
     /**
+     * Pull a submodule to the latest remote commit on its configured branch.
+     * Equivalent to `git submodule update --remote -- <path>`.
+     * @param submodulePath - relative path of the submodule (e.g. ".chimera-lab/.template")
+     */
+    updateSubmoduleRemote(submodulePath: string): Promise<void>;
+    /**
      * Initialize specific submodules (or all when omitted)
      */
     initSubmodules(paths?: string[], recursive?: boolean): Promise<void>;
@@ -138,6 +144,11 @@ export declare class GitClient {
      * Get raw git instance for advanced operations
      */
     getRawGit(): SimpleGit;
+    /**
+     * Checkout a local branch. If the branch doesn't exist locally yet, create it
+     * tracking origin/<branch> (detached HEAD → branch).
+     */
+    checkout(branch: string): Promise<void>;
     /**
      * Fetch latest from remote for a submodule.
      * @param absoluteSubmodulePath - absolute filesystem path to the submodule directory

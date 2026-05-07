@@ -44,7 +44,7 @@ describe("CmrDataProvider", () => {
 
   it("caches resolved data by command key", async () => {
     const firstCacheSize = ctx.cache.size;
-    
+
     // Verify cache is empty initially
     expect(firstCacheSize).toBe(0);
   });

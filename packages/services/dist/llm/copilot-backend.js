@@ -1,10 +1,11 @@
 /**
  * GitHub Copilot CLI Backend
  *
- * Uses `gh copilot` commands for LLM operations.
- * gh copilot is now built-in to gh CLI (not an extension).
+ * Uses `copilot` CLI for LLM operations with multi-turn session support.
+ * Sessions are started with --name and resumed with --resume, enabling
+ * multiple files to share the same conversation context.
  */
-import { execSync, spawn, spawnSync } from "node:child_process";
+import { spawnSync, spawn } from "node:child_process";
 /** All active gh copilot child processes — killed on SIGINT/abort. */
 const activeProcesses = new Set();
 /** Kill every running gh copilot subprocess immediately. */
@@ -18,12 +19,11 @@ export function killAllActiveProcesses() {
     activeProcesses.clear();
 }
 /**
- * Check if gh copilot is available (built-in or installed)
+ * Check if the copilot CLI binary is available.
  */
-function isGhCopilotAvailable() {
+function isCopilotAvailable() {
     try {
-        // gh copilot --help returns 0 if available
-        const result = spawnSync("gh", ["copilot", "--help"], {
+        const result = spawnSync("copilot", ["--version"], {
             encoding: "utf-8",
             timeout: 5000,
             stdio: ["pipe", "pipe", "pipe"],
@@ -35,81 +35,66 @@ function isGhCopilotAvailable() {
     }
 }
 /**
- * Check if gh is authenticated
- */
-function isGhAuthenticated() {
-    try {
-        const result = spawnSync("gh", ["auth", "status"], {
-            encoding: "utf-8",
-            timeout: 5000,
-        });
-        return result.status === 0;
-    }
-    catch {
-        return false;
-    }
-}
-/**
- * Strip agent interaction logs from gh copilot output and remove duplicate draft iterations.
+ * Parse JSONL output from `copilot --output-format json` and return the
+ * content of the final assistant message (phase === "final_answer").
  *
- * gh copilot -p runs in agentic mode: the raw stdout includes tool-call markers
- * (● Writer, │ Read, └ Todo), meta-commentary, and multiple draft iterations of the
- * same content. This function removes all of that and returns only the final text.
+ * JSONL schema relevant to us:
+ *   assistant.message_start  → data.messageId, data.phase ("planning" | "final_answer" | ...)
+ *   assistant.message        → data.messageId, data.content (full assembled text)
+ *
+ * Strategy: build a map of messageId → phase from start events,
+ * then find the assistant.message whose phase is "final_answer".
+ * Fallback: use the LAST assistant.message if no final_answer phase is found.
  */
-function cleanCopilotOutput(raw) {
-    const lines = raw.split("\n");
-    const filtered = [];
-    let inCodeBlock = false;
-    for (const line of lines) {
-        // Track fenced code blocks — never filter content inside them
-        if (/^```/.test(line)) {
-            inCodeBlock = !inCodeBlock;
-            filtered.push(line);
+function extractAssistantContent(jsonl) {
+    const phases = new Map(); // messageId → phase
+    const messages = [];
+    for (const raw of jsonl.split("\n")) {
+        const line = raw.trim();
+        if (!line)
+            continue;
+        let obj;
+        try {
+            obj = JSON.parse(line);
+        }
+        catch {
             continue;
         }
-        if (inCodeBlock) {
-            filtered.push(line);
+        const type = obj["type"];
+        const data = obj["data"];
+        if (!type || !data)
             continue;
+        if (type === "assistant.message_start") {
+            const id = data["messageId"];
+            const phase = data["phase"];
+            if (id && phase)
+                phases.set(id, phase);
         }
-        // Agent action markers: ● Writer ..., ● skill(...), ● Read ..., ● Search ...
-        if (/^●\s/.test(line))
-            continue;
-        // Tree indentation lines produced by tool-call output (│ ├ └ with leading spaces)
-        if (/^\s+[│├└]/.test(line))
-            continue;
-        // Meta-commentary lines the agent adds before/after generating content
-        if (/^I(?:'m| am| found| checked| pulled|'ve)\s/i.test(line.trimStart()))
-            continue;
-        if (/^No actionable task/i.test(line))
-            continue;
-        filtered.push(line);
+        else if (type === "assistant.message") {
+            const id = data["messageId"];
+            const content = data["content"];
+            if (id && typeof content === "string") {
+                messages.push({ messageId: id, content });
+            }
+        }
     }
-    // Collapse runs of blank lines to a single blank line
-    const text = filtered.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-    if (!text)
-        return raw; // fallback: nothing survived — return original
-    // Deduplicate paragraphs: when the model iterates over multiple drafts the
-    // same paragraph block may appear several times. Keep only the last occurrence.
-    const parts = text.split(/\n\n+/);
-    const lastIndexOf = new Map();
-    parts.forEach((p, i) => {
-        const key = p.trim();
-        if (key)
-            lastIndexOf.set(key, i);
-    });
-    const deduped = parts.filter((p, i) => {
-        const key = p.trim();
-        return key !== "" && (lastIndexOf.get(key) ?? -1) === i;
-    });
-    return deduped.join("\n\n");
+    if (messages.length === 0)
+        return null;
+    // Prefer the final_answer phase message
+    const finalAnswer = messages.find((m) => phases.get(m.messageId) === "final_answer");
+    if (finalAnswer)
+        return finalAnswer.content.trim();
+    // Fallback: last assistant message
+    return messages[messages.length - 1].content.trim();
 }
 /**
- * Run gh copilot with a prompt (async — does not block the event loop).
+ * Run copilot with a prompt (async — does not block the event loop).
+ * Supports multi-turn sessions via --name (start) / --resume (continue).
  * Registers the child process in `activeProcesses` so it can be killed on abort.
  */
-function runCopilotPrompt(prompt, signal) {
+function runCopilotPrompt(prompt, opts) {
     return new Promise((resolve) => {
-        if (signal?.aborted) {
+        if (opts?.signal?.aborted) {
             resolve({ success: false, error: "Aborted" });
             return;
         }
@@ -122,40 +107,54 @@ function runCopilotPrompt(prompt, signal) {
                 resolve(result);
             }
         };
-        const proc = spawn("gh", ["copilot", "-p", prompt], {
+        // Build argument list:
+        //   --output-format json → JSONL output: structured events, no text noise
+        //   --name <name>        → start a new named session
+        //   --resume <name>      → continue an existing session
+        //   --allow-all-tools    → allow file-reading tools without confirmation
+        //   --no-ask-user        → agent never pauses to ask questions
+        //   -p <prompt>          → non-interactive prompt
+        const args = ["--output-format", "json"];
+        if (opts?.session) {
+            if (opts.session.resume) {
+                args.push("--resume", opts.session.name);
+            }
+            else {
+                args.push("--name", opts.session.name);
+            }
+        }
+        args.push("--allow-all-tools", "--no-ask-user", "-p", prompt);
+        const proc = spawn("copilot", args, {
             stdio: ["pipe", "pipe", "pipe"],
         });
         activeProcesses.add(proc);
         const timer = setTimeout(() => {
             proc.kill("SIGTERM");
-            settle({ success: false, error: "gh copilot timed out (120s)" });
-        }, 120000);
+            settle({ success: false, error: "copilot timed out (300s)" });
+        }, 300000);
         proc.stdout.on("data", (chunk) => { stdout += chunk.toString(); });
         proc.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
         proc.on("close", (code) => {
             clearTimeout(timer);
             activeProcesses.delete(proc);
             if (code !== 0) {
-                settle({ success: false, error: stderr.trim() || "gh copilot failed" });
+                settle({ success: false, error: stderr.trim() || "copilot failed" });
                 return;
             }
-            // Remove trailing stats footer (Changes / Requests / Tokens lines)
-            const lines = stdout.trim().split("\n");
-            const withoutStats = [];
-            for (const line of lines) {
-                if (line.startsWith("Changes") || line.startsWith("Requests") || line.startsWith("Tokens"))
-                    break;
-                withoutStats.push(line);
+            // Parse JSONL stdout to extract the final assistant message content
+            const content = extractAssistantContent(stdout);
+            if (!content) {
+                settle({ success: false, error: "copilot returned no assistant message" });
+                return;
             }
-            const cleaned = cleanCopilotOutput(withoutStats.join("\n"));
-            settle({ success: true, content: cleaned });
+            settle({ success: true, content });
         });
         proc.on("error", (err) => {
             clearTimeout(timer);
             activeProcesses.delete(proc);
-            settle({ success: false, error: `Failed to run gh copilot: ${err.message}` });
+            settle({ success: false, error: `Failed to run copilot: ${err.message}` });
         });
-        signal?.addEventListener("abort", () => {
+        opts?.signal?.addEventListener("abort", () => {
             clearTimeout(timer);
             proc.kill("SIGTERM");
             activeProcesses.delete(proc);
@@ -170,22 +169,8 @@ export class GhCopilotBackend {
     name = "gh-copilot";
     _availabilityError = "";
     async isAvailable() {
-        // Check gh is installed
-        try {
-            execSync("which gh", { encoding: "utf-8" });
-        }
-        catch {
-            this._availabilityError = "gh CLI not installed. Install from https://cli.github.com/";
-            return false;
-        }
-        // Check authentication
-        if (!isGhAuthenticated()) {
-            this._availabilityError = "gh not authenticated. Run: gh auth login";
-            return false;
-        }
-        // Check gh copilot is available (built-in since gh 2.x)
-        if (!isGhCopilotAvailable()) {
-            this._availabilityError = "gh copilot not available. Update gh CLI: gh upgrade";
+        if (!isCopilotAvailable()) {
+            this._availabilityError = "copilot CLI not installed. Install from https://github.com/github/copilot-cli or run: npm install -g @github-copilot/cli";
             return false;
         }
         return true;
@@ -194,12 +179,14 @@ export class GhCopilotBackend {
         return this._availabilityError;
     }
     async complete(options) {
-        // Build full prompt with context
         let fullPrompt = options.prompt;
         if (options.context) {
             fullPrompt = `Context:\n${options.context}\n\nRequest:\n${options.prompt}`;
         }
-        return runCopilotPrompt(fullPrompt, options.signal);
+        return runCopilotPrompt(fullPrompt, {
+            session: options.session,
+            signal: options.signal,
+        });
     }
     async explain(code) {
         return runCopilotPrompt(`Explain this code:\n\n${code}`);

@@ -16,6 +16,7 @@ import type {
   LayoutDirectiveNode,
   ListNode,
   TableNode,
+  CardNode,
   DataNode,
   LayoutCmrNode,
   BaseLayoutNode,
@@ -63,12 +64,12 @@ interface Token {
 // Open: <!-- <tagName attrs...> -->
 // Supports: key="value"  key='value'  barekey (applied)
 const LAYOUT_OPEN_RE =
-  /<!--\s*<(list|table|data|cmr|code|var|link)\b([^>]*?)>\s*-->/g;
+  /<!--\s*<(list|table|card|data|cmr|code|var|link)\b([^>]*?)>\s*-->/g;
 
 // Close: <!-- </tagName> --> or <!-- </tagName attrs...> -->
 // Optional attrs in close tag are allowed (e.g. <!-- </data name="X"> -->) and ignored.
 const LAYOUT_CLOSE_RE =
-  /<!--\s*<\/(list|table|data|cmr|code|var|link)(?:\s[^>]*)?\s*>\s*-->/g;
+  /<!--\s*<\/(list|table|card|data|cmr|code|var|link)(?:\s[^>]*)?\s*>\s*-->/g;
 
 // ─── Attribute parser ────────────────────────────────────────────────────────
 
@@ -253,6 +254,47 @@ export function parseLayoutDirectives(src: string): LayoutDirectiveNode[] {
     );
   }
 
+  function parseCard(openToken: Token): CardNode {
+    const dataChildren: DataNode[] = [];
+
+    while (i < tokens.length) {
+      const tok = tokens[i]!;
+
+      if (tok.kind === "open" && tok.tag === "data") {
+        i++;
+        dataChildren.push(parseData(tok));
+        continue;
+      }
+
+      if (tok.kind === "close" && tok.tag === "card") {
+        i++;
+        const range: SourceRange = {
+          start: openToken.offset,
+          end: tok.offset + tok.raw.length,
+        };
+        const innerContent = extractInnerContent(src, openToken, tok);
+        return {
+          type: "card",
+          attrs: openToken.attrs,
+          rawOpen: openToken.raw,
+          rawClose: tok.raw,
+          range,
+          applied: openToken.attrs["applied"] === "true",
+          dataChildren,
+          innerContent,
+        };
+      }
+
+      i++;
+    }
+
+    throw new DirectiveParseError(
+      `Unclosed <card> tag`,
+      lineAt(src, openToken.offset),
+      openToken.offset
+    );
+  }
+
   function parseData(openToken: Token): DataNode {
     const name = openToken.attrs["name"];
     if (!name) {
@@ -365,6 +407,11 @@ export function parseLayoutDirectives(src: string): LayoutDirectiveNode[] {
 
     if (tok.kind === "open" && tok.tag === "table") {
       result.push(parseTable(tok));
+      continue;
+    }
+
+    if (tok.kind === "open" && tok.tag === "card") {
+      result.push(parseCard(tok));
       continue;
     }
 

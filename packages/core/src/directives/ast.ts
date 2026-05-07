@@ -113,10 +113,41 @@ export interface TableNode extends BaseLayoutNode {
   innerContent: string;
 }
 
+// ─── <card> node ─────────────────────────────────────────────────────────────
+
+/**
+ * A `<card>` layout directive.
+ *
+ * Renders items from JSON data as structured Markdown blocks with
+ * Header, Link and Context sections. The `layout` attribute controls
+ * which fields appear on each line using a grid-template-area-like syntax:
+ *   - `,` separates rows (new line)
+ *   - `|` separates fields within the same row
+ *
+ * Example: `<card header="repos.*.name" link="repos.*.url" context="repos.*.desc"
+ *                 layout="header|link,context">`
+ *   Row 1: heading (linked)
+ *   Row 2: context paragraph
+ *
+ * Attributes:
+ *   header  – binding expression for the heading text (required)
+ *   link    – binding expression for the URL (optional)
+ *   context – binding expression for the body text (optional)
+ *   layout  – row/field layout string (default: `"header,context,link"`)
+ *   level   – heading level number string, e.g. `"3"` for `###` (inferred if absent)
+ */
+export interface CardNode extends BaseLayoutNode {
+  type: "card";
+  /** Data children (one `<data>` per named variable in scope) */
+  dataChildren: DataNode[];
+  /** Rendered body stored here after resolution (empty while pending) */
+  innerContent: string;
+}
+
 // ─── Union ────────────────────────────────────────────────────────────────────
 
 /** All layout directive node types */
-export type LayoutDirectiveNode = ListNode | TableNode;
+export type LayoutDirectiveNode = ListNode | TableNode | CardNode;
 
 /** All node types produced by the layout parser */
 export type AnyLayoutNode = LayoutDirectiveNode | DataNode | LayoutCmrNode;

@@ -84,25 +84,41 @@ export class CmrDataProvider {
         };
         const entry = defaultRegistry.resolve(syntheticDirective);
         if (!entry) {
-            const result = {};
-            ctx.cache.set(cacheKey, result);
-            return result;
+            throw new Error(`CMR command not found: ${cmrNode.parsed.group}.${cmrNode.parsed.subcommand}`);
         }
-        let resolved = {};
+        let resolved;
         try {
             const handlerResult = await entry.handler(params);
-            if (handlerResult.success && handlerResult.content !== undefined) {
-                // Try to parse as JSON; fall back to wrapping as `{ items: rawString }`
-                try {
-                    resolved = JSON.parse(handlerResult.content);
-                }
-                catch {
-                    resolved = { items: handlerResult.content };
-                }
+            // Check if handler succeeded
+            if (!handlerResult.success) {
+                throw new Error(`CMR handler failed: ${handlerResult.error || "unknown error"}`);
+            }
+            // Check if content is defined
+            if (handlerResult.content === undefined) {
+                throw new Error(`CMR handler returned no content for cmd="${cmrNode.command}"`);
+            }
+            // Parse JSON strictly
+            try {
+                resolved = JSON.parse(handlerResult.content);
+            }
+            catch (jsonError) {
+                throw new Error(`CMR command did not return valid JSON for cmd="${cmrNode.command}": ` +
+                    `${jsonError instanceof Error ? jsonError.message : String(jsonError)}`);
+            }
+            // Validate structure: expect either {items: [...]} or [...]
+            const isArray = Array.isArray(resolved);
+            const isObjectWithItems = resolved !== null &&
+                typeof resolved === "object" &&
+                "items" in resolved &&
+                Array.isArray(resolved.items);
+            if (!isArray && !isObjectWithItems) {
+                throw new Error(`CMR command returned invalid data structure for cmd="${cmrNode.command}". ` +
+                    `Expected {items: [...]} or [...], got: ${JSON.stringify(resolved).slice(0, 100)}`);
             }
         }
-        catch {
-            resolved = {};
+        catch (error) {
+            // Re-throw with full context
+            throw error;
         }
         ctx.cache.set(cacheKey, resolved);
         return resolved;

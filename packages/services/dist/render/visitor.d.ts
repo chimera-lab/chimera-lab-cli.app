@@ -10,7 +10,7 @@
  * directive's attribute map to produce output.  They are pure functions of
  * their inputs — no side-effects, no I/O.
  */
-import type { ListNode, TableNode } from "@chimera-lab/core";
+import type { ListNode, TableNode, CardNode } from "@chimera-lab/core";
 /**
  * Block-scoped variable bindings populated by the resolver before calling the
  * visitor.  Keys correspond to `<data name="X">` names.
@@ -25,5 +25,6 @@ export type BindingScope = Record<string, unknown>;
 export interface DirectiveVisitor<T> {
     visitList?(node: ListNode, scope: BindingScope): T;
     visitTable?(node: TableNode, scope: BindingScope): T;
+    visitCard?(node: CardNode, scope: BindingScope): T;
 }
 //# sourceMappingURL=visitor.d.ts.map

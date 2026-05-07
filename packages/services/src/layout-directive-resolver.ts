@@ -1,7 +1,7 @@
 /**
  * LayoutDirectiveResolver
  *
- * End-to-end resolver for `<list>` and `<table>` layout directives.
+ * End-to-end resolver for `<list>`, `<table>`, and `<card>` layout directives.
  *
  * Pipeline (per file):
  *   1. Parse the markdown source with the recursive-descent parser.
@@ -51,6 +51,25 @@ export interface LayoutResolveResult {
 }
 
 // ─── Resolver ─────────────────────────────────────────────────────────────────
+
+/**
+ * Infer the heading level for a `<card>` directive based on the last heading
+ * found in the source before the directive's start offset.
+ *
+ * Returns `lastLevel + 1` (capped at 6), or `3` if no prior heading is found.
+ */
+function inferHeadingLevel(source: string, offset: number): number {
+  const before = source.slice(0, offset);
+  // Match ATX headings: `# `, `## `, … (not inside HTML comments)
+  const headingRe = /^(#{1,6})\s/gm;
+  let lastLevel = 0;
+  let match: RegExpExecArray | null;
+  while ((match = headingRe.exec(before)) !== null) {
+    lastLevel = match[1]!.length;
+  }
+  if (lastLevel === 0) return 3;
+  return Math.min(lastLevel + 1, 6);
+}
 
 export class LayoutDirectiveResolver {
   private readonly visitor: DirectiveVisitor<string>;
@@ -116,6 +135,12 @@ export class LayoutDirectiveResolver {
         rendered_content = this.visitor.visitList(node, scope);
       } else if (node.type === "table" && this.visitor.visitTable) {
         rendered_content = this.visitor.visitTable(node, scope);
+      } else if (node.type === "card" && this.visitor.visitCard) {
+        // Inject inferred heading level only when the user hasn't set it
+        if (!node.attrs["level"]) {
+          node.attrs["level"] = String(inferHeadingLevel(result, node.range.start));
+        }
+        rendered_content = this.visitor.visitCard(node, scope);
       }
 
       if (rendered_content === undefined) continue;

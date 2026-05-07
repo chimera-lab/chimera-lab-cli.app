@@ -450,8 +450,19 @@ function parseCmrCommand(command: string): CmrDirective["parsed"] {
   if (paramStr) {
     for (const pair of paramStr.split(",")) {
       const [key, ...valueParts] = pair.split("=");
-      if (key) {
-        params[key.trim()] = valueParts.join("=").trim();
+      if (!key) continue;
+
+      const normalizedKey = key.trim();
+      const normalizedValue = valueParts.join("=").trim();
+      if (valueParts.length === 0) {
+        // Support flag-style params such as [json] as shorthand for output=json.
+        if (normalizedKey === "json") {
+          params.output = "json";
+        } else {
+          params[normalizedKey] = "true";
+        }
+      } else {
+        params[normalizedKey] = normalizedValue;
       }
     }
   }

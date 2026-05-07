@@ -34,6 +34,16 @@ describe("cmr directives", () => {
     expect(result[0]!.parsed.params).toEqual({ suffix: "app", pattern: "cli" });
   });
 
+  it("parses [json] shorthand as output=json", () => {
+    const content = '# Title\n\n<!-- <cmr cmd="submodule.list[json]"> --><!-- </cmr> -->\n';
+    const result = findCmrDirectives(content);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.parsed.group).toBe("submodule");
+    expect(result[0]!.parsed.subcommand).toBe("list");
+    expect(result[0]!.parsed.params).toEqual({ output: "json" });
+  });
+
   it("finds multiple cmr directives with correct line numbers", () => {
     const content =
       '# Title\n\n<!-- <cmr cmd="project.list"> --><!-- </cmr> -->\n\nSome text\n\n<!-- <cmr cmd="org.stats"> --><!-- </cmr> -->\n';
