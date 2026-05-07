@@ -289,4 +289,46 @@ export class FragmentResolver {
 export function createFragmentResolver(repoRoot, options) {
     return new FragmentResolver(repoRoot, options);
 }
+/**
+ * Extract a named fragment (anchor section) from markdown content.
+ *
+ * @param content  Full markdown string
+ * @param anchor   Heading slug to search for (e.g. "overview")
+ * @param mode     "content" returns body only; "section" includes the heading
+ * @returns        Extracted text, or null if anchor not found
+ */
+export function extractMarkdownFragment(content, anchor, mode = "content") {
+    const parser = getASTParser();
+    const document = parser.parseDocument(content);
+    const headers = document.headers;
+    let targetIndex = headers.findIndex((h) => h.slug === anchor);
+    if (targetIndex === -1) {
+        const lower = anchor.toLowerCase();
+        targetIndex = headers.findIndex((h) => h.slug.toLowerCase() === lower);
+    }
+    if (targetIndex === -1)
+        return null;
+    const lines = content.split("\n");
+    const targetHeader = headers[targetIndex];
+    const startLine = targetHeader.line - 1; // 0-indexed
+    let endLine = lines.length;
+    for (let i = targetIndex + 1; i < headers.length; i++) {
+        if (headers[i].level <= targetHeader.level) {
+            endLine = headers[i].line - 1;
+            break;
+        }
+    }
+    if (mode === "header") {
+        return lines[startLine].trimEnd();
+    }
+    if (mode === "content") {
+        return lines
+            .slice(startLine + 1, endLine)
+            .join("\n")
+            .replace(/^\n+/, "")
+            .trimEnd();
+    }
+    // section
+    return lines.slice(startLine, endLine).join("\n").trimEnd();
+}
 //# sourceMappingURL=fragment-resolver.js.map

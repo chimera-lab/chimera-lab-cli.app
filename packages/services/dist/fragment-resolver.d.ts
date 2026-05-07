@@ -4,7 +4,7 @@
  * Resolves fragment directives to actual content.
  * Supports local files and remote GitHub files.
  */
-import { type FragmentDirective } from "@chimera-lab/core";
+import { type FragmentDirective, type FragmentSelectionMode } from "@chimera-lab/core";
 /**
  * Result of resolving a fragment directive
  */
@@ -76,4 +76,13 @@ export declare class FragmentResolver {
 export declare function createFragmentResolver(repoRoot: string, options?: {
     githubToken?: string;
 }): FragmentResolver;
+/**
+ * Extract a named fragment (anchor section) from markdown content.
+ *
+ * @param content  Full markdown string
+ * @param anchor   Heading slug to search for (e.g. "overview")
+ * @param mode     "content" returns body only; "section" includes the heading
+ * @returns        Extracted text, or null if anchor not found
+ */
+export declare function extractMarkdownFragment(content: string, anchor: string, mode?: FragmentSelectionMode): string | null;
 //# sourceMappingURL=fragment-resolver.d.ts.map

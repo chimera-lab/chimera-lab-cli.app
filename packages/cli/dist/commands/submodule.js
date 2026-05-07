@@ -22,6 +22,7 @@ submoduleCommand
     .description("List repository submodules")
     .option("--json", "Output as JSON")
     .option("--include-template", "Include template submodule (.chimera-lab/.template)")
+    .option("--fragment <spec>", "Extract a fragment from each submodule (e.g. README.md#overview)")
     .action(async (options) => {
     const spinner = ora("Loading submodules...").start();
     try {
