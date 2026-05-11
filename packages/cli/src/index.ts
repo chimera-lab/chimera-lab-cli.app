@@ -27,6 +27,8 @@ import { lsCommand } from "./commands/ls.js";
 import { cdCommand } from "./commands/cd.js";
 import { projectCommand } from "./commands/project.js";
 import { templateCommand } from "./commands/template.js";
+import { topicCommand } from "./commands/topic.js";
+import { appCommand } from "./commands/app.js";
 
 const program = new Command().enablePositionalOptions();
 
@@ -41,6 +43,8 @@ program.addCommand(repoCommand);
 program.addCommand(projectCommand);
 program.addCommand(templateCommand);
 program.addCommand(submoduleCommand);
+program.addCommand(topicCommand);
+program.addCommand(appCommand);
 
 // Add issues/labels/milestones under repo
 repoCommand.addCommand(issuesCommand);
