@@ -62,6 +62,7 @@ import {
   BadgesResolver,
   resolveCodeDirectives,
   resolveLinkDirectives,
+  defaultRegistry,
   type LLMBackend,
 } from "@chimera-lab/services";
 import { output, icons } from "../utils/console.js";
@@ -1704,8 +1705,97 @@ headersCommand
 docsCommand.addCommand(headersCommand);
 
 /**
- * docs i18n - Internationalization commands
+ * docs directives - Directive registry commands
  */
+const directivesCommand = new Command("directives").description(
+  "Directive registry commands"
+);
+
+directivesCommand
+  .command("list")
+  .description("List all registered CMR directive handlers")
+  .option("--json", "Output as JSON")
+  .action((options: { json?: boolean }) => {
+    const handlers = defaultRegistry.list().sort((a, b) => {
+      const ka = `${a.group}.${a.subcommand}`;
+      const kb = `${b.group}.${b.subcommand}`;
+      return ka.localeCompare(kb);
+    });
+
+    if (options.json) {
+      const items = handlers.map((h) => ({
+        cmd: `${h.group}.${h.subcommand}`,
+        description: h.description ?? "",
+        allowedTypes: h.allowedTypes ?? [],
+      }));
+      console.log(JSON.stringify({ items }, null, 2));
+      return;
+    }
+
+    if (handlers.length === 0) {
+      output.info("No handlers registered.");
+      return;
+    }
+
+    output.heading(`Registered CMR Directive Handlers (${handlers.length})`);
+    console.log();
+    for (const handler of handlers) {
+      const cmd = `${handler.group}.${handler.subcommand}`;
+      const types = (handler.allowedTypes ?? []).length > 0
+        ? chalk.dim(` [${handler.allowedTypes!.join(", ")}]`)
+        : "";
+      console.log(`  ${icons.bullet} ${chalk.cyan(cmd)}${types}`);
+      if (handler.description) {
+        console.log(`      ${chalk.dim(handler.description)}`);
+      }
+    }
+  });
+
+docsCommand.addCommand(directivesCommand);
+
+/**
+ * docs mappings - LLM header prompt mapping commands
+ */
+const mappingsCommand = new Command("mappings").description(
+  "LLM header prompt mapping commands"
+);
+
+mappingsCommand
+  .command("list")
+  .description("List all LLM header prompt mappings from .chimera-lab/config.json")
+  .option("--json", "Output as JSON")
+  .action(async (options: { json?: boolean }) => {
+    const cwd = process.cwd();
+    let repoPath = cwd;
+    try {
+      const resolvedConfig = await getConfigResolver().resolve();
+      repoPath = resolvedConfig.repoPath ?? cwd;
+    } catch { /* fallback to cwd */ }
+
+    const settings = new SettingsService(repoPath).loadSettings();
+    const prompts = settings?.llm?.headerPrompts ?? {};
+    const entries = Object.entries(prompts).sort(([a], [b]) => a.localeCompare(b));
+
+    if (options.json) {
+      const items = entries.map(([key, prompt]) => ({ key, prompt }));
+      console.log(JSON.stringify({ items }, null, 2));
+      return;
+    }
+
+    if (entries.length === 0) {
+      output.info("No LLM header prompts configured.");
+      return;
+    }
+
+    output.heading(`LLM Header Prompt Mappings (${entries.length})`);
+    console.log();
+    for (const [key, prompt] of entries) {
+      console.log(`  ${icons.bullet} ${chalk.cyan(key)}`);
+      console.log(`      ${chalk.dim(String(prompt))}`);
+    }
+  });
+
+docsCommand.addCommand(mappingsCommand);
 const i18nCommand = new Command("i18n").description(
   "Internationalization (i18n) operations"
 );

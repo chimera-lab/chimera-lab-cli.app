@@ -78,4 +78,53 @@ describe("RepoTypeContractRule", () => {
     const ctx = makeContext(content, "/repos/my-repo.app");
     expect(rule.check(ctx)).toHaveLength(0);
   });
+
+  describe(".org repo-type-contract", () => {
+    // All six required directives for .org using standard cmr syntax
+    const ORG_REQUIRED = ["org.topic", "project.list", "org.tools", "org.stats", "org.types", "org.inheritance"];
+    function fullOrgContent(syntax: (d: string) => string): string {
+      return ORG_REQUIRED.map(syntax).join("\n");
+    }
+
+    it("no violations when .org README uses standard <!-- <cmr cmd> --> syntax", () => {
+      const content = fullOrgContent((d) => `<!-- <cmr cmd="${d}"> -->`);
+      const ctx = makeContext(content, "/repos/my-repo.org");
+      expect(rule.check(ctx)).toHaveLength(0);
+    });
+
+    it("no violations when .org README uses flat-cmr <!-- <cmr:directive> --> syntax", () => {
+      const content = fullOrgContent((d) => `<!-- <cmr:${d}> -->`);
+      const ctx = makeContext(content, "/repos/my-repo.org");
+      expect(rule.check(ctx)).toHaveLength(0);
+    });
+
+    it("no violations when .org README uses standard <!-- <cmr cmd> --> syntax for all directives", () => {
+      const content = fullOrgContent((d) => `<!-- <cmr cmd="${d}" applied> --><!-- </cmr> -->`);
+      const ctx = makeContext(content, "/repos/my-repo.org");
+      expect(rule.check(ctx)).toHaveLength(0);
+    });
+
+    it("no violations when .org README mixes syntaxes", () => {
+      const content = [
+        '<!-- <cmr:org.stats> -->',
+        '<!-- <cmr:org.types> -->',
+        '<!-- <cmr:org.inheritance> -->',
+        '<!-- <cmr:org.tools> -->',
+        '<!-- <cmr cmd="org.topic" applied> --><!-- </cmr> -->',
+        '<!-- <cmr cmd="project.list" applied> --><!-- </cmr> -->',
+      ].join("\n");
+      const ctx = makeContext(content, "/repos/my-repo.org");
+      expect(rule.check(ctx)).toHaveLength(0);
+    });
+
+    it("reports errors for each missing .org directive", () => {
+      const content = "# My Org\n\nNo directives.\n";
+      const ctx = makeContext(content, "/repos/my-repo.org");
+      const issues = rule.check(ctx);
+      expect(issues).toHaveLength(ORG_REQUIRED.length);
+      for (const directive of ORG_REQUIRED) {
+        expect(issues.some((i) => i.message.includes(directive))).toBe(true);
+      }
+    });
+  });
 });
