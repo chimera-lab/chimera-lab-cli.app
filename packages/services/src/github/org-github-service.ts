@@ -43,6 +43,18 @@ export interface ReleaseInfo {
   htmlUrl: string;
 }
 
+export interface ContributorInfo {
+  login: string;
+  contributions: number;
+  htmlUrl: string;
+}
+
+export interface ActivityEntry {
+  repo: string;
+  date: string;
+  commits: number;
+}
+
 export class OrgGitHubService {
   private readonly owner: string;
   private readonly token: string | null;
@@ -190,6 +202,117 @@ export class OrgGitHubService {
     return results
       .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
       .slice(0, count);
+  }
+
+  /** Aggregate contributors across all non-archived, non-fork repos; return top `count` by total contributions */
+  async getContributors(count: number): Promise<ContributorInfo[]> {
+    if (!this.token) return [];
+
+    const cacheKey = `contributors-${this.owner}`;
+    const cached = this.loadCache<ContributorInfo[]>(cacheKey);
+    if (cached) return cached.slice(0, count);
+
+    const repos = await this.getOrgRepos();
+    const candidates = repos.filter((r) => !r.isArchived && !r.isFork).slice(0, 20);
+
+    const map = new Map<string, ContributorInfo>();
+    const headers: Record<string, string> = {
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Authorization": `Bearer ${this.token}`,
+    };
+
+    for (const repo of candidates) {
+      try {
+        const res = await fetch(
+          `${this.baseUrl}/repos/${this.owner}/${repo.name}/contributors?per_page=100`,
+          { headers },
+        );
+        if (!res.ok) continue;
+        const data = await res.json() as unknown[];
+        if (!Array.isArray(data)) continue;
+        for (const c of data) {
+          const contributor = c as Record<string, unknown>;
+          const login = String(contributor["login"] ?? "");
+          if (!login || login === "invalid-email-address") continue;
+          const contributions = Number(contributor["contributions"] ?? 0);
+          const existing = map.get(login);
+          if (existing) {
+            existing.contributions += contributions;
+          } else {
+            map.set(login, {
+              login,
+              contributions,
+              htmlUrl: String(contributor["html_url"] ?? `https://github.com/${login}`),
+            });
+          }
+        }
+      } catch { /* ignore per-repo failures */ }
+    }
+
+    const all = [...map.values()].sort((a, b) => b.contributions - a.contributions);
+    this.saveCache(cacheKey, all);
+    return all.slice(0, count);
+  }
+
+  /** Aggregate recent commit activity (last 30 days) across repos; return top `count` repo+date entries */
+  async getRecentActivity(count: number): Promise<ActivityEntry[]> {
+    if (!this.token) return [];
+
+    const cacheKey = `activity-${this.owner}`;
+    const cached = this.loadCache<ActivityEntry[]>(cacheKey);
+    if (cached) return cached.slice(0, count);
+
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const repos = await this.getOrgRepos();
+    const candidates = repos.filter((r) => !r.isArchived && !r.isFork).slice(0, 20);
+
+    const repoDateMap = new Map<string, Map<string, number>>();
+    const headers: Record<string, string> = {
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Authorization": `Bearer ${this.token}`,
+    };
+
+    for (const repo of candidates) {
+      try {
+        const res = await fetch(
+          `${this.baseUrl}/repos/${this.owner}/${repo.name}/commits?since=${since}&per_page=100`,
+          { headers },
+        );
+        if (!res.ok) continue;
+        const data = await res.json() as unknown[];
+        if (!Array.isArray(data) || data.length === 0) continue;
+
+        for (const c of data) {
+          const commit = c as Record<string, unknown>;
+          const committer = (commit["commit"] as Record<string, unknown> | undefined)
+            ?.["committer"] as Record<string, unknown> | undefined;
+          const dateStr = committer?.["date"] != null
+            ? String(committer["date"]).substring(0, 10)
+            : null;
+          if (!dateStr) continue;
+
+          let dateMap = repoDateMap.get(repo.name);
+          if (!dateMap) {
+            dateMap = new Map<string, number>();
+            repoDateMap.set(repo.name, dateMap);
+          }
+          dateMap.set(dateStr, (dateMap.get(dateStr) ?? 0) + 1);
+        }
+      } catch { /* ignore per-repo failures */ }
+    }
+
+    const entries: ActivityEntry[] = [];
+    for (const [repo, dateMap] of repoDateMap) {
+      for (const [date, commits] of dateMap) {
+        entries.push({ repo, date, commits });
+      }
+    }
+    entries.sort((a, b) => b.date.localeCompare(a.date) || b.commits - a.commits);
+
+    this.saveCache(cacheKey, entries);
+    return entries.slice(0, count);
   }
 
   private loadCache<T>(key: string): T | null {

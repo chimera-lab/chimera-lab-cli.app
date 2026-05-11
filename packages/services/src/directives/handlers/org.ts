@@ -69,6 +69,7 @@ defaultRegistry.register({
 
     // JSON output mode — return structured data for layout directives
     if (params.output === "json") {
+      const orgOwner = getOrgOwner();
       const allRepos = rootPath
         ? await service.getReposFromPath(rootPath)
         : await service.getAllRepos();
@@ -80,7 +81,9 @@ defaultRegistry.register({
           fullName: r.name,
           path: r.path.replace(process.cwd() + "/", ""),
           level: r.level,
-          url: r.remoteUrl ?? "",
+          url: `https://github.com/${orgOwner}/${r.name}`,
+          github_slug: `${orgOwner}/${r.name}`,
+          description: "",
         }));
       return { success: true, content: JSON.stringify({ items }) };
     }
@@ -303,9 +306,23 @@ defaultRegistry.register({
 defaultRegistry.register({
   group: "org",
   subcommand: "contributors",
+  allowedTypes: [".org"],
   description: "Top contributors across all repositories",
-  handler: async (_params) => {
-    return { success: true, content: "_Contributors aggregation requires per-repo API calls. Use `org.popular` for now._" };
+  handler: async (params) => {
+    const count = Math.min(Number(params["count"] ?? 10), 50);
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    const contributors = await svc.getContributors(count);
+    if (contributors.length === 0) {
+      return { success: true, content: "_No activity data available. Set GITHUB_TOKEN to enable._" };
+    }
+    const headers = ["Contributor", "Contributions", "Profile"];
+    const rows = contributors.map((c) => [
+      c.login,
+      String(c.contributions),
+      `[${c.login}](${c.htmlUrl})`,
+    ]);
+    return { success: true, content: mdTable(headers, rows) };
   },
 });
 
@@ -332,9 +349,19 @@ defaultRegistry.register({
 defaultRegistry.register({
   group: "org",
   subcommand: "activity",
+  allowedTypes: [".org"],
   description: "Recent commit activity across the organization",
-  handler: async (_params) => {
-    return { success: true, content: "_Activity heatmap not yet implemented. Use `org.recent` for latest pushes._" };
+  handler: async (params) => {
+    const count = Math.min(Number(params["count"] ?? 8), 50);
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    const activity = await svc.getRecentActivity(count);
+    if (activity.length === 0) {
+      return { success: true, content: "_No activity data available. Set GITHUB_TOKEN to enable._" };
+    }
+    const headers = ["Date", "Repository", "Commits"];
+    const rows = activity.map((a) => [a.date, a.repo, String(a.commits)]);
+    return { success: true, content: mdTable(headers, rows) };
   },
 });
 

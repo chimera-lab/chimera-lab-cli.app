@@ -7,8 +7,16 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { getOrgService, getPathResolver, SettingsService } from "@chimera-lab/services";
-import { varsToRecord } from "@chimera-lab/core";
+import {
+  getOrgService,
+  getPathResolver,
+  SettingsService,
+  OrgGitHubService,
+  getOrgOwner,
+  GitClient,
+  PathResolver,
+} from "@chimera-lab/services";
+import { varsToRecord, SUFFIX_DESCRIPTIONS } from "@chimera-lab/core";
 import { output, printTable, icons } from "../utils/console.js";
 import { renderMarkdownTable, renderMarkdownTree, renderMarkdownStats } from "../utils/markdown-formatter.js";
 
@@ -472,3 +480,367 @@ orgCommand
       }
     }
   );
+
+/**
+ * org types - Show all repository-type suffixes and their purposes
+ */
+orgCommand
+  .command("types")
+  .description("Show all repository-type suffixes and their purposes")
+  .action(() => {
+    output.heading("Repository Types");
+    console.log();
+    const headers = ["Suffix", "Purpose"];
+    const rows = Object.entries(SUFFIX_DESCRIPTIONS).map(([suffix, purpose]) => [suffix, purpose]);
+    printTable(headers, rows, [20, 80]);
+  });
+
+/**
+ * org inheritance - Show template inheritance tree as a mermaid graph
+ */
+orgCommand
+  .command("inheritance")
+  .description("Show template inheritance tree as a mermaid graph")
+  .action(async () => {
+    const spinner = ora("Loading templates...").start();
+
+    const service = getOrgService();
+    const repos = await service.getAllRepos();
+    const templates = repos.filter((r) => r.isTemplate);
+
+    spinner.stop();
+
+    if (templates.length === 0) {
+      output.warning("No templates found");
+      return;
+    }
+
+    const parentMap = new Map<string, string | null>();
+    for (const tmpl of templates) {
+      const meta = new SettingsService(tmpl.path).loadMetadata();
+      const parent =
+        meta?.repo?.template ??
+        ((meta as Record<string, unknown>)?.["template"] as string | undefined);
+      parentMap.set(tmpl.name, parent ?? null);
+    }
+
+    const templateNames = new Set(parentMap.keys());
+    const sortedNames = [...templateNames].sort();
+    const sanitize = (n: string) => n.replace(/[.\-]/g, "_");
+
+    const lines: string[] = ["```mermaid", "graph TD"];
+    for (const name of sortedNames) {
+      lines.push(`  ${sanitize(name)}[${name}]`);
+    }
+    for (const name of sortedNames) {
+      const parent = parentMap.get(name);
+      if (parent && templateNames.has(parent)) {
+        lines.push(`  ${sanitize(parent)} --> ${sanitize(name)}`);
+      }
+    }
+    lines.push("```");
+
+    console.log(lines.join("\n"));
+  });
+
+/**
+ * org submodules - List all git submodules
+ */
+orgCommand
+  .command("submodules")
+  .description("List all git submodules")
+  .action(async () => {
+    const spinner = ora("Reading submodules...").start();
+
+    const cwd = process.cwd();
+    const git = new GitClient(cwd);
+    const submodules = await git.listSubmodules();
+
+    spinner.stop();
+
+    if (submodules.length === 0) {
+      output.warning("No submodules found");
+      return;
+    }
+
+    output.heading(`Submodules (${submodules.length})`);
+    console.log();
+
+    const resolver = new PathResolver();
+    const headers = ["Name", "Type", "Path"];
+    const rows = submodules.map((sub) => {
+      const suffix = resolver.getSuffix(sub.name);
+      const displayName = suffix ? sub.name.replace(suffix, "") : sub.name;
+      const typeName = suffix ? suffix.replace(".", "") : "-";
+      return [displayName, typeName, `${sub.path}/`];
+    });
+
+    printTable(headers, rows, [30, 12, 60]);
+  });
+
+/**
+ * org popular - Top repositories by star count
+ */
+orgCommand
+  .command("popular")
+  .description("Top repositories by star count")
+  .option("--count <n>", "Number of repositories to show (max 50)", "10")
+  .option("--suffix <s>", "Filter by name suffix (.app, .project, etc.)")
+  .action(async (options: { count: string; suffix?: string }) => {
+    const count = Math.min(parseInt(options.count, 10) || 10, 50);
+    const spinner = ora("Fetching popular repositories...").start();
+
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    let repos = await svc.getOrgRepos();
+    repos = repos.filter((r) => !r.isArchived && !r.isFork);
+    if (options.suffix) repos = repos.filter((r) => r.name.endsWith(options.suffix!));
+    repos = repos.sort((a, b) => b.stars - a.stars).slice(0, count);
+
+    spinner.stop();
+
+    if (repos.length === 0) {
+      output.warning("No repositories found");
+      return;
+    }
+
+    output.heading(`Popular Repositories (${repos.length})`);
+    console.log();
+
+    const headers = ["Repository", "Stars", "Language", "Description"];
+    const rows = repos.map((r) => [
+      r.name,
+      `⭐ ${r.stars}`,
+      r.language ?? "-",
+      r.description ?? "",
+    ]);
+
+    printTable(headers, rows, [30, 10, 14, 50]);
+  });
+
+/**
+ * org pinned - Pinned repositories in the GitHub organization
+ */
+orgCommand
+  .command("pinned")
+  .description("Pinned repositories in the GitHub organization")
+  .action(async () => {
+    const spinner = ora("Fetching pinned repositories...").start();
+
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    const pinned = await svc.getPinnedRepos();
+
+    spinner.stop();
+
+    if (pinned.length === 0) {
+      output.warning("No pinned repositories found (requires GITHUB_TOKEN)");
+      return;
+    }
+
+    output.heading(`Pinned Repositories (${pinned.length})`);
+    console.log();
+
+    const headers = ["Repository", "Stars", "Language", "Description"];
+    const rows = pinned.map((r) => [
+      r.name,
+      `⭐ ${r.stars}`,
+      r.language ?? "-",
+      r.description ?? "",
+    ]);
+
+    printTable(headers, rows, [30, 10, 14, 50]);
+  });
+
+/**
+ * org recent - Most recently updated repositories
+ */
+orgCommand
+  .command("recent")
+  .description("Most recently updated repositories")
+  .option("--count <n>", "Number of repositories to show (max 30)", "8")
+  .action(async (options: { count: string }) => {
+    const count = Math.min(parseInt(options.count, 10) || 8, 30);
+    const spinner = ora("Fetching recent repositories...").start();
+
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    let repos = await svc.getOrgRepos();
+    repos = repos
+      .filter((r) => !r.isArchived && !r.isFork && r.pushedAt != null)
+      .sort((a, b) => (b.pushedAt ?? "").localeCompare(a.pushedAt ?? ""))
+      .slice(0, count);
+
+    spinner.stop();
+
+    if (repos.length === 0) {
+      output.warning("No repositories found");
+      return;
+    }
+
+    output.heading(`Recently Updated Repositories (${repos.length})`);
+    console.log();
+
+    const headers = ["Repository", "Language", "Last Push", "Description"];
+    const rows = repos.map((r) => [
+      r.name,
+      r.language ?? "-",
+      r.pushedAt ? r.pushedAt.substring(0, 10) : "-",
+      r.description ?? "",
+    ]);
+
+    printTable(headers, rows, [30, 14, 12, 50]);
+  });
+
+/**
+ * org releases - Most recent releases in the organization
+ */
+orgCommand
+  .command("releases")
+  .description("Most recent releases in the organization")
+  .option("--count <n>", "Number of releases to show (max 20)", "5")
+  .action(async (options: { count: string }) => {
+    const count = Math.min(parseInt(options.count, 10) || 5, 20);
+    const spinner = ora("Fetching recent releases...").start();
+
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    const releases = await svc.getRecentReleases(owner, count);
+
+    spinner.stop();
+
+    if (releases.length === 0) {
+      output.warning("No recent releases found");
+      return;
+    }
+
+    output.heading(`Recent Releases (${releases.length})`);
+    console.log();
+
+    const headers = ["Repository", "Release", "Published"];
+    const rows = releases.map((r) => [
+      r.repo,
+      r.tagName,
+      r.publishedAt ? r.publishedAt.substring(0, 10) : "-",
+    ]);
+
+    printTable(headers, rows, [30, 20, 12]);
+  });
+
+/**
+ * org tools - List apps and packages available in the organization
+ */
+orgCommand
+  .command("tools")
+  .description("List apps and packages available in the organization")
+  .action(async () => {
+    const spinner = ora("Scanning tools...").start();
+
+    const service = getOrgService();
+    const repos = await service.getAllRepos();
+
+    type ToolEntry = { name: string; type: string; description: string; tags: string[] };
+    const tools: ToolEntry[] = [];
+
+    for (const r of repos) {
+      if (r.isTemplate) continue;
+      if (r.suffix !== ".app" && r.suffix !== ".package") continue;
+      const meta = new SettingsService(r.path).loadMetadata();
+      const description = meta?.description?.trim();
+      if (!description) continue;
+      tools.push({
+        name: r.name.replace(new RegExp(`\\${r.suffix}$`), ""),
+        type: r.suffix.replace(".", ""),
+        description,
+        tags: meta?.tags ?? [],
+      });
+    }
+
+    spinner.stop();
+
+    if (tools.length === 0) {
+      output.warning("No tools found (.app or .package repos with description metadata)");
+      return;
+    }
+
+    tools.sort((a, b) => a.name.localeCompare(b.name));
+
+    output.heading(`Tools (${tools.length})`);
+    console.log();
+
+    const headers = ["Tool", "Type", "Tags", "Description"];
+    const rows = tools.map((t) => [
+      chalk.bold(t.name),
+      t.type,
+      t.tags.join(", "),
+      t.description,
+    ]);
+
+    printTable(headers, rows, [24, 10, 20, 50]);
+  });
+
+/**
+ * org contributors - Top contributors across all repositories
+ */
+orgCommand
+  .command("contributors")
+  .description("Top contributors across all repositories")
+  .option("--count <n>", "Number of contributors to show (max 50)", "10")
+  .action(async (options: { count: string }) => {
+    const count = Math.min(parseInt(options.count, 10) || 10, 50);
+    const spinner = ora("Aggregating contributors...").start();
+
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    const contributors = await svc.getContributors(count);
+
+    spinner.stop();
+
+    if (contributors.length === 0) {
+      console.log("_No activity data available. Set GITHUB_TOKEN to enable._");
+      return;
+    }
+
+    output.heading(`Top Contributors (${contributors.length})`);
+    console.log();
+
+    const headers = ["Contributor", "Contributions", "Profile"];
+    const rows = contributors.map((c) => [
+      c.login,
+      String(c.contributions),
+      c.htmlUrl,
+    ]);
+
+    printTable(headers, rows, [24, 14, 50]);
+  });
+
+/**
+ * org activity - Recent commit activity across the organization
+ */
+orgCommand
+  .command("activity")
+  .description("Recent commit activity across the organization (last 30 days)")
+  .option("--count <n>", "Number of entries to show (max 50)", "8")
+  .action(async (options: { count: string }) => {
+    const count = Math.min(parseInt(options.count, 10) || 8, 50);
+    const spinner = ora("Fetching activity...").start();
+
+    const owner = getOrgOwner();
+    const svc = new OrgGitHubService(owner);
+    const activity = await svc.getRecentActivity(count);
+
+    spinner.stop();
+
+    if (activity.length === 0) {
+      console.log("_No activity data available. Set GITHUB_TOKEN to enable._");
+      return;
+    }
+
+    output.heading(`Recent Activity (${activity.length})`);
+    console.log();
+
+    const headers = ["Date", "Repository", "Commits"];
+    const rows = activity.map((a) => [a.date, a.repo, String(a.commits)]);
+
+    printTable(headers, rows, [12, 30, 10]);
+  });
