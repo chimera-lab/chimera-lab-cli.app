@@ -233,11 +233,9 @@ describe("CmrDirectiveResolver", () => {
     expect(result.error).toContain("CMR command not found");
   });
 
-  it("resolves org.types wrapped in <details>", async () => {
+  it("resolves org.types as a markdown table", async () => {
     const result = await resolver.resolve(makeCmrDirective("org.types"));
     expect(result.success).toBe(true);
-    expect(result.content).toContain("<details><summary>Repository type reference</summary>");
-    expect(result.content).toContain("</details>");
     expect(result.content).toContain("| Suffix |");
     expect(result.content).toContain("`.topic`");
     expect(result.content).toContain("`.app`");
