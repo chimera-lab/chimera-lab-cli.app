@@ -67,8 +67,8 @@ submoduleCommand
         // Build HTTPS link with pinned commit hash
         const httpsBase = sub.url
           ? sub.url
-              .replace(/^git@([^:]+):(.+?)(?:\.git)?$/, "https://$1/$2")
-              .replace(/\.git$/, "")
+            .replace(/^git@([^:]+):(.+?)(?:\.git)?$/, "https://$1/$2")
+            .replace(/\.git$/, "")
           : "";
         const githubSlug = httpsBase.match(/^https?:\/\/[^/]+\/([^/]+\/[^/]+?)(?:\/.*)?$/)?.[1] ?? null;
         const httpLink = httpsBase
