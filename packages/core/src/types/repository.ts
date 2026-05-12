@@ -120,6 +120,8 @@ export const RepoMetadataSchema = z.object({
       type: z.string().optional(),
       /** Project this repo belongs to */
       project: z.string().optional(),
+      /** Whether the repository is publicly visible. Defaults to private when absent. */
+      public: z.boolean().optional(),
     })
     .passthrough()
     .optional(),
