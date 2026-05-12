@@ -11,6 +11,7 @@ import {
   type RepoSettings,
   type OrgSettings,
   type VarDefinition,
+  type BadgeDefinition,
   OrgSettingsSchema,
 } from "@chimera-lab/core";
 import { SettingsService } from "./settings-service.js";
@@ -27,6 +28,8 @@ export interface ConfigTrace {
   llmHeaderPrompts: ConfigSource;
   displayColors: ConfigSource;
   vars: ConfigSource;
+  badges: ConfigSource;
+  patterns: ConfigSource;
 }
 
 export interface EffectiveConfig {
@@ -35,6 +38,8 @@ export interface EffectiveConfig {
   llm?: RepoSettings["llm"];
   display?: RepoSettings["display"];
   vars?: VarDefinition[];
+  badges?: BadgeDefinition[];
+  patterns?: Record<string, string[] | string>;
 }
 
 export interface ResolveConfigOptions {
@@ -76,6 +81,8 @@ export class ConfigResolver {
     const effectiveLlm = this.mergeLlm(orgSettings?.llm, repoSettings?.llm);
     const effectiveDisplay = this.mergeDisplay(orgSettings?.display, repoSettings?.display);
     const effectiveVars = this.mergeVars(orgSettings?.vars, repoSettings?.vars);
+    const effectiveBadges = this.mergeBadges(orgSettings?.badges, repoSettings?.badges);
+    const effectivePatterns = this.mergePatterns(orgSettings?.patterns, repoSettings?.patterns);
     const trace: ConfigTrace = {
       template: options.template
         ? "cli"
@@ -114,6 +121,16 @@ export class ConfigResolver {
         : orgSettings?.vars?.length
           ? "org"
           : "default",
+      badges: repoSettings?.badges?.length
+        ? "repo"
+        : orgSettings?.badges?.length
+          ? "org"
+          : "default",
+      patterns: repoSettings?.patterns && Object.keys(repoSettings.patterns).length
+        ? "repo"
+        : orgSettings?.patterns && Object.keys(orgSettings.patterns).length
+          ? "org"
+          : "default",
     };
 
     return {
@@ -127,6 +144,8 @@ export class ConfigResolver {
         ...(effectiveLlm ? { llm: effectiveLlm } : {}),
         ...(effectiveDisplay ? { display: effectiveDisplay } : {}),
         ...(effectiveVars ? { vars: effectiveVars } : {}),
+        ...(effectiveBadges ? { badges: effectiveBadges } : {}),
+        ...(effectivePatterns ? { patterns: effectivePatterns } : {}),
       },
       trace,
     };
@@ -189,6 +208,32 @@ export class ConfigResolver {
     for (const v of (orgVars ?? [])) map.set(v.key, v);
     for (const v of (repoVars ?? [])) map.set(v.key, v);
     return [...map.values()];
+  }
+
+  /**
+   * Merge badge definitions by `name`. Repo entries override org entries.
+   */
+  private mergeBadges(
+    orgBadges: BadgeDefinition[] | undefined,
+    repoBadges: BadgeDefinition[] | undefined
+  ): BadgeDefinition[] | undefined {
+    if (!orgBadges?.length && !repoBadges?.length) return undefined;
+    const map = new Map<string, BadgeDefinition>();
+    for (const b of (orgBadges ?? [])) map.set(b.name, b);
+    for (const b of (repoBadges ?? [])) map.set(b.name, b);
+    return [...map.values()];
+  }
+
+  /**
+   * Merge file-pattern groups. Repo keys override org keys (whole group replacement).
+   */
+  private mergePatterns(
+    orgPatterns: Record<string, string[] | string> | undefined,
+    repoPatterns: Record<string, string[] | string> | undefined
+  ): Record<string, string[] | string> | undefined {
+    if (!orgPatterns && !repoPatterns) return undefined;
+    const merged: Record<string, string[] | string> = { ...(orgPatterns ?? {}), ...(repoPatterns ?? {}) };
+    return Object.keys(merged).length > 0 ? merged : undefined;
   }
 }
 

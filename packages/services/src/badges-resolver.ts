@@ -17,8 +17,7 @@
  */
 
 import type { BadgesDirective, BadgeDefinition } from "@chimera-lab/core";
-import { getPathResolver } from "./path-resolver.js";
-import { SettingsService } from "./settings-service.js";
+import { ConfigResolver } from "./config-resolver.js";
 
 /**
  * Interpolate `{key}` placeholders in a template string using the provided vars map.
@@ -114,36 +113,19 @@ export interface BadgesResolveResult {
  */
 export class BadgesResolver {
   private readonly repoPath: string;
-  private readonly settingsService: SettingsService;
+  private readonly configResolver: ConfigResolver;
 
   constructor(repoPath: string) {
     this.repoPath = repoPath;
-    this.settingsService = new SettingsService(repoPath);
+    this.configResolver = new ConfigResolver();
   }
 
   /**
-   * Load merged badge definitions (org defaults + repo overrides).
+   * Load merged badge definitions via ConfigResolver (org defaults + repo overrides by name).
    */
   private async loadBadgeDefs(): Promise<BadgeDefinition[]> {
-    const repoDefs = this.settingsService.loadSettings()?.badges ?? [];
-
-    // Try to load org-level badge definitions for inheritance
-    let orgDefs: BadgeDefinition[] = [];
-    try {
-      const resolver = getPathResolver();
-      const orgPath = await resolver.getOrgPath();
-      if (orgPath && orgPath !== this.repoPath) {
-        orgDefs = new SettingsService(orgPath).loadSettings()?.badges ?? [];
-      }
-    } catch { /* not inside an org — use repo defs only */ }
-
-    if (orgDefs.length === 0) return repoDefs;
-    if (repoDefs.length === 0) return orgDefs;
-
-    // Merge: start with org defs, repo entries override by name
-    const merged = new Map<string, BadgeDefinition>(orgDefs.map((b) => [b.name, b]));
-    for (const b of repoDefs) merged.set(b.name, b);
-    return Array.from(merged.values());
+    const resolved = await this.configResolver.resolve();
+    return resolved.effective.badges ?? [];
   }
 
   /**

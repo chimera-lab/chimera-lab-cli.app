@@ -154,6 +154,14 @@ export const ConfigSchema = z
         colors: z.record(z.string()).optional(),
       })
       .optional(),
+    /**
+     * File-pattern groups keyed by name (e.g. "doc_patterns", "agent_patterns").
+     * Values are glob arrays; a single string is also accepted for one-pattern groups.
+     * Consumed by template/file-selection helpers; cascade is repo-deep-merge over org.
+     */
+    patterns: z
+      .record(z.union([z.array(z.string()), z.string()]))
+      .optional(),
   })
   .passthrough();
 
