@@ -1,47 +1,62 @@
 # :file_folder: <!-- <var key="repo.name"> --><!-- </var> -->
 
-Repository template providing the standard structure, docs, and contribution workflow for <!-- <var key="org.name"> --><!-- </var> --> projects.
+<!-- <badges name="brand"> -->
+
+`directive: <badges name="brand">`
+
+<!-- </badges> -->
+
+<!-- <badges name="license,last-commit,issues,stars" layout="inline"> -->
+
+`directive: <badges name="license,last-commit,issues,stars" layout="inline">`
+
+<!-- </badges> -->
 
 ## :book: Table of Contents
 
-- [:file_folder: <!-- <var key="repo.name"> --><!-- </var> -->](./#file_folder-reponame)
+- [:file_folder: <!-- <var key="repo.name"> --><!-- </var> -->](./#file_folder-var-keyreponame-var)
   - [:telescope: Overview](./#telescope-overview)
   - [:clipboard: Requirements](./#clipboard-requirements)
   - [:inbox_tray: Installation](./#inbox_tray-installation)
   - [:keyboard: Usage](./#keyboard-usage)
   - [:books: References](./#books-references)
-  - [:scroll: License](./#scroll-license)
 
 ## :telescope: Overview
 
-TypeScript CLI (`cmr`) for managing chimera-lab organizations, repositories, documentation, and templates. Provides commands for rendering markdown directives, syncing submodules, managing metadata, scaffolding from templates, and interacting with GitHub — all from a single unified tool.
+<!-- <llm prompt="Overview"> -->
+
+`directive: <llm prompt="Overview">`
+
+<!-- </llm> -->
 
 ## :clipboard: Requirements
 
-<!-- <llm prompt="Requirements"> --><!-- </llm> -->
+<!-- <llm prompt="Requirements"> -->
+
+`directive: <llm prompt="Requirements">`
+
+<!-- </llm> -->
 
 ## :inbox_tray: Installation
 
-<!-- <llm prompt="Installation"> --><!-- </llm> -->
+<!-- <llm prompt="Installation"> -->
+
+`directive: <llm prompt="Installation">`
+
+<!-- </llm> -->
 
 ## :keyboard: Usage
 
-<!-- <llm prompt="Usage"> --><!-- </llm> -->
+<!-- <llm prompt="Usage"> -->
+
+`directive: <llm prompt="Usage">`
+
+<!-- </llm> -->
 
 ## :books: References
 
-- [:page_facing_up: CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- [:page_facing_up: CODE\_OF\_CONDUCT.md](CODE_OF_CONDUCT.md)
 - [:page_facing_up: CONTRIBUTING.md](CONTRIBUTING.md)
 - [:page_facing_up: SECURITY.md](SECURITY.md)
-- [:page_facing_up: ./docs/STRUCTURE.md](./docs/STRUCTURE.md) - Project Structure
-- [:page_facing_up: ./docs/ORGANIZATION.md](./docs/ORGANIZATION.md) - Managing entity
-
-## :scroll: License
-
-- Licensed under the terms specified in [:link: LICENSE](LICENSE). Review before distributing or reusing this template.
-
-<!-- <cmr cmd="repo.tags[name=.template]" applied> -->
-
-- template
-
-<!-- </cmr> -->
+- [:page_facing_up: ./docs/STRUCTURE.md](./docs/STRUCTURE.md)
+- [:page_facing_up: ./docs/ORGANIZATION.md](./docs/ORGANIZATION.md)

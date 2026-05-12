@@ -29,4 +29,4 @@
 ## :books: References
 
 - Primary <!--<link link="org.contacts.email.security" type="mailto" text=":link: Security Contact"> --><!-- </link> -->.
-- Review [:page_facing_up: CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for expected behavior when communicating about security issues.
+- Review [:page_facing_up: CODE\_OF\_CONDUCT.md](CODE_OF_CONDUCT.md) for expected behavior when communicating about security issues.
