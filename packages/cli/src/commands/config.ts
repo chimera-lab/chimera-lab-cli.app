@@ -1468,7 +1468,7 @@ interface ConfigCheck {
  *  1. Org config.json exists and is schema-valid
  *  2. Repo config.json exists and is schema-valid (when inside a repo)
  *  3. No unknown keys in either config
- *  4. No stale settings.json (should be migrated to config.json)
+ *  4. No stale settings.json — error when it replaces config.json, warn when it coexists
  *  5. Important vars fields are populated at org level
  *  6. GitHub backend is reachable
  *  7. Required env vars (org path) are discoverable
@@ -1524,6 +1524,17 @@ configCommand
         });
       } else {
         checks.push({ id: "org-config-file", label: "Org config file", status: "ok", message: orgConfigPath });
+
+        // ── Stale settings.json alongside config.json ───────────────────────
+        if (existsSync(orgLegacyPath)) {
+          checks.push({
+            id: "org-orphan-settings",
+            label: "Org orphan settings.json",
+            status: "warn",
+            message: `Stale settings.json coexists with config.json at ${orgLegacyPath}`,
+            hint: "settings.json is dead data — the CLI reads only config.json. Merge any unique keys into config.json then delete settings.json.",
+          });
+        }
 
         // ── 3. Org config.json schema valid ─────────────────────────────────
         const orgService = new SettingsService(orgPath);
@@ -1588,6 +1599,17 @@ configCommand
         });
       } else if (existsSync(repoConfigPath)) {
         checks.push({ id: "repo-config-file", label: "Repo config file", status: "ok", message: repoConfigPath });
+
+        // ── Stale settings.json alongside config.json ───────────────────────
+        if (existsSync(repoLegacyPath)) {
+          checks.push({
+            id: "repo-orphan-settings",
+            label: "Repo orphan settings.json",
+            status: "warn",
+            message: `Stale settings.json coexists with config.json at ${repoLegacyPath}`,
+            hint: "settings.json is dead data — the CLI reads only config.json. Merge any unique keys into config.json then delete settings.json.",
+          });
+        }
 
         const repoService = new SettingsService(repoPath);
         const { validation: repoValidation, raw: repoRaw } = repoService.loadSettingsWithValidation();
