@@ -3,13 +3,10 @@
 ## :book: Table of Contents
 
 - [:file_folder: Changelog](./#file_folder-changelog)
-  - \[\[Unreleased]]\(./#unreleased)
   - [:notebook: Notes](./#notebook-notes)
     - [:notebook: v0.1.0 – Config nomenclature](./#notebook-v010-config-nomenclature)
     - [:notebook: v0.0.1 – <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->](./#notebook-v001-var-keyorgname-applied-chimera-lab-var)
     - [:notebook: v0.0.2 – AI Usage](./#notebook-v002-ai-usage)
-
-## \[Unreleased]
 
 ## :notebook: Notes
 
