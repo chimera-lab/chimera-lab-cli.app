@@ -310,7 +310,7 @@ headersCommand
     if (entries.length === 0) {
       output.warning("No header prompts configured");
       console.log();
-      console.log(chalk.dim("Add to settings.json:"));
+      console.log(chalk.dim("Add to config.json:"));
       console.log(chalk.dim('  { "llm": { "headerPrompts": { "Overview": "Write a concise overview..." } } }'));
       return;
     }
@@ -353,7 +353,7 @@ orgConfigCommand
     const { join, basename } = await import("path");
 
     const configDir = join(orgPath, ".chimera-lab");
-    const configFile = join(configDir, "settings.json");
+    const configFile = join(configDir, "config.json");
 
     if (existsSync(configFile)) {
       output.warning("Organization config already exists");
@@ -422,7 +422,7 @@ orgConfigCommand
     const { existsSync, readFileSync } = await import("fs");
     const { join } = await import("path");
 
-    const configFile = join(orgPath, ".chimera-lab", "settings.json");
+    const configFile = join(orgPath, ".chimera-lab", "config.json");
 
     if (!existsSync(configFile)) {
       output.warning("No organization settings found. Run: cmr config org init");
@@ -503,7 +503,7 @@ orgConfigCommand
     }
 
     const { join } = await import("path");
-    const configFile = join(orgPath, ".chimera-lab", "settings.json");
+    const configFile = join(orgPath, ".chimera-lab", "config.json");
 
     const editor = process.env["EDITOR"] ?? "nano";
     const { execSync } = await import("child_process");
@@ -579,7 +579,7 @@ orgConfigCommand
     }
 
     if (!options.force) {
-      output.warning("This will overwrite organization settings.json with defaults");
+      output.warning("This will overwrite organization config.json with defaults");
       const readline = await import("readline");
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
       const answer = await new Promise<string>(resolve => rl.question("  Are you sure? [y/N] ", resolve));
@@ -597,7 +597,7 @@ orgConfigCommand
       templates: [],
       rules: {},
     } as unknown as RepoSettings);
-    output.success("Reset organization settings.json to defaults");
+    output.success("Reset organization config.json to defaults");
   });
 
 orgConfigCommand
@@ -721,7 +721,7 @@ repoConfigCommand
     const { join, basename } = await import("path");
 
     const configDir = join(repoPath, ".chimera-lab");
-    const settingsFile = join(configDir, "settings.json");
+    const settingsFile = join(configDir, "config.json");
 
     if (existsSync(settingsFile)) {
       output.warning("Repository settings already exist");
@@ -752,7 +752,7 @@ repoConfigCommand
     }
 
     if (!options.force) {
-      output.warning("This will overwrite settings.json with defaults");
+      output.warning("This will overwrite config.json with defaults");
       const readline = await import("readline");
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
       const answer = await new Promise<string>(resolve => rl.question("  Are you sure? [y/N] ", resolve));
@@ -766,7 +766,7 @@ repoConfigCommand
     const { basename } = await import("path");
     const service = new SettingsService(repoPath);
     service.saveSettings({ name: basename(repoPath) } as RepoSettings);
-    output.success("Reset settings.json to defaults");
+    output.success("Reset config.json to defaults");
   });
 
 repoConfigCommand
@@ -927,7 +927,7 @@ repoConfigCommand
     }
 
     const { join } = await import("path");
-    const settingsFile = join(repoPath, ".chimera-lab", "settings.json");
+    const settingsFile = join(repoPath, ".chimera-lab", "config.json");
 
     const editor = process.env["EDITOR"] ?? "nano";
     const { execSync } = await import("child_process");
@@ -1015,7 +1015,7 @@ repoConfigCommand
     console.log();
 
     // Settings validation
-    console.log(`  ${icons.bullet} settings.json:`);
+    console.log(`  ${icons.bullet} config.json:`);
     if (validation.settings.valid) {
       console.log(`    ${icons.check} ${chalk.green("Valid")}`);
     } else {
@@ -1028,7 +1028,7 @@ repoConfigCommand
 
     if (unknownKeys.length > 0) {
       console.log();
-      output.warning(`Unknown keys in settings.json: ${unknownKeys.join(", ")}`);
+      output.warning(`Unknown keys in config.json: ${unknownKeys.join(", ")}`);
       console.log(`  ${icons.info} These keys are not defined in the settings schema`);
     }
 
@@ -1070,12 +1070,12 @@ repoConfigCommand
 repoConfigCommand
   .command("expand")
   .description("Expand settings with all default values")
-  .option("--settings", "Expand settings.json only")
+  .option("--config", "Expand config.json only")
   .option("--dry-run", "Show expanded content without saving")
   .option("--effective", "Use effective merged config as expansion input")
   .option("--trace", "Show field source trace when using --effective")
   .option("--template <template>", "Override template for effective expansion preview")
-  .action(async (options: { settings?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
+  .action(async (options: { config?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
 
@@ -1085,7 +1085,7 @@ repoConfigCommand
     }
 
     const service = new SettingsService(repoPath);
-    const expandBoth = !options.settings;
+    const expandBoth = !options.config;
 
     let effectiveBaseSettings: RepoSettings | undefined;
     let trace: Record<string, string> | null = null;
@@ -1103,7 +1103,7 @@ repoConfigCommand
       }
     }
 
-    if (options.settings || expandBoth) {
+    if (options.config || expandBoth) {
       const base = effectiveBaseSettings ?? service.loadSettings() ?? {};
       const expanded = RepoSettingsSchema.parse({
         validation: {
@@ -1113,11 +1113,11 @@ repoConfigCommand
         vars: base.vars ?? {},
       });
       if (options.dryRun) {
-        console.log(chalk.dim("# settings.json (expanded)"));
+        console.log(chalk.dim("# config.json (expanded)"));
         console.log(JSON.stringify(expanded, null, 2));
       } else {
         service.saveSettings(expanded);
-        output.success("Expanded settings.json");
+        output.success("Expanded config.json");
       }
     }
 
@@ -1136,12 +1136,12 @@ repoConfigCommand
 repoConfigCommand
   .command("minimize")
   .description("Remove empty/default values from settings")
-  .option("--settings", "Minimize settings.json only")
+  .option("--config", "Minimize config.json only")
   .option("--dry-run", "Show minimized content without saving")
   .option("--effective", "Use effective merged config as minimization input")
   .option("--trace", "Show field source trace when using --effective")
   .option("--template <template>", "Override template for effective minimization preview")
-  .action(async (options: { settings?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
+  .action(async (options: { config?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
 
@@ -1151,7 +1151,7 @@ repoConfigCommand
     }
 
     const service = new SettingsService(repoPath);
-    const minimizeBoth = !options.settings;
+    const minimizeBoth = !options.config;
 
     let effectiveBaseSettings: RepoSettings | undefined;
     let trace: Record<string, string> | null = null;
@@ -1169,19 +1169,19 @@ repoConfigCommand
       }
     }
 
-    if (options.settings || minimizeBoth) {
+    if (options.config || minimizeBoth) {
       const current = effectiveBaseSettings ?? service.loadSettings();
       if (current) {
         const minimized = service.minimizeSettings(current);
         if (options.dryRun) {
-          console.log(chalk.dim("# settings.json (minimized)"));
+          console.log(chalk.dim("# config.json (minimized)"));
           console.log(JSON.stringify(minimized, null, 2));
         } else {
           service.saveSettings(minimized);
-          output.success("Minimized settings.json");
+          output.success("Minimized config.json");
         }
       } else {
-        output.warning("No settings.json found");
+        output.warning("No config.json found");
       }
     }
 
@@ -1318,7 +1318,7 @@ configCommand
       }
 
       service.saveSettings(parsed.data);
-      output.success("settings.json updated");
+      output.success("config.json updated");
     }
   );
 
@@ -1360,7 +1360,7 @@ configCommand
     }
 
     service.saveSettings(parsed.data);
-    output.success(`Set ${field.label} (\`${field.key}\`) in ${scope}/settings.json`);
+    output.success(`Set ${field.label} (\`${field.key}\`) in ${scope}/config.json`);
   });
 
 /**
@@ -1504,7 +1504,7 @@ configCommand
 
       // ── 2. Org config.json exists ────────────────────────────────────────
       const orgConfigPath = join(orgPath, ".chimera-lab", "config.json");
-      const orgLegacyPath = join(orgPath, ".chimera-lab", "settings.json");
+      const orgLegacyPath = join(orgPath, ".chimera-lab", "config.json");
 
       if (existsSync(orgLegacyPath) && !existsSync(orgConfigPath)) {
         checks.push({
@@ -1587,7 +1587,7 @@ configCommand
     // ── 6. Repo config (when inside a repo) ──────────────────────────────
     if (repoPath) {
       const repoConfigPath = join(repoPath, ".chimera-lab", "config.json");
-      const repoLegacyPath = join(repoPath, ".chimera-lab", "settings.json");
+      const repoLegacyPath = join(repoPath, ".chimera-lab", "config.json");
 
       if (existsSync(repoLegacyPath) && !existsSync(repoConfigPath)) {
         checks.push({
