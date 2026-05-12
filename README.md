@@ -14,7 +14,7 @@ Repository template providing the standard structure, docs, and contribution wor
 
 ## :telescope: Overview
 
-<!-- <llm prompt="Overview"> --><!-- </llm> -->
+TypeScript CLI (`cmr`) for managing chimera-lab organizations, repositories, documentation, and templates. Provides commands for rendering markdown directives, syncing submodules, managing metadata, scaffolding from templates, and interacting with GitHub — all from a single unified tool.
 
 ## :clipboard: Requirements
 
