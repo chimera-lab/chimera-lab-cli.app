@@ -1,6 +1,6 @@
 {
   "name": "@chimera-lab/services",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Business logic services for chimera-lab-cli",
   "type": "module",
   "main": "./dist/index.js",
@@ -30,5 +30,9 @@
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
   }
 }

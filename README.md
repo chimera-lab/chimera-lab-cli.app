@@ -36,9 +36,7 @@ It combines repository discovery, markdown validation and rendering, template sy
 <!-- <llm prompt="Requirements" applied> -->
 
 - Node.js 20 or later
-- `pnpm` for workspace dependency management and builds
-- Git for repository and submodule operations
-- GitHub CLI authentication with `gh auth login` for commands that interact with issues, labels, milestones, and other GitHub-backed resources
+- GitHub CLI (`gh`) authenticated with `gh auth login` for commands that interact with issues, labels, milestones, and other GitHub-backed resources
 
 <!-- </llm> -->
 
@@ -46,16 +44,23 @@ It combines repository discovery, markdown validation and rendering, template sy
 
 <!-- <llm prompt="Installation" applied> -->
 
-Clone the repository, install workspace dependencies, and build the packages:
+Install the CLI globally from npm:
 
 ```bash
-git clone <repository-url>
-cd chimera-lab-cli.app
-pnpm install
-pnpm build
+npm install -g @chimera-lab/cli
 ```
 
-For development, you can run the CLI directly from source with `pnpm cli:dev -- <command>`. Building also produces the `cmr` entrypoint in `packages/cli/dist/`.
+Or with pnpm:
+
+```bash
+pnpm add -g @chimera-lab/cli
+```
+
+Verify the installation:
+
+```bash
+cmr --help
+```
 
 <!-- </llm> -->
 
