@@ -36,16 +36,71 @@ const BADGE_BUILDERS: Record<string, (slug: string) => string> = {
 };
 
 /**
+ * Encode a string for use in a shields.io static badge path segment.
+ * Shields.io convention: space → `_`, `-` → `--`, `_` → `__`.
+ */
+function shieldsBadgeEncode(s: string): string {
+  return s.replace(/_/g, "__").replace(/-/g, "--").replace(/ /g, "_");
+}
+
+/**
  * Build shields.io badge markdown for a given `owner/repo` slug and a
  * comma-separated list of badge type names (e.g. `"license,last-commit"`).
- * Unknown types are silently skipped.
+ *
+ * `extras` carries per-item data:
+ *   `visibility`        — "public" | "private" (drives badge choice)
+ *   `local_license`     — SPDX identifier, e.g. "MIT"
+ *   `local_last_commit` — ISO date string, e.g. "2026-04-28"
+ *   `local_issues`      — stringified count, e.g. "0"
+ *
+ * For **private** repos, static badges with local data replace the
+ * GitHub API endpoints that cannot access private repos.
+ * Unknown badge types are silently skipped.
  */
-function buildGithubBadges(slug: string, spec: string): string {
+function buildGithubBadges(
+  slug: string,
+  spec: string,
+  extras: Record<string, string> = {},
+): string {
+  const isPrivate = extras["visibility"] === "private";
   return spec
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean)
-    .map((t) => BADGE_BUILDERS[t]?.(slug) ?? "")
+    .map((t) => {
+      // ── visibility badge — always static, local data ────────────────
+      if (t === "visibility") {
+        const v = extras["visibility"] ?? "private";
+        const color = v === "public" ? "brightgreen" : "orange";
+        return `![Visibility](https://img.shields.io/badge/visibility-${encodeURIComponent(v)}-${color}?style=flat-square)`;
+      }
+
+      // ── for private repos use static badges with local data ──────────
+      if (isPrivate) {
+        if (t === "license") {
+          const lic = extras["local_license"];
+          if (!lic) return "";
+          return `[![License](https://img.shields.io/badge/license-${shieldsBadgeEncode(lic)}-blue?style=flat-square)](https://github.com/${slug}/blob/main/LICENSE)`;
+        }
+        if (t === "last-commit") {
+          const date = extras["local_last_commit"];
+          if (!date) return "";
+          return `![Last commit](https://img.shields.io/badge/last_commit-${shieldsBadgeEncode(date)}-blue?style=flat-square)`;
+        }
+        if (t === "issues") {
+          const count = extras["local_issues"];
+          if (count === "" || count === undefined) return "";
+          const n = parseInt(count, 10);
+          const color = isNaN(n) ? "lightgrey" : n === 0 ? "brightgreen" : n < 5 ? "yellow" : "orange";
+          return `[![Issues](https://img.shields.io/badge/issues-${count}-${color}?style=flat-square)](https://github.com/${slug}/issues)`;
+        }
+        // stars: no local data available — skip for private repos
+        return "";
+      }
+
+      // ── for public repos use the GitHub API endpoints ────────────────
+      return BADGE_BUILDERS[t]?.(slug) ?? "";
+    })
     .filter(Boolean)
     .join(" ");
 }
@@ -110,6 +165,10 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
     const contextExpr = node.attrs["context"];
     const repoExpr = node.attrs["repo"];
     const badgesSpec = node.attrs["badges"];
+    const visibilityExpr = node.attrs["visibility"];
+    const localLicenseExpr = node.attrs["local_license"];
+    const localLastCommitExpr = node.attrs["local_last_commit"];
+    const localIssuesExpr = node.attrs["local_issues"];
 
     if (!headerExpr) {
       return "_[card: missing required `header` attribute]_";
@@ -119,6 +178,10 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
     const links = linkExpr ? evalBindingAsArray(linkExpr, scope) : [];
     const contexts = contextExpr ? evalBindingAsArray(contextExpr, scope) : [];
     const repos = repoExpr ? evalBindingAsArray(repoExpr, scope) : [];
+    const visibilities = visibilityExpr ? evalBindingAsArray(visibilityExpr, scope) : [];
+    const localLicenses = localLicenseExpr ? evalBindingAsArray(localLicenseExpr, scope) : [];
+    const localLastCommits = localLastCommitExpr ? evalBindingAsArray(localLastCommitExpr, scope) : [];
+    const localIssuesList = localIssuesExpr ? evalBindingAsArray(localIssuesExpr, scope) : [];
 
     const itemCount = headers.length;
     if (itemCount === 0) {
@@ -141,6 +204,16 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
       const linkVal = links[idx] ?? "";
       const contextVal = contexts[idx] ?? "";
       const repoSlug = repos[idx] ?? "";
+      const visibilityVal = visibilities[idx] ?? "";
+      const localLicenseVal = localLicenses[idx] ?? "";
+      const localLastCommitVal = localLastCommits[idx] ?? "";
+      const localIssuesVal = localIssuesList[idx] ?? "";
+      const badgeExtras = {
+        visibility: visibilityVal,
+        local_license: localLicenseVal,
+        local_last_commit: localLastCommitVal,
+        local_issues: localIssuesVal,
+      };
 
       const renderedRows: string[] = [];
 
@@ -159,7 +232,7 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
             }
           } else if (field === "badges") {
             if (badgesSpec && repoSlug) {
-              const badgeMarkdown = buildGithubBadges(repoSlug, badgesSpec);
+              const badgeMarkdown = buildGithubBadges(repoSlug, badgesSpec, badgeExtras);
               if (badgeMarkdown) renderedRows.push(badgeMarkdown);
             }
           }
@@ -189,7 +262,7 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
               else if (f === "link" && linkVal) parts.push(`[${headerVal}](${linkVal})`);
               else if (f === "context" && contextVal) parts.push(contextVal);
               else if (f === "badges" && badgesSpec && repoSlug) {
-                const badgeMarkdown = buildGithubBadges(repoSlug, badgesSpec);
+                const badgeMarkdown = buildGithubBadges(repoSlug, badgesSpec, badgeExtras);
                 if (badgeMarkdown) parts.push(badgeMarkdown);
               }
             }
