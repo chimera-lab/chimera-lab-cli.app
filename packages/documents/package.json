@@ -25,6 +25,26 @@
   "devDependencies": {
     "@types/glob": "^8.1.0"
   },
+  "license": "Apache-2.0",
+  "author": "chimera-lab <contact@chimera-lab.com> (https://www.chimera-lab.com)",
+  "homepage": "https://github.com/chimera-lab/chimera-lab-cli.app#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chimera-lab/chimera-lab-cli.app.git",
+    "directory": "packages/documents"
+  },
+  "bugs": {
+    "url": "https://github.com/chimera-lab/chimera-lab-cli.app/issues"
+  },
+  "keywords": [
+    "chimera-lab",
+    "documents",
+    "markdown",
+    "loaders",
+    "agents",
+    "prompts",
+    "skills"
+  ],
   "engines": {
     "node": ">=20.0.0"
   },

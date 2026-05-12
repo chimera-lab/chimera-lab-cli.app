@@ -22,6 +22,24 @@
     "@chimera-lab/rules": "workspace:*",
     "@chimera-lab/services": "workspace:*"
   },
+  "license": "Apache-2.0",
+  "author": "chimera-lab <contact@chimera-lab.com> (https://www.chimera-lab.com)",
+  "homepage": "https://github.com/chimera-lab/chimera-lab-cli.app#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chimera-lab/chimera-lab-cli.app.git",
+    "directory": "packages/registry"
+  },
+  "bugs": {
+    "url": "https://github.com/chimera-lab/chimera-lab-cli.app/issues"
+  },
+  "keywords": [
+    "chimera-lab",
+    "registry",
+    "extensibility",
+    "plugins",
+    "typescript"
+  ],
   "engines": {
     "node": ">=20.0.0"
   },

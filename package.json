@@ -4,6 +4,26 @@
   "private": true,
   "description": "CLI tool for managing chimera-lab organizations, repositories, and documentation",
   "type": "module",
+  "license": "Apache-2.0",
+  "author": "chimera-lab <contact@chimera-lab.com> (https://www.chimera-lab.com)",
+  "homepage": "https://github.com/chimera-lab/chimera-lab-cli.app#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chimera-lab/chimera-lab-cli.app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/chimera-lab/chimera-lab-cli.app/issues"
+  },
+  "keywords": [
+    "cli",
+    "chimera-lab",
+    "cmr",
+    "github",
+    "markdown",
+    "documentation",
+    "repository-management",
+    "monorepo"
+  ],
   "engines": {
     "node": ">=20.0.0"
   },
