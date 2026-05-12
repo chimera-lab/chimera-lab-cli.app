@@ -161,12 +161,40 @@ defaultRegistry.register({
     const service = getOrgService();
     const stats = await service.getStats();
 
+    const totalsTable = mdTable(
+      ["Metric", "Count"],
+      [
+        ["Repositories", String(stats.totalRepos)],
+        ["Templates", String(stats.templateCount)],
+      ],
+    );
+
     const typeRows = Object.entries(stats.bySuffix)
       .sort(([, ca], [, cb]) => cb - ca)
       .map(([suffix, count]) => [`\`${suffix}\``, String(count)]);
-    const table = mdTable(["Type", "Repos"], typeRows);
+    const typeTable = mdTable(["Type", "Repos"], typeRows);
 
-    return { success: true, content: table };
+    const levelRows = Object.entries(stats.byLevel)
+      .map(([level, count]) => [Number(level), count] as const)
+      .sort(([la], [lb]) => la - lb)
+      .map(([level, count]) => [String(level), String(count)]);
+    const levelTable = mdTable(["Level", "Count"], levelRows);
+
+    const content = [
+      "**Totals**",
+      "",
+      totalsTable,
+      "",
+      "**By type**",
+      "",
+      typeTable,
+      "",
+      "**By level**",
+      "",
+      levelTable,
+    ].join("\n");
+
+    return { success: true, content };
   },
 });
 
