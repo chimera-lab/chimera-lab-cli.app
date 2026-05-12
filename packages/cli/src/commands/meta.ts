@@ -6,7 +6,7 @@
 
 import { Command } from "commander";
 import { basename } from "node:path";
-import { SettingsService, getPathResolver, GitClient, METADATA_FIELDS, METADATA_FIELD_BY_KEY, applyFieldAnswer, parseGitHubRemote } from "@chimera-lab/services";
+import { ConfigService, getPathResolver, GitClient, METADATA_FIELDS, METADATA_FIELD_BY_KEY, applyFieldAnswer, parseGitHubRemote } from "@chimera-lab/services";
 import {
   RepoMetadataSchema,
   type RepoMetadata,
@@ -85,7 +85,7 @@ metaCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const metadata = service.loadMetadata();
 
     if (options.json) {
@@ -137,7 +137,7 @@ metaCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const { validation, raw } = service.loadMetadataWithValidation();
 
     // Detect unknown top-level keys
@@ -208,9 +208,9 @@ metaCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const current = service.loadMetadata() ?? ({} as RepoMetadata);
-    const settings = service.loadSettings() ?? {};
+    const settings = service.loadConfig() ?? {};
 
     const now = new Date().toISOString();
     const repoName = basename(repoPath);
@@ -317,12 +317,12 @@ metaCommand
       }
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     service.saveMetadata({} as RepoMetadata);
     output.success("Reset meta.json to defaults");
 
     if (options.infer) {
-      const settings = service.loadSettings() ?? {};
+      const settings = service.loadConfig() ?? {};
       const now = new Date().toISOString();
       const repoName = basename(repoPath);
 
@@ -362,7 +362,7 @@ metaCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const expanded = service.expandMetadata();
 
     if (options.dryRun) {
@@ -386,7 +386,7 @@ metaCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const current = service.loadMetadata();
 
     if (!current) {
@@ -458,7 +458,7 @@ export async function runMetaInit(
   const orgPath = await resolver.getOrgPath();
   const orgName = orgPath ? basename(orgPath) : undefined;
 
-  const service = new SettingsService(repoPath);
+  const service = new ConfigService(repoPath);
   const current = service.loadMetadata() ?? ({} as RepoMetadata);
   const ctx = await buildFieldContext(repoPath, orgName);
 
@@ -580,7 +580,7 @@ metaCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const { raw } = service.loadMetadataWithValidation();
     const value = getJsonPath(raw, key);
     if (value === undefined) {
@@ -615,7 +615,7 @@ metaCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const current = service.loadMetadata() ?? ({} as RepoMetadata);
 
     const applied = applyFieldAnswer(field, value);
@@ -657,7 +657,7 @@ metaCommand
       output.error("Not in a git repository");
       process.exit(1);
     }
-    const current = new SettingsService(repoPath).loadMetadata();
+    const current = new ConfigService(repoPath).loadMetadata();
     const missing = listMissingFields(current, { onlyImportant: options.importantOnly });
 
     if (options.json) {

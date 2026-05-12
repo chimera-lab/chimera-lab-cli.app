@@ -8,13 +8,13 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
-  type RepoSettings,
-  type OrgSettings,
+  type RepoConfig,
+  type OrgConfig,
   type VarDefinition,
   type BadgeDefinition,
-  OrgSettingsSchema,
+  OrgConfigSchema,
 } from "@chimera-lab/core";
-import { SettingsService } from "./settings-service.js";
+import { ConfigService } from "./config-service.js";
 import { getPathResolver } from "./path-resolver.js";
 import { readValidatedJsonFile } from "./json-io.js";
 
@@ -32,11 +32,11 @@ export interface ConfigTrace {
   patterns: ConfigSource;
 }
 
-export interface EffectiveConfig {
+export interface EffectiveSettings {
   template?: string;
-  validation?: RepoSettings["validation"];
-  llm?: RepoSettings["llm"];
-  display?: RepoSettings["display"];
+  validation?: RepoConfig["validation"];
+  llm?: RepoConfig["llm"];
+  display?: RepoConfig["display"];
   vars?: VarDefinition[];
   badges?: BadgeDefinition[];
   patterns?: Record<string, string[] | string>;
@@ -46,12 +46,12 @@ export interface ResolveConfigOptions {
   template?: string;
 }
 
-export interface ResolvedConfig {
+export interface ResolvedSettings {
   repoPath: string | null;
   orgPath: string | null;
-  orgSettings: OrgSettings | null;
-  repoSettings: RepoSettings | null;
-  effective: EffectiveConfig;
+  orgSettings: OrgConfig | null;
+  repoSettings: RepoConfig | null;
+  effective: EffectiveSettings;
   trace: ConfigTrace;
 }
 
@@ -62,15 +62,15 @@ export class ConfigResolver {
   /**
    * Resolve effective configuration using explicit precedence.
    */
-  async resolve(options: ResolveConfigOptions = {}): Promise<ResolvedConfig> {
+  async resolve(options: ResolveConfigOptions = {}): Promise<ResolvedSettings> {
     const pathResolver = getPathResolver();
     const repoPath = await pathResolver.getRepoPath();
     const orgPath = await pathResolver.getOrgPath();
 
     const orgSettings = this.loadOrgSettings(orgPath);
 
-    const settings = repoPath ? new SettingsService(repoPath) : null;
-    const repoSettings = settings?.loadSettings() ?? null;
+    const settings = repoPath ? new ConfigService(repoPath) : null;
+    const repoSettings = settings?.loadConfig() ?? null;
     const orgTemplate = orgSettings?.template;
     const orgValidation = orgSettings?.validation;
     const repoValidation = repoSettings?.validation;
@@ -151,12 +151,12 @@ export class ConfigResolver {
     };
   }
 
-  private loadOrgSettings(orgPath: string | null): OrgSettings | null {
+  private loadOrgSettings(orgPath: string | null): OrgConfig | null {
     if (!orgPath) return null;
 
     const configPath = join(orgPath, ".chimera-lab", "config.json");
     if (existsSync(configPath)) {
-      const parsed = readValidatedJsonFile(configPath, OrgSettingsSchema);
+      const parsed = readValidatedJsonFile(configPath, OrgConfigSchema);
       return parsed.data ?? null;
     }
 
@@ -164,9 +164,9 @@ export class ConfigResolver {
   }
 
   private mergeValidation(
-    orgValidation: RepoSettings["validation"] | undefined,
-    repoValidation: RepoSettings["validation"] | undefined
-  ): RepoSettings["validation"] | undefined {
+    orgValidation: RepoConfig["validation"] | undefined,
+    repoValidation: RepoConfig["validation"] | undefined
+  ): RepoConfig["validation"] | undefined {
     const mergedRuleConfig = {
       ...(orgValidation?.ruleConfig ?? {}),
       ...(repoValidation?.ruleConfig ?? {}),
@@ -177,24 +177,24 @@ export class ConfigResolver {
       ...(repoValidation?.disabledRules ?? []),
     ];
 
-    const validation: NonNullable<RepoSettings["validation"]> = {};
+    const validation: NonNullable<RepoConfig["validation"]> = {};
     if (Object.keys(mergedRuleConfig).length > 0) validation.ruleConfig = mergedRuleConfig;
     if (mergedDisabledRules.length > 0) validation.disabledRules = [...new Set(mergedDisabledRules)];
     return Object.keys(validation).length > 0 ? validation : undefined;
   }
 
   private mergeLlm(
-    orgLlm: RepoSettings["llm"] | undefined,
-    repoLlm: RepoSettings["llm"] | undefined
-  ): RepoSettings["llm"] | undefined {
+    orgLlm: RepoConfig["llm"] | undefined,
+    repoLlm: RepoConfig["llm"] | undefined
+  ): RepoConfig["llm"] | undefined {
     const merged = { ...(orgLlm?.headerPrompts ?? {}), ...(repoLlm?.headerPrompts ?? {}) };
     return Object.keys(merged).length > 0 ? { headerPrompts: merged } : undefined;
   }
 
   private mergeDisplay(
-    orgDisplay: RepoSettings["display"] | undefined,
-    repoDisplay: RepoSettings["display"] | undefined
-  ): RepoSettings["display"] | undefined {
+    orgDisplay: RepoConfig["display"] | undefined,
+    repoDisplay: RepoConfig["display"] | undefined
+  ): RepoConfig["display"] | undefined {
     const merged = { ...(orgDisplay?.colors ?? {}), ...(repoDisplay?.colors ?? {}) };
     return Object.keys(merged).length > 0 ? { colors: merged } : undefined;
   }

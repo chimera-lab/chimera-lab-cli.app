@@ -49,9 +49,10 @@ export const RepoModelSchema = z.object({
 export type RepoModel = z.infer<typeof RepoModelSchema>;
 
 /**
- * Organization configuration
+ * Organization runtime information (discovered identity, no cascade).
+ * For the persisted org config (vars, llm, badges, …) see OrgConfig in ./config.ts.
  */
-export const OrgConfigSchema = z.object({
+export const OrgInfoSchema = z.object({
   /** Organization name */
   name: z.string(),
   /** Organization root path */
@@ -60,7 +61,7 @@ export const OrgConfigSchema = z.object({
   githubOwner: z.string().optional(),
 });
 
-export type OrgConfig = z.infer<typeof OrgConfigSchema>;
+export type OrgInfo = z.infer<typeof OrgInfoSchema>;
 
 /**
  * Label definition (stored in settings.json under `labels`)

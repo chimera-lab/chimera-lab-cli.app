@@ -4,9 +4,9 @@ describe("BadgesResolver", () => {
   it("returns null when no badges config exists", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return null;
         }
       },
@@ -34,9 +34,9 @@ describe("BadgesResolver", () => {
   it("returns null when badges config is empty", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return { badges: [] };
         }
       },
@@ -64,9 +64,9 @@ describe("BadgesResolver", () => {
   it("resolves a single badge to shields.io markdown", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return {
             badges: [
               { name: "version", provider: "shields.io", message: "1.0.0", color: "blue" },
@@ -102,9 +102,9 @@ describe("BadgesResolver", () => {
   it("wraps badge in link when link is set", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return {
             badges: [
               {
@@ -145,9 +145,9 @@ describe("BadgesResolver", () => {
   it("resolves comma-separated names to space-joined markdown", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return {
             badges: [
               { name: "version", provider: "shields.io", message: "1.0.0", color: "blue" },
@@ -184,9 +184,9 @@ describe("BadgesResolver", () => {
   it("reports missing badge names in result.missing", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return {
             badges: [
               { name: "version", provider: "shields.io", message: "1.0.0" },
@@ -219,9 +219,9 @@ describe("BadgesResolver", () => {
   it("returns null when all names are missing from config", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return {
             badges: [
               { name: "version", provider: "shields.io", message: "1.0.0" },
@@ -253,9 +253,9 @@ describe("BadgesResolver", () => {
   it("encodes spaces and hyphens in badge segments", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return {
             badges: [
               {
@@ -296,9 +296,9 @@ describe("BadgesResolver", () => {
   it("uses custom alt text when alt is set", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return {
             badges: [
               {
@@ -337,9 +337,9 @@ describe("BadgesResolver", () => {
   it("builds correct query string when style is set", async () => {
     vi.resetModules();
 
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return {
             badges: [
               {

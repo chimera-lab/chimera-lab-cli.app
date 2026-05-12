@@ -16,7 +16,7 @@
  * The registry is pure: no I/O, no inquirer.
  */
 
-import type { RepoSettings, VarDefinition } from "@chimera-lab/core";
+import type { RepoConfig, VarDefinition } from "@chimera-lab/core";
 import { varsToRecord, singleLine, isMissingValue } from "@chimera-lab/core";
 
 export interface SettingsFieldDefinition<T = unknown> {
@@ -31,9 +31,9 @@ export interface SettingsFieldDefinition<T = unknown> {
   /** Whether the value is a list (comma-separated input). */
   isList?: boolean;
   /** Read the value from a settings document; `undefined` if absent/empty. */
-  get: (settings: RepoSettings) => T | undefined;
+  get: (settings: RepoConfig) => T | undefined;
   /** Return a new settings document with the value applied. */
-  set: (settings: RepoSettings, value: T) => RepoSettings;
+  set: (settings: RepoConfig, value: T) => RepoConfig;
   /** Validate a candidate value. Returns `null` if valid, error string otherwise. */
   validate?: (value: T) => string | null;
 }
@@ -41,7 +41,7 @@ export interface SettingsFieldDefinition<T = unknown> {
 /**
  * Read a `settings.vars[<key>]` entry. Returns undefined when absent or empty.
  */
-function getMetadataKey(settings: RepoSettings, metaKey: string): string | undefined {
+function getMetadataKey(settings: RepoConfig, metaKey: string): string | undefined {
   const raw = settings.vars ?? [];
   return varsToRecord(raw)[metaKey] as string | undefined;
 }
@@ -50,7 +50,7 @@ function getMetadataKey(settings: RepoSettings, metaKey: string): string | undef
  * Set a `settings.vars[<key>]` entry, returning a new document.
  * Always writes the array format (VarDefinition[]).
  */
-function setMetadataKey(settings: RepoSettings, metaKey: string, value: string): RepoSettings {
+function setMetadataKey(settings: RepoConfig, metaKey: string, value: string): RepoConfig {
   const rawVars = settings.vars;
   const currentVars: VarDefinition[] = rawVars ?? [];
 
@@ -59,7 +59,7 @@ function setMetadataKey(settings: RepoSettings, metaKey: string, value: string):
     ? currentVars.map((v, i) => (i === exists ? { ...v, value } : v))
     : [...currentVars, { key: metaKey, value }];
 
-  return { ...settings, vars: next } as RepoSettings;
+  return { ...settings, vars: next } as RepoConfig;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -106,7 +106,7 @@ export const SETTINGS_FIELDS = [
       const v = s.template;
       return typeof v === "string" && v.length > 0 ? v : undefined;
     },
-    set: (s, v) => ({ ...s, template: v as string }) as RepoSettings,
+    set: (s, v) => ({ ...s, template: v as string }) as RepoConfig,
   } as SettingsFieldDefinition<unknown>,
   {
     key: "validation.disabledRules",
@@ -120,7 +120,7 @@ export const SETTINGS_FIELDS = [
     set: (s, v) => ({
       ...s,
       validation: { ...s.validation, disabledRules: v as string[] },
-    }) as RepoSettings,
+    }) as RepoConfig,
   } as SettingsFieldDefinition<unknown>,
 ] satisfies ReadonlyArray<SettingsFieldDefinition<unknown>>;
 
@@ -141,10 +141,10 @@ export interface ListMissingSettingsOptions {
  * Compute which settings fields are missing in a settings document.
  */
 export function listMissingSettings(
-  settings: RepoSettings | null | undefined,
+  settings: RepoConfig | null | undefined,
   options: ListMissingSettingsOptions = {}
 ): SettingsFieldDefinition<unknown>[] {
-  const s = (settings ?? {}) as RepoSettings;
+  const s = (settings ?? {}) as RepoConfig;
   return SETTINGS_FIELDS.filter(f => {
     if (options.onlyImportant && !f.important) return false;
     const v = f.get(s);

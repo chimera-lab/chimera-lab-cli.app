@@ -19,7 +19,7 @@ import {
   listMissingSettings,
   type SettingsFieldDefinition,
 } from "@chimera-lab/services";
-import type { RepoSettings } from "@chimera-lab/core";
+import type { RepoConfig } from "@chimera-lab/core";
 import { output, icons } from "./console.js";
 
 const warnedKeys = new Set<string>();
@@ -64,11 +64,11 @@ export interface PromptForMissingSettingsOptions {
   onlyImportant?: boolean;
   only?: string[];
   nonInteractive?: boolean;
-  current?: RepoSettings | null;
+  current?: RepoConfig | null;
 }
 
 export interface PromptForMissingSettingsResult {
-  settings: RepoSettings;
+  settings: RepoConfig;
   filled: string[];
   skipped: string[];
 }
@@ -80,7 +80,7 @@ function isInteractive(): boolean {
 export async function promptForMissingSettings(
   options: PromptForMissingSettingsOptions
 ): Promise<PromptForMissingSettingsResult> {
-  const current: RepoSettings = (options.current ?? {}) as RepoSettings;
+  const current: RepoConfig = (options.current ?? {}) as RepoConfig;
   let working = current;
 
   const candidates = listMissingSettings(current, {

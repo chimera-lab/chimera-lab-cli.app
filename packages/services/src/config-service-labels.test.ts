@@ -11,13 +11,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ResourceStore } from "./resource-store.js";
-import type { LabelDefinition, MilestoneDefinition, RepoSettings } from "@chimera-lab/core";
+import type { LabelDefinition, MilestoneDefinition, RepoConfig } from "@chimera-lab/core";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-function write(dir: string, settings: Partial<RepoSettings>): void {
+function write(dir: string, settings: Partial<RepoConfig>): void {
   const settingsDir = join(dir, ".chimera-lab");
   mkdirSync(settingsDir, { recursive: true });
   writeFileSync(

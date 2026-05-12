@@ -7,9 +7,9 @@
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-  type RepoSettings,
+  type RepoConfig,
   type RepoMetadata,
-  RepoSettingsSchema,
+  RepoConfigSchema,
   RepoMetadataSchema,
   recordToVars,
 } from "@chimera-lab/core";
@@ -53,10 +53,10 @@ const METADATA_FILE = "meta.json";
 /**
  * Settings Service
  */
-export class SettingsService {
+export class ConfigService {
   private static readonly settingsCache = new Map<
     string,
-    { mtimeMs: number; result: LoadResult<RepoSettings> }
+    { mtimeMs: number; result: LoadResult<RepoConfig> }
   >();
   private static readonly metadataCache = new Map<
     string,
@@ -96,15 +96,15 @@ export class SettingsService {
   /**
    * Load repository settings
    */
-  loadSettings(): RepoSettings | null {
-    const result = this.loadSettingsWithValidation();
+  loadConfig(): RepoConfig | null {
+    const result = this.loadConfigWithValidation();
     return result.data;
   }
 
   /**
    * Load repository settings with validation info
    */
-  loadSettingsWithValidation(): LoadResult<RepoSettings> {
+  loadConfigWithValidation(): LoadResult<RepoConfig> {
     const settingsPath = join(this.getSettingsDir(), SETTINGS_FILE);
 
     if (!existsSync(settingsPath)) {
@@ -114,30 +114,30 @@ export class SettingsService {
     return this.loadFromPath(settingsPath);
   }
 
-  private loadFromPath(filePath: string): LoadResult<RepoSettings> {
+  private loadFromPath(filePath: string): LoadResult<RepoConfig> {
     const mtimeMs = statSync(filePath).mtimeMs;
-    const cached = SettingsService.settingsCache.get(filePath);
+    const cached = ConfigService.settingsCache.get(filePath);
     if (cached && cached.mtimeMs === mtimeMs) return cached.result;
 
-    let result = readValidatedJsonFile(filePath, RepoSettingsSchema);
+    let result = readValidatedJsonFile(filePath, RepoConfigSchema);
 
     // Normalise legacy vars format (Record<string,string> → VarDefinition[])
     if (!result.data && result.raw != null && typeof result.raw === "object") {
       const rawObj = result.raw as Record<string, unknown>;
       if (rawObj.vars && !Array.isArray(rawObj.vars)) {
         const normalised = { ...rawObj, vars: recordToVars(rawObj.vars as Record<string, unknown>) };
-        const validated = RepoSettingsSchema.safeParse(normalised);
+        const validated = RepoConfigSchema.safeParse(normalised);
         if (validated.success) {
           result = { data: validated.data, raw: normalised };
         }
       }
     }
 
-    const loadResult: LoadResult<RepoSettings> = result.data
+    const loadResult: LoadResult<RepoConfig> = result.data
       ? { data: result.data, validation: { valid: true, errors: [] }, raw: result.raw }
       : { data: null, validation: this.formatJsonIoError(result.error), raw: result.raw };
 
-    SettingsService.settingsCache.set(filePath, { mtimeMs, result: loadResult });
+    ConfigService.settingsCache.set(filePath, { mtimeMs, result: loadResult });
     return loadResult;
   }
 
@@ -168,7 +168,7 @@ export class SettingsService {
   /**
    * Save repository settings
    */
-  saveSettings(settings: RepoSettings): void {
+  saveConfig(settings: RepoConfig): void {
     this.ensureSettingsDir();
     const settingsPath = join(this.getSettingsDir(), SETTINGS_FILE);
     const result = writeJsonFile(settingsPath, settings, {
@@ -181,7 +181,7 @@ export class SettingsService {
       throw new Error(result.error?.message ?? "Failed to save settings.json");
     }
 
-    SettingsService.settingsCache.delete(settingsPath);
+    ConfigService.settingsCache.delete(settingsPath);
   }
 
   /**
@@ -205,7 +205,7 @@ export class SettingsService {
     }
 
     const mtimeMs = statSync(metaPath).mtimeMs;
-    const cached = SettingsService.metadataCache.get(metaPath);
+    const cached = ConfigService.metadataCache.get(metaPath);
     if (cached && cached.mtimeMs === mtimeMs) {
       return cached.result;
     }
@@ -218,7 +218,7 @@ export class SettingsService {
         raw: result.raw,
       };
 
-      SettingsService.metadataCache.set(metaPath, {
+      ConfigService.metadataCache.set(metaPath, {
         mtimeMs,
         result: loadResult,
       });
@@ -232,7 +232,7 @@ export class SettingsService {
       raw: result.raw,
     };
 
-    SettingsService.metadataCache.set(metaPath, {
+    ConfigService.metadataCache.set(metaPath, {
       mtimeMs,
       result: loadResult,
     });
@@ -256,41 +256,41 @@ export class SettingsService {
       throw new Error(result.error?.message ?? "Failed to save meta.json");
     }
 
-    SettingsService.metadataCache.delete(metaPath);
+    ConfigService.metadataCache.delete(metaPath);
   }
 
   /**
    * Clear settings and metadata cache entries for this repository.
    */
   clearCache(): void {
-    SettingsService.settingsCache.delete(join(this.getSettingsDir(), SETTINGS_FILE));
-    SettingsService.metadataCache.delete(join(this.getSettingsDir(), METADATA_FILE));
+    ConfigService.settingsCache.delete(join(this.getSettingsDir(), SETTINGS_FILE));
+    ConfigService.metadataCache.delete(join(this.getSettingsDir(), METADATA_FILE));
   }
 
   /**
    * Get a specific setting value
    */
-  getSetting<K extends keyof RepoSettings>(key: K): RepoSettings[K] | undefined {
-    const settings = this.loadSettings();
+  getSetting<K extends keyof RepoConfig>(key: K): RepoConfig[K] | undefined {
+    const settings = this.loadConfig();
     return settings?.[key];
   }
 
   /**
    * Update a specific setting value
    */
-  updateSetting<K extends keyof RepoSettings>(
+  updateSetting<K extends keyof RepoConfig>(
     key: K,
-    value: RepoSettings[K]
+    value: RepoConfig[K]
   ): void {
-    const settings = this.loadSettings() ?? {};
+    const settings = this.loadConfig() ?? {};
     settings[key] = value;
-    this.saveSettings(settings);
+    this.saveConfig(settings);
   }
 
   /**
    * Get validation rules from settings
    */
-  getValidationConfig(): RepoSettings["validation"] | undefined {
+  getValidationConfig(): RepoConfig["validation"] | undefined {
     return this.getSetting("validation");
   }
 
@@ -307,7 +307,7 @@ export class SettingsService {
    */
   validate(): { settings: ValidationResult; metadata: ValidationResult } {
     return {
-      settings: this.loadSettingsWithValidation().validation,
+      settings: this.loadConfigWithValidation().validation,
       metadata: this.loadMetadataWithValidation().validation,
     };
   }
@@ -330,15 +330,15 @@ export class SettingsService {
   /**
    * Minimize settings (remove null/empty/default values)
    */
-  minimizeSettings(settings: RepoSettings): Partial<RepoSettings> {
-    const result: Partial<RepoSettings> = {};
+  minimizeConfig(settings: RepoConfig): Partial<RepoConfig> {
+    const result: Partial<RepoConfig> = {};
 
     if (settings.version && settings.version !== 1) {
       result.version = settings.version;
     }
 
     if (settings.validation) {
-      const validation: RepoSettings["validation"] = {};
+      const validation: RepoConfig["validation"] = {};
       if (
         settings.validation.disabledRules &&
         settings.validation.disabledRules.length > 0
@@ -361,7 +361,7 @@ export class SettingsService {
     }
 
     if (settings.llm) {
-      const llm: NonNullable<RepoSettings["llm"]> = {};
+      const llm: NonNullable<RepoConfig["llm"]> = {};
       if (
         settings.llm.headerPrompts &&
         Object.keys(settings.llm.headerPrompts).length > 0
@@ -374,7 +374,7 @@ export class SettingsService {
     }
 
     if (settings.display) {
-      const display: NonNullable<RepoSettings["display"]> = {};
+      const display: NonNullable<RepoConfig["display"]> = {};
       if (
         settings.display.colors &&
         Object.keys(settings.display.colors).length > 0
@@ -422,7 +422,7 @@ export class SettingsService {
    * Get header prompt from LLM settings
    */
   getHeaderPrompt(headerName: string): string | undefined {
-    const settings = this.loadSettings();
+    const settings = this.loadConfig();
     return settings?.llm?.headerPrompts?.[headerName];
   }
 

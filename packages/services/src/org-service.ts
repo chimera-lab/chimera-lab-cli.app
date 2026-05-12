@@ -5,9 +5,9 @@
  */
 
 import { resolve } from "node:path";
-import type { RepoModel, RepoSuffix, OrgConfig } from "@chimera-lab/core";
+import type { RepoModel, RepoSuffix, OrgInfo } from "@chimera-lab/core";
 import { PathResolver, getPathResolver } from "./path-resolver.js";
-import { SettingsService } from "./settings-service.js";
+import { ConfigService } from "./config-service.js";
 
 /**
  * Repository filter options
@@ -182,7 +182,7 @@ export class OrgService {
       for (const t of children) {
         const indent = "  ".repeat(currentDepth);
         const name = t.name.replace(/\.topic$/, "");
-        const meta = new SettingsService(t.path).loadMetadata();
+        const meta = new ConfigService(t.path).loadMetadata();
         const desc = meta?.description?.trim();
         const childCount = (childrenMap.get(t.path) ?? []).length;
         const descPart = desc ? ` — _${desc}_` : "";
@@ -204,7 +204,7 @@ export class OrgService {
   /**
    * Get organization configuration
    */
-  async getOrgConfig(): Promise<OrgConfig | null> {
+  async getOrgInfo(): Promise<OrgInfo | null> {
     const orgPath = await this.resolver.getOrgPath();
     if (!orgPath) return null;
 

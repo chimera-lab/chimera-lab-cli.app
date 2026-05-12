@@ -11,16 +11,16 @@ vi.mock("./json-io.js", () => ({
   writeJsonFile: vi.fn(() => ({ success: true })),
 }));
 
-import { SettingsService } from "./settings-service.js";
+import { ConfigService } from "./config-service.js";
 import { readValidatedJsonFile } from "./json-io.js";
 
 const mockReadFile = vi.mocked(readValidatedJsonFile);
 
-describe("SettingsService llm and display", () => {
+describe("ConfigService llm and display", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Clear static caches between tests
-    (SettingsService as any).settingsCache = new Map();
+    (ConfigService as any).settingsCache = new Map();
   });
 
   it("returns header prompt from settings", () => {
@@ -36,7 +36,7 @@ describe("SettingsService llm and display", () => {
       raw: {},
     } as any);
 
-    const service = new SettingsService("/fake/repo");
+    const service = new ConfigService("/fake/repo");
     expect(service.getHeaderPrompt("Overview")).toBe("Write a concise overview paragraph.");
     expect(service.getHeaderPrompt("Technologies")).toBe("List key technologies.");
     expect(service.getHeaderPrompt("Unknown")).toBeUndefined();
@@ -48,7 +48,7 @@ describe("SettingsService llm and display", () => {
       raw: {},
     } as any);
 
-    const service = new SettingsService("/fake/repo");
+    const service = new ConfigService("/fake/repo");
     expect(service.getHeaderPrompt("Overview")).toBeUndefined();
   });
 
@@ -62,8 +62,8 @@ describe("SettingsService llm and display", () => {
       raw: {},
     } as any);
 
-    const service = new SettingsService("/fake/repo");
-    expect(service.loadSettings()?.display?.colors).toEqual({ h1: "bold.yellow", code: "green" });
+    const service = new ConfigService("/fake/repo");
+    expect(service.loadConfig()?.display?.colors).toEqual({ h1: "bold.yellow", code: "green" });
   });
 
   it("returns empty colors when no display settings", () => {
@@ -72,15 +72,15 @@ describe("SettingsService llm and display", () => {
       raw: {},
     } as any);
 
-    const service = new SettingsService("/fake/repo");
-    expect(service.loadSettings()?.display?.colors).toBeUndefined();
+    const service = new ConfigService("/fake/repo");
+    expect(service.loadConfig()?.display?.colors).toBeUndefined();
   });
 
   it("minimizes settings including llm and display", () => {
     mockReadFile.mockReturnValue({ data: null, raw: {} } as any);
 
-    const service = new SettingsService("/fake/repo");
-    const minimized = service.minimizeSettings({
+    const service = new ConfigService("/fake/repo");
+    const minimized = service.minimizeConfig({
       llm: { headerPrompts: { Overview: "test" } },
       display: { colors: { h1: "bold.cyan" } },
     });
@@ -92,8 +92,8 @@ describe("SettingsService llm and display", () => {
   it("minimizes settings omitting empty llm and display", () => {
     mockReadFile.mockReturnValue({ data: null, raw: {} } as any);
 
-    const service = new SettingsService("/fake/repo");
-    const minimized = service.minimizeSettings({
+    const service = new ConfigService("/fake/repo");
+    const minimized = service.minimizeConfig({
       llm: { headerPrompts: {} },
       display: { colors: {} },
     });

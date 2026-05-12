@@ -12,7 +12,7 @@
  * | Param            | Type                    | Description                                      |
  * | ---------------- | ----------------------- | ------------------------------------------------ |
  * | `repoPath`       | `string`                | Absolute path to the target repository           |
- * | `resolvedConfig` | `ResolvedConfig`        | Output of `ConfigResolver.resolve()`             |
+ * | `resolvedConfig` | `ResolvedSettings`        | Output of `ConfigResolver.resolve()`             |
  * | `meta`           | `RepoMetadata \| null`   | Parsed `meta.json` for the repository            |
  * | `orgMeta`        | `RepoMetadata \| null`   | Parsed `meta.json` for the parent organisation   |
  * | `remoteUrl`      | `string \| null`         | Git remote URL (`origin`), or `null` if absent   |
@@ -51,7 +51,7 @@
 
 import { basename } from "node:path";
 import { type RepoMetadata, varsToRecord } from "@chimera-lab/core";
-import { type ResolvedConfig } from "./config-resolver.js";
+import { type ResolvedSettings } from "./config-resolver.js";
 
 /**
  * Parse a GitHub remote URL (SSH or HTTPS) into its owner/repo parts.
@@ -82,7 +82,7 @@ export type WarnCallback = (field: string, options?: { source?: string }) => voi
 export class VarResolver {
   constructor(
     private readonly repoPath: string,
-    private readonly resolvedConfig: ResolvedConfig,
+    private readonly resolvedConfig: ResolvedSettings,
     private readonly meta: RepoMetadata | null,
     private readonly orgMeta: RepoMetadata | null,
     private readonly remoteUrl: string | null,

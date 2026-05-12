@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { getOrgService } from "../../org-service.js";
 import { GitClient } from "../../git-client.js";
 import { PathResolver } from "../../path-resolver.js";
-import { SettingsService } from "../../settings-service.js";
+import { ConfigService } from "../../config-service.js";
 import { extractMarkdownFragment } from "../../fragment-resolver.js";
 import { detectLicense, getLastCommitDate, getLocalIssuesCount } from "../../local-repo-data.js";
 import { mdTable } from "../utils.js";
@@ -126,7 +126,7 @@ defaultRegistry.register({
       const items = topicRepos
         .filter((r) => depth === undefined || r.level <= depth)
         .map((r) => {
-          const meta = new SettingsService(r.path).loadMetadata();
+          const meta = new ConfigService(r.path).loadMetadata();
           const isPublic = meta?.repo?.public === true;
           return {
             name: r.name.replace(/\.topic$/, ""),
@@ -218,7 +218,7 @@ defaultRegistry.register({
     // Build parent map from meta.json
     const parentMap = new Map<string, string | null>();
     for (const tmpl of templates) {
-      const meta = new SettingsService(tmpl.path).loadMetadata();
+      const meta = new ConfigService(tmpl.path).loadMetadata();
       const parent =
         meta?.repo?.template ??
         ((meta as Record<string, unknown>)?.template as string | undefined);
@@ -312,7 +312,7 @@ defaultRegistry.register({
     }
 
     const sorted = [...topicRepos].sort((a, b) => a.name.localeCompare(b.name));
-    const orgName = (await service.getOrgConfig())?.name ?? "chimera-lab.org";
+    const orgName = (await service.getOrgInfo())?.name ?? "chimera-lab.org";
     const orgId = sanitize(orgName);
 
     const lines: string[] = ["```mermaid", "graph TD"];
@@ -502,7 +502,7 @@ defaultRegistry.register({
     for (const r of repos) {
       if (r.isTemplate) continue;
       if (r.suffix !== ".app" && r.suffix !== ".package") continue;
-      const meta = new SettingsService(r.path).loadMetadata();
+      const meta = new ConfigService(r.path).loadMetadata();
       const description = meta?.description?.trim();
       if (!description) continue;
       const slug = `${orgOwner}/${r.name}`;

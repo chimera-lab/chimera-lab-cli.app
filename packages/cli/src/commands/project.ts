@@ -7,7 +7,7 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { getOrgService, SettingsService } from "@chimera-lab/services";
+import { getOrgService, ConfigService } from "@chimera-lab/services";
 import { output, printTable, icons, exitWithError } from "../utils/console.js";
 import {
   renderMarkdownTable,
@@ -36,7 +36,7 @@ projectCommand
 
       // Load metadata for each project
       const projects = repos.map((repo) => {
-        const meta = new SettingsService(repo.path).loadMetadata();
+        const meta = new ConfigService(repo.path).loadMetadata();
         return {
           name: repo.name.replace(/\.project$/, ""),
           description: meta?.description ?? "",
@@ -116,7 +116,7 @@ projectCommand
         exitWithError(`Project not found: ${name}`);
       }
 
-      const meta = new SettingsService(projectRepo.path).loadMetadata();
+      const meta = new ConfigService(projectRepo.path).loadMetadata();
 
       // Find member repos (repos under the project's path)
       const allRepos = await service.getAllRepos();
@@ -270,7 +270,7 @@ projectCommand
             for (const [suffix, repos] of grouped) {
               lines.push(`\n**${suffix}**\n`);
               for (const r of repos) {
-                const meta = new SettingsService(r.path).loadMetadata();
+                const meta = new ConfigService(r.path).loadMetadata();
                 lines.push(
                   `- ${r.name}${meta?.description ? ` — ${meta.description}` : ""}`,
                 );

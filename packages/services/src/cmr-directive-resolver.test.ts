@@ -68,7 +68,7 @@ vi.mock("./org-service.js", () => {
         bySuffix: { ".project": 1, ".app": 1, ".topic": 1 },
         byLevel: { "1": 1, "2": 1, "3": 1 },
       }),
-      getOrgConfig: () => ({ name: "chimera-lab" }),
+      getOrgInfo: () => ({ name: "chimera-lab" }),
       getTopicBulletList: async (opts?: { depth?: number; rootPath?: string }) => {
         // Mock: arts.topic is the only root topic, no children
         const line = "- **arts** — _CLI tool_";
@@ -79,14 +79,14 @@ vi.mock("./org-service.js", () => {
   };
 });
 
-vi.mock("./settings-service.js", () => {
+vi.mock("./config-service.js", () => {
   const templateParents: Record<string, string | null> = {
     "/org/template.topic/repository.template": null,
     "/org/template.topic/app.template": "repository.template",
     "/org/template.topic/laravel_app.template": "app.template",
   };
   return {
-    SettingsService: class {
+    ConfigService: class {
       private path: string;
       constructor(path: string) { this.path = path; }
       loadMetadata() {

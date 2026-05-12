@@ -11,9 +11,9 @@ describe("ConfigResolver", () => {
         getOrgPath: async () => "/org",
       }),
     }));
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return { template: "repo.template" };
         }
         loadMetadata() {
@@ -44,9 +44,9 @@ describe("ConfigResolver", () => {
         getOrgPath: async () => "/org",
       }),
     }));
-    vi.doMock("./settings-service.js", () => ({
-      SettingsService: class {
-        loadSettings() {
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig() {
           return null;
         }
         loadMetadata() {

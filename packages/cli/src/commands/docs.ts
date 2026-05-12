@@ -54,7 +54,7 @@ import {
   ContextBuilder,
   getConfigResolver,
   GitClient,
-  SettingsService,
+  ConfigService,
   VarResolver,
   getLLMBackend,
   getLLMBackendStatus,
@@ -69,7 +69,7 @@ import { output, icons } from "../utils/console.js";
 import { getIgnorePatterns } from "../utils/submodules.js";
 import { renderMarkdownToTerminal } from "../utils/markdown-renderer.js";
 import { warnMissingMetadata } from "../utils/metadata-prompt.js";
-import { maybeWarnMissingSetting } from "../utils/settings-prompt.js";
+import { maybeWarnMissingSetting } from "../utils/config-prompt.js";
 
 export const docsCommand = new Command("docs").description(
   "Documentation validation and management"
@@ -85,12 +85,12 @@ export async function resolveRenderVariables(repoRoot: string): Promise<Record<s
 
   const repoPath = resolvedConfig.repoPath ?? repoRoot;
   const orgPath = resolvedConfig.orgPath;
-  const meta = new SettingsService(repoPath).loadMetadata();
+  const meta = new ConfigService(repoPath).loadMetadata();
 
   let orgMeta = null;
   if (orgPath) {
     try {
-      orgMeta = new SettingsService(orgPath).loadMetadata();
+      orgMeta = new ConfigService(orgPath).loadMetadata();
     } catch { /* ignore */ }
   }
 
@@ -1772,7 +1772,7 @@ mappingsCommand
       repoPath = resolvedConfig.repoPath ?? cwd;
     } catch { /* fallback to cwd */ }
 
-    const settings = new SettingsService(repoPath).loadSettings();
+    const settings = new ConfigService(repoPath).loadConfig();
     const prompts = settings?.llm?.headerPrompts ?? {};
     const entries = Object.entries(prompts).sort(([a], [b]) => a.localeCompare(b));
 

@@ -12,7 +12,7 @@ import inquirer from "inquirer";
 import ora from "ora";
 import {
   getPathResolver,
-  SettingsService,
+  ConfigService,
   TemplateService,
   GitClient,
   RepairOriginService,
@@ -44,7 +44,7 @@ repoCommand
       process.exit(1);
     }
 
-    const settings = new SettingsService(repoPath);
+    const settings = new ConfigService(repoPath);
     const git = new GitClient(repoPath);
 
     // Get submodule ignore patterns
@@ -62,7 +62,7 @@ repoCommand
       branch,
       isClean: status.isClean,
       remoteUrl,
-      settings: settings.loadSettings(),
+      settings: settings.loadConfig(),
       metadata: settings.loadMetadata(),
       documents: docCounts,
     };
@@ -120,7 +120,7 @@ repoCommand
       console.log();
       console.log(`  ${icons.bullet} Repository: ${chalk.cyan(basename(repoPath))}`);
 
-      const settings = new SettingsService(repoPath);
+      const settings = new ConfigService(repoPath);
       settings.ensureSettingsDir();
       console.log(`  ${icons.check} Settings dir: ${chalk.dim(".chimera-lab/")}`);
 
@@ -252,9 +252,9 @@ templateCommand
         output.dim(`Detected template: ${templateName}`);
       }
 
-      const settings = new SettingsService(repoPath);
+      const settings = new ConfigService(repoPath);
       settings.ensureSettingsDir();
-      const currentSettings = settings.loadSettings() ?? {};
+      const currentSettings = settings.loadConfig() ?? {};
       const currentMeta = settings.loadMetadata() ?? {};
       const currentTemplate = currentMeta.repo?.template?.trim();
 
@@ -371,10 +371,10 @@ templateCommand
       process.exit(1);
     }
 
-    const settings = new SettingsService(repoPath);
+    const settings = new ConfigService(repoPath);
     settings.ensureSettingsDir();
 
-    const currentSettings = settings.loadSettings() ?? {};
+    const currentSettings = settings.loadConfig() ?? {};
     const currentMeta = settings.loadMetadata() ?? {};
     const currentTemplate = currentMeta.repo?.template;
     const templateRefPath = join(settings.getSettingsDir(), ".template");
@@ -392,7 +392,7 @@ templateCommand
     settings.saveMetadata(nextMeta);
 
     const nextSettings = { ...currentSettings };
-    settings.saveSettings(nextSettings);
+    settings.saveConfig(nextSettings);
 
     let removedFile = false;
     if (existsSync(templateRefPath) && !safeIsDirectory(templateRefPath)) {
@@ -449,7 +449,7 @@ templateCommand
 
     if (!alreadySaved) {
       // Save detected template to meta.json
-      const settings = new SettingsService(repoPath);
+      const settings = new ConfigService(repoPath);
       settings.ensureSettingsDir();
       const currentMeta = settings.loadMetadata() ?? {};
       settings.saveMetadata({
@@ -493,7 +493,7 @@ templateCommand
     const detection = templateService.detect(repoPath);
 
     if (!detection.templateName || !detection.templatePath) {
-      const meta = new SettingsService(repoPath).loadMetadata();
+      const meta = new ConfigService(repoPath).loadMetadata();
       if (meta?.repo?.type === "template") {
         spinner.stop();
         output.info("This repository is a template baseline — it has no parent template.");
@@ -677,7 +677,7 @@ templateCommand
     const detection = templateService.detect(repoPath);
 
     if (!detection.templateName || !detection.templatePath) {
-      const meta = new SettingsService(repoPath).loadMetadata();
+      const meta = new ConfigService(repoPath).loadMetadata();
       if (meta?.repo?.type === "template") {
         spinner.stop();
         output.info("This repository is a template baseline — it has no parent template.");
@@ -903,7 +903,7 @@ templateCommand
     const detection = templateService.detect(repoPath);
 
     if (!detection.templateName || !detection.templatePath) {
-      const meta = new SettingsService(repoPath).loadMetadata();
+      const meta = new ConfigService(repoPath).loadMetadata();
       if (meta?.repo?.type === "template") {
         spinner.stop();
         output.info("This repository is a template baseline — it has no parent template.");
@@ -920,7 +920,7 @@ templateCommand
     });
 
     if (!options.dryRun) {
-      const settings = new SettingsService(repoPath);
+      const settings = new ConfigService(repoPath);
       const currentMeta = settings.loadMetadata() ?? {};
       settings.saveMetadata({
         ...currentMeta,
@@ -979,7 +979,7 @@ templateCommand
     const detection = templateService.detect(repoPath);
 
     if (!detection.templateName || !detection.templatePath) {
-      const meta = new SettingsService(repoPath).loadMetadata();
+      const meta = new ConfigService(repoPath).loadMetadata();
       if (meta?.repo?.type === "template") {
         spinner.stop();
         output.info("This repository is a template baseline — it has no parent template.");
@@ -1107,7 +1107,7 @@ templateCommand
       const detection = templateService.detect(repoPath);
 
       if (!detection.templateName || !detection.templatePath) {
-        const meta = new SettingsService(repoPath).loadMetadata();
+        const meta = new ConfigService(repoPath).loadMetadata();
         if (meta?.repo?.type === "template") {
           spinner.stop();
           output.info("This repository is a template baseline — it has no parent template.");
@@ -1251,7 +1251,7 @@ templateCommand
       });
 
       if (!options.dryRun) {
-        const settings = new SettingsService(repoPath);
+        const settings = new ConfigService(repoPath);
         const currentMeta = settings.loadMetadata() ?? {};
         settings.saveMetadata({
           ...currentMeta,

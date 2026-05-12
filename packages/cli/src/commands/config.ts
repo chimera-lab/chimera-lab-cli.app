@@ -7,7 +7,7 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import {
-  SettingsService,
+  ConfigService,
   checkBackendStatus,
   getPathResolver,
   getConfigResolver,
@@ -19,14 +19,14 @@ import {
 import {
   listTypedHeaders,
   ALL_TYPED_HEADERS,
-  OrgSettingsSchema,
-  RepoSettingsSchema,
-  type RepoSettings,
+  OrgConfigSchema,
+  RepoConfigSchema,
+  type RepoConfig,
   renderEmojiText,
 } from "@chimera-lab/core";
 import { listRuleNames, getRuleMetadata } from "@chimera-lab/rules";
 import { output, printTable, icons } from "../utils/console.js";
-import { promptForMissingSettings } from "../utils/settings-prompt.js";
+import { promptForMissingSettings } from "../utils/config-prompt.js";
 
 /**
  * Read a value at a dotted path from a plain object.
@@ -93,10 +93,10 @@ interface ShowConfig {
   repoPath: string | null;
   orgPath: string | null;
   env: Record<string, string | null>;
-  settings?: RepoSettings | null;
+  settings?: RepoConfig | null;
   effective?: {
     template?: string;
-    validation?: RepoSettings["validation"];
+    validation?: RepoConfig["validation"];
   };
   trace?: {
     template: string;
@@ -135,8 +135,8 @@ configCommand
 
     // Load repo settings if available
     if (repoPath) {
-      const settings = new SettingsService(repoPath);
-      config["settings"] = settings.loadSettings();
+      const settings = new ConfigService(repoPath);
+      config["settings"] = settings.loadConfig();
     }
 
     if (options.effective || options.trace || options.template) {
@@ -297,8 +297,8 @@ headersCommand
   .option("--json", "Output as JSON")
   .action((options: { json?: boolean }) => {
     const cwd = process.cwd();
-    const service = new SettingsService(cwd);
-    const headerPrompts = service.loadSettings()?.llm?.headerPrompts ?? {};
+    const service = new ConfigService(cwd);
+    const headerPrompts = service.loadConfig()?.llm?.headerPrompts ?? {};
 
     if (options.json) {
       console.log(JSON.stringify(headerPrompts, null, 2));
@@ -374,7 +374,7 @@ orgConfigCommand
     const promptResult = await promptForMissingSettings({
       onlyImportant: true,
       nonInteractive: !!options.skipPrompts,
-      current: {} as RepoSettings,
+      current: {} as RepoConfig,
     });
 
     mkdirSync(configDir, { recursive: true });
@@ -451,8 +451,8 @@ orgConfigCommand
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
     if (!orgPath) { output.error("Could not find organization root"); process.exit(1); }
-    const service = new SettingsService(orgPath);
-    const { raw } = service.loadSettingsWithValidation();
+    const service = new ConfigService(orgPath);
+    const { raw } = service.loadConfigWithValidation();
     const value = getJsonPath(raw, key);
     if (value === undefined) {
       output.error(`Key not found: ${key}`);
@@ -472,13 +472,13 @@ orgConfigCommand
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
     if (!orgPath) { output.error("Could not find organization root"); process.exit(1); }
-    const service = new SettingsService(orgPath);
-    const { raw } = service.loadSettingsWithValidation();
+    const service = new ConfigService(orgPath);
+    const { raw } = service.loadConfigWithValidation();
     const base = (raw !== null && typeof raw === "object" && !Array.isArray(raw))
       ? (raw as Record<string, unknown>)
       : {};
     const updated = setJsonPath(base, key, parseCliValue(value));
-    const parsed = OrgSettingsSchema.safeParse(updated);
+    const parsed = OrgConfigSchema.safeParse(updated);
     if (!parsed.success) {
       output.error("Updated config failed schema validation");
       for (const issue of parsed.error.issues) {
@@ -486,7 +486,7 @@ orgConfigCommand
       }
       process.exit(1);
     }
-    service.saveSettings(parsed.data as RepoSettings);
+    service.saveConfig(parsed.data as RepoConfig);
     output.success(`Set ${key} in org config`);
   });
 
@@ -528,9 +528,9 @@ orgConfigCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(orgPath);
-    const { validation, raw } = service.loadSettingsWithValidation();
-    const unknownKeys = detectUnknownKeys(raw, RepoSettingsSchema.shape);
+    const service = new ConfigService(orgPath);
+    const { validation, raw } = service.loadConfigWithValidation();
+    const unknownKeys = detectUnknownKeys(raw, RepoConfigSchema.shape);
 
     if (options.json) {
       console.log(JSON.stringify({
@@ -590,13 +590,13 @@ orgConfigCommand
       }
     }
 
-    const service = new SettingsService(orgPath);
-    service.saveSettings({
+    const service = new ConfigService(orgPath);
+    service.saveConfig({
       name: "chimera-lab",
       version: "1.0.0",
       templates: [],
       rules: {},
-    } as unknown as RepoSettings);
+    } as unknown as RepoConfig);
     output.success("Reset organization config.json to defaults");
   });
 
@@ -623,7 +623,7 @@ orgConfigCommand
 
     const { basename } = await import("path");
 
-    const svc = new SettingsService(orgPath);
+    const svc = new ConfigService(orgPath);
 
     if (!svc.hasSettingsDir()) {
       output.error("No organization settings found. Run: cmr config org init");
@@ -642,7 +642,7 @@ orgConfigCommand
       const orgName = basename(orgPath);
 
       // Read current values to show as defaults
-      const currentSettings: RepoSettings = svc.loadSettings() ?? {};
+      const currentSettings: RepoConfig = svc.loadConfig() ?? {};
 
       output.heading("Organization Contact Information");
       console.log(chalk.dim("  Press Enter to keep current value.\n"));
@@ -665,12 +665,12 @@ orgConfigCommand
       console.log();
     }
 
-    // Apply contact fields via SettingsService (writes VarDefinition[] format)
-    let settings: RepoSettings = svc.loadSettings() ?? {};
-    if (securityEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")!.set(settings, securityEmail) as RepoSettings;
-    if (authorName) settings = SETTINGS_FIELD_BY_KEY.get("org.author.name")!.set(settings, authorName) as RepoSettings;
-    if (authorEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.author.email")!.set(settings, authorEmail) as RepoSettings;
-    svc.saveSettings(settings);
+    // Apply contact fields via ConfigService (writes VarDefinition[] format)
+    let settings: RepoConfig = svc.loadConfig() ?? {};
+    if (securityEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")!.set(settings, securityEmail) as RepoConfig;
+    if (authorName) settings = SETTINGS_FIELD_BY_KEY.get("org.author.name")!.set(settings, authorName) as RepoConfig;
+    if (authorEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.author.email")!.set(settings, authorEmail) as RepoConfig;
+    svc.saveConfig(settings);
     output.success("Updated organization contact metadata");
     if (securityEmail) output.info(`Security email: ${securityEmail}`);
     if (authorName) output.info(`Author: ${authorName}${authorEmail ? ` <${authorEmail}>` : ""}`);
@@ -679,9 +679,9 @@ orgConfigCommand
 configCommand.addCommand(orgConfigCommand);
 
 function buildSettingsFromEffective(
-  effective: { template?: string; validation?: RepoSettings["validation"] }
-): RepoSettings {
-  const parsed = RepoSettingsSchema.safeParse({
+  effective: { template?: string; validation?: RepoConfig["validation"] }
+): RepoConfig {
+  const parsed = RepoConfigSchema.safeParse({
     ...(effective.template ? { template: effective.template } : {}),
     ...(effective.validation ? { validation: effective.validation } : {}),
   });
@@ -764,8 +764,8 @@ repoConfigCommand
     }
 
     const { basename } = await import("path");
-    const service = new SettingsService(repoPath);
-    service.saveSettings({ name: basename(repoPath) } as RepoSettings);
+    const service = new ConfigService(repoPath);
+    service.saveConfig({ name: basename(repoPath) } as RepoConfig);
     output.success("Reset config.json to defaults");
   });
 
@@ -785,8 +785,8 @@ repoConfigCommand
       process.exit(1);
     }
 
-    const settings = new SettingsService(repoPath);
-    const config = settings.loadSettings();
+    const settings = new ConfigService(repoPath);
+    const config = settings.loadConfig();
     const shouldResolveEffective = options.effective || options.trace || options.template;
     const resolved = shouldResolveEffective
       ? await getConfigResolver().resolve({ template: options.template })
@@ -875,8 +875,8 @@ repoConfigCommand
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
     if (!repoPath) { output.error("Not in a git repository"); process.exit(1); }
-    const service = new SettingsService(repoPath);
-    const { raw } = service.loadSettingsWithValidation();
+    const service = new ConfigService(repoPath);
+    const { raw } = service.loadConfigWithValidation();
     const value = getJsonPath(raw, key);
     if (value === undefined) {
       output.error(`Key not found: ${key}`);
@@ -896,13 +896,13 @@ repoConfigCommand
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
     if (!repoPath) { output.error("Not in a git repository"); process.exit(1); }
-    const service = new SettingsService(repoPath);
-    const { raw } = service.loadSettingsWithValidation();
+    const service = new ConfigService(repoPath);
+    const { raw } = service.loadConfigWithValidation();
     const base = (raw !== null && typeof raw === "object" && !Array.isArray(raw))
       ? (raw as Record<string, unknown>)
       : {};
     const updated = setJsonPath(base, key, parseCliValue(value));
-    const parsed = RepoSettingsSchema.safeParse(updated);
+    const parsed = RepoConfigSchema.safeParse(updated);
     if (!parsed.success) {
       output.error("Updated config failed schema validation");
       for (const issue of parsed.error.issues) {
@@ -910,7 +910,7 @@ repoConfigCommand
       }
       process.exit(1);
     }
-    service.saveSettings(parsed.data);
+    service.saveConfig(parsed.data);
     output.success(`Set ${key} in repo config`);
   });
 
@@ -955,10 +955,10 @@ repoConfigCommand
       process.exit(1);
     }
 
-    const settings = new SettingsService(repoPath);
+    const settings = new ConfigService(repoPath);
     const validation = settings.validate();
-    const { raw } = settings.loadSettingsWithValidation();
-    const unknownKeys = detectUnknownKeys(raw, RepoSettingsSchema.shape);
+    const { raw } = settings.loadConfigWithValidation();
+    const unknownKeys = detectUnknownKeys(raw, RepoConfigSchema.shape);
 
     let effectiveValidation:
       | {
@@ -970,7 +970,7 @@ repoConfigCommand
     if (options.effective || options.trace || options.template) {
       const resolved = await getConfigResolver().resolve({ template: options.template });
       const effectiveSettingsInput = buildSettingsFromEffective(resolved.effective);
-      const parsedSettings = RepoSettingsSchema.safeParse(effectiveSettingsInput);
+      const parsedSettings = RepoConfigSchema.safeParse(effectiveSettingsInput);
 
       effectiveValidation = {
         settings: parsedSettings.success
@@ -1084,10 +1084,10 @@ repoConfigCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const expandBoth = !options.config;
 
-    let effectiveBaseSettings: RepoSettings | undefined;
+    let effectiveBaseSettings: RepoConfig | undefined;
     let trace: Record<string, string> | null = null;
 
     if (options.effective) {
@@ -1104,8 +1104,8 @@ repoConfigCommand
     }
 
     if (options.config || expandBoth) {
-      const base = effectiveBaseSettings ?? service.loadSettings() ?? {};
-      const expanded = RepoSettingsSchema.parse({
+      const base = effectiveBaseSettings ?? service.loadConfig() ?? {};
+      const expanded = RepoConfigSchema.parse({
         validation: {
           disabledRules: base.validation?.disabledRules ?? [],
           ruleConfig: base.validation?.ruleConfig ?? {},
@@ -1116,7 +1116,7 @@ repoConfigCommand
         console.log(chalk.dim("# config.json (expanded)"));
         console.log(JSON.stringify(expanded, null, 2));
       } else {
-        service.saveSettings(expanded);
+        service.saveConfig(expanded);
         output.success("Expanded config.json");
       }
     }
@@ -1150,10 +1150,10 @@ repoConfigCommand
       process.exit(1);
     }
 
-    const service = new SettingsService(repoPath);
+    const service = new ConfigService(repoPath);
     const minimizeBoth = !options.config;
 
-    let effectiveBaseSettings: RepoSettings | undefined;
+    let effectiveBaseSettings: RepoConfig | undefined;
     let trace: Record<string, string> | null = null;
 
     if (options.effective) {
@@ -1170,14 +1170,14 @@ repoConfigCommand
     }
 
     if (options.config || minimizeBoth) {
-      const current = effectiveBaseSettings ?? service.loadSettings();
+      const current = effectiveBaseSettings ?? service.loadConfig();
       if (current) {
-        const minimized = service.minimizeSettings(current);
+        const minimized = service.minimizeConfig(current);
         if (options.dryRun) {
           console.log(chalk.dim("# config.json (minimized)"));
           console.log(JSON.stringify(minimized, null, 2));
         } else {
-          service.saveSettings(minimized);
+          service.saveConfig(minimized);
           output.success("Minimized config.json");
         }
       } else {
@@ -1208,7 +1208,7 @@ configCommand.addCommand(repoConfigCommand);
  */
 async function resolveScopeAndService(
   preferredAt?: "org" | "repo"
-): Promise<{ scope: "org" | "repo"; service: SettingsService; rootPath: string }> {
+): Promise<{ scope: "org" | "repo"; service: ConfigService; rootPath: string }> {
   const resolver = getPathResolver();
   const repoPath = await resolver.getRepoPath();
   const orgPath = await resolver.getOrgPath();
@@ -1228,7 +1228,7 @@ async function resolveScopeAndService(
     output.error(`Could not locate ${scope} root`);
     process.exit(1);
   }
-  return { scope, service: new SettingsService(root), rootPath: root };
+  return { scope, service: new ConfigService(root), rootPath: root };
 }
 
 /**
@@ -1253,7 +1253,7 @@ configCommand
       json?: boolean;
     }) => {
       const { scope, service } = await resolveScopeAndService(options.at);
-      const current = service.loadSettings() ?? ({} as RepoSettings);
+      const current = service.loadConfig() ?? ({} as RepoConfig);
 
       // When at repo scope, skip fields already covered by org settings so the
       // user isn't prompted for values the org already provides.
@@ -1261,7 +1261,7 @@ configCommand
       if (scope === "repo") {
         const resolved = await getConfigResolver().resolve();
         const effectiveSettings = resolved.effective.vars?.length
-          ? { ...current, vars: resolved.effective.vars } as RepoSettings
+          ? { ...current, vars: resolved.effective.vars } as RepoConfig
           : current;
         onlyKeys = listMissingSettings(effectiveSettings, { onlyImportant: options.importantOnly ?? true }).map(f => f.key);
       }
@@ -1273,7 +1273,7 @@ configCommand
         only: onlyKeys,
       });
 
-      const parsed = RepoSettingsSchema.safeParse(result.settings);
+      const parsed = RepoConfigSchema.safeParse(result.settings);
       if (!parsed.success) {
         output.error("Resulting settings failed schema validation");
         for (const issue of parsed.error.issues) {
@@ -1296,7 +1296,7 @@ configCommand
             2
           )
         );
-        if (!options.dryRun) service.saveSettings(parsed.data);
+        if (!options.dryRun) service.saveConfig(parsed.data);
         return;
       }
 
@@ -1317,7 +1317,7 @@ configCommand
         return;
       }
 
-      service.saveSettings(parsed.data);
+      service.saveConfig(parsed.data);
       output.success("config.json updated");
     }
   );
@@ -1342,7 +1342,7 @@ configCommand
 
     const { scope, service } = await resolveScopeAndService(options.at);
 
-    const current = service.loadSettings() ?? ({} as RepoSettings);
+    const current = service.loadConfig() ?? ({} as RepoConfig);
     const applied = applySettingsFieldAnswer(field, value);
     if ("error" in applied) {
       output.error(applied.error);
@@ -1350,7 +1350,7 @@ configCommand
     }
 
     const next = field.set(current, applied.value);
-    const parsed = RepoSettingsSchema.safeParse(next);
+    const parsed = RepoConfigSchema.safeParse(next);
     if (!parsed.success) {
       output.error("Updated settings failed schema validation");
       for (const issue of parsed.error.issues) {
@@ -1359,7 +1359,7 @@ configCommand
       process.exit(1);
     }
 
-    service.saveSettings(parsed.data);
+    service.saveConfig(parsed.data);
     output.success(`Set ${field.label} (\`${field.key}\`) in ${scope}/config.json`);
   });
 
@@ -1375,14 +1375,14 @@ configCommand
   .action(
     async (options: { at?: "org" | "repo"; importantOnly?: boolean; json?: boolean }) => {
       const { scope, service } = await resolveScopeAndService(options.at);
-      const current = service.loadSettings();
+      const current = service.loadConfig();
       // When at repo scope, check the effective merged config (org + repo) so
       // fields already set at org level don't appear as missing.
       let checkSettings = current;
       if (scope === "repo") {
         const resolved = await getConfigResolver().resolve();
         if (resolved.effective.vars?.length) {
-          checkSettings = { ...(current ?? {}), vars: resolved.effective.vars } as RepoSettings;
+          checkSettings = { ...(current ?? {}), vars: resolved.effective.vars } as RepoConfig;
         }
       }
       const missing = listMissingSettings(checkSettings, {
@@ -1504,7 +1504,7 @@ configCommand
 
       // ── 2. Org config.json exists ────────────────────────────────────────
       const orgConfigPath = join(orgPath, ".chimera-lab", "config.json");
-      const orgLegacyPath = join(orgPath, ".chimera-lab", "config.json");
+      const orgLegacyPath = join(orgPath, ".chimera-lab", "settings.json");
 
       if (existsSync(orgLegacyPath) && !existsSync(orgConfigPath)) {
         checks.push({
@@ -1537,8 +1537,8 @@ configCommand
         }
 
         // ── 3. Org config.json schema valid ─────────────────────────────────
-        const orgService = new SettingsService(orgPath);
-        const { validation: orgValidation, raw: orgRaw } = orgService.loadSettingsWithValidation();
+        const orgService = new ConfigService(orgPath);
+        const { validation: orgValidation, raw: orgRaw } = orgService.loadConfigWithValidation();
 
         if (!orgValidation.valid) {
           const errs = orgValidation.errors.map(e => (e.path ? `[${e.path}] ${e.message}` : e.message)).join("; ");
@@ -1554,7 +1554,7 @@ configCommand
         }
 
         // ── 4. No unknown keys in org config ────────────────────────────────
-        const orgUnknown = detectUnknownKeys(orgRaw, RepoSettingsSchema.shape);
+        const orgUnknown = detectUnknownKeys(orgRaw, RepoConfigSchema.shape);
         if (orgUnknown.length > 0) {
           checks.push({
             id: "org-unknown-keys",
@@ -1568,7 +1568,7 @@ configCommand
         }
 
         // ── 5. Important vars populated at org level ─────────────────────────
-        const orgSettings = orgService.loadSettings();
+        const orgSettings = orgService.loadConfig();
         const missingVars = listMissingSettings(orgSettings, { onlyImportant: true });
         if (missingVars.length > 0) {
           checks.push({
@@ -1587,7 +1587,7 @@ configCommand
     // ── 6. Repo config (when inside a repo) ──────────────────────────────
     if (repoPath) {
       const repoConfigPath = join(repoPath, ".chimera-lab", "config.json");
-      const repoLegacyPath = join(repoPath, ".chimera-lab", "config.json");
+      const repoLegacyPath = join(repoPath, ".chimera-lab", "settings.json");
 
       if (existsSync(repoLegacyPath) && !existsSync(repoConfigPath)) {
         checks.push({
@@ -1611,8 +1611,8 @@ configCommand
           });
         }
 
-        const repoService = new SettingsService(repoPath);
-        const { validation: repoValidation, raw: repoRaw } = repoService.loadSettingsWithValidation();
+        const repoService = new ConfigService(repoPath);
+        const { validation: repoValidation, raw: repoRaw } = repoService.loadConfigWithValidation();
 
         if (!repoValidation.valid) {
           const errs = repoValidation.errors.map(e => (e.path ? `[${e.path}] ${e.message}` : e.message)).join("; ");
@@ -1627,7 +1627,7 @@ configCommand
           checks.push({ id: "repo-schema", label: "Repo config schema", status: "ok" });
         }
 
-        const repoUnknown = detectUnknownKeys(repoRaw, RepoSettingsSchema.shape);
+        const repoUnknown = detectUnknownKeys(repoRaw, RepoConfigSchema.shape);
         if (repoUnknown.length > 0) {
           checks.push({
             id: "repo-unknown-keys",

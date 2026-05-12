@@ -92,7 +92,7 @@ export function recordToVars(record: Record<string, unknown>): VarDefinition[] {
  *
  * Rules:
  * - Unknown keys are rejected (.strict()).
- * - All fields are optional at both levels (OrgSettingsSchema / RepoSettingsSchema
+ * - All fields are optional at both levels (OrgConfigSchema / RepoConfigSchema
  *   are ConfigSchema.partial()).
  * - Org values are defaults; repo values override field-by-field.
  */
@@ -171,15 +171,15 @@ export type Config = z.infer<typeof ConfigSchema>;
  * Org-level settings (.chimera-lab/config.json at the org root).
  * Any subset of ConfigSchema fields.
  */
-export const OrgSettingsSchema = ConfigSchema.partial();
-export type OrgSettings = z.infer<typeof OrgSettingsSchema>;
+export const OrgConfigSchema = ConfigSchema.partial();
+export type OrgConfig = z.infer<typeof OrgConfigSchema>;
 
 /**
  * Repo-level settings (.chimera-lab/config.json inside a repository).
  * Any subset of ConfigSchema fields; values override org defaults.
  */
-export const RepoSettingsSchema = ConfigSchema.partial();
-export type RepoSettings = z.infer<typeof RepoSettingsSchema>;
+export const RepoConfigSchema = ConfigSchema.partial();
+export type RepoConfig = z.infer<typeof RepoConfigSchema>;
 
 /**
  * Header rule configuration

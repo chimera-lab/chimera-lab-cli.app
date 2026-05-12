@@ -2,7 +2,7 @@ import { ALL_TYPED_HEADERS } from "@chimera-lab/core";
 import { defaultRegistry } from "../registry.js";
 import { mdTable } from "../utils.js";
 import { getPathResolver } from "../../path-resolver.js";
-import { SettingsService } from "../../settings-service.js";
+import { ConfigService } from "../../config-service.js";
 
 // docs.headers.list-typed — expose typed-header registry as a CMR data source
 defaultRegistry.register({
@@ -92,7 +92,7 @@ defaultRegistry.register({
     const repoPath = await resolver.getRepoPath();
     if (!repoPath) return { success: false, error: "Not in a git repository" };
 
-    const settings = new SettingsService(repoPath).loadSettings();
+    const settings = new ConfigService(repoPath).loadConfig();
     const prompts = settings?.llm?.headerPrompts ?? {};
     const entries = Object.entries(prompts).sort(([a], [b]) => a.localeCompare(b));
 

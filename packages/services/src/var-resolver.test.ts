@@ -7,12 +7,12 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { VarResolver, parseGitHubRemote } from "./var-resolver.js";
-import type { ResolvedConfig } from "./config-resolver.js";
+import type { ResolvedSettings } from "./config-resolver.js";
 import type { RepoMetadata } from "@chimera-lab/core";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function makeConfig(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
+function makeConfig(overrides: Partial<ResolvedSettings> = {}): ResolvedSettings {
   return {
     repoPath: "/org/my-repo",
     orgPath: "/org",
@@ -34,7 +34,7 @@ function makeConfig(overrides: Partial<ResolvedConfig> = {}): ResolvedConfig {
 
 function makeResolver(opts: {
   repoPath?: string;
-  config?: Partial<ResolvedConfig>;
+  config?: Partial<ResolvedSettings>;
   meta?: RepoMetadata | null;
   orgMeta?: RepoMetadata | null;
   remoteUrl?: string | null;

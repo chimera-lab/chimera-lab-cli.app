@@ -1,8 +1,8 @@
 /**
- * Tests for SettingsService legacy vars normalisation.
+ * Tests for ConfigService legacy vars normalisation.
  *
  * When a config.json contains vars in the legacy Record<string,string> format,
- * loadSettings() must convert it to the canonical VarDefinition[] format before
+ * loadConfig() must convert it to the canonical VarDefinition[] format before
  * returning, so callers never see the old shape.
  */
 
@@ -19,16 +19,16 @@ vi.mock("./json-io.js", () => ({
   writeJsonFile: vi.fn(() => ({ success: true })),
 }));
 
-import { SettingsService } from "./settings-service.js";
+import { ConfigService } from "./config-service.js";
 import { readValidatedJsonFile } from "./json-io.js";
 
 const mockReadFile = vi.mocked(readValidatedJsonFile);
 
-describe("SettingsService vars normalisation", () => {
+describe("ConfigService vars normalisation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Clear static cache between tests
-    (SettingsService as any).settingsCache = new Map();
+    (ConfigService as any).settingsCache = new Map();
   });
 
   it("normalises legacy vars Record format to VarDefinition[]", () => {
@@ -43,8 +43,8 @@ describe("SettingsService vars normalisation", () => {
       },
     } as any);
 
-    const service = new SettingsService("/fake/repo");
-    const result = service.loadSettings();
+    const service = new ConfigService("/fake/repo");
+    const result = service.loadConfig();
 
     expect(result?.vars).toEqual([{ key: "some-key", value: "some-value" }]);
   });
@@ -66,8 +66,8 @@ describe("SettingsService vars normalisation", () => {
       },
     } as any);
 
-    const service = new SettingsService("/fake/repo");
-    const result = service.loadSettings();
+    const service = new ConfigService("/fake/repo");
+    const result = service.loadConfig();
 
     expect(result?.vars).toHaveLength(2);
     expect(result?.vars).toContainEqual({ key: "org.author.name", value: "Alice" });
@@ -83,8 +83,8 @@ describe("SettingsService vars normalisation", () => {
       raw: { vars: [{ key: "org.author.name", value: "Bob" }] },
     } as any);
 
-    const service = new SettingsService("/fake/repo");
-    const result = service.loadSettings();
+    const service = new ConfigService("/fake/repo");
+    const result = service.loadConfig();
 
     expect(result?.vars).toEqual([{ key: "org.author.name", value: "Bob" }]);
   });

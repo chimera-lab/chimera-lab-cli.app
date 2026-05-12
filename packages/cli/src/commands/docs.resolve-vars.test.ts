@@ -16,7 +16,7 @@ vi.mock("@chimera-lab/services", async () => {
   class MockSettingsService {
     constructor(_repoPath: string) { }
     loadMetadata() { return loadMetadataMock(); }
-    loadSettings() { return loadSettingsMock(); }
+    loadConfig() { return loadSettingsMock(); }
   }
 
   class MockGitClient {
@@ -26,7 +26,7 @@ vi.mock("@chimera-lab/services", async () => {
 
   return {
     ...actual,
-    SettingsService: MockSettingsService,
+    ConfigService: MockSettingsService,
     GitClient: MockGitClient,
     getPathResolver: () => ({
       getOrgPath: getOrgPathMock,

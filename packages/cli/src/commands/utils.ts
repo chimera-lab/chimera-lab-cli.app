@@ -295,7 +295,7 @@ schemaCommand
   .action(async (options: { output: string; clean?: boolean; stdout?: boolean }) => {
     const { zodToJsonSchema } = await import("zod-to-json-schema");
     const {
-      RepoSettingsSchema,
+      RepoConfigSchema,
       RepoMetadataSchema,
       RepoModelSchema,
       OrgConfigSchema,
@@ -320,7 +320,7 @@ schemaCommand
     };
 
     const schemas = [
-      { name: "repo-settings", schema: RepoSettingsSchema, title: "Repository Settings" },
+      { name: "repo-settings", schema: RepoConfigSchema, title: "Repository Settings" },
       { name: "repo-metadata", schema: RepoMetadataSchema, title: "Repository Metadata" },
       { name: "repo-model", schema: RepoModelSchema, title: "Repository Model" },
       { name: "org-config", schema: OrgConfigSchema, title: "Organization Config" },
@@ -374,7 +374,7 @@ schemaCommand
   .action(async (file: string, options: { schema?: string }) => {
     const { existsSync, readFileSync } = await import("fs");
     const {
-      RepoSettingsSchema,
+      RepoConfigSchema,
       RepoMetadataSchema,
       OrgConfigSchema,
       TemplateManifestSchema,
@@ -395,7 +395,7 @@ schemaCommand
     }
 
     const schemaMap = {
-      settings: RepoSettingsSchema,
+      settings: RepoConfigSchema,
       metadata: RepoMetadataSchema,
       org: OrgConfigSchema,
       template: TemplateManifestSchema,

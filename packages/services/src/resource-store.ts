@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { readJsonFile, writeJsonFile } from "./json-io.js";
 import { asRecord } from "./type-guards.js";
-import { SettingsService } from "./settings-service.js";
+import { ConfigService } from "./config-service.js";
 
 const CHIMERA_LAB_DIR = ".chimera-lab";
 const META_FILE = "meta.json";
@@ -185,8 +185,8 @@ export class ResourceStore<T> {
    * key. Used to activate opt-in inheritance (vs. inherit-all fallback).
    */
   private hasSettingsSection(repoPath: string): boolean {
-    const svc = new SettingsService(repoPath);
-    const settings = svc.loadSettings();
+    const svc = new ConfigService(repoPath);
+    const settings = svc.loadConfig();
     if (!settings) return false;
     return this.config.section in (settings as Record<string, unknown>);
   }
@@ -245,8 +245,8 @@ export class ResourceStore<T> {
   }
 
   private loadSettingsGroups(repoPath: string): Record<string, T[]> {
-    const svc = new SettingsService(repoPath);
-    const settings = svc.loadSettings();
+    const svc = new ConfigService(repoPath);
+    const settings = svc.loadConfig();
     if (!settings) return {};
 
     const section = (settings as Record<string, unknown>)[this.config.section];
@@ -268,10 +268,10 @@ export class ResourceStore<T> {
     repoPath: string,
     groups: Record<string, T[]>
   ): void {
-    const svc = new SettingsService(repoPath);
-    const settings = svc.loadSettings() ?? {};
+    const svc = new ConfigService(repoPath);
+    const settings = svc.loadConfig() ?? {};
     (settings as Record<string, unknown>)[this.config.section] = groups;
-    svc.saveSettings(settings);
+    svc.saveConfig(settings);
   }
 
   private filterByGroup(

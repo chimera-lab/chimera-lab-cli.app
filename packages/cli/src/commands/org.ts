@@ -10,7 +10,7 @@ import ora from "ora";
 import {
   getOrgService,
   getPathResolver,
-  SettingsService,
+  ConfigService,
   OrgGitHubService,
   getOrgOwner,
   GitClient,
@@ -233,7 +233,7 @@ orgCommand
       return;
     }
 
-    const config = await service.getOrgConfig();
+    const config = await service.getOrgInfo();
     output.heading(config?.name ?? "Organization");
     console.log();
 
@@ -320,8 +320,8 @@ orgCommand
     const orgPath = await pathResolver.getOrgPath();
     let orgContacts: { securityEmail?: string; authorName?: string; authorEmail?: string } = {};
     if (orgPath) {
-      const orgSettings = new SettingsService(orgPath);
-      const meta = varsToRecord(orgSettings.loadSettings()?.vars ?? []);
+      const orgSettings = new ConfigService(orgPath);
+      const meta = varsToRecord(orgSettings.loadConfig()?.vars ?? []);
       if (Object.keys(meta).length > 0) {
         orgContacts = {
           securityEmail: typeof meta["org.contacts.email.security"] === "string" ? meta["org.contacts.email.security"] : undefined,
@@ -415,12 +415,12 @@ orgCommand
       const service = getOrgService();
       const allRepos = await service.getAllRepos();
       const stats = await service.getStats();
-      const config = await service.getOrgConfig();
+      const config = await service.getOrgInfo();
 
       // Build project data
       const projectRepos = allRepos.filter((r) => r.suffix === ".project");
       const projects = projectRepos.map((repo) => {
-        const meta = new SettingsService(repo.path).loadMetadata();
+        const meta = new ConfigService(repo.path).loadMetadata();
         const members = allRepos.filter(
           (r) => r.path !== repo.path && r.path.startsWith(repo.path + "/")
         );
@@ -517,7 +517,7 @@ orgCommand
 
     const parentMap = new Map<string, string | null>();
     for (const tmpl of templates) {
-      const meta = new SettingsService(tmpl.path).loadMetadata();
+      const meta = new ConfigService(tmpl.path).loadMetadata();
       const parent =
         meta?.repo?.template ??
         ((meta as Record<string, unknown>)?.["template"] as string | undefined);
@@ -745,7 +745,7 @@ orgCommand
     for (const r of repos) {
       if (r.isTemplate) continue;
       if (r.suffix !== ".app" && r.suffix !== ".package") continue;
-      const meta = new SettingsService(r.path).loadMetadata();
+      const meta = new ConfigService(r.path).loadMetadata();
       const description = meta?.description?.trim();
       if (!description) continue;
       tools.push({

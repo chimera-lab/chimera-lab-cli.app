@@ -1,5 +1,5 @@
 import { getOrgService } from "../../org-service.js";
-import { SettingsService } from "../../settings-service.js";
+import { ConfigService } from "../../config-service.js";
 import { detectLicense, getLastCommitDate, getLocalIssuesCount } from "../../local-repo-data.js";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -63,7 +63,7 @@ defaultRegistry.register({
     if (params.output === "json") {
       const orgOwner = getOrgOwner();
       const items = sorted.map((repo) => {
-        const meta = new SettingsService(repo.path).loadMetadata();
+        const meta = new ConfigService(repo.path).loadMetadata();
         const isPublic = meta?.repo?.public === true;
         const fragment = fragmentOpt
           ? (readRepoFragment(repo.path, fragmentOpt.file, fragmentOpt.anchor) ?? "")
@@ -88,7 +88,7 @@ defaultRegistry.register({
 
     const headers = ["Project", "Description", "Tags"];
     const rows = sorted.map((repo) => {
-      const meta = new SettingsService(repo.path).loadMetadata();
+      const meta = new ConfigService(repo.path).loadMetadata();
       const name = repo.name.replace(/\.project$/, "");
       const description = meta?.description?.trim();
       const descCell = description && description.length > 0
@@ -178,7 +178,7 @@ defaultRegistry.register({
       for (const [suffix, repos] of grouped) {
         lines.push(`\n**${suffix}**\n`);
         for (const r of repos) {
-          const meta = new SettingsService(r.path).loadMetadata();
+          const meta = new ConfigService(r.path).loadMetadata();
           lines.push(`- ${r.name}${meta?.description ? ` — ${meta.description}` : ""}`);
         }
       }

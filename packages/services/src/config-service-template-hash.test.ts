@@ -2,9 +2,9 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SettingsService } from "./settings-service.js";
+import { ConfigService } from "./config-service.js";
 
-describe("SettingsService metadata templateHash", () => {
+describe("ConfigService metadata templateHash", () => {
   let repoDir: string;
 
   beforeEach(() => {
@@ -27,7 +27,7 @@ describe("SettingsService metadata templateHash", () => {
       })
     );
 
-    const service = new SettingsService(repoDir);
+    const service = new ConfigService(repoDir);
     const metadata = service.loadMetadata();
 
     expect(metadata?.repo?.template).toBe("org.template");
