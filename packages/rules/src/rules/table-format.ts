@@ -99,7 +99,7 @@ export class TableFormatRule extends BaseRule {
 
       // Check separator row (should be second row)
       const separatorRow = table.rows[1];
-      if (!separatorRow || !separatorRow.isSeparator) {
+      if (!separatorRow?.isSeparator) {
         issues.push(
           this.createIssue(
             "Table separator row must contain at least 3 dashes per column (e.g., | --- |)",

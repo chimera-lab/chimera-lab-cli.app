@@ -4,8 +4,6 @@
  * Uses REST API with token for GitHub operations.
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   type IssueModel,
   type Milestone,

@@ -60,17 +60,6 @@ function writeSettings(dir: string, data: Record<string, unknown>): void {
   writeFileSync(join(settingsDir, "config.json"), JSON.stringify(data, null, 2));
 }
 
-function writeMeta(dir: string, data: Record<string, unknown>): void {
-  const metaDir = join(dir, ".chimera-lab");
-  mkdirSync(metaDir, { recursive: true });
-  writeFileSync(join(metaDir, "meta.json"), JSON.stringify(data, null, 2));
-}
-
-function readMeta(dir: string): Record<string, unknown> {
-  const content = readFileSync(join(dir, ".chimera-lab", "meta.json"), "utf-8");
-  return JSON.parse(content) as Record<string, unknown>;
-}
-
 function readSettings(dir: string): Record<string, unknown> {
   const content = readFileSync(join(dir, ".chimera-lab", "config.json"), "utf-8");
   return JSON.parse(content) as Record<string, unknown>;

@@ -44,15 +44,6 @@ function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Flatten all items from a grouped record into a single array. */
-function flattenGroups<T>(groups: Record<string, T[]>): T[] {
-  const result: T[] = [];
-  for (const items of Object.values(groups)) {
-    result.push(...items);
-  }
-  return result;
-}
-
 // ---------------------------------------------------------------------------
 // Factory
 // ---------------------------------------------------------------------------

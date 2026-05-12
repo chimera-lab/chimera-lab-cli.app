@@ -3,7 +3,6 @@ import {
   evalBinding,
   evalBindingAsString,
   evalBindingAsArray,
-  BindingPathError,
 } from "./binding.js";
 
 // ─── evalBinding ──────────────────────────────────────────────────────────────

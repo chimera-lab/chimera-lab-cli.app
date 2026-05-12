@@ -13,7 +13,7 @@ import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
 import { mkdirSync, existsSync, readFileSync } from "node:fs";
-import { join, relative, basename, dirname, resolve } from "node:path";
+import { join, relative, basename, resolve } from "node:path";
 import { globSync } from "glob";
 import { getOrgService, getPathResolver, GitClient } from "@chimera-lab/services";
 import { discoverAgents } from "@chimera-lab/documents";

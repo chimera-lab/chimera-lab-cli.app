@@ -57,7 +57,7 @@ const issueAdapter: ResourceAdapter<IssueState, IssueModel> = {
   updateRemote: async (backend, id, updates) => {
     const state =
       updates["state"] === "open" || updates["state"] === "closed"
-        ? (updates["state"] as "open" | "closed")
+        ? (updates["state"])
         : undefined;
     return backend.updateIssue(parseInt(id, 10), {
       title: updates["title"] as string | undefined,

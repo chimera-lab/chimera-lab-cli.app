@@ -80,13 +80,13 @@ function isInteractive(): boolean {
 export async function promptForMissingSettings(
   options: PromptForMissingSettingsOptions
 ): Promise<PromptForMissingSettingsResult> {
-  const current: RepoConfig = (options.current ?? {}) as RepoConfig;
+  const current: RepoConfig = (options.current ?? {});
   let working = current;
 
   const candidates = listMissingSettings(current, {
     onlyImportant: options.onlyImportant,
   });
-  const wanted: SettingsFieldDefinition<any>[] = options.only
+  const wanted: SettingsFieldDefinition<unknown>[] = options.only
     ? candidates.filter(f => options.only!.includes(f.key))
     : candidates;
 

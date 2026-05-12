@@ -516,7 +516,7 @@ function buildDirective(
       let parsed: CmrDirective["parsed"];
       try {
         parsed = parseCmrCommand(cmd);
-      } catch (error) {
+      } catch {
         // Invalid cmd format: skip this directive
         return null;
       }

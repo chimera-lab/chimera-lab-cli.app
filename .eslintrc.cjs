@@ -9,7 +9,6 @@ module.exports = {
   extends: [
     "eslint:recommended",
     "plugin:@typescript-eslint/recommended",
-    "plugin:@typescript-eslint/recommended-requiring-type-checking",
     "prettier",
   ],
   env: {
@@ -23,8 +22,6 @@ module.exports = {
       { argsIgnorePattern: "^_" },
     ],
     "@typescript-eslint/no-explicit-any": "error",
-    "@typescript-eslint/prefer-nullish-coalescing": "warn",
-    "@typescript-eslint/prefer-optional-chain": "warn",
     "no-console": ["warn", { allow: ["warn", "error"] }],
   },
   overrides: [

@@ -32,7 +32,7 @@ const FRONTMATTER_REGEX = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
 export function parseFrontmatter(content: string): FrontmatterResult {
   const match = FRONTMATTER_REGEX.exec(content);
 
-  if (!match || !match[1]) {
+  if (!match?.[1]) {
     return {
       frontmatter: null,
       content,

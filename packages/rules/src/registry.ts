@@ -10,7 +10,7 @@
  * register(MyCustomRule);
  */
 
-import type { DocumentRule, DocumentRuleClass } from "./base.js";
+import type { DocumentRuleClass } from "./base.js";
 
 /**
  * Internal registry: rule name → rule constructor

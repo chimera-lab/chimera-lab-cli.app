@@ -18,7 +18,7 @@ import {
 } from "@chimera-lab/services";
 import { varsToRecord, SUFFIX_DESCRIPTIONS } from "@chimera-lab/core";
 import { output, printTable, icons } from "../utils/console.js";
-import { renderMarkdownTable, renderMarkdownTree, renderMarkdownStats } from "../utils/markdown-formatter.js";
+import { renderMarkdownTable, renderMarkdownStats } from "../utils/markdown-formatter.js";
 
 export const orgCommand = new Command("org").description(
   "Organization and repository management"
@@ -191,7 +191,7 @@ orgCommand
         }
 
         case "table":
-        default:
+        default: {
           if (repos.length === 0) {
             output.warning("No repositories found");
             return;
@@ -210,6 +210,7 @@ orgCommand
 
           printTable(headers, rows, [30, 12, 6, 50]);
           break;
+        }
       }
     }
   );
@@ -280,7 +281,7 @@ orgCommand
         break;
 
       case "table":
-      default:
+      default: {
         if (topicRepos.length === 0) {
           output.warning("No topic repositories found");
           break;
@@ -298,6 +299,7 @@ orgCommand
 
         printTable(headers, rows, [40, 6, 50]);
         break;
+      }
     }
   });
 
@@ -526,7 +528,7 @@ orgCommand
 
     const templateNames = new Set(parentMap.keys());
     const sortedNames = [...templateNames].sort();
-    const sanitize = (n: string) => n.replace(/[.\-]/g, "_");
+    const sanitize = (n: string) => n.replace(/[.-]/g, "_");
 
     const lines: string[] = ["```mermaid", "graph TD"];
     for (const name of sortedNames) {

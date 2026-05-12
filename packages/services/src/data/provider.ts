@@ -13,7 +13,7 @@
  * Phase 2 will add `FragmentDataProvider` and `VarDataProvider`.
  */
 
-import type { DataNode, LayoutCmrNode } from "@chimera-lab/core";
+import type { DataNode } from "@chimera-lab/core";
 import { defaultRegistry } from "../directives/index.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -100,7 +100,7 @@ export class CmrDataProvider implements DataProvider {
   readonly id = "cmr";
 
   async resolve(node: DataNode, ctx: RenderContext): Promise<unknown> {
-    const cmrNode = node.child as LayoutCmrNode;
+    const cmrNode = node.child;
 
     // Build the cache key from the full command string
     const cacheKey = `cmr:${cmrNode.command}`;
@@ -138,50 +138,45 @@ export class CmrDataProvider implements DataProvider {
     }
 
     let resolved: unknown;
+    const handlerResult = await entry.handler(params);
+
+    // Check if handler succeeded
+    if (!handlerResult.success) {
+      throw new Error(
+        `CMR handler failed: ${handlerResult.error || "unknown error"}`
+      );
+    }
+
+    // Check if content is defined
+    if (handlerResult.content === undefined) {
+      throw new Error(
+        `CMR handler returned no content for cmd="${cmrNode.command}"`
+      );
+    }
+
+    // Parse JSON strictly
     try {
-      const handlerResult = await entry.handler(params);
+      resolved = JSON.parse(handlerResult.content);
+    } catch (jsonError) {
+      throw new Error(
+        `CMR command did not return valid JSON for cmd="${cmrNode.command}": ` +
+        `${jsonError instanceof Error ? jsonError.message : String(jsonError)}`
+      );
+    }
 
-      // Check if handler succeeded
-      if (!handlerResult.success) {
-        throw new Error(
-          `CMR handler failed: ${handlerResult.error || "unknown error"}`
-        );
-      }
+    // Validate structure: expect either {items: [...]} or [...]
+    const isArray = Array.isArray(resolved);
+    const isObjectWithItems =
+      resolved !== null &&
+      typeof resolved === "object" &&
+      "items" in resolved &&
+      Array.isArray((resolved as Record<string, unknown>).items);
 
-      // Check if content is defined
-      if (handlerResult.content === undefined) {
-        throw new Error(
-          `CMR handler returned no content for cmd="${cmrNode.command}"`
-        );
-      }
-
-      // Parse JSON strictly
-      try {
-        resolved = JSON.parse(handlerResult.content);
-      } catch (jsonError) {
-        throw new Error(
-          `CMR command did not return valid JSON for cmd="${cmrNode.command}": ` +
-          `${jsonError instanceof Error ? jsonError.message : String(jsonError)}`
-        );
-      }
-
-      // Validate structure: expect either {items: [...]} or [...]
-      const isArray = Array.isArray(resolved);
-      const isObjectWithItems =
-        resolved !== null &&
-        typeof resolved === "object" &&
-        "items" in resolved &&
-        Array.isArray((resolved as Record<string, unknown>).items);
-
-      if (!isArray && !isObjectWithItems) {
-        throw new Error(
-          `CMR command returned invalid data structure for cmd="${cmrNode.command}". ` +
-          `Expected {items: [...]} or [...], got: ${JSON.stringify(resolved).slice(0, 100)}`
-        );
-      }
-    } catch (error) {
-      // Re-throw with full context
-      throw error;
+    if (!isArray && !isObjectWithItems) {
+      throw new Error(
+        `CMR command returned invalid data structure for cmd="${cmrNode.command}". ` +
+        `Expected {items: [...]} or [...], got: ${JSON.stringify(resolved).slice(0, 100)}`
+      );
     }
 
     ctx.cache.set(cacheKey, resolved);

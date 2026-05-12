@@ -14,8 +14,8 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
-import { join, basename } from "node:path";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import {
   type RepairOriginPreflightResult,
   type RepairOriginCheckpoint,
@@ -536,7 +536,7 @@ export class RepairOriginService {
     // Checkpoint 4: Push history
     markRunning("push");
     try {
-      this.pushToNew(repoPath, newRemoteUrl!);
+      this.pushToNew(repoPath, newRemoteUrl);
       markDone("push");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

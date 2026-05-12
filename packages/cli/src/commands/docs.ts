@@ -5,8 +5,8 @@
  */
 
 import { Command } from "commander";
-import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { resolve, join, basename } from "node:path";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve, basename } from "node:path";
 import { globSync } from "glob";
 import ora from "ora";
 import chalk from "chalk";
@@ -19,7 +19,6 @@ import {
 import {
   ALL_TYPED_HEADERS,
   findI18nDirectives,
-  findCmrDirectives,
   isVarDirectiveInUrl,
   replaceDirectiveContent,
   normalizeToShortcodes,
@@ -956,7 +955,6 @@ const renderCommand = docsCommand
           const badgesResolver = new BadgesResolver(cwd);
           const badgesDirectives = nodes
             .filter((n): n is BadgesNode => n.type === "badges" && (options.overwrite || !n.applied));
-          let resolved = 0;
           for (const node of badgesDirectives) {
             const directive: BadgesDirective = {
               type: "badges",
@@ -973,7 +971,6 @@ const renderCommand = docsCommand
             const result = await badgesResolver.resolve(directive, vars);
             if (result !== null) {
               content = replaceDirectiveContent(content, directive, `\n\n${result.markdown}\n\n`, { markApplied: true });
-              resolved++;
               fileLog(`  ${icons.check} ${chalk.dim("badges")} ${chalk.cyan(directive.name)}`);
               if (result.missing.length > 0) {
                 fileLog(`  ${icons.warning} ${chalk.dim("badges")} ${chalk.yellow(`missing: ${result.missing.join(", ")}`)}`);
@@ -993,7 +990,6 @@ const renderCommand = docsCommand
 
         // 1. Var directives: <!-- <var key="x"> --> / <!-- <var key="x" applied> -->
         if (!skip.has("vars")) {
-          let resolved = 0;
           const varDirectives = nodes
             .filter((n): n is VarNode => n.type === "var" && (options.overwrite || !n.applied))
             .map((n) => n as unknown as VarDirective);
@@ -1005,7 +1001,6 @@ const renderCommand = docsCommand
                 markApplied: !inUrl,
                 stripWrapper: inUrl,
               });
-              resolved++;
               const preview = value.length > 48 ? value.slice(0, 47) + "\u2026" : value;
               fileLog(`  ${icons.check} ${chalk.dim("var")} ${chalk.cyan(directive.key)} ${chalk.dim("\u2192")} ${chalk.green(preview)}`);
             } else {
@@ -1026,7 +1021,6 @@ const renderCommand = docsCommand
 
         // 2. i18n directives
         if (i18nResolver) {
-          let resolved = 0;
           const i18nDirectives = nodes
             .filter((n): n is I18nNode => n.type === "i18n")
             .map((n) => n as unknown as I18nDirective);
@@ -1034,7 +1028,6 @@ const renderCommand = docsCommand
             const result = i18nResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
               content = replaceDirectiveContent(content, directive, result.content, { markApplied: true });
-              resolved++;
               fileLog(`  ${icons.check} ${chalk.dim("i18n")} ${chalk.cyan(directive.reference)}`);
             }
           }
@@ -1042,7 +1035,6 @@ const renderCommand = docsCommand
 
         // 3. Fragment directives
         if (fragmentResolver) {
-          let resolved = 0;
           const fragmentDirectives = nodes
             .filter((n): n is FragmentNode => n.type === "fragment")
             .map((n) => n as unknown as FragmentDirective);
@@ -1050,7 +1042,6 @@ const renderCommand = docsCommand
             const result = await fragmentResolver.resolve(directive);
             if (result.success && result.content !== undefined) {
               content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
-              resolved++;
               const src = directive.source.length > 50 ? directive.source.slice(0, 49) + "\u2026" : directive.source;
               fileLog(`  ${icons.check} ${chalk.dim("fragment")} ${chalk.cyan(src)}`);
             }
@@ -1059,7 +1050,6 @@ const renderCommand = docsCommand
 
         // 4. CMR directives
         if (cmrResolver) {
-          let resolved = 0;
           // Layout nodes own inner <cmr> children — skip flat-cmr nodes whose
           // source range falls inside a layout (table/list) node so they are
           // not double-rendered by both the layout pass and this flat pass.
@@ -1088,7 +1078,6 @@ const renderCommand = docsCommand
               // placeholder) and leave the surrounding H3 heading in place.
               const body = result.omit ? "" : `\n\n${result.content}\n\n`;
               content = replaceDirectiveContent(content, directive, body, { markApplied: true });
-              resolved++;
               fileLog(`  ${icons.check} ${chalk.dim("cmr")} ${chalk.cyan(directive.command)}`);
             }
           }
@@ -1128,7 +1117,6 @@ const renderCommand = docsCommand
         //    Always overwrite the TOC when other phases changed content this run,
         //    because headers may have been added/removed by layout or CMR phases.
         if (tocResolver) {
-          let resolved = 0;
           const contentChangedBeforeToc = content !== original;
           const freshNodes = parseAllDirectives(content);
           const tocDirectives = freshNodes
@@ -1138,7 +1126,6 @@ const renderCommand = docsCommand
             const result = tocResolver.resolve(directive, content);
             if (result.success && result.content !== undefined) {
               content = replaceDirectiveContent(content, directive, `\n\n${result.content}\n\n`, { markApplied: true });
-              resolved++;
               const entryCount = result.content.split("\n").filter((l) => l.trim().startsWith("- ")).length;
               fileLog(`  ${icons.check} ${chalk.dim("toc")} ${chalk.dim(`(${entryCount} entr${entryCount === 1 ? "y" : "ies"})`)}`);
             }
@@ -1832,9 +1819,9 @@ i18nCommand
         results.push({
           file: file.replace(cwd + "/", ""),
           directives: directives.map((d) => ({
-            locale: d.parsed!.locale,
-            file: d.parsed!.file,
-            key: d.parsed!.key,
+            locale: d.parsed.locale,
+            file: d.parsed.file,
+            key: d.parsed.key,
             line: d.line,
           })),
         });
@@ -1898,7 +1885,7 @@ i18nCommand
         if (!result.success) {
           errors.push({
             file: file.replace(cwd + "/", ""),
-            directive: `${directive.parsed!.locale}.${directive.parsed!.file}.${directive.parsed!.key}`,
+            directive: `${directive.parsed.locale}.${directive.parsed.file}.${directive.parsed.key}`,
             line: directive.line,
             error: result.error!,
           });

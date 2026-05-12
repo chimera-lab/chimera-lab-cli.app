@@ -4,8 +4,8 @@
  * Centralized path discovery for organizations and repositories.
  */
 
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { join, basename, dirname } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
+import { join, dirname } from "node:path";
 import { simpleGit } from "simple-git";
 import type { RepoModel, RepoSuffix } from "@chimera-lab/core";
 
@@ -55,7 +55,7 @@ export class PathResolver {
     let current = process.cwd();
     const candidates: string[] = [];
 
-    while (true) {
+    for (;;) {
       if (this.isOrgRoot(current)) {
         candidates.push(current);
       }

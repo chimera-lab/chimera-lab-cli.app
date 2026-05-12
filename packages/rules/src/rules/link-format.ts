@@ -29,7 +29,7 @@ export class LinkFormatRule extends BaseRule {
     }
 
     // Regex for bare URLs
-    const bareUrlRegex = /(?<![(\[])(https?:\/\/[^\s)>\]]+)(?![)\]])/g;
+    const bareUrlRegex = /(?<![([](https?:\/\/[^\s)>\]]+)(?![)\]])/g;
 
     for (let i = 0; i < lines.length; i++) {
       const lineNum = i + 1;

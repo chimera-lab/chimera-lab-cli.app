@@ -481,6 +481,7 @@ function styleDirective(content: string, ctx: RenderContext): string | null {
   return null;
 }
 
+// eslint-disable-next-line no-control-regex -- ANSI escape sequence for terminal color stripping
 const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
 
 function stripAnsi(value: string): string {
@@ -492,7 +493,7 @@ function resolveColor(chain: string): ((text: string) => string) | null {
   try {
     let style: unknown = chalk;
     for (const method of chain.split(".")) {
-      const obj = style as unknown as Record<string, unknown>;
+      const obj = style as Record<string, unknown>;
       if (typeof style === "function" && method in obj) {
         style = obj[method];
       } else {

@@ -65,7 +65,7 @@ function setMetadataKey(settings: RepoConfig, metaKey: string, value: string): R
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validateEmail(value: string): string | null {
-  if (!value || !value.trim()) return "Required";
+  if (!value?.trim()) return "Required";
   return EMAIL_RE.test(value.trim()) ? null : "Must be a valid email address";
 }
 
@@ -144,7 +144,7 @@ export function listMissingSettings(
   settings: RepoConfig | null | undefined,
   options: ListMissingSettingsOptions = {}
 ): SettingsFieldDefinition<unknown>[] {
-  const s = (settings ?? {}) as RepoConfig;
+  const s = (settings ?? {});
   return SETTINGS_FIELDS.filter(f => {
     if (options.onlyImportant && !f.important) return false;
     const v = f.get(s);

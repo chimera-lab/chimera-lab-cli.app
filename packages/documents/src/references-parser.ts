@@ -6,11 +6,11 @@
  */
 
 // Matches shortcode tokens like :emoji_name:
-const SHORTCODE_REGEX = /:[a-z0-9_+\-]+:/gi;
+const SHORTCODE_REGEX = /:[a-z0-9_+-]+:/gi;
 
 // Matches Unicode emoji characters (broad range)
 const UNICODE_EMOJI_REGEX =
-  /[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FEFF}\u{1F300}-\u{1F9FF}]+/gu;
+  /[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F300}-\u{1F9FF}]+/gu;
 
 // Matches markdown links: [text](href)
 const MD_LINK_REGEX = /\[(?:[^\]]*)\]\(([^)]+)\)/g;

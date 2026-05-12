@@ -13,7 +13,7 @@ import {
   statSync,
   rmSync,
 } from "node:fs";
-import { join, basename, dirname, relative } from "node:path";
+import { join, basename, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { minimatch } from "minimatch";
 import {
@@ -564,7 +564,7 @@ export class TemplateService {
   ): TemplateOperationResult {
     const manifest = this.loadManifest(templatePath);
     // If no manifest, fall back to standard upgrade
-    if (!manifest || !manifest.files) {
+    if (!manifest?.files) {
       return this.upgrade(repoPath, templatePath, options);
     }
 

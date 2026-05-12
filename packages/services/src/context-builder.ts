@@ -10,7 +10,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, extname } from "node:path";
+import { join, extname } from "node:path";
 import { type LLMDirective, getASTParser } from "@chimera-lab/core";
 
 /**
@@ -58,7 +58,7 @@ export interface LLMContext {
 }
 
 // Pattern for finding references in prompts
-const REFERENCE_PATTERN = /#([a-zA-Z0-9_\-./]+(?:#[a-zA-Z0-9_\-]+)?)/g;
+const REFERENCE_PATTERN = /#([a-zA-Z0-9_.\-/]+(?:#[a-zA-Z0-9_-]+)?)/g;
 
 /**
  * Context Builder
@@ -111,7 +111,7 @@ export class ContextBuilder {
     let match;
 
     while ((match = REFERENCE_PATTERN.exec(prompt)) !== null) {
-      const raw = match[0]!;
+      const raw = match[0];
       const ref = match[1]!;
 
       // Skip duplicates

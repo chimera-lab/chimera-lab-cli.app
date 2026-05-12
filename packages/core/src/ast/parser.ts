@@ -177,7 +177,7 @@ export class MarkdownASTParser {
   extractListItems(tokens: Token[], lineOffset = 0): ListItem[] {
     const listItems: ListItem[] = [];
     let currentLevel = 0;
-    let orderedStack: boolean[] = [];
+    const orderedStack: boolean[] = [];
 
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];

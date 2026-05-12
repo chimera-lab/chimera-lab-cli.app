@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderMarkdownToTerminal } from "./markdown-renderer.js";
 
 function stripAnsi(value: string): string {
+  // eslint-disable-next-line no-control-regex -- ANSI escape sequence for terminal color stripping
   return value.replace(/\u001b\[[0-9;]*m/g, "");
 }
 

@@ -9,7 +9,7 @@ import chalk from "chalk";
 import ora from "ora";
 import { getOrgService, getPathResolver } from "@chimera-lab/services";
 import { discoverAll, getDocumentCounts } from "@chimera-lab/documents";
-import { output, printTable, icons } from "../utils/console.js";
+import { output, icons } from "../utils/console.js";
 import { graphCommand } from "./graph/index.js";
 
 export const utilsCommand = new Command("utils").description(

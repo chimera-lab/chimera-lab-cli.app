@@ -82,7 +82,7 @@ export class OrgGitHubService {
     // Paginate through all org repos
     const allRepos: OrgRepoStats[] = [];
     let page = 1;
-    while (true) {
+    for (;;) {
       const url = `${this.baseUrl}/orgs/${this.owner}/repos?per_page=100&type=public&sort=pushed&page=${page}`;
       const res = await fetch(url, { headers });
       if (!res.ok) break;

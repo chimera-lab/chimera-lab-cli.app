@@ -39,7 +39,7 @@ function findGitRoot(startPath: string): string | null {
   let current = resolve(startPath);
   const root = dirname(current);
 
-  while (true) {
+  for (;;) {
     if (existsSync(join(current, ".git"))) {
       return current;
     }

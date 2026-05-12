@@ -6,7 +6,7 @@
 
 import { Command } from "commander";
 import { basename } from "node:path";
-import { ConfigService, getPathResolver, GitClient, METADATA_FIELDS, METADATA_FIELD_BY_KEY, applyFieldAnswer, parseGitHubRemote } from "@chimera-lab/services";
+import { ConfigService, getPathResolver, GitClient, METADATA_FIELD_BY_KEY, applyFieldAnswer, parseGitHubRemote } from "@chimera-lab/services";
 import {
   RepoMetadataSchema,
   type RepoMetadata,
@@ -210,7 +210,6 @@ metaCommand
 
     const service = new ConfigService(repoPath);
     const current = service.loadMetadata() ?? ({} as RepoMetadata);
-    const settings = service.loadConfig() ?? {};
 
     const now = new Date().toISOString();
     const repoName = basename(repoPath);
@@ -322,7 +321,6 @@ metaCommand
     output.success("Reset meta.json to defaults");
 
     if (options.infer) {
-      const settings = service.loadConfig() ?? {};
       const now = new Date().toISOString();
       const repoName = basename(repoPath);
 

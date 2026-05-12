@@ -17,9 +17,9 @@ import {
   GitClient,
   RepairOriginService,
 } from "@chimera-lab/services";
-import { discoverAll, getDocumentCounts } from "@chimera-lab/documents";
+import { getDocumentCounts } from "@chimera-lab/documents";
 import { inferRepoType, resolveRepoTypePolicy } from "@chimera-lab/core";
-import { output, printTable, icons } from "../utils/console.js";
+import { output, icons } from "../utils/console.js";
 import { runMetaInit } from "./meta.js";
 
 export const repoCommand = new Command("repo").description(
@@ -254,7 +254,6 @@ templateCommand
 
       const settings = new ConfigService(repoPath);
       settings.ensureSettingsDir();
-      const currentSettings = settings.loadConfig() ?? {};
       const currentMeta = settings.loadMetadata() ?? {};
       const currentTemplate = currentMeta.repo?.template?.trim();
 

@@ -10,7 +10,7 @@ import ora from "ora";
 import { getPathResolver, GitClient, ForeachExecutor, extractMarkdownFragment } from "@chimera-lab/services";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { output, printTable, icons } from "../utils/console.js";
+import { output, icons } from "../utils/console.js";
 
 export const submoduleCommand = new Command("submodule").description(
   "Manage git submodules"
@@ -78,12 +78,12 @@ submoduleCommand
         if (!fragmentFile || !fragmentAnchor) {
           return { ...sub, http_link: httpLink, github_slug: githubSlug };
         }
-        const absolutePath = resolve(repoPath, sub.path, fragmentFile!);
+        const absolutePath = resolve(repoPath, sub.path, fragmentFile);
         let description: string | null = null;
         if (existsSync(absolutePath)) {
           try {
             const content = readFileSync(absolutePath, "utf-8");
-            const section = extractMarkdownFragment(content, fragmentAnchor!, "content");
+            const section = extractMarkdownFragment(content, fragmentAnchor, "content");
             if (section) {
               const stripped = section
                 .replace(/<!--[\s\S]*?-->/g, "")

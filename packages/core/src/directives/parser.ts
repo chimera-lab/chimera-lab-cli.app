@@ -19,7 +19,6 @@ import type {
   CardNode,
   DataNode,
   LayoutCmrNode,
-  BaseLayoutNode,
   SourceRange,
   CmrParsed,
   CodeNode,
@@ -141,12 +140,12 @@ function tokenize(src: string): Token[] {
     const attrs = parseAttrs(attrStr ?? "");
     const applied = /\bapplied\b/.test(attrStr ?? "");
     if (applied) attrs["applied"] = "true";
-    tokens.push({ kind: "open", tag: tag!, attrs, raw: raw!, offset: m.index });
+    tokens.push({ kind: "open", tag: tag!, attrs, raw: raw, offset: m.index });
   }
 
   while ((m = LAYOUT_CLOSE_RE.exec(src)) !== null) {
     const [raw, tag] = m;
-    tokens.push({ kind: "close", tag: tag!, attrs: {}, raw: raw!, offset: m.index });
+    tokens.push({ kind: "close", tag: tag!, attrs: {}, raw: raw, offset: m.index });
   }
 
   // Sort by document position
@@ -165,13 +164,11 @@ function tokenize(src: string): Token[] {
  */
 export function parseLayoutDirectives(src: string): LayoutDirectiveNode[] {
   const tokens = tokenize(src);
-  const stack: Token[] = [];
   const result: LayoutDirectiveNode[] = [];
   let i = 0;
 
   function parseList(openToken: Token): ListNode {
     const dataChildren: DataNode[] = [];
-    let innerContentEnd: number | null = null;
 
     while (i < tokens.length) {
       const tok = tokens[i]!;
@@ -183,7 +180,6 @@ export function parseLayoutDirectives(src: string): LayoutDirectiveNode[] {
       }
 
       if (tok.kind === "close" && tok.tag === "list") {
-        innerContentEnd = tok.offset;
         i++;
         const range: SourceRange = {
           start: openToken.offset,

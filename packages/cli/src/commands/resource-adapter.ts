@@ -5,7 +5,6 @@
  * generic command factory in resource-commands.ts.
  */
 
-import type { Command } from "commander";
 import type { ResourceStore, GitHubBackend } from "@chimera-lab/services";
 
 /**

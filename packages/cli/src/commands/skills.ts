@@ -9,7 +9,7 @@ import chalk from "chalk";
 import ora from "ora";
 import { discoverSkills } from "@chimera-lab/documents";
 import { getPathResolver, GitClient } from "@chimera-lab/services";
-import { output, printTable, icons } from "../utils/console.js";
+import { output, icons } from "../utils/console.js";
 
 export const skillsCommand = new Command("skills").description(
   "Manage skill documents"

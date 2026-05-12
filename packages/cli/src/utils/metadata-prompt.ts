@@ -71,7 +71,7 @@ function isInteractive(): boolean {
 export async function promptForMissingMetadata(
   options: PromptForMissingOptions
 ): Promise<PromptForMissingResult> {
-  const current: RepoMetadata = (options.current ?? {}) as RepoMetadata;
+  const current: RepoMetadata = (options.current ?? {});
   let working = current;
 
   const candidates = listMissingFields(current, { onlyImportant: options.onlyImportant });
@@ -84,7 +84,7 @@ export async function promptForMissingMetadata(
   const skipped: string[] = [];
 
   // First pass: apply inferences silently.
-  const stillMissing: MetadataFieldDefinition<any>[] = [];
+  const stillMissing: MetadataFieldDefinition<unknown>[] = [];
   for (const field of wanted) {
     const guess = field.infer?.(options.context);
     if (guess !== undefined && guess !== null && !(Array.isArray(guess) && guess.length === 0)) {

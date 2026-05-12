@@ -9,7 +9,7 @@ import chalk from "chalk";
 import ora from "ora";
 import { discoverKnowledge } from "@chimera-lab/documents";
 import { getPathResolver, GitClient } from "@chimera-lab/services";
-import { output, printTable, icons } from "../utils/console.js";
+import { output, icons } from "../utils/console.js";
 
 export const knowledgeCommand = new Command("knowledge").description(
   "Manage knowledge base documents"
@@ -305,7 +305,7 @@ knowledgeCommand
       }
 
       const { existsSync, copyFileSync, readdirSync } = await import("fs");
-      const { join, basename } = await import("path");
+      const { join } = await import("path");
 
       // Find current knowledge file in repo
       const repoKnowledgeDir = join(repoPath, ".github", "knowledge");

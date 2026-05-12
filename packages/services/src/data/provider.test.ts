@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach } from "vitest";
 import { CmrDataProvider } from "./provider.js";
 import type { DataNode, LayoutCmrNode, RenderContext } from "@chimera-lab/core";
 

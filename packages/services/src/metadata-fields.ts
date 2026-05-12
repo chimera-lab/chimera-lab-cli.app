@@ -151,7 +151,7 @@ export function listMissingFields(
   meta: RepoMetadata | null | undefined,
   options: { onlyImportant?: boolean } = {}
 ): MetadataFieldDefinition<unknown>[] {
-  const m = (meta ?? {}) as RepoMetadata;
+  const m = (meta ?? {});
   return METADATA_FIELDS.filter(f => {
     if (options.onlyImportant && !f.important) return false;
     const v = f.get(m);

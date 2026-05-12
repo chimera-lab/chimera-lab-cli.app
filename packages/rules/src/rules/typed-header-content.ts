@@ -187,7 +187,6 @@ export class TypedHeaderContentRule extends BaseRule {
   private findUnambiguousFix(text: string): string | null {
     const textLower = text.toLowerCase();
     const knownHeaders = listTypedHeaders();
-    const variableHeaders = listVariableHeaders();
 
     // Strategy 1: The invalid text contains exactly one typed header name
     // e.g. "Configuration Guide" contains "Configuration"
@@ -210,9 +209,6 @@ export class TypedHeaderContentRule extends BaseRule {
     if (text.includes(':')) {
       const prefix = text.split(':')[0]?.trim().toLowerCase();
       if (prefix) {
-        const varMatches = variableHeaders.filter(
-          (v) => v.toLowerCase() === prefix
-        );
         // Variable headers are kept as-is (user text is correct form)
         // No auto-fix for variable headers
       }

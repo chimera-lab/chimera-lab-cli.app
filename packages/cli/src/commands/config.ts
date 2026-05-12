@@ -17,14 +17,13 @@ import {
   listMissingSettings,
 } from "@chimera-lab/services";
 import {
-  listTypedHeaders,
   ALL_TYPED_HEADERS,
   OrgConfigSchema,
   RepoConfigSchema,
   type RepoConfig,
   renderEmojiText,
 } from "@chimera-lab/core";
-import { listRuleNames, getRuleMetadata } from "@chimera-lab/rules";
+import { getRuleMetadata } from "@chimera-lab/rules";
 import { output, printTable, icons } from "../utils/console.js";
 import { promptForMissingSettings } from "../utils/config-prompt.js";
 
@@ -667,9 +666,9 @@ orgConfigCommand
 
     // Apply contact fields via ConfigService (writes VarDefinition[] format)
     let settings: RepoConfig = svc.loadConfig() ?? {};
-    if (securityEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")!.set(settings, securityEmail) as RepoConfig;
-    if (authorName) settings = SETTINGS_FIELD_BY_KEY.get("org.author.name")!.set(settings, authorName) as RepoConfig;
-    if (authorEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.author.email")!.set(settings, authorEmail) as RepoConfig;
+    if (securityEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")!.set(settings, securityEmail);
+    if (authorName) settings = SETTINGS_FIELD_BY_KEY.get("org.author.name")!.set(settings, authorName);
+    if (authorEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.author.email")!.set(settings, authorEmail);
     svc.saveConfig(settings);
     output.success("Updated organization contact metadata");
     if (securityEmail) output.info(`Security email: ${securityEmail}`);
