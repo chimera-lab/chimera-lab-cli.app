@@ -14,13 +14,13 @@
   "updatedAt": "2026-04-28T02:16:34.597Z",
   "repo": {
     "template": "app.template",
+    "templateHash": "eea670c6d792c94490d5f08275f7318c72f1acc6",
     "name": "chimera-lab-cli.app",
     "type": "app",
+    "public": false,
     "issues": {
       "repo": [],
       "synced": []
-    },
-    "templateHash": "bda2c1e72333735c1a91649a44c8e5c5b64d5783",
-    "public": false
+    }
   }
 }

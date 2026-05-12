@@ -5,104 +5,85 @@
 - [:file_folder: Repository Structure](./#file_folder-repository-structure)
   - [:telescope: Overview](./#telescope-overview)
   - [:building_construction: Structure](./#building_construction-structure)
-    - [:building_construction: Root Level](./#building_construction-root-level)
-    - [:building_construction: `.chimera-lab/` Directory](./#building_construction-chimera-lab-directory)
-    - [:building_construction: `.github/` Directory](./#building_construction-github-directory)
-    - [:building_construction: `docs/` Directory](./#building_construction-docs-directory)
-    - [:building_construction: Documentation Hierarchy](./#building_construction-documentation-hierarchy)
-    - [:building_construction: Configuration Hierarchy](./#building_construction-configuration-hierarchy)
+    - [:building_construction: Layer Separation Rules](./#building_construction-layer-separation-rules)
+      - [:building_construction: Semantic Header Vocabulary](./#building_construction-semantic-header-vocabulary)
+      - [:building_construction: GitHub Automation Structure](./#building_construction-github-automation-structure)
   - [:books: References](./#books-references)
 
 ## :telescope: Overview
 
-<!-- <llm prompt="Structure.Overview"> --><!-- </llm> -->
+<!-- <llm prompt="Structure.Overview" applied> -->
+
+This repository is organized as a TypeScript monorepo with a clear split between executable CLI code, shared libraries, repository documentation, and GitHub automation assets. The layout is designed so command wiring, document processing, validation rules, and service integrations evolve independently while still sharing a common configuration and release flow.
+
+At the top level, `packages/` contains the runtime code, `docs/` contains project and knowledge documentation, and `.github/` contains the agent, prompt, skill, issue-template, and workflow definitions that support automation around the repository.
+
+<!-- </llm> -->
 
 ## :building_construction: Structure
 
-### :building_construction: Root Level
+<!-- <llm prompt="Structure.Structure" applied> -->
 
-```text
-repository/
-├── .chimera-lab/           # Repository metadata and configuration
-├── .github/                # GitHub-specific files
-├── docs/                   # Additional documentation (project-specific)
-├── src/                    # Source code (if applicable)
-├── tests/                  # Test files (if applicable)
-├── README.md               # Main documentation
-├── CHANGELOG.md            # Version history
-├── CONTRIBUTING.md         # Contribution guidelines
-├── CODE_OF_CONDUCT.md      # Community guidelines
-├── SECURITY.md             # Security policy
-└── LICENSE                 # License terms
-```
+The main implementation lives under `packages/`.
 
-### :building_construction: `.chimera-lab/` Directory
+- `packages/cli/` contains the `cmr` entrypoint, command groups, and terminal-facing utilities.
+- `packages/core/` provides shared types, AST helpers, directive parsing, graph helpers, and repository-type definitions.
+- `packages/documents/` handles document discovery, loading, and reference parsing.
+- `packages/rules/` contains validation and auto-fix rules for markdown and directive structure.
+- `packages/services/` contains higher-level business logic such as config resolution, GitHub backends, directive resolvers, rendering helpers, and template operations.
+- `packages/registry/` provides extension registration for app-level integrations.
 
-Configuration and metadata:
+Outside the code packages, `docs/` holds repository-facing documentation such as architecture, organization, structure, diagrams, metrics, and knowledge modules, while `.github/` groups operational assets such as workflows, issue templates, prompts, skills, and agent definitions.
 
-```text
-.chimera-lab/
-├── meta.json               # Repository metadata
-│   ├── description         # Short description
-│   ├── tags                # Category tags
-│   ├── template            # Template name
-│   └── remote_template     # Template repository info
-└── settings.json           # Configuration
-    ├── custom_variables    # Template variables
-    └── validation_rules    # Documentation rules
-```
+<!-- </llm> -->
 
-### :building_construction: `.github/` Directory
+### :building_construction: Layer Separation Rules
 
-GitHub workflows and automation:
+<!-- <llm prompt="Structure.LayerSeparation" applied> -->
 
-```text
-.github/
-├── agents/                 # AI agent definitions
-│   ├── *.agent.md          # Agent files
-│   └── README.md           # Agents overview
-├── prompts/                # Prompt templates
-│   └── *.prompt.md         # Prompt files
-└── workflows/              # GitHub Actions (if applicable)
-    └── *.yml               # Workflow definitions
-```
+The repository follows a layered separation model so responsibilities stay predictable.
 
-### :building_construction: `docs/` Directory
+The CLI package is the orchestration layer: it parses commands, handles user-facing output, and delegates work to services. Shared parsing logic, schemas, typed header registries, and low-level primitives live in `core`. Document discovery belongs in `documents`, validation belongs in `rules`, and reusable operational logic belongs in `services`.
 
-Documentation and knowledge base:
+The same separation appears in the documentation automation stack under `.github/`, where prompts activate agents, agents use skills, skills reference knowledge, and documentation is generated or validated from those layers rather than by mixing concerns directly. This keeps both code and documentation workflows composable and easier to reason about.
 
-```text
-docs/
-├── ARCHITECTURE.md         # Technical architecture
-├── ORGANIZATION.md         # Organization structure
-├── ROADMAP.md              # Project roadmap
-├── STRUCTURE.md            # Repository structure (this file)
-├── diagrams/               # Diagrams and visual assets
-└── knowledge/              # Knowledge base
-    └── *.knowledge.md      # Knowledge files
-```
+<!-- </llm> -->
 
-### :building_construction: Documentation Hierarchy
+#### :building_construction: Semantic Header Vocabulary
 
-```text
-README.md (entry point)
-├── docs/knowledge/*.knowledge.md (concepts)
-└── docs/*.md (detailed guides)
-    ├── ARCHITECTURE.md
-    ├── ORGANIZATION.md
-    ├── ROADMAP.md
-    └── STRUCTURE.md
-```
+<!-- <llm prompt="Structure.SemanticHeaders" applied> -->
 
-### :building_construction: Configuration Hierarchy
+Documentation uses a typed header vocabulary with canonical emoji prefixes so structure can be validated automatically. Common top-level sections include `Overview`, `Requirements`, `Installation`, `Usage`, `Structure`, `Tools`, `Guides`, and `References`, and child sections inherit or enforce emoji rules based on their parent section.
 
-```text
-.chimera-lab/meta.json (metadata)
-└── .chimera-lab/settings.json (configuration)
-    └── custom_variables (template overrides)
-```
+This vocabulary is not just stylistic. It is part of the repository's validation model: typed headers are checked against a registry, variable header forms such as `Step: <description>` are recognized explicitly, and header placement rules help keep documents consistent across repository types and templates.
+
+<!-- </llm> -->
+
+#### :building_construction: GitHub Automation Structure
+
+<!-- <llm prompt="Structure.GitHubAutomation" applied> -->
+
+GitHub automation is grouped under `.github/` by function.
+
+- `.github/workflows/` contains CI, pre-commit, and release workflows.
+- `.github/ISSUE_TEMPLATE/` defines structured issue templates for bug reports, features, maintenance, performance, security, and documentation work.
+- `.github/agents/`, `.github/prompts/`, and `.github/skills/` define the repository's agent ecosystem used by Copilot-oriented workflows.
+- `.github/copilot-instructions.md` provides repository-specific guidance for automation and coding tasks.
+
+In this repository, the release workflow is the most concrete operational pipeline: it installs dependencies, runs lint, format checks, build, type checks, and tests, then publishes packages and creates a GitHub release for version tags.
+
+<!-- </llm> -->
 
 ## :books: References
 
-- [:page_facing_up: ORGANIZATION.md](ORGANIZATION.md)
-- [:page_facing_up: ../../README.md](../../README.md)
+<!-- <llm prompt="Structure.References" applied> -->
+
+- `../README.md` for the repository overview and primary command surface
+- `ARCHITECTURE.md` for package responsibilities and system composition
+- `ORGANIZATION.md` for the broader organizational layout around this repository
+- `.github/workflows/` for CI, pre-commit, and release automation
+- `.github/agents/`, `.github/prompts/`, and `.github/skills/` for the automation and agent structure
+- `packages/core/src/types/repo-type-registry.ts` for repository-type and render-phase conventions
+- `packages/rules/src/rules/` for the rules that enforce header, layout, and document structure
+
+<!-- </llm> -->
