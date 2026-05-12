@@ -1,11 +1,59 @@
 import { SUFFIX_DESCRIPTIONS } from "@chimera-lab/core";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { getOrgService } from "../../org-service.js";
 import { GitClient } from "../../git-client.js";
 import { PathResolver } from "../../path-resolver.js";
 import { SettingsService } from "../../settings-service.js";
+import { extractMarkdownFragment } from "../../fragment-resolver.js";
+import { detectLicense, getLastCommitDate, getLocalIssuesCount } from "../../local-repo-data.js";
 import { mdTable } from "../utils.js";
 import { defaultRegistry } from "../registry.js";
 import { OrgGitHubService, getOrgOwner } from "../../github/org-github-service.js";
+
+/**
+ * Parse the `fragment` param value ("file.md#anchor") into components.
+ * Returns null if not provided or malformed.
+ */
+function parseOrgFragmentParam(
+  params: Record<string, string>
+): { file: string; anchor: string } | null {
+  const raw = params["fragment"] ?? params.fragment;
+  if (!raw) return null;
+  const hashIdx = raw.indexOf("#");
+  if (hashIdx <= 0) return null;
+  return {
+    file: raw.slice(0, hashIdx).trim(),
+    anchor: raw.slice(hashIdx + 1).trim(),
+  };
+}
+
+/**
+ * Read and extract a markdown fragment from a repo's file.
+ * Returns the first paragraph of the section content, or null if not found.
+ * HTML comments (e.g. CMR/LLM directives) and template placeholders are stripped.
+ */
+function readRepoFragment(
+  repoPath: string,
+  file: string,
+  anchor: string
+): string | null {
+  const absolutePath = resolve(repoPath, file);
+  if (!existsSync(absolutePath)) return null;
+  try {
+    const content = readFileSync(absolutePath, "utf-8");
+    const section = extractMarkdownFragment(content, anchor, "content");
+    if (!section) return null;
+    const stripped = section
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/`directive:[^`]*`/g, "")
+      .trim();
+    if (!stripped) return null;
+    return stripped.split(/\n\n/)[0]?.trim() ?? null;
+  } catch {
+    return null;
+  }
+}
 
 defaultRegistry.register({
   group: "org",
@@ -70,21 +118,32 @@ defaultRegistry.register({
     // JSON output mode — return structured data for layout directives
     if (params.output === "json") {
       const orgOwner = getOrgOwner();
+      const fragmentOpt = parseOrgFragmentParam(params);
       const allRepos = rootPath
         ? await service.getReposFromPath(rootPath)
         : await service.getAllRepos();
       const topicRepos = allRepos.filter((r) => r.suffix === ".topic");
       const items = topicRepos
         .filter((r) => depth === undefined || r.level <= depth)
-        .map((r) => ({
-          name: r.name.replace(/\.topic$/, ""),
-          fullName: r.name,
-          path: r.path.replace(process.cwd() + "/", ""),
-          level: r.level,
-          url: `https://github.com/${orgOwner}/${r.name}`,
-          github_slug: `${orgOwner}/${r.name}`,
-          description: "",
-        }));
+        .map((r) => {
+          const meta = new SettingsService(r.path).loadMetadata();
+          const isPublic = meta?.repo?.public === true;
+          return {
+            name: r.name.replace(/\.topic$/, ""),
+            fullName: r.name,
+            path: r.path.replace(process.cwd() + "/", ""),
+            level: r.level,
+            url: `https://github.com/${orgOwner}/${r.name}`,
+            github_slug: `${orgOwner}/${r.name}`,
+            visibility: isPublic ? "public" : "private",
+            local_license: detectLicense(r.path) ?? "",
+            local_last_commit: getLastCommitDate(r.path) ?? "",
+            local_issues: getLocalIssuesCount(meta) !== null ? String(getLocalIssuesCount(meta)) : "",
+            description: fragmentOpt
+              ? (readRepoFragment(r.path, fragmentOpt.file, fragmentOpt.anchor) ?? "")
+              : "",
+          };
+        });
       return { success: true, content: JSON.stringify({ items }) };
     }
 
@@ -97,35 +156,30 @@ defaultRegistry.register({
   group: "org",
   subcommand: "stats",
   allowedTypes: [".org"],
-  description: "Show organization-wide repository statistics",
+  description: "Show organization-wide repository statistics by type",
   handler: async (_params) => {
     const service = getOrgService();
     const stats = await service.getStats();
 
-    const totalsTable = mdTable(
-      ["Metric", "Count"],
-      [
-        ["Repositories", String(stats.totalRepos)],
-        ["Templates", String(stats.templateCount)],
-      ],
-    );
-
     const typeRows = Object.entries(stats.bySuffix)
-      .sort(([a, ca], [b, cb]) => cb - ca || a.localeCompare(b))
+      .sort(([, ca], [, cb]) => cb - ca)
       .map(([suffix, count]) => [`\`${suffix}\``, String(count)]);
-    const typeTable = mdTable(["Suffix", "Count"], typeRows);
+    const table = mdTable(["Type", "Repos"], typeRows);
 
-    const levelRows = Object.entries(stats.byLevel)
-      .sort(([a], [b]) => Number(a) - Number(b))
-      .map(([level, count]) => [String(level), String(count)]);
-    const levelTable = mdTable(["Level", "Count"], levelRows);
+    return { success: true, content: table };
+  },
+});
 
-    const content = [
-      `**Totals**\n\n${totalsTable}`,
-      `**By type**\n\n${typeTable}`,
-      `**By level**\n\n${levelTable}`,
-    ].join("\n\n");
-
+defaultRegistry.register({
+  group: "org",
+  subcommand: "summary",
+  allowedTypes: [".org"],
+  description: "One-line organization statistics summary",
+  handler: async (_params) => {
+    const service = getOrgService();
+    const stats = await service.getStats();
+    const typeCount = Object.keys(stats.bySuffix).length;
+    const content = `**${stats.totalRepos}** repos · **${stats.templateCount}** templates · **${typeCount}** types`;
     return { success: true, content };
   },
 });
@@ -143,8 +197,7 @@ defaultRegistry.register({
     ]);
 
     const table = mdTable(headers, rows);
-    const content = `<details><summary>Repository type reference</summary>\n\n${table}\n\n</details>`;
-    return { success: true, content };
+    return { success: true, content: table };
   },
 });
 
@@ -228,6 +281,66 @@ defaultRegistry.register({
   },
 });
 
+defaultRegistry.register({
+  group: "org",
+  subcommand: "map",
+  allowedTypes: [".org"],
+  description: "Organization structure as a Mermaid graph (org root → topics → child topics)",
+  handler: async (_params) => {
+    const service = getOrgService();
+    const repos = await service.getAllRepos();
+    const topicRepos = repos.filter((r) => r.suffix === ".topic");
+
+    if (topicRepos.length === 0) {
+      return { success: true, content: "_No topic repositories found._" };
+    }
+
+    const sanitize = (n: string) => n.replace(/[.\-]/g, "_");
+
+    // Build parent map: topic.path → nearest parent topic path (or ROOT)
+    const ROOT = "__root__";
+    const parentMap = new Map<string, string>();
+    for (const t of topicRepos) {
+      let parent: (typeof topicRepos)[number] | undefined;
+      for (const cand of topicRepos) {
+        if (cand.path === t.path) continue;
+        if (t.path.startsWith(cand.path + "/")) {
+          if (!parent || cand.path.length > parent.path.length) parent = cand;
+        }
+      }
+      parentMap.set(t.name, parent ? parent.name : ROOT);
+    }
+
+    const sorted = [...topicRepos].sort((a, b) => a.name.localeCompare(b.name));
+    const orgName = (await service.getOrgConfig())?.name ?? "chimera-lab.org";
+    const orgId = sanitize(orgName);
+
+    const lines: string[] = ["```mermaid", "graph TD"];
+
+    // Org root node
+    lines.push(`  ${orgId}["🔬 ${orgName}"]`);
+
+    // Topic nodes
+    for (const t of sorted) {
+      const label = t.name.replace(/\.topic$/, "");
+      lines.push(`  ${sanitize(t.name)}["${label}"]`);
+    }
+
+    // Edges
+    for (const t of sorted) {
+      const parent = parentMap.get(t.name);
+      if (parent === ROOT) {
+        lines.push(`  ${orgId} --> ${sanitize(t.name)}`);
+      } else if (parent) {
+        lines.push(`  ${sanitize(parent)} --> ${sanitize(t.name)}`);
+      }
+    }
+
+    lines.push("```");
+    return { success: true, content: lines.join("\n") };
+  },
+});
+
 // Phase 2 — real implementations
 
 defaultRegistry.register({
@@ -245,12 +358,10 @@ defaultRegistry.register({
     if (suffix) repos = repos.filter(r => r.name.endsWith(suffix));
     repos = repos.sort((a, b) => b.stars - a.stars).slice(0, count);
     if (repos.length === 0) return { success: true, content: "", omit: true };
-    const headers = ["Repository", "Stars", "Language", "Description"];
+    const headers = ["Repository", "Stars"];
     const rows = repos.map(r => [
       `[${r.name}](${r.htmlUrl})`,
       `⭐ ${r.stars}`,
-      r.language ?? "-",
-      r.description ?? "",
     ]);
     return { success: true, content: mdTable(headers, rows) };
   },
@@ -268,11 +379,10 @@ defaultRegistry.register({
     if (pinned.length === 0) {
       return { success: true, content: "", omit: true };
     }
-    const headers = ["Repository", "Stars", "Language", "Description"];
+    const headers = ["Repository", "Stars", "Description"];
     const rows = pinned.map(r => [
       `[${r.name}](${r.htmlUrl})`,
       `⭐ ${r.stars}`,
-      r.language ?? "-",
       r.description ?? "",
     ]);
     return { success: true, content: mdTable(headers, rows) };
@@ -292,12 +402,10 @@ defaultRegistry.register({
     repos = repos.filter(r => !r.isArchived && !r.isFork && r.pushedAt != null);
     repos = repos.sort((a, b) => (b.pushedAt ?? "").localeCompare(a.pushedAt ?? "")).slice(0, count);
     if (repos.length === 0) return { success: true, content: "", omit: true };
-    const headers = ["Repository", "Language", "Last Push", "Description"];
+    const headers = ["Repository", "Last Push"];
     const rows = repos.map(r => [
       `[${r.name}](${r.htmlUrl})`,
-      r.language ?? "-",
       r.pushedAt ? r.pushedAt.substring(0, 10) : "-",
-      r.description ?? "",
     ]);
     return { success: true, content: mdTable(headers, rows) };
   },
@@ -370,11 +478,26 @@ defaultRegistry.register({
   subcommand: "tools",
   allowedTypes: [".org"],
   description: "List of apps and packages available in the organization",
-  handler: async (_params) => {
+  handler: async (params) => {
     const service = getOrgService();
     const repos = await service.getAllRepos();
+    const orgOwner = getOrgOwner();
+    const fragmentOpt = parseOrgFragmentParam(params);
 
-    type Match = { name: string; type: string; description: string; tags: string[] };
+    type Match = {
+      name: string;
+      type: string;
+      description: string;
+      tags: string[];
+      url: string;
+      github_slug: string;
+      overview: string;
+      repoPath: string;
+      visibility: string;
+      local_license: string;
+      local_last_commit: string;
+      local_issues: string;
+    };
     const matches: Match[] = [];
     for (const r of repos) {
       if (r.isTemplate) continue;
@@ -382,19 +505,53 @@ defaultRegistry.register({
       const meta = new SettingsService(r.path).loadMetadata();
       const description = meta?.description?.trim();
       if (!description) continue;
+      const slug = `${orgOwner}/${r.name}`;
+      const isPublic = meta?.repo?.public === true;
       matches.push({
         name: r.name.replace(new RegExp(`\\${r.suffix}$`), ""),
         type: r.suffix.replace(".", ""),
         description,
         tags: meta?.tags ?? [],
+        url: `https://github.com/${slug}`,
+        github_slug: slug,
+        overview: "",
+        repoPath: r.path,
+        visibility: isPublic ? "public" : "private",
+        local_license: detectLicense(r.path) ?? "",
+        local_last_commit: getLastCommitDate(r.path) ?? "",
+        local_issues: getLocalIssuesCount(meta) !== null ? String(getLocalIssuesCount(meta)) : "",
       });
     }
 
     if (matches.length === 0) {
+      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "", omit: true };
     }
 
     matches.sort((a, b) => a.name.localeCompare(b.name));
+
+    // Resolve fragment overviews when requested
+    if (fragmentOpt) {
+      for (const m of matches) {
+        m.overview = readRepoFragment(m.repoPath, fragmentOpt.file, fragmentOpt.anchor) ?? "";
+      }
+    }
+
+    if (params.output === "json") {
+      const items = matches.map((m) => ({
+        name: m.name,
+        type: m.type,
+        description: fragmentOpt ? m.overview || m.description : m.description,
+        tags: m.tags,
+        url: m.url,
+        github_slug: m.github_slug,
+        visibility: m.visibility,
+        local_license: m.local_license,
+        local_last_commit: m.local_last_commit,
+        local_issues: m.local_issues,
+      }));
+      return { success: true, content: JSON.stringify({ items }) };
+    }
 
     const headers = ["Tool", "Type", "Description", "Tags"];
     const rows = matches.map((m) => [
