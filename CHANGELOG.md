@@ -17,11 +17,11 @@
 
 ### :notebook: v0.0.1 – <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->
 
-Initial public release of `chimera-lab-cli` on npm.
+#### Added
 
-Introduces the `cmr` CLI with commands for managing <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> --> organization repositories, documentation, templates, and automation workflows.
+- Initial public release of `chimera-lab-cli` (`cmr`) on npm
+- Monorepo with packages: `@chimera-lab/cli`, `@chimera-lab/core`, `@chimera-lab/documents`, `@chimera-lab/registry`, `@chimera-lab/rules`, `@chimera-lab/services`
+- Commands: `org`, `repo`, `docs`, `config`
+- GitHub Actions release workflow publishing to npm public registry
 
-- `cmr org` — organization-level discovery and stats
-- `cmr repo` — repository management, issues, labels, milestones
-- `cmr docs` — documentation validation and rendering
-- `cmr config` — configuration and settings management
+Visit [chimera-lab](https://www.chimera-lab.com/)

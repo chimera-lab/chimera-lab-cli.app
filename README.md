@@ -44,7 +44,7 @@ It combines repository discovery, markdown validation and rendering, template sy
 
 <!-- <llm prompt="Installation" applied> -->
 
-Install the CLI globally from npm:
+Install globally from npm:
 
 ```bash
 npm install -g @chimera-lab/cli
@@ -56,7 +56,7 @@ Or with pnpm:
 pnpm add -g @chimera-lab/cli
 ```
 
-Verify the installation:
+After installation, verify with:
 
 ```bash
 cmr --help
