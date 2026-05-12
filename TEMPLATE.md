@@ -39,21 +39,21 @@ All root governance files (`LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_O
 
 ### :building_construction: Extended from `repository.template`
 
-| File | Change |
-|------|--------|
+| File                       | Change                                                                                                                                                                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.chimera-lab/config.json` | Adds `llm.headerPrompts` with app-specific prompt overrides for `Architecture.Overview`, `Architecture.Structure`, `Architecture.Technologies`, `Overview`, `Requirements`, `Installation`, `Usage`, `Technologies`, `Structure.Overview`, `Organization.Overview`, `Roadmap.Overview` |
 
 ### :building_construction: New in `app.template`
 
-| File | Purpose |
-|------|---------|
+| File          | Purpose                                                                  |
+| ------------- | ------------------------------------------------------------------------ |
 | `TEMPLATE.md` | This file — documents the template's purpose and differences from parent |
 
 ## :books: References
 
 - Parent template: [:page_facing_up: repository.template](https://github.com/chimera-lab/repository.template)
 - Derived templates:
-  - [:page_facing_up: typescript_app.template](https://github.com/chimera-lab/typescript_app.template) — TypeScript/Node.js apps
-  - [:page_facing_up: laravel_app.template](https://github.com/chimera-lab/laravel_app.template) — Laravel PHP apps
+  - [:page_facing_up: typescript\_app.template](https://github.com/chimera-lab/typescript_app.template) — TypeScript/Node.js apps
+  - [:page_facing_up: laravel\_app.template](https://github.com/chimera-lab/laravel_app.template) — Laravel PHP apps
 - [:page_facing_up: AGENTS.md](AGENTS.md) - Agent orchestration model
 - [:page_facing_up: docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Architectural overview

@@ -37,17 +37,33 @@ package "Agents" <<agents>> {
   component "developer" as agent_developer AGENT_COLOR
   component "maintainer" as agent_maintainer AGENT_COLOR
   component "manager" as agent_manager AGENT_COLOR
+  component "project-manager" as agent_project_manager AGENT_COLOR
+  component "prompt-engineer" as agent_prompt_engineer AGENT_COLOR
+  component "repository-manager" as agent_repository_manager AGENT_COLOR
+  component "technical-writer" as agent_technical_writer AGENT_COLOR
+  component "template-architect" as agent_template_architect AGENT_COLOR
   component "writer" as agent_writer AGENT_COLOR
 }
 
 package "Prompts" <<prompts>> {
+  component "close-task" as prompt_close_task PROMPT_COLOR
+  component "cmr-docs-render-llm" as prompt_cmr_docs_render_llm PROMPT_COLOR
   component "code" as prompt_code PROMPT_COLOR
+  component "commit" as prompt_commit PROMPT_COLOR
   component "explain" as prompt_explain PROMPT_COLOR
+  component "explain-issue" as prompt_explain_issue PROMPT_COLOR
+  component "fix-context" as prompt_fix_context PROMPT_COLOR
+  component "fix-docs" as prompt_fix_docs PROMPT_COLOR
+  component "go" as prompt_go PROMPT_COLOR
   component "maintain" as prompt_maintain PROMPT_COLOR
   component "plan" as prompt_plan PROMPT_COLOR
+  component "plan-execution" as prompt_plan_execution PROMPT_COLOR
+  component "plan-milestone" as prompt_plan_milestone PROMPT_COLOR
+  component "recover-task" as prompt_recover_task PROMPT_COLOR
   component "research" as prompt_research PROMPT_COLOR
   component "review" as prompt_review PROMPT_COLOR
   component "template" as prompt_template PROMPT_COLOR
+  component "update-team" as prompt_update_team PROMPT_COLOR
   component "work" as prompt_work PROMPT_COLOR
   component "write" as prompt_write PROMPT_COLOR
 }
@@ -67,6 +83,7 @@ package "Skills" <<skills>> {
 
 package "Knowledge" <<knowledge>> {
   component "automation" as knowledge_automation KNOWLEDGE_COLOR
+  component "badges-directive" as knowledge_badges_directive KNOWLEDGE_COLOR
   component "cmr" as knowledge_cmr KNOWLEDGE_COLOR
   component "deployment" as knowledge_deployment KNOWLEDGE_COLOR
   component "operating" as knowledge_operating KNOWLEDGE_COLOR
@@ -89,6 +106,7 @@ package "Documentation" <<docs>> {
   component "ROADMAP" as doc_ROADMAP DOC_COLOR
   component "SECURITY" as doc_SECURITY DOC_COLOR
   component "STRUCTURE" as doc_STRUCTURE DOC_COLOR
+  component "SUPPORT" as doc_SUPPORT DOC_COLOR
   component "TEMPLATE" as doc_TEMPLATE DOC_COLOR
 }
 
@@ -105,12 +123,40 @@ agent_manager -[AGENT_ARROW]-> skill_explain
 agent_manager -[AGENT_ARROW]-> skill_plan
 agent_manager -[AGENT_ARROW]-> skill_research
 agent_manager -[AGENT_ARROW]-> skill_review
+agent_project_manager -[AGENT_ARROW]-> doc_ARCHITECTURE
+agent_project_manager -[AGENT_ARROW]-> doc_CHANGELOG
+agent_project_manager -[AGENT_ARROW]-> doc_ORGANIZATION
+agent_project_manager -[AGENT_ARROW]-> doc_ROADMAP
+agent_project_manager -[AGENT_ARROW]-> doc_STRUCTURE
+agent_project_manager -[AGENT_ARROW]-> knowledge_automation
+agent_project_manager -[AGENT_ARROW]-> knowledge_deployment
+agent_project_manager -[AGENT_ARROW]-> knowledge_repository
+agent_prompt_engineer -[AGENT_ARROW]-> doc_ORGANIZATION
+agent_prompt_engineer -[AGENT_ARROW]-> doc_STRUCTURE
+agent_repository_manager -[AGENT_ARROW]-> doc_CHANGELOG
+agent_repository_manager -[AGENT_ARROW]-> doc_CONTRIBUTING
+agent_repository_manager -[AGENT_ARROW]-> doc_README
+agent_repository_manager -[AGENT_ARROW]-> knowledge_cmr
+agent_technical_writer -[AGENT_ARROW]-> doc_ARCHITECTURE
+agent_technical_writer -[AGENT_ARROW]-> doc_ORGANIZATION
+agent_technical_writer -[AGENT_ARROW]-> doc_README
+agent_technical_writer -[AGENT_ARROW]-> doc_ROADMAP
+agent_technical_writer -[AGENT_ARROW]-> doc_STRUCTURE
+agent_technical_writer -[AGENT_ARROW]-> knowledge_deployment
+agent_technical_writer -[AGENT_ARROW]-> knowledge_repository
+agent_template_architect -[AGENT_ARROW]-> doc_CHANGELOG
+agent_template_architect -[AGENT_ARROW]-> doc_ORGANIZATION
+agent_template_architect -[AGENT_ARROW]-> doc_README
+agent_template_architect -[AGENT_ARROW]-> knowledge_cmr
 agent_writer -[AGENT_ARROW]-> skill_explain
 agent_writer -[AGENT_ARROW]-> skill_review
 agent_writer -[AGENT_ARROW]-> skill_write
 knowledge_automation -[KNOWLEDGE_ARROW]-> doc_ARCHITECTURE
 knowledge_automation -[KNOWLEDGE_ARROW]-> knowledge_cmr
 knowledge_automation -[KNOWLEDGE_ARROW]-> knowledge_operating
+knowledge_badges_directive -[KNOWLEDGE_ARROW]-> doc_README
+knowledge_badges_directive -[KNOWLEDGE_ARROW]-> doc_STRUCTURE
+knowledge_badges_directive -[KNOWLEDGE_ARROW]-> knowledge_cmr
 knowledge_cmr -[KNOWLEDGE_ARROW]-> doc_ORGANIZATION
 knowledge_cmr -[KNOWLEDGE_ARROW]-> doc_README
 knowledge_cmr -[KNOWLEDGE_ARROW]-> doc_STRUCTURE
@@ -138,13 +184,22 @@ knowledge_reviewing -[KNOWLEDGE_ARROW]-> doc_ORGANIZATION
 knowledge_reviewing -[KNOWLEDGE_ARROW]-> doc_STRUCTURE
 knowledge_validating -[KNOWLEDGE_ARROW]-> doc_ORGANIZATION
 knowledge_validating -[KNOWLEDGE_ARROW]-> doc_STRUCTURE
+prompt_close_task -[PROMPT_ARROW]-> agent_repository_manager
 prompt_code -[PROMPT_ARROW]-> agent_developer
+prompt_commit -[PROMPT_ARROW]-> agent_repository_manager
+prompt_explain_issue -[PROMPT_ARROW]-> agent_project_manager
 prompt_explain -[PROMPT_ARROW]-> agent_developer
+prompt_fix_context -[PROMPT_ARROW]-> agent_prompt_engineer
+prompt_fix_docs -[PROMPT_ARROW]-> agent_technical_writer
 prompt_maintain -[PROMPT_ARROW]-> agent_maintainer
+prompt_plan_execution -[PROMPT_ARROW]-> agent_project_manager
+prompt_plan_milestone -[PROMPT_ARROW]-> agent_project_manager
 prompt_plan -[PROMPT_ARROW]-> agent_manager
+prompt_recover_task -[PROMPT_ARROW]-> agent_project_manager
 prompt_research -[PROMPT_ARROW]-> agent_developer
 prompt_review -[PROMPT_ARROW]-> agent_maintainer
 prompt_template -[PROMPT_ARROW]-> agent_chimera
+prompt_update_team -[PROMPT_ARROW]-> agent_prompt_engineer
 prompt_write -[PROMPT_ARROW]-> agent_writer
 skill_automate -[SKILL_ARROW]-> knowledge_automation
 skill_automate -[SKILL_ARROW]-> knowledge_deployment
