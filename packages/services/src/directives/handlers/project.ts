@@ -1,7 +1,47 @@
 import { getOrgService } from "../../org-service.js";
 import { SettingsService } from "../../settings-service.js";
+import { detectLicense, getLastCommitDate, getLocalIssuesCount } from "../../local-repo-data.js";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { extractMarkdownFragment } from "../../fragment-resolver.js";
 import { mdTable, mdStats } from "../utils.js";
 import { defaultRegistry } from "../registry.js";
+import { getOrgOwner } from "../../github/org-github-service.js";
+
+function parseFragmentParam(
+  params: Record<string, string>
+): { file: string; anchor: string } | null {
+  const raw = params["fragment"] ?? params.fragment;
+  if (!raw) return null;
+  const hashIdx = raw.indexOf("#");
+  if (hashIdx <= 0) return null;
+  return {
+    file: raw.slice(0, hashIdx).trim(),
+    anchor: raw.slice(hashIdx + 1).trim(),
+  };
+}
+
+function readRepoFragment(
+  repoPath: string,
+  file: string,
+  anchor: string
+): string | null {
+  const absolutePath = resolve(repoPath, file);
+  if (!existsSync(absolutePath)) return null;
+  try {
+    const content = readFileSync(absolutePath, "utf-8");
+    const section = extractMarkdownFragment(content, anchor, "content");
+    if (!section) return null;
+    const stripped = section
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/`directive:[^`]*`/g, "")
+      .trim();
+    if (!stripped) return null;
+    return stripped.split(/\n\n/)[0]?.trim() ?? null;
+  } catch {
+    return null;
+  }
+}
 
 defaultRegistry.register({
   group: "project",
@@ -11,6 +51,7 @@ defaultRegistry.register({
   handler: async (params) => {
     const service = getOrgService();
     const repos = await service.getReposByFilter({ suffix: ".project" });
+    const fragmentOpt = parseFragmentParam(params);
 
     if (repos.length === 0) {
       if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
@@ -20,15 +61,26 @@ defaultRegistry.register({
     const sorted = [...repos].sort((a, b) => a.name.localeCompare(b.name));
 
     if (params.output === "json") {
+      const orgOwner = getOrgOwner();
       const items = sorted.map((repo) => {
         const meta = new SettingsService(repo.path).loadMetadata();
+        const isPublic = meta?.repo?.public === true;
+        const fragment = fragmentOpt
+          ? (readRepoFragment(repo.path, fragmentOpt.file, fragmentOpt.anchor) ?? "")
+          : "";
+        const description = fragment || (meta?.description?.trim() ?? "");
         return {
           name: repo.name.replace(/\.project$/, ""),
           fullName: repo.name,
-          description: meta?.description?.trim() ?? "",
+          description,
           tags: meta?.tags ?? [],
           path: repo.path.replace(process.cwd() + "/", ""),
-          url: repo.remoteUrl ?? "",
+          url: `https://github.com/${orgOwner}/${repo.name}`,
+          github_slug: `${orgOwner}/${repo.name}`,
+          visibility: isPublic ? "public" : "private",
+          local_license: detectLicense(repo.path) ?? "",
+          local_last_commit: getLastCommitDate(repo.path) ?? "",
+          local_issues: getLocalIssuesCount(meta) !== null ? String(getLocalIssuesCount(meta)) : "",
         };
       });
       return { success: true, content: JSON.stringify({ items }) };
