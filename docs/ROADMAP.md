@@ -5,31 +5,27 @@
 - [:file_folder: Roadmap](./#file_folder-roadmap)
   - [:telescope: Overview](./#telescope-overview)
   - [:memo: To-Do List](./#memo-to-do-list)
-    - [:memo: Version 0.0.1](./#memo-version-001)
   - [:books: References](./#books-references)
-  - [:notebook: Notes](./#notebook-notes)
 
 ## :telescope: Overview
 
-<!-- <llm prompt="Roadmap.Overview"> --><!-- </llm> -->
+<!-- <llm prompt="Roadmap.Overview"> -->
+
+`directive: <llm prompt="Roadmap.Overview">`
+
+<!-- </llm> -->
 
 ## :memo: To-Do List
 
-### :memo: Version 0.0.1
+<!-- <llm prompt="Roadmap.ToDoList"> -->
 
-Initial stable release
+`directive: <llm prompt="Roadmap.ToDoList">`
 
-- [ ] Core functionality implementation
-- [ ] Complete documentation
-- [ ] Test coverage
-- [ ] CI/CD pipeline
+<!-- </llm> -->
 
 ## :books: References
 
-- [:page_facing_up: ../../CHANGELOG.md](../../CHANGELOG.md)
-- [:page_facing_up: ../../CONTRIBUTING.md](../../CONTRIBUTING.md)
-- [:page_facing_up: ../../README.md](../../README.md)
-
-## :notebook: Notes
-
-*This roadmap is subject to change based on priorities and feedback.*
+- [:page_facing_up: knowledge/planning.knowledge.md](knowledge/planning.knowledge.md)
+- [:page_facing_up: ../CHANGELOG.md](../CHANGELOG.md)
+- [:page_facing_up: ../CONTRIBUTING.md](../CONTRIBUTING.md)
+- [:page_facing_up: ../README.md](../README.md)
