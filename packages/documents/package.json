@@ -1,6 +1,6 @@
 {
   "name": "@chimera-lab/documents",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Document loaders for agents, knowledge, prompts, skills, and issue templates",
   "type": "module",
   "main": "./dist/index.js",

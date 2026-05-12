@@ -1,6 +1,6 @@
 {
   "name": "chimera-lab-cli",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "CLI tool for managing chimera-lab organizations, repositories, and documentation",
   "type": "module",
