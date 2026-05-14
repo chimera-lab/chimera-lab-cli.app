@@ -29,7 +29,7 @@ const issueStore = new ResourceStore<IssueState>({
   file: "settings",
   section: "issues",
   orgInheritance: true,
-  matchKey: (i) => (i.title ?? "").toLowerCase(),
+  matchKey: (i): string => (i.title ?? "").toLowerCase(),
   syncSection: "issues",
 });
 

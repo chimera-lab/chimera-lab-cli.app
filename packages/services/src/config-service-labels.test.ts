@@ -34,14 +34,14 @@ const labelStore = new ResourceStore<LabelDefinition>({
   file: "settings",
   section: "labels",
   orgInheritance: true,
-  matchKey: (l) => l.name.toLowerCase(),
+  matchKey: (l): string => l.name.toLowerCase(),
 });
 
 const milestoneStore = new ResourceStore<MilestoneDefinition>({
   file: "settings",
   section: "milestones",
   orgInheritance: true,
-  matchKey: (m) => m.title.toLowerCase(),
+  matchKey: (m): string => m.title.toLowerCase(),
 });
 
 // ---------------------------------------------------------------------------

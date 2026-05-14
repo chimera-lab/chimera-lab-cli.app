@@ -74,7 +74,7 @@ program.addCommand(cdCommand);
 import { registry } from "@chimera-lab/registry";
 
 // Parse and execute
-(async () => {
+(async (): Promise<void> => {
   try {
     await loadExtensions(process.cwd());
   } catch (error) {

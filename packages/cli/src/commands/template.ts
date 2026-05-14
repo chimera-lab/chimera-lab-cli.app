@@ -69,7 +69,7 @@ const DIRECTIVE_SECTIONS: Readonly<Record<string, DirectiveSectionConfig>> = {
  * Returns -1 if the section is not found.
  */
 function findSectionEnd(lines: string[], sectionText: string): number {
-  const normalise = (s: string) =>
+  const normalise = (s: string): string =>
     s.replace(/^#+\s+/, "").replace(/:[a-z0-9_+-]+:/g, "").trim().toLowerCase();
 
   let inSection = false;

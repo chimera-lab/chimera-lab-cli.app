@@ -799,13 +799,13 @@ const renderCommand = docsCommand
         ? ora(chalk.dim(`[0/${total}]`) + " Rendering…").start()
         : { start: () => { }, stop: () => { }, text: "" } as unknown as ReturnType<typeof ora>;
 
-      const refreshSpinner = () => {
+      const refreshSpinner = (): void => {
         spinner.text = chalk.dim(`[${done}/${total}]`) + " Rendering…" +
           (inFlight > 0 ? chalk.dim(` · ${inFlight} in flight`) : "");
       };
 
       // Print a completed-file block without corrupting the spinner line
-      const printBlock = (lines: string[]) => {
+      const printBlock = (lines: string[]): void => {
         spinner.stop();
         console.log(lines.join("\n"));
         spinner.start();
@@ -924,7 +924,7 @@ const renderCommand = docsCommand
       async function processFile(file: string): Promise<void> {
         const relativePath = file.replace(cwd + "/", "");
         const logs: string[] = [];
-        const fileLog = (line: string) => logs.push(line);
+        const fileLog = (line: string): number => logs.push(line);
 
         const original = readFileSync(file, "utf-8");
         let content = original;
@@ -1056,7 +1056,7 @@ const renderCommand = docsCommand
           const layoutRanges = nodes
             .filter((n) => n.type === "list" || n.type === "table" || n.type === "card")
             .map((n) => n.range);
-          const isInsideLayout = (n: FlatCmrNode) =>
+          const isInsideLayout = (n: FlatCmrNode): boolean =>
             layoutRanges.some((r) => n.range.start >= r.start && n.range.end <= r.end);
 
           const cmrDirectives = nodes
@@ -1272,7 +1272,7 @@ renderCommand
         ? ora(chalk.dim(`[0/${total}]`) + " Clearing…").start()
         : { start: () => { }, stop: () => { }, text: "" } as unknown as ReturnType<typeof ora>;
 
-      const refreshSpinner = () => {
+      const refreshSpinner = (): void => {
         if (!useSpinner) return;
         spinner.text =
           chalk.dim(`[${done}/${total}]`) +
@@ -1280,7 +1280,7 @@ renderCommand
           (inFlight > 0 ? chalk.dim(` · ${inFlight} in flight`) : "");
       };
 
-      const printBlock = (lines: string[]) => {
+      const printBlock = (lines: string[]): void => {
         if (useSpinner) spinner.stop();
         console.log(lines.join("\n"));
         if (useSpinner) { spinner.start(); refreshSpinner(); }

@@ -5,11 +5,11 @@ vi.mock("@chimera-lab/services", () => {
     GitClient: class {
       constructor(_repoPath: string) {}
 
-      async getSubmoduleIgnorePatterns() {
+      async getSubmoduleIgnorePatterns(): Promise<string[]> {
         return ["packages/template/**", "docs/vendor/**"];
       }
 
-      async listSubmodules() {
+      async listSubmodules(): Promise<Array<{ path: string }>> {
         return [
           { path: "packages/template" },
           { path: "docs/vendor" },

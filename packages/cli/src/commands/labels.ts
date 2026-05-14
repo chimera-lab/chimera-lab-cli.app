@@ -14,7 +14,7 @@ const labelStore = new ResourceStore<LabelDefinition>({
   file: "settings",
   section: "labels",
   orgInheritance: true,
-  matchKey: (l) => l.name.toLowerCase(),
+  matchKey: (l): string => l.name.toLowerCase(),
   syncSection: "labels",
 });
 

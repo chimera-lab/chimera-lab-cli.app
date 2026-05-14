@@ -15,24 +15,24 @@ vi.mock("@chimera-lab/services", async () => {
 
   class MockSettingsService {
     constructor(_repoPath: string) { }
-    loadMetadata() { return loadMetadataMock(); }
-    loadConfig() { return loadSettingsMock(); }
+    loadMetadata(): unknown { return loadMetadataMock(); }
+    loadConfig(): unknown { return loadSettingsMock(); }
   }
 
   class MockGitClient {
     constructor(_repoPath: string) { }
-    async getRemoteUrl() { return getRemoteUrlMock(); }
+    async getRemoteUrl(): Promise<unknown> { return getRemoteUrlMock(); }
   }
 
   return {
     ...actual,
     ConfigService: MockSettingsService,
     GitClient: MockGitClient,
-    getPathResolver: () => ({
+    getPathResolver: (): { getOrgPath: typeof getOrgPathMock; getRepoPath: typeof getRepoPathMock } => ({
       getOrgPath: getOrgPathMock,
       getRepoPath: getRepoPathMock,
     }),
-    getConfigResolver: () => ({ resolve: resolveConfigMock }),
+    getConfigResolver: (): { resolve: typeof resolveConfigMock } => ({ resolve: resolveConfigMock }),
   };
 });
 

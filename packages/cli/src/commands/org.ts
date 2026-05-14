@@ -528,7 +528,7 @@ orgCommand
 
     const templateNames = new Set(parentMap.keys());
     const sortedNames = [...templateNames].sort();
-    const sanitize = (n: string) => n.replace(/[.-]/g, "_");
+    const sanitize = (n: string): string => n.replace(/[.-]/g, "_");
 
     const lines: string[] = ["```mermaid", "graph TD"];
     for (const name of sortedNames) {

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CmrDirective } from "@chimera-lab/core";
+import type { CmrDirective, RepoMetadata } from "@chimera-lab/core";
 
 vi.mock("./org-service.js", () => {
   return {
-    getOrgService: () => ({
-      getReposByFilter: async ({ suffix }: { suffix: string }) => {
+    getOrgService: (): object => ({
+      getReposByFilter: async ({ suffix }: { suffix: string }): Promise<Array<{ name: string; path: string; suffix: string; level: number; isTemplate: boolean }>> => {
         if (suffix === ".project") {
           return [
             {
@@ -18,7 +18,7 @@ vi.mock("./org-service.js", () => {
         }
         return [];
       },
-      getAllRepos: async () => [
+      getAllRepos: async (): Promise<Array<{ name: string; path: string; suffix: string; level: number; isTemplate: boolean }>> => [
         {
           name: "chimera-lab-cli.project",
           path: "/org/projects.topic/chimera-lab-cli.project",
@@ -62,19 +62,19 @@ vi.mock("./org-service.js", () => {
           isTemplate: true,
         },
       ],
-      getStats: async () => ({
+      getStats: async (): Promise<{ totalRepos: number; templateCount: number; bySuffix: Record<string, number>; byLevel: Record<string, number> }> => ({
         totalRepos: 3,
         templateCount: 1,
         bySuffix: { ".project": 1, ".app": 1, ".topic": 1 },
         byLevel: { "1": 1, "2": 1, "3": 1 },
       }),
-      getOrgInfo: () => ({ name: "chimera-lab" }),
-      getTopicBulletList: async (opts?: { depth?: number; rootPath?: string }) => {
+      getOrgInfo: (): { name: string } => ({ name: "chimera-lab" }),
+      getTopicBulletList: async (opts?: { depth?: number; rootPath?: string }): Promise<string> => {
         // Mock: arts.topic is the only root topic, no children
         const line = "- **arts** — _CLI tool_";
         return opts?.depth === 0 ? line : line;
       },
-      getReposFromPath: async () => [],
+      getReposFromPath: async (): Promise<never[]> => [],
     }),
   };
 });
@@ -89,7 +89,7 @@ vi.mock("./config-service.js", () => {
     ConfigService: class {
       private path: string;
       constructor(path: string) { this.path = path; }
-      loadMetadata() {
+      loadMetadata(): RepoMetadata | null {
         const parent = templateParents[this.path];
         if (parent !== undefined) {
           return {
@@ -107,7 +107,7 @@ vi.mock("./config-service.js", () => {
 vi.mock("./git-client.js", () => {
   return {
     GitClient: class {
-      async listSubmodules() {
+      async listSubmodules(): Promise<Array<{ name: string; path: string }>> {
         return [
           { name: "arts.topic", path: "arts.topic" },
           { name: "chimera-lab-cli.app", path: "original.topic/chimera-lab-cli.app" },

@@ -15,7 +15,7 @@ const milestoneStore = new ResourceStore<MilestoneDefinition>({
   file: "settings",
   section: "milestones",
   orgInheritance: true,
-  matchKey: (m) => m.title.toLowerCase(),
+  matchKey: (m): string => m.title.toLowerCase(),
   syncSection: "milestones",
 });
 

@@ -405,7 +405,7 @@ metaCommand
 /**
  * Build a MetadataFieldContext for the current repo (path + git remote + path-derived project).
  */
-async function buildFieldContext(repoPath: string, orgName: string | undefined) {
+async function buildFieldContext(repoPath: string, orgName: string | undefined): Promise<{ repoPath: string; orgName: string | undefined; remote: { owner: string; repo: string } | null; projectName: string | null }> {
   let remote: { owner: string; repo: string } | null = null;
   try {
     const url = await new GitClient(repoPath).getRemoteUrl();

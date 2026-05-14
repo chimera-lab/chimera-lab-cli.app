@@ -26,9 +26,9 @@ function makeGitClient(overrides: {
   remoteUrl?: string | null;
 }): GitClientLike {
   return {
-    async isRepo() { return overrides.isRepo ?? true; },
-    async hasChanges() { return overrides.hasChanges ?? false; },
-    async getRemoteUrl() { return overrides.remoteUrl ?? "https://github.com/owner/myrepo.app.git"; },
+    async isRepo(): Promise<boolean> { return overrides.isRepo ?? true; },
+    async hasChanges(): Promise<boolean> { return overrides.hasChanges ?? false; },
+    async getRemoteUrl(): Promise<string> { return overrides.remoteUrl ?? "https://github.com/owner/myrepo.app.git"; },
   };
 }
 

@@ -61,7 +61,7 @@ export class TerminalVisitor implements DirectiveVisitor<string> {
       return Math.max(h.length, maxVal);
     });
 
-    const pad = (s: string, w: number) => s.padEnd(w, " ");
+    const pad = (s: string, w: number): string => s.padEnd(w, " ");
     const sep = widths.map((w) => "-".repeat(w));
 
     const lines: string[] = [

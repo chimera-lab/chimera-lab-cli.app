@@ -1,3 +1,4 @@
+import type { RepoConfig } from "@chimera-lab/core";
 import { describe, expect, it, vi } from "vitest";
 
 describe("BadgesResolver", () => {
@@ -6,7 +7,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return null;
         }
       },
@@ -36,7 +37,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return { badges: [] };
         }
       },
@@ -66,7 +67,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return {
             badges: [
               { name: "version", provider: "shields.io", message: "1.0.0", color: "blue" },
@@ -104,7 +105,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return {
             badges: [
               {
@@ -147,7 +148,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return {
             badges: [
               { name: "version", provider: "shields.io", message: "1.0.0", color: "blue" },
@@ -186,7 +187,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return {
             badges: [
               { name: "version", provider: "shields.io", message: "1.0.0" },
@@ -221,7 +222,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return {
             badges: [
               { name: "version", provider: "shields.io", message: "1.0.0" },
@@ -255,7 +256,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return {
             badges: [
               {
@@ -298,7 +299,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return {
             badges: [
               {
@@ -339,7 +340,7 @@ describe("BadgesResolver", () => {
 
     vi.doMock("./config-service.js", () => ({
       ConfigService: class {
-        loadConfig() {
+        loadConfig(): RepoConfig | null {
           return {
             badges: [
               {

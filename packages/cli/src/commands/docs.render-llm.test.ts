@@ -12,7 +12,7 @@ vi.mock("@chimera-lab/services", async () => {
   class MockContextBuilder {
     constructor(_cwd: string) { }
 
-    buildCodebaseContext() {
+    buildCodebaseContext(): unknown {
       return buildCodebaseContextMock();
     }
   }

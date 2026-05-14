@@ -162,9 +162,9 @@ export class RepairOriginService {
     gitClientFactory?: (repoPath: string) => GitClientLike
   ) {
     this.orgPath = orgPath;
-    this.spawnFn = spawnFn ?? ((cmd, args, opts) => spawnSync(cmd, args, opts as Parameters<typeof spawnSync>[2]) as { status: number | null; stdout: string; stderr: string });
-    this.execFn = execFn ?? ((cmd, args, opts) => { execFileSync(cmd, args, opts as Parameters<typeof execFileSync>[2]); });
-    this.gitClientFactory = gitClientFactory ?? ((path) => new GitClient(path));
+    this.spawnFn = spawnFn ?? ((cmd, args, opts): { status: number | null; stdout: string; stderr: string } => spawnSync(cmd, args, opts as Parameters<typeof spawnSync>[2]) as { status: number | null; stdout: string; stderr: string });
+    this.execFn = execFn ?? ((cmd, args, opts): void => { execFileSync(cmd, args, opts as Parameters<typeof execFileSync>[2]); });
+    this.gitClientFactory = gitClientFactory ?? ((path): GitClientLike => new GitClient(path));
   }
 
   // ---------------------------------------------------------------------------

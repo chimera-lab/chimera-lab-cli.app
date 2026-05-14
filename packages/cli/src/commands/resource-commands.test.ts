@@ -28,7 +28,7 @@ vi.mock("@chimera-lab/services", async () => {
   );
   return {
     ...actual,
-    getPathResolver: () => ({
+    getPathResolver: (): { getRepoPath: typeof mockGetRepoPath; getOrgPath: typeof mockGetOrgPath } => ({
       getRepoPath: mockGetRepoPath,
       getOrgPath: mockGetOrgPath,
     }),
@@ -113,9 +113,9 @@ describe("Command structure", () => {
   ];
 
   it.each([
-    ["issues", () => issuesCmd],
-    ["labels", () => labelsCmd],
-    ["milestones", () => milestonesCmd],
+    ["issues", (): Command => issuesCmd],
+    ["labels", (): Command => labelsCmd],
+    ["milestones", (): Command => milestonesCmd],
   ])("%s has all 9 base subcommands", (_name, getCmd) => {
     const cmd = getCmd();
     const subNames = cmd.commands.map((c) => c.name());
@@ -134,9 +134,9 @@ describe("Command structure", () => {
   });
 
   it.each([
-    ["issues", () => issuesCmd],
-    ["labels", () => labelsCmd],
-    ["milestones", () => milestonesCmd],
+    ["issues", (): Command => issuesCmd],
+    ["labels", (): Command => labelsCmd],
+    ["milestones", (): Command => milestonesCmd],
   ])("%s list has --local and --json options", (_name, getCmd) => {
     const listCmd = getCmd().commands.find((c) => c.name() === "list")!;
     const flags = collectFlags(listCmd);
@@ -172,9 +172,9 @@ describe("Command structure", () => {
   });
 
   it.each([
-    ["issues", () => issuesCmd],
-    ["labels", () => labelsCmd],
-    ["milestones", () => milestonesCmd],
+    ["issues", (): Command => issuesCmd],
+    ["labels", (): Command => labelsCmd],
+    ["milestones", (): Command => milestonesCmd],
   ])("%s has no duplicate short flags on list", (_name, getCmd) => {
     const listCmd = getCmd().commands.find((c) => c.name() === "list")!;
     const shorts = listCmd.options
@@ -185,9 +185,9 @@ describe("Command structure", () => {
   });
 
   it.each([
-    ["issues", () => issuesCmd],
-    ["labels", () => labelsCmd],
-    ["milestones", () => milestonesCmd],
+    ["issues", (): Command => issuesCmd],
+    ["labels", (): Command => labelsCmd],
+    ["milestones", (): Command => milestonesCmd],
   ])("%s has no duplicate short flags on any subcommand", (_name, getCmd) => {
     for (const sub of getCmd().commands) {
       const shorts = sub.options

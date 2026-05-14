@@ -257,7 +257,7 @@ defaultRegistry.register({
     const sortedNames = [...templateNames].sort();
 
     // Mermaid IDs must be alphanumeric/underscore
-    const sanitize = (n: string) => n.replace(/[.-]/g, "_");
+    const sanitize = (n: string): string => n.replace(/[.-]/g, "_");
 
     const lines: string[] = ["```mermaid", "graph TD"];
 
@@ -323,7 +323,7 @@ defaultRegistry.register({
       return { success: true, content: "_No topic repositories found._" };
     }
 
-    const sanitize = (n: string) => n.replace(/[.-]/g, "_");
+    const sanitize = (n: string): string => n.replace(/[.-]/g, "_");
 
     // Build parent map: topic.path → nearest parent topic path (or ROOT)
     const ROOT = "__root__";

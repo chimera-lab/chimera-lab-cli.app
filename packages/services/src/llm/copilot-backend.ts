@@ -115,7 +115,7 @@ function runCopilotPrompt(
     let stderr = "";
     let settled = false;
 
-    const settle = (result: LLMCompletionResult) => {
+    const settle = (result: LLMCompletionResult): void => {
       if (!settled) {
         settled = true;
         resolve(result);
