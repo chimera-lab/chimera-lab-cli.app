@@ -204,10 +204,7 @@ export class I18nResolver {
   /**
    * Flatten object keys to dot notation paths
    */
-  private flattenKeys(
-    obj: Record<string, unknown>,
-    prefix = ""
-  ): string[] {
+  private flattenKeys(obj: Record<string, unknown>, prefix = ""): string[] {
     const keys: string[] = [];
 
     for (const [key, value] of Object.entries(obj)) {

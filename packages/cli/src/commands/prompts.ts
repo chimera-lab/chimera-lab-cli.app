@@ -96,9 +96,7 @@ promptsCommand
       const ignore = await gitClient.getSubmoduleIgnorePatterns();
 
       const prompts = discoverPrompts(repoPath, { ignore });
-      const prompt = prompts.find(
-        (p) => p.name.toLowerCase() === name.toLowerCase()
-      );
+      const prompt = prompts.find((p) => p.name.toLowerCase() === name.toLowerCase());
 
       spinner.stop();
 

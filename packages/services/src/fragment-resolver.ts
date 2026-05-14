@@ -93,11 +93,7 @@ export class FragmentResolver {
 
       // Extract section if anchor is specified
       if (parsed.fragment) {
-        const section = this.extractSection(
-          fullContent,
-          parsed.fragment,
-          parsed.mode ?? "section"
-        );
+        const section = this.extractSection(fullContent, parsed.fragment, parsed.mode ?? "section");
         if (section === null) {
           return {
             success: false,
@@ -139,9 +135,7 @@ export class FragmentResolver {
    */
   private resolveLocal(path: string): Omit<FragmentResolveResult, "directive" | "source"> {
     // Resolve relative to repo root
-    const absolutePath = path.startsWith("/")
-      ? path
-      : resolve(this.repoRoot, path);
+    const absolutePath = path.startsWith("/") ? path : resolve(this.repoRoot, path);
 
     if (!existsSync(absolutePath)) {
       return {
@@ -175,7 +169,9 @@ export class FragmentResolver {
         { item, prefix: `${item.path}/` },
         { item, prefix: `${item.name}/` },
       ])
-      .filter(({ prefix }) => referencePath === prefix.slice(0, -1) || referencePath.startsWith(prefix))
+      .filter(
+        ({ prefix }) => referencePath === prefix.slice(0, -1) || referencePath.startsWith(prefix)
+      )
       .sort((left, right) => right.prefix.length - left.prefix.length);
 
     const match = candidates[0];
@@ -256,7 +252,7 @@ export class FragmentResolver {
 
     try {
       const headers: Record<string, string> = {
-        "Accept": "text/plain",
+        Accept: "text/plain",
         "User-Agent": "chimera-lab-cli",
       };
 
@@ -304,9 +300,7 @@ export class FragmentResolver {
     if (targetIndex === -1) {
       // Try case-insensitive match
       const lowerAnchor = anchor.toLowerCase();
-      const altIndex = headers.findIndex(
-        (h) => h.slug.toLowerCase() === lowerAnchor
-      );
+      const altIndex = headers.findIndex((h) => h.slug.toLowerCase() === lowerAnchor);
       if (altIndex === -1) {
         return null;
       }

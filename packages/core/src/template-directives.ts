@@ -21,7 +21,13 @@ export type FragmentSelectionMode = "section" | "content" | "header";
 /** All recognized directive type names */
 export type DirectiveTypeName = "var" | "llm" | "fragment" | "i18n" | "cmr" | "toc" | "badges";
 
-const BLOCK_TYPES: ReadonlySet<DirectiveTypeName> = new Set(["llm", "fragment", "cmr", "toc", "badges"]);
+const BLOCK_TYPES: ReadonlySet<DirectiveTypeName> = new Set([
+  "llm",
+  "fragment",
+  "cmr",
+  "toc",
+  "badges",
+]);
 
 /** Returns true for block-level directives whose body is wrapped with surrounding newlines */
 export function isBlockDirective(type: DirectiveTypeName): boolean {
@@ -254,12 +260,10 @@ export type TemplateDirective =
 // ─── Patterns ─────────────────────────────────────────────────────────────────
 
 // Opening tag: <!-- <type attr="value" ...> -->
-const OPEN_TAG_PATTERN =
-  /<!--\s*<(var|llm|fragment|i18n|cmr|toc|badges)\b([^>]*?)>\s*-->/g;
+const OPEN_TAG_PATTERN = /<!--\s*<(var|llm|fragment|i18n|cmr|toc|badges)\b([^>]*?)>\s*-->/g;
 
 // Closing tag: <!-- </type> -->
-const CLOSE_TAG_PATTERN =
-  /<!--\s*<\/(var|llm|fragment|i18n|cmr|toc|badges)>\s*-->/g;
+const CLOSE_TAG_PATTERN = /<!--\s*<\/(var|llm|fragment|i18n|cmr|toc|badges)>\s*-->/g;
 
 // ─── Attribute parser ─────────────────────────────────────────────────────────
 
@@ -314,9 +318,7 @@ function buildLineMapper(content: string): (idx: number) => number {
  */
 function parseGitHubUrl(url: string): FragmentDirective["parsed"] | null {
   // github@owner/repo/blob/branch/path#fragment
-  const ghMatch = url.match(
-    /^github@([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+?)(?:#(.+))?$/
-  );
+  const ghMatch = url.match(/^github@([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+?)(?:#(.+))?$/);
   if (ghMatch) {
     const [, owner, repo, ref, path, fragment] = ghMatch;
     return {
@@ -442,7 +444,7 @@ function parseCmrCommand(command: string): CmrDirective["parsed"] {
   if (!group || !subcommand) {
     throw new Error(
       `Invalid CMR command "${command}": expected format "group.subcommand[params]", ` +
-      `got group="${group}", subcommand="${subcommand}"`
+        `got group="${group}", subcommand="${subcommand}"`
     );
   }
 
@@ -557,8 +559,7 @@ function buildDirective(
       const name = typeof attrs["name"] === "string" ? attrs["name"] : "";
       if (!name) return null;
       const layoutAttr = attrs["layout"];
-      const layout: "block" | "inline" =
-        layoutAttr === "inline" ? "inline" : "block";
+      const layout: "block" | "inline" = layoutAttr === "inline" ? "inline" : "block";
       const RESERVED_ATTRS = new Set(["provider", "name", "applied", "layout"]);
       const overrides: Record<string, string> = {};
       for (const [k, v] of Object.entries(attrs)) {
@@ -566,7 +567,18 @@ function buildDirective(
           overrides[k] = v;
         }
       }
-      return { type, provider, name, overrides, layout, applied, line, rawOpen, rawClose, innerContent };
+      return {
+        type,
+        provider,
+        name,
+        overrides,
+        layout,
+        applied,
+        line,
+        rawOpen,
+        rawClose,
+        innerContent,
+      };
     }
   }
 }
@@ -623,10 +635,7 @@ export function parseTemplateDirectives(content: string): TemplateDirective[] {
   for (const open of opens) {
     // Find the nearest unused close tag of the same type after this open tag
     const close = closes.find(
-      (c) =>
-        c.type === open.type &&
-        c.index > open.index &&
-        !usedCloseIndices.has(c.index)
+      (c) => c.type === open.type && c.index > open.index && !usedCloseIndices.has(c.index)
     );
     if (!close) continue; // malformed — no matching close tag
 
@@ -662,9 +671,7 @@ export function findFragments(content: string): FragmentDirective[] {
 
 /** Find all LLM directives in content */
 export function findLLMDirectives(content: string): LLMDirective[] {
-  return parseTemplateDirectives(content).filter(
-    (d): d is LLMDirective => d.type === "llm"
-  );
+  return parseTemplateDirectives(content).filter((d): d is LLMDirective => d.type === "llm");
 }
 
 /** Find only pending (not yet applied) LLM directives */
@@ -674,16 +681,12 @@ export function findPendingLLMDirectives(content: string): LLMDirective[] {
 
 /** Find all i18n directives in content */
 export function findI18nDirectives(content: string): I18nDirective[] {
-  return parseTemplateDirectives(content).filter(
-    (d): d is I18nDirective => d.type === "i18n"
-  );
+  return parseTemplateDirectives(content).filter((d): d is I18nDirective => d.type === "i18n");
 }
 
 /** Find all CMR directives in content */
 export function findCmrDirectives(content: string): CmrDirective[] {
-  return parseTemplateDirectives(content).filter(
-    (d): d is CmrDirective => d.type === "cmr"
-  );
+  return parseTemplateDirectives(content).filter((d): d is CmrDirective => d.type === "cmr");
 }
 
 /** Find only pending (not yet applied) CMR directives */
@@ -693,9 +696,7 @@ export function findPendingCmrDirectives(content: string): CmrDirective[] {
 
 /** Find all TOC directives in content */
 export function findTocDirectives(content: string): TocDirective[] {
-  return parseTemplateDirectives(content).filter(
-    (d): d is TocDirective => d.type === "toc"
-  );
+  return parseTemplateDirectives(content).filter((d): d is TocDirective => d.type === "toc");
 }
 
 /** Find only pending (not yet applied) TOC directives */
@@ -705,9 +706,7 @@ export function findPendingTocDirectives(content: string): TocDirective[] {
 
 /** Find all badges directives in content */
 export function findBadgesDirectives(content: string): BadgesDirective[] {
-  return parseTemplateDirectives(content).filter(
-    (d): d is BadgesDirective => d.type === "badges"
-  );
+  return parseTemplateDirectives(content).filter((d): d is BadgesDirective => d.type === "badges");
 }
 
 /** Find all pending (unapplied) badges directives in content */
@@ -717,9 +716,7 @@ export function findPendingBadgesDirectives(content: string): BadgesDirective[] 
 
 /** Find all var directives in content */
 export function findVarDirectives(content: string): VarDirective[] {
-  return parseTemplateDirectives(content).filter(
-    (d): d is VarDirective => d.type === "var"
-  );
+  return parseTemplateDirectives(content).filter((d): d is VarDirective => d.type === "var");
 }
 
 /** Find only pending (not yet applied) var directives */
@@ -775,11 +772,7 @@ export function replaceDirectiveContent(
     // Remove the HTML comment wrapper entirely — only the value remains.
     // Used when the directive is inside a Markdown URL where comment tags
     // break the URL parser.
-    return (
-      content.slice(0, openIdx) +
-      newBody +
-      content.slice(closeIdx + rawClose.length)
-    );
+    return content.slice(0, openIdx) + newBody + content.slice(closeIdx + rawClose.length);
   }
 
   let open = rawOpen;
@@ -802,9 +795,7 @@ export function replaceDirectiveContent(
 /** Build an opening tag string */
 function buildOpenTag(type: string, attrs: Record<string, string>): string {
   const parts = Object.entries(attrs).map(([k, v]) => `${k}="${escapeAttrValue(v)}"`);
-  return parts.length > 0
-    ? `<!-- <${type} ${parts.join(" ")}> -->`
-    : `<!-- <${type}> -->`;
+  return parts.length > 0 ? `<!-- <${type} ${parts.join(" ")}> -->` : `<!-- <${type}> -->`;
 }
 
 /** Build a closing tag string */
@@ -828,10 +819,7 @@ export function buildPendingLLMDirective(prompt: string): string {
 }
 
 /** Build a pending fragment directive */
-export function buildPendingFragmentDirective(
-  src: string,
-  mode?: FragmentSelectionMode
-): string {
+export function buildPendingFragmentDirective(src: string, mode?: FragmentSelectionMode): string {
   const attrs: Record<string, string> = { src };
   if (mode && mode !== "section") attrs["mode"] = mode;
   return buildPendingBlock("fragment", attrs);

@@ -51,17 +51,11 @@ export class MarkdownLintRule extends BaseRule {
       const ruleId = err.ruleNames[0] ?? "unknown";
       const severity = CRITICAL_RULES.has(ruleId) ? "error" : "warning";
       const detail = err.errorDetail ? `: ${err.errorDetail}` : "";
-      const isFixable =
-        err.fixInfo != null ||
-        ruleId === "MD036"; // handled by applyMd036Fix in fix()
-      return this.createIssue(
-        `[${ruleId}] ${err.ruleDescription}${detail}`,
-        err.lineNumber,
-        {
-          severity,
-          fix: isFixable ? "Auto-fixable by markdownlint" : undefined,
-        }
-      );
+      const isFixable = err.fixInfo != null || ruleId === "MD036"; // handled by applyMd036Fix in fix()
+      return this.createIssue(`[${ruleId}] ${err.ruleDescription}${detail}`, err.lineNumber, {
+        severity,
+        fix: isFixable ? "Auto-fixable by markdownlint" : undefined,
+      });
     });
   }
 
@@ -187,10 +181,7 @@ function parentHeadingLevel(lines: string[], fromIdx: number): number {
 function applyMd036Fix(content: string, errors: LintError[]): string {
   const md036LineIdxs = new Set(
     errors
-      .filter(
-        (e) =>
-          e.ruleNames[0] === "MD036" || e.ruleNames.includes("MD036")
-      )
+      .filter((e) => e.ruleNames[0] === "MD036" || e.ruleNames.includes("MD036"))
       .map((e) => e.lineNumber - 1) // convert to 0-indexed
   );
   if (md036LineIdxs.size === 0) return content;

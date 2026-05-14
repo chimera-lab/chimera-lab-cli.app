@@ -20,10 +20,7 @@ import type { LabelDefinition, MilestoneDefinition, RepoConfig } from "@chimera-
 function write(dir: string, settings: Partial<RepoConfig>): void {
   const settingsDir = join(dir, ".chimera-lab");
   mkdirSync(settingsDir, { recursive: true });
-  writeFileSync(
-    join(settingsDir, "config.json"),
-    JSON.stringify(settings, null, 2)
-  );
+  writeFileSync(join(settingsDir, "config.json"), JSON.stringify(settings, null, 2));
 }
 
 function flatValues<T>(groups: Record<string, T[]>): T[] {
@@ -245,10 +242,14 @@ describe("ResourceStore (milestones) resolveEffective", () => {
 
   it("repo milestone overrides org milestone with same title", () => {
     write(orgDir, {
-      milestones: { default: [{ title: "v1.0", description: "Public release", dueOn: "2024-06-01" }] },
+      milestones: {
+        default: [{ title: "v1.0", description: "Public release", dueOn: "2024-06-01" }],
+      },
     });
     write(repoDir, {
-      milestones: { default: [{ title: "v1.0", description: "Internal release", dueOn: "2024-05-01" }] },
+      milestones: {
+        default: [{ title: "v1.0", description: "Internal release", dueOn: "2024-05-01" }],
+      },
     });
 
     const result = milestoneStore.resolveEffective(repoDir, orgDir);

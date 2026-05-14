@@ -27,64 +27,68 @@ projectCommand
   .description("List all projects in organization")
   .option("-o, --output <format>", "Output format: table, json, md", "table")
   .option("--json", "Output as JSON (shorthand for -o json)")
-  .action(
-    async (options: { output?: string; json?: boolean }) => {
-      const spinner = ora("Discovering projects...").start();
+  .action(async (options: { output?: string; json?: boolean }) => {
+    const spinner = ora("Discovering projects...").start();
 
-      const service = getOrgService();
-      const repos = await service.getReposByFilter({ suffix: ".project" });
+    const service = getOrgService();
+    const repos = await service.getReposByFilter({ suffix: ".project" });
 
-      // Load metadata for each project
-      const projects = repos.map((repo) => {
-        const meta = new ConfigService(repo.path).loadMetadata();
-        return {
-          name: repo.name.replace(/\.project$/, ""),
-          description: meta?.description ?? "",
-          tags: meta?.tags?.join(", ") ?? "",
-          path: repo.path,
-          repo,
-          meta,
-        };
-      });
+    // Load metadata for each project
+    const projects = repos.map((repo) => {
+      const meta = new ConfigService(repo.path).loadMetadata();
+      return {
+        name: repo.name.replace(/\.project$/, ""),
+        description: meta?.description ?? "",
+        tags: meta?.tags?.join(", ") ?? "",
+        path: repo.path,
+        repo,
+        meta,
+      };
+    });
 
-      spinner.stop();
+    spinner.stop();
 
-      const format = options.json ? "json" : (options.output ?? "table");
+    const format = options.json ? "json" : (options.output ?? "table");
 
-      switch (format) {
-        case "json":
-          process.stdout.write(JSON.stringify(projects.map(p => ({ ...p.repo, metadata: p.meta })), null, 2) + "\n");
-          break;
+    switch (format) {
+      case "json":
+        process.stdout.write(
+          JSON.stringify(
+            projects.map((p) => ({ ...p.repo, metadata: p.meta })),
+            null,
+            2
+          ) + "\n"
+        );
+        break;
 
-        case "md": {
-          if (projects.length === 0) {
-            process.stdout.write("_No projects found._" + "\n");
-            break;
-          }
-          const headers = ["Name", "Description", "Tags"];
-          const rows = projects.map((p) => [p.name, p.description, p.tags]);
-          process.stdout.write(renderMarkdownTable(headers, rows) + "\n");
-          break;
-        }
-
-        case "table":
-        default: {
-          if (projects.length === 0) {
-            output.warning("No projects found");
-            return;
-          }
-
-          output.heading(`Projects (${projects.length})`);
-          process.stdout.write("\n");
-
-          const headers = ["Name", "Description", "Tags"];
-          const rows = projects.map((p) => [p.name, p.description, p.tags]);
-          printTable(headers, rows, [30, 40, 30]);
+      case "md": {
+        if (projects.length === 0) {
+          process.stdout.write("_No projects found._" + "\n");
           break;
         }
+        const headers = ["Name", "Description", "Tags"];
+        const rows = projects.map((p) => [p.name, p.description, p.tags]);
+        process.stdout.write(renderMarkdownTable(headers, rows) + "\n");
+        break;
+      }
+
+      case "table":
+      default: {
+        if (projects.length === 0) {
+          output.warning("No projects found");
+          return;
+        }
+
+        output.heading(`Projects (${projects.length})`);
+        process.stdout.write("\n");
+
+        const headers = ["Name", "Description", "Tags"];
+        const rows = projects.map((p) => [p.name, p.description, p.tags]);
+        printTable(headers, rows, [30, 40, 30]);
+        break;
       }
     }
-  );
+  });
 
 /**
  * project show - Show project details
@@ -95,68 +99,68 @@ projectCommand
   .argument("<name>", "Project name (with or without .project suffix)")
   .option("-o, --output <format>", "Output format: table, json, md", "table")
   .option("--json", "Output as JSON (shorthand for -o json)")
-  .action(
-    async (
-      name: string,
-      options: { output?: string; json?: boolean }
-    ) => {
-      const spinner = ora("Loading project...").start();
+  .action(async (name: string, options: { output?: string; json?: boolean }) => {
+    const spinner = ora("Loading project...").start();
 
-      const service = getOrgService();
-      const repos = await service.getReposByFilter({ suffix: ".project" });
+    const service = getOrgService();
+    const repos = await service.getReposByFilter({ suffix: ".project" });
 
-      // Match by name with or without suffix
-      const normalizedName = name.replace(/\.project$/, "");
-      const projectRepo = repos.find(
-        (r) => r.name === `${normalizedName}.project` || r.name === normalizedName
-      );
+    // Match by name with or without suffix
+    const normalizedName = name.replace(/\.project$/, "");
+    const projectRepo = repos.find(
+      (r) => r.name === `${normalizedName}.project` || r.name === normalizedName
+    );
 
-      if (!projectRepo) {
-        spinner.stop();
-        exitWithError(`Project not found: ${name}`);
-      }
-
-      const meta = new ConfigService(projectRepo.path).loadMetadata();
-
-      // Find member repos (repos under the project's path)
-      const allRepos = await service.getAllRepos();
-      const memberRepos = allRepos.filter(
-        (r) => r.path !== projectRepo.path && r.path.startsWith(projectRepo.path + "/")
-      );
-
+    if (!projectRepo) {
       spinner.stop();
-
-      const format = options.json ? "json" : (options.output ?? "table");
-
-      const fields = [
-        { label: "Name", value: normalizedName },
-        { label: "Description", value: meta?.description ?? "-" },
-        { label: "Tags", value: meta?.tags?.join(", ") ?? "-" },
-        { label: "Template", value: projectRepo.template ?? "-" },
-        { label: "Path", value: projectRepo.path.replace(process.cwd() + "/", "") },
-        { label: "Members", value: memberRepos.length > 0 ? memberRepos.map((r) => r.name).join(", ") : "-" },
-      ];
-
-      switch (format) {
-        case "json":
-          process.stdout.write(JSON.stringify({ ...projectRepo, metadata: meta, members: memberRepos }, null, 2) + "\n");
-          break;
-
-        case "md":
-          process.stdout.write(renderMarkdownCard(fields) + "\n");
-          break;
-
-        case "table":
-        default:
-          output.heading(normalizedName);
-          process.stdout.write("\n");
-          for (const field of fields) {
-            process.stdout.write(`  ${icons.bullet} ${chalk.bold(field.label)}: ${field.value}\n`);
-          }
-          break;
-      }
+      exitWithError(`Project not found: ${name}`);
     }
-  );
+
+    const meta = new ConfigService(projectRepo.path).loadMetadata();
+
+    // Find member repos (repos under the project's path)
+    const allRepos = await service.getAllRepos();
+    const memberRepos = allRepos.filter(
+      (r) => r.path !== projectRepo.path && r.path.startsWith(projectRepo.path + "/")
+    );
+
+    spinner.stop();
+
+    const format = options.json ? "json" : (options.output ?? "table");
+
+    const fields = [
+      { label: "Name", value: normalizedName },
+      { label: "Description", value: meta?.description ?? "-" },
+      { label: "Tags", value: meta?.tags?.join(", ") ?? "-" },
+      { label: "Template", value: projectRepo.template ?? "-" },
+      { label: "Path", value: projectRepo.path.replace(process.cwd() + "/", "") },
+      {
+        label: "Members",
+        value: memberRepos.length > 0 ? memberRepos.map((r) => r.name).join(", ") : "-",
+      },
+    ];
+
+    switch (format) {
+      case "json":
+        process.stdout.write(
+          JSON.stringify({ ...projectRepo, metadata: meta, members: memberRepos }, null, 2) + "\n"
+        );
+        break;
+
+      case "md":
+        process.stdout.write(renderMarkdownCard(fields) + "\n");
+        break;
+
+      case "table":
+      default:
+        output.heading(normalizedName);
+        process.stdout.write("\n");
+        for (const field of fields) {
+          process.stdout.write(`  ${icons.bullet} ${chalk.bold(field.label)}: ${field.value}\n`);
+        }
+        break;
+    }
+  });
 
 /**
  * project tree - Show project hierarchy
@@ -188,7 +192,9 @@ projectCommand
       );
 
       const icon = "📂";
-      process.stdout.write(`${icon} ${chalk.bold(name)}${chalk.dim(` (${members.length} repos)`)}\n`);
+      process.stdout.write(
+        `${icon} ${chalk.bold(name)}${chalk.dim(` (${members.length} repos)`)}\n`
+      );
 
       for (const member of members) {
         const memberIcon = member.suffix === ".topic" ? "📚" : member.isTemplate ? "📦" : "📁";
@@ -213,7 +219,7 @@ projectCommand
   .action(
     async (
       name: string | undefined,
-      options: { groupBy?: string; output?: string; json?: boolean },
+      options: { groupBy?: string; output?: string; json?: boolean }
     ) => {
       const service = getOrgService();
       const allRepos = await service.getAllRepos();
@@ -225,7 +231,7 @@ projectCommand
         const projectRepo = allRepos.find(
           (r) =>
             r.suffix === ".project" &&
-            (r.name === `${normalizedName}.project` || r.name === normalizedName),
+            (r.name === `${normalizedName}.project` || r.name === normalizedName)
         );
         if (!projectRepo) {
           exitWithError(`Project not found: ${name}`);
@@ -236,7 +242,7 @@ projectCommand
       }
 
       const memberRepos = allRepos.filter(
-        (r) => r.path !== projectPath && r.path.startsWith(projectPath + "/"),
+        (r) => r.path !== projectPath && r.path.startsWith(projectPath + "/")
       );
 
       const format = options.json ? "json" : (options.output ?? "table");
@@ -271,9 +277,7 @@ projectCommand
               lines.push(`\n**${suffix}**\n`);
               for (const r of repos) {
                 const meta = new ConfigService(r.path).loadMetadata();
-                lines.push(
-                  `- ${r.name}${meta?.description ? ` — ${meta.description}` : ""}`,
-                );
+                lines.push(`- ${r.name}${meta?.description ? ` — ${meta.description}` : ""}`);
               }
             }
             process.stdout.write(lines.join("\n") + "\n");
@@ -306,10 +310,7 @@ projectCommand
               output.heading(suffix);
               process.stdout.write("\n");
               const headers = ["Name", "Path"];
-              const rows = repos.map((r) => [
-                r.name,
-                r.path.replace(projectPath + "/", ""),
-              ]);
+              const rows = repos.map((r) => [r.name, r.path.replace(projectPath + "/", "")]);
               printTable(headers, rows, [40, 50]);
               process.stdout.write("\n");
             }
@@ -327,7 +328,7 @@ projectCommand
           break;
         }
       }
-    },
+    }
   );
 
 /**
@@ -339,75 +340,70 @@ projectCommand
   .argument("[name]", "Project name (with or without .project suffix; defaults to cwd)")
   .option("-o, --output <format>", "Output format: table, json, md", "table")
   .option("--json", "Output as JSON (shorthand for -o json)")
-  .action(
-    async (
-      name: string | undefined,
-      options: { output?: string; json?: boolean },
-    ) => {
-      const service = getOrgService();
-      const allRepos = await service.getAllRepos();
+  .action(async (name: string | undefined, options: { output?: string; json?: boolean }) => {
+    const service = getOrgService();
+    const allRepos = await service.getAllRepos();
 
-      let projectPath: string;
+    let projectPath: string;
 
-      if (name) {
-        const normalizedName = name.replace(/\.project$/, "");
-        const projectRepo = allRepos.find(
-          (r) =>
-            r.suffix === ".project" &&
-            (r.name === `${normalizedName}.project` || r.name === normalizedName),
-        );
-        if (!projectRepo) {
-          exitWithError(`Project not found: ${name}`);
-        }
-        projectPath = projectRepo.path;
-      } else {
-        projectPath = process.cwd();
-      }
-
-      const members = allRepos.filter(
-        (r) => r.path !== projectPath && r.path.startsWith(projectPath + "/"),
+    if (name) {
+      const normalizedName = name.replace(/\.project$/, "");
+      const projectRepo = allRepos.find(
+        (r) =>
+          r.suffix === ".project" &&
+          (r.name === `${normalizedName}.project` || r.name === normalizedName)
       );
-
-      const bySuffix: Record<string, number> = {};
-      for (const r of members) {
-        const key = r.suffix ?? "unknown";
-        bySuffix[key] = (bySuffix[key] ?? 0) + 1;
+      if (!projectRepo) {
+        exitWithError(`Project not found: ${name}`);
       }
+      projectPath = projectRepo.path;
+    } else {
+      projectPath = process.cwd();
+    }
 
-      const stats: Record<string, string | number> = {
-        "Total members": members.length,
-        ...bySuffix,
-      };
+    const members = allRepos.filter(
+      (r) => r.path !== projectPath && r.path.startsWith(projectPath + "/")
+    );
 
-      const format = options.json ? "json" : (options.output ?? "table");
+    const bySuffix: Record<string, number> = {};
+    for (const r of members) {
+      const key = r.suffix ?? "unknown";
+      bySuffix[key] = (bySuffix[key] ?? 0) + 1;
+    }
 
-      switch (format) {
-        case "json":
-          process.stdout.write(JSON.stringify(stats, null, 2) + "\n");
-          break;
+    const stats: Record<string, string | number> = {
+      "Total members": members.length,
+      ...bySuffix,
+    };
 
-        case "md": {
-          if (members.length === 0) {
-            process.stdout.write("_No member repositories found._" + "\n");
-            break;
-          }
-          process.stdout.write(renderMarkdownStats(stats) + "\n");
+    const format = options.json ? "json" : (options.output ?? "table");
+
+    switch (format) {
+      case "json":
+        process.stdout.write(JSON.stringify(stats, null, 2) + "\n");
+        break;
+
+      case "md": {
+        if (members.length === 0) {
+          process.stdout.write("_No member repositories found._" + "\n");
           break;
         }
-
-        case "table":
-        default: {
-          if (members.length === 0) {
-            output.warning("No member repositories found");
-            return;
-          }
-          output.heading("Project Status");
-          process.stdout.write("\n");
-          for (const [key, value] of Object.entries(stats)) {
-            process.stdout.write(`  ${icons.bullet} ${chalk.bold(key)}: ${value}\n`);
-          }
-          break;
-        }
+        process.stdout.write(renderMarkdownStats(stats) + "\n");
+        break;
       }
-    },
-  );
+
+      case "table":
+      default: {
+        if (members.length === 0) {
+          output.warning("No member repositories found");
+          return;
+        }
+        output.heading("Project Status");
+        process.stdout.write("\n");
+        for (const [key, value] of Object.entries(stats)) {
+          process.stdout.write(`  ${icons.bullet} ${chalk.bold(key)}: ${value}\n`);
+        }
+        break;
+      }
+    }
+  });

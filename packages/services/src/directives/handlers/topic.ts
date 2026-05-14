@@ -16,7 +16,8 @@ defaultRegistry.register({
     const roots = buildTopicTree(allRepos);
 
     if (roots.length === 0) {
-      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No sub-topics found._" };
     }
 
@@ -57,7 +58,8 @@ defaultRegistry.register({
       .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 
     if (topics.length === 0) {
-      if (_params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (_params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No topics found._" };
     }
 

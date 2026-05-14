@@ -13,11 +13,7 @@ import {
   RepoMetadataSchema,
   recordToVars,
 } from "@chimera-lab/core";
-import {
-  readValidatedJsonFile,
-  writeJsonFile,
-  type JsonIOError,
-} from "./json-io.js";
+import { readValidatedJsonFile, writeJsonFile, type JsonIOError } from "./json-io.js";
 
 /**
  * Validation result for settings/metadata
@@ -125,7 +121,10 @@ export class ConfigService {
     if (!result.data && result.raw != null && typeof result.raw === "object") {
       const rawObj = result.raw as Record<string, unknown>;
       if (rawObj.vars && !Array.isArray(rawObj.vars)) {
-        const normalised = { ...rawObj, vars: recordToVars(rawObj.vars as Record<string, unknown>) };
+        const normalised = {
+          ...rawObj,
+          vars: recordToVars(rawObj.vars as Record<string, unknown>),
+        };
         const validated = RepoConfigSchema.safeParse(normalised);
         if (validated.success) {
           result = { data: validated.data, raw: normalised };
@@ -278,10 +277,7 @@ export class ConfigService {
   /**
    * Update a specific setting value
    */
-  updateSetting<K extends keyof RepoConfig>(
-    key: K,
-    value: RepoConfig[K]
-  ): void {
+  updateSetting<K extends keyof RepoConfig>(key: K, value: RepoConfig[K]): void {
     const settings = this.loadConfig() ?? {};
     settings[key] = value;
     this.saveConfig(settings);
@@ -339,10 +335,7 @@ export class ConfigService {
 
     if (settings.validation) {
       const validation: RepoConfig["validation"] = {};
-      if (
-        settings.validation.disabledRules &&
-        settings.validation.disabledRules.length > 0
-      ) {
+      if (settings.validation.disabledRules && settings.validation.disabledRules.length > 0) {
         validation.disabledRules = settings.validation.disabledRules;
       }
       if (
@@ -362,10 +355,7 @@ export class ConfigService {
 
     if (settings.llm) {
       const llm: NonNullable<RepoConfig["llm"]> = {};
-      if (
-        settings.llm.headerPrompts &&
-        Object.keys(settings.llm.headerPrompts).length > 0
-      ) {
+      if (settings.llm.headerPrompts && Object.keys(settings.llm.headerPrompts).length > 0) {
         llm.headerPrompts = settings.llm.headerPrompts;
       }
       if (Object.keys(llm).length > 0) {
@@ -375,10 +365,7 @@ export class ConfigService {
 
     if (settings.display) {
       const display: NonNullable<RepoConfig["display"]> = {};
-      if (
-        settings.display.colors &&
-        Object.keys(settings.display.colors).length > 0
-      ) {
+      if (settings.display.colors && Object.keys(settings.display.colors).length > 0) {
         display.colors = settings.display.colors;
       }
       if (Object.keys(display).length > 0) {
@@ -425,5 +412,4 @@ export class ConfigService {
     const settings = this.loadConfig();
     return settings?.llm?.headerPrompts?.[headerName];
   }
-
 }

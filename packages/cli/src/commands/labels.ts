@@ -80,12 +80,20 @@ const labelAdapter: ResourceAdapter<LabelDefinition, Label> = {
   // Command options
   planOptions: [
     { flags: "-n, --name <name>", description: "Label name", required: true },
-    { flags: "-c, --color <color>", description: "Label color (6 hex digits without #)", required: true },
+    {
+      flags: "-c, --color <color>",
+      description: "Label color (6 hex digits without #)",
+      required: true,
+    },
     { flags: "-d, --description <description>", description: "Label description" },
   ],
   createOptions: [
     { flags: "-n, --name <name>", description: "Label name", required: true },
-    { flags: "-c, --color <color>", description: "Label color (hex without #)", defaultValue: "ededed" },
+    {
+      flags: "-c, --color <color>",
+      description: "Label color (hex without #)",
+      defaultValue: "ededed",
+    },
     { flags: "-d, --description <description>", description: "Label description" },
   ],
   updateOptions: [

@@ -9,7 +9,7 @@ import { getAllSuffixes, REPO_TYPE_REGISTRY } from "./repo-type-registry.js";
  * Repository suffix types (naming convention)
  * Derived from REPO_TYPE_REGISTRY — add new types there, not here.
  */
-const _suffixValues = getAllSuffixes().map(s => `.${s}`) as [string, ...string[]];
+const _suffixValues = getAllSuffixes().map((s) => `.${s}`) as [string, ...string[]];
 export const RepoSuffixSchema = z.enum(_suffixValues);
 
 export type RepoSuffix = z.infer<typeof RepoSuffixSchema>;
@@ -19,7 +19,7 @@ export type RepoSuffix = z.infer<typeof RepoSuffixSchema>;
  * Derived from REPO_TYPE_REGISTRY.
  */
 export const SUFFIX_DESCRIPTIONS: Record<string, string> = Object.fromEntries(
-  REPO_TYPE_REGISTRY.map(t => [t.suffix, t.description])
+  REPO_TYPE_REGISTRY.map((t) => [t.suffix, t.description])
 );
 
 /**
@@ -94,39 +94,41 @@ export type MilestoneDefinition = z.infer<typeof MilestoneDefinitionSchema>;
 /**
  * Repository metadata (from .chimera-lab/meta.json)
  */
-export const RepoMetadataSchema = z.object({
-  /** Metadata schema version */
-  version: z
-    .union([
-      z.number().int().min(1),
-      z.string().regex(/^\d+\.\d+\.\d+$/, "Must be semantic version (e.g. 1.0.0)"),
-    ])
-    .optional(),
-  /** Repository description */
-  description: z.string().optional(),
-  /** Tags/keywords */
-  tags: z.array(z.string()).optional(),
-  /** Authors/maintainers */
-  authors: z.array(z.string()).optional(),
-  /** Creation timestamp */
-  createdAt: z.string().optional(),
-  /** Last update timestamp */
-  updatedAt: z.string().optional(),
-  /** Repository configuration */
-  repo: z
-    .object({
-      template: z.string().nullable().optional(),
-      templateHash: z.string().nullable().optional(),
-      name: z.string().optional(),
-      type: z.string().optional(),
-      /** Project this repo belongs to */
-      project: z.string().optional(),
-      /** Whether the repository is publicly visible. Defaults to private when absent. */
-      public: z.boolean().optional(),
-    })
-    .passthrough()
-    .optional(),
-}).passthrough();
+export const RepoMetadataSchema = z
+  .object({
+    /** Metadata schema version */
+    version: z
+      .union([
+        z.number().int().min(1),
+        z.string().regex(/^\d+\.\d+\.\d+$/, "Must be semantic version (e.g. 1.0.0)"),
+      ])
+      .optional(),
+    /** Repository description */
+    description: z.string().optional(),
+    /** Tags/keywords */
+    tags: z.array(z.string()).optional(),
+    /** Authors/maintainers */
+    authors: z.array(z.string()).optional(),
+    /** Creation timestamp */
+    createdAt: z.string().optional(),
+    /** Last update timestamp */
+    updatedAt: z.string().optional(),
+    /** Repository configuration */
+    repo: z
+      .object({
+        template: z.string().nullable().optional(),
+        templateHash: z.string().nullable().optional(),
+        name: z.string().optional(),
+        type: z.string().optional(),
+        /** Project this repo belongs to */
+        project: z.string().optional(),
+        /** Whether the repository is publicly visible. Defaults to private when absent. */
+        public: z.boolean().optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
 
 export type RepoMetadata = z.infer<typeof RepoMetadataSchema>;
 

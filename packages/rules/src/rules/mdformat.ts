@@ -22,13 +22,11 @@ import remarkStringify from "remark-stringify";
 import { BaseRule, type DocumentContext } from "../base.js";
 
 /** Shared processor instance — built once, reused for all files */
-const processor = remark()
-  .use(remarkGfm)
-  .use(remarkStringify, {
-    bullet: "-",
-    listItemIndent: "one",
-    incrementListMarker: true,
-  });
+const processor = remark().use(remarkGfm).use(remarkStringify, {
+  bullet: "-",
+  listItemIndent: "one",
+  incrementListMarker: true,
+});
 
 /** True if content begins with a YAML frontmatter block */
 function hasFrontmatter(content: string): boolean {

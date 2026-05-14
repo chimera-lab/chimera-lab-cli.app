@@ -12,9 +12,7 @@ import { discoverAll, getDocumentCounts } from "@chimera-lab/documents";
 import { output, icons } from "../utils/console.js";
 import { graphCommand } from "./graph/index.js";
 
-export const utilsCommand = new Command("utils").description(
-  "Utility commands"
-);
+export const utilsCommand = new Command("utils").description("Utility commands");
 
 // Cache subcommand group
 const cacheCommand = new Command("cache").description("Cache management");
@@ -148,9 +146,7 @@ metricCommand
   });
 
 // Template metrics subgroup
-const metricTemplateCommand = new Command("template").description(
-  "Template metrics"
-);
+const metricTemplateCommand = new Command("template").description("Template metrics");
 
 metricTemplateCommand
   .command("count")
@@ -162,7 +158,13 @@ metricTemplateCommand
     const templates = repos.filter((r) => r.isTemplate);
 
     if (options.json) {
-      process.stdout.write(JSON.stringify({ count: templates.length, templates: templates.map((t) => t.name) }, null, 2) + "\n");
+      process.stdout.write(
+        JSON.stringify(
+          { count: templates.length, templates: templates.map((t) => t.name) },
+          null,
+          2
+        ) + "\n"
+      );
       return;
     }
 
@@ -282,9 +284,7 @@ utilsCommand.addCommand(metricCommand);
 utilsCommand.addCommand(graphCommand);
 
 // Schema subcommand group
-const schemaCommand = new Command("schema").description(
-  "JSON schema generation and validation"
-);
+const schemaCommand = new Command("schema").description("JSON schema generation and validation");
 
 schemaCommand
   .command("generate")
@@ -310,9 +310,7 @@ schemaCommand
       }
 
       if (value && typeof value === "object") {
-        const entries = Object.entries(value).sort(([a], [b]) =>
-          a.localeCompare(b)
-        );
+        const entries = Object.entries(value).sort(([a], [b]) => a.localeCompare(b));
         return Object.fromEntries(entries.map(([k, v]) => [k, sortJsonKeys(v)]));
       }
 
@@ -373,12 +371,8 @@ schemaCommand
   .option("-s, --schema <type>", "Schema type (settings, metadata, org, template)")
   .action(async (file: string, options: { schema?: string }) => {
     const { existsSync, readFileSync } = await import("fs");
-    const {
-      RepoConfigSchema,
-      RepoMetadataSchema,
-      OrgConfigSchema,
-      TemplateManifestSchema,
-    } = await import("@chimera-lab/core");
+    const { RepoConfigSchema, RepoMetadataSchema, OrgConfigSchema, TemplateManifestSchema } =
+      await import("@chimera-lab/core");
 
     if (!existsSync(file)) {
       output.error(`File not found: ${file}`);
@@ -404,9 +398,7 @@ schemaCommand
     const isSchemaType = (value: string): value is keyof typeof schemaMap => value in schemaMap;
 
     const selectedSchema =
-      schemaType && isSchemaType(schemaType)
-        ? schemaMap[schemaType]
-        : undefined;
+      schemaType && isSchemaType(schemaType) ? schemaMap[schemaType] : undefined;
     if (!selectedSchema) {
       output.error("Could not determine schema type. Use --schema option.");
       process.exit(1);
@@ -453,7 +445,9 @@ schemaCommand
     output.heading("Available Schemas");
     process.stdout.write("\n");
     for (const s of schemas) {
-      process.stdout.write(`  ${icons.bullet} ${chalk.bold(s.name)}: ${chalk.dim(s.description)}\n`);
+      process.stdout.write(
+        `  ${icons.bullet} ${chalk.bold(s.name)}: ${chalk.dim(s.description)}\n`
+      );
     }
   });
 

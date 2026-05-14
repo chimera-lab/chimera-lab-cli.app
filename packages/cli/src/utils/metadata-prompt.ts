@@ -35,12 +35,12 @@ export function warnMissingMetadata(
 ): void {
   if (warnedKeys.has(fieldKey)) return;
   warnedKeys.add(fieldKey);
-  const field = METADATA_FIELDS.find(f => f.key === fieldKey);
+  const field = METADATA_FIELDS.find((f) => f.key === fieldKey);
   const label = field?.label ?? fieldKey;
   const where = options.source ? ` while ${options.source}` : "";
   output.warning(`${label} (\`${fieldKey}\`) is missing${where}`);
   console.warn(
-    `  ${icons.info} ${options.suggestion ?? "Run `cmr meta init` to fill it in interactively, or `cmr meta set " + fieldKey + " \"…\"` to set it directly."}`
+    `  ${icons.info} ${options.suggestion ?? "Run `cmr meta init` to fill it in interactively, or `cmr meta set " + fieldKey + ' "…"` to set it directly.'}`
   );
 }
 
@@ -71,12 +71,12 @@ function isInteractive(): boolean {
 export async function promptForMissingMetadata(
   options: PromptForMissingOptions
 ): Promise<PromptForMissingResult> {
-  const current: RepoMetadata = (options.current ?? {});
+  const current: RepoMetadata = options.current ?? {};
   let working = current;
 
   const candidates = listMissingFields(current, { onlyImportant: options.onlyImportant });
   const wanted = options.only
-    ? candidates.filter(f => options.only!.includes(f.key))
+    ? candidates.filter((f) => options.only!.includes(f.key))
     : candidates;
 
   const inferred: string[] = [];

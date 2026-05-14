@@ -36,7 +36,10 @@ const CANONICAL_SHORTCODES: Record<string, string> = {
 };
 
 function normalizeShortcodeToken(shortcode: string): string {
-  const trimmed = shortcode.trim().replace(/^:+|:+$/g, "").toLowerCase();
+  const trimmed = shortcode
+    .trim()
+    .replace(/^:+|:+$/g, "")
+    .toLowerCase();
   return `:${trimmed}:`;
 }
 

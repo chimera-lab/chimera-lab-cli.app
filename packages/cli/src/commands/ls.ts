@@ -141,7 +141,9 @@ export const lsCommand = new Command("ls")
     }
 
     output.heading(`Listing: ${targetPath}`);
-    output.dim(`Summary: ${documented.length} docs | ${files.length} files | ${folders.length} folders | ${submodules.length} submodules`);
+    output.dim(
+      `Summary: ${documented.length} docs | ${files.length} files | ${folders.length} folders | ${submodules.length} submodules`
+    );
     process.stdout.write("\n");
 
     const docsColumn = [

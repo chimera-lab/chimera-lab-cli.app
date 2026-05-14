@@ -15,7 +15,7 @@ describe("parseCodeDirectives", () => {
       '<!-- <code lang="bash"> -->',
       '<!-- <data name="REPO_SRC"> -->',
       '<!-- <var key="repo.remote"> --><!-- </var> -->',
-      '<!-- </data> -->',
+      "<!-- </data> -->",
       "```bash",
       "git clone $REPO_SRC",
       "```",
@@ -44,10 +44,10 @@ describe("parseCodeDirectives", () => {
       '<!-- <code lang="bash"> -->',
       '<!-- <data name="REPO_SRC"> -->',
       '<!-- <var key="repo.remote"> --><!-- </var> -->',
-      '<!-- </data> -->',
+      "<!-- </data> -->",
       '<!-- <data name="BRANCH"> -->',
       '<!-- <var key="repo.branch"> --><!-- </var> -->',
-      '<!-- </data> -->',
+      "<!-- </data> -->",
       "```bash",
       "git clone -b $BRANCH $REPO_SRC",
       "```",
@@ -62,13 +62,9 @@ describe("parseCodeDirectives", () => {
   });
 
   it("throws DirectiveParseError when <code> is missing lang attribute", () => {
-    const src = [
-      "<!-- <code> -->",
-      "```bash",
-      "git clone $REPO",
-      "```",
-      "<!-- </code> -->",
-    ].join("\n");
+    const src = ["<!-- <code> -->", "```bash", "git clone $REPO", "```", "<!-- </code> -->"].join(
+      "\n"
+    );
     expect(() => parseCodeDirectives(src)).toThrow(DirectiveParseError);
   });
 
@@ -77,7 +73,7 @@ describe("parseCodeDirectives", () => {
       '<!-- <code lang="bash"> -->',
       '<!-- <data name="REPO_SRC"> -->',
       '<!-- <var key="repo.remote"> --><!-- </var> -->',
-      '<!-- </data> -->',
+      "<!-- </data> -->",
       "<!-- </code> -->",
     ].join("\n");
     expect(() => parseCodeDirectives(src)).toThrow(DirectiveParseError);

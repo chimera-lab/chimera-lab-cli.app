@@ -142,16 +142,12 @@ export class CmrDataProvider implements DataProvider {
 
     // Check if handler succeeded
     if (!handlerResult.success) {
-      throw new Error(
-        `CMR handler failed: ${handlerResult.error || "unknown error"}`
-      );
+      throw new Error(`CMR handler failed: ${handlerResult.error || "unknown error"}`);
     }
 
     // Check if content is defined
     if (handlerResult.content === undefined) {
-      throw new Error(
-        `CMR handler returned no content for cmd="${cmrNode.command}"`
-      );
+      throw new Error(`CMR handler returned no content for cmd="${cmrNode.command}"`);
     }
 
     // Parse JSON strictly
@@ -160,7 +156,7 @@ export class CmrDataProvider implements DataProvider {
     } catch (jsonError) {
       throw new Error(
         `CMR command did not return valid JSON for cmd="${cmrNode.command}": ` +
-        `${jsonError instanceof Error ? jsonError.message : String(jsonError)}`
+          `${jsonError instanceof Error ? jsonError.message : String(jsonError)}`
       );
     }
 
@@ -175,7 +171,7 @@ export class CmrDataProvider implements DataProvider {
     if (!isArray && !isObjectWithItems) {
       throw new Error(
         `CMR command returned invalid data structure for cmd="${cmrNode.command}". ` +
-        `Expected {items: [...]} or [...], got: ${JSON.stringify(resolved).slice(0, 100)}`
+          `Expected {items: [...]} or [...], got: ${JSON.stringify(resolved).slice(0, 100)}`
       );
     }
 

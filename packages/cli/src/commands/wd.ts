@@ -9,9 +9,7 @@ import chalk from "chalk";
 import { getOrgService, getPathResolver } from "@chimera-lab/services";
 import { output, icons } from "../utils/console.js";
 
-export const wdCommand = new Command("wd").description(
-  "Working directory navigation"
-);
+export const wdCommand = new Command("wd").description("Working directory navigation");
 
 /**
  * wd - Show current working directory info
@@ -67,9 +65,7 @@ wdCommand
     const service = getOrgService();
     const repos = await service.getAllRepos();
 
-    const repo = repos.find(
-      (r) => r.name.toLowerCase() === name.toLowerCase()
-    );
+    const repo = repos.find((r) => r.name.toLowerCase() === name.toLowerCase());
 
     if (!repo) {
       output.error(`Repository not found: ${name}`);
@@ -129,15 +125,11 @@ wdCommand
     const repos = await service.getAllRepos();
 
     // Fuzzy match: check if name is contained in repo name
-    let repo = repos.find(
-      (r) => r.name.toLowerCase() === name.toLowerCase()
-    );
+    let repo = repos.find((r) => r.name.toLowerCase() === name.toLowerCase());
 
     if (!repo) {
       // Try partial match
-      repo = repos.find(
-        (r) => r.name.toLowerCase().includes(name.toLowerCase())
-      );
+      repo = repos.find((r) => r.name.toLowerCase().includes(name.toLowerCase()));
     }
 
     if (!repo) {

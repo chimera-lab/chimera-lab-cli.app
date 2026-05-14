@@ -28,7 +28,7 @@ export class CodeBlockRule extends BaseRule {
             `Code block at line ${block.startLine} is missing language specification`,
             block.startLine,
             {
-              fix: 'Add language identifier after opening fence (e.g., ```python)',
+              fix: "Add language identifier after opening fence (e.g., ```python)",
               context: {
                 startLine: block.startLine,
                 endLine: block.endLine,
@@ -56,9 +56,7 @@ export class CodeBlockRule extends BaseRule {
     const lines = context.document.content.split("\n");
 
     // Sort by line descending
-    const sortedIssues = [...issues].sort(
-      (a, b) => (b.line ?? 0) - (a.line ?? 0)
-    );
+    const sortedIssues = [...issues].sort((a, b) => (b.line ?? 0) - (a.line ?? 0));
 
     for (const issue of sortedIssues) {
       if (!issue.line) continue;

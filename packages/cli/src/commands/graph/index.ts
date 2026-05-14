@@ -17,7 +17,13 @@ import { join, relative, basename, resolve } from "node:path";
 import { globSync } from "glob";
 import { getOrgService, getPathResolver, GitClient } from "@chimera-lab/services";
 import { discoverAgents } from "@chimera-lab/documents";
-import { GraphvizGenerator, getASTParser, isTypedHeader, matchVariableHeader, renderEmojiText } from "@chimera-lab/core";
+import {
+  GraphvizGenerator,
+  getASTParser,
+  isTypedHeader,
+  matchVariableHeader,
+  renderEmojiText,
+} from "@chimera-lab/core";
 import type { RenderFormat } from "@chimera-lab/core";
 import { output } from "../../utils/console.js";
 import { agentsRelationCommand } from "./agents-relation.js";
@@ -33,7 +39,7 @@ function resolveOutputPath(
   repoRoot: string,
   filename: string,
   format: string,
-  userPath?: string,
+  userPath?: string
 ): string | undefined {
   if (format === "tree") return undefined;
   if (userPath) return userPath;
@@ -45,9 +51,7 @@ function resolveOutputPath(
 /** Check graphviz is available; print error and exit if not. */
 function ensureGraphviz(): void {
   if (!GraphvizGenerator.checkAvailable()) {
-    output.error(
-      "graphviz `dot` binary not found. Install graphviz and ensure `dot` is in PATH.",
-    );
+    output.error("graphviz `dot` binary not found. Install graphviz and ensure `dot` is in PATH.");
     process.exit(1);
   }
 }
@@ -56,9 +60,7 @@ function ensureGraphviz(): void {
 // graph agents
 // ============================================================================
 
-const graphAgentsCommand = new Command("agents").description(
-  "Agent relationship graphs",
-);
+const graphAgentsCommand = new Command("agents").description("Agent relationship graphs");
 
 graphAgentsCommand.addCommand(agentsRelationCommand);
 
@@ -70,95 +72,68 @@ graphAgentsCommand
   .option("-f, --format <format>", "Output format (tree, dot, png, svg)", "tree")
   .option("-o, --output-file <path>", "Output file path")
   .option("--repo <path>", "Repository path (default: repo root or cwd)")
-  .action(
-    async (options: { format: string; outputFile?: string; repo?: string }) => {
-      const spinner = ora("Discovering agents...").start();
+  .action(async (options: { format: string; outputFile?: string; repo?: string }) => {
+    const spinner = ora("Discovering agents...").start();
 
-      try {
-        const resolver = getPathResolver();
-        const repoRoot =
-          options.repo ?? (await resolver.getRepoPath()) ?? process.cwd();
+    try {
+      const resolver = getPathResolver();
+      const repoRoot = options.repo ?? (await resolver.getRepoPath()) ?? process.cwd();
 
-        spinner.stop();
+      spinner.stop();
 
-        const agents = discoverAgents(repoRoot);
-        const agentsDir = join(repoRoot, ".github", "agents");
+      const agents = discoverAgents(repoRoot);
+      const agentsDir = join(repoRoot, ".github", "agents");
 
-        if (!existsSync(agentsDir)) {
-          output.warning("No .github/agents/ directory found");
-          return;
-        }
-
-        if (options.format === "tree") {
-          // ── tree view ──
-          const dirLabel = chalk.cyan(".github/agents/");
-          const count = chalk.dim(`(${agents.length} agents)`);
-          process.stdout.write(`  ${dirLabel} ${count}\n`);
-          for (const agent of agents.sort((a, b) =>
-            a.name.localeCompare(b.name),
-          )) {
-            process.stdout.write(`    └── ${chalk.magenta(basename(agent.path))}\n`);
-          }
-        } else {
-          // ── graphviz ──
-          ensureGraphviz();
-          const outPath = resolveOutputPath(
-            repoRoot,
-            "agents-structure",
-            options.format,
-            options.outputFile,
-          );
-
-          const graph = GraphvizGenerator.createDigraph(
-            "agents_structure",
-            "Agent Structure Graph",
-          );
-
-          GraphvizGenerator.addNode(
-            graph,
-            ".github/agents/",
-            ".github/agents/",
-            "topic",
-          );
-
-          for (const agent of agents) {
-            const fileId = basename(agent.path).replace(/\./g, "_");
-            GraphvizGenerator.addNode(
-              graph,
-              fileId,
-              basename(agent.path),
-              "default",
-              "note",
-            );
-            GraphvizGenerator.addEdge(
-              graph,
-              ".github/agents/",
-              fileId,
-              undefined,
-              "dependency",
-            );
-          }
-
-          GraphvizGenerator.render(graph, options.format as RenderFormat, outPath);
-          if (outPath) {
-            output.success(`Graph saved to: ${outPath}`);
-          }
-        }
-      } catch (err) {
-        spinner.stop();
-        output.error(String(err));
-        process.exit(1);
+      if (!existsSync(agentsDir)) {
+        output.warning("No .github/agents/ directory found");
+        return;
       }
-    },
-  );
+
+      if (options.format === "tree") {
+        // ── tree view ──
+        const dirLabel = chalk.cyan(".github/agents/");
+        const count = chalk.dim(`(${agents.length} agents)`);
+        process.stdout.write(`  ${dirLabel} ${count}\n`);
+        for (const agent of agents.sort((a, b) => a.name.localeCompare(b.name))) {
+          process.stdout.write(`    └── ${chalk.magenta(basename(agent.path))}\n`);
+        }
+      } else {
+        // ── graphviz ──
+        ensureGraphviz();
+        const outPath = resolveOutputPath(
+          repoRoot,
+          "agents-structure",
+          options.format,
+          options.outputFile
+        );
+
+        const graph = GraphvizGenerator.createDigraph("agents_structure", "Agent Structure Graph");
+
+        GraphvizGenerator.addNode(graph, ".github/agents/", ".github/agents/", "topic");
+
+        for (const agent of agents) {
+          const fileId = basename(agent.path).replace(/\./g, "_");
+          GraphvizGenerator.addNode(graph, fileId, basename(agent.path), "default", "note");
+          GraphvizGenerator.addEdge(graph, ".github/agents/", fileId, undefined, "dependency");
+        }
+
+        GraphvizGenerator.render(graph, options.format as RenderFormat, outPath);
+        if (outPath) {
+          output.success(`Graph saved to: ${outPath}`);
+        }
+      }
+    } catch (err) {
+      spinner.stop();
+      output.error(String(err));
+      process.exit(1);
+    }
+  });
 
 // ============================================================================
 // graph template
 // ============================================================================
 
-const graphTemplateCommand = new Command("template").description(
-  "Template relationship graphs",
-);
+const graphTemplateCommand = new Command("template").description("Template relationship graphs");
 
 // ── graph template relation ─────────────────────────────────────────────────
 
@@ -180,14 +155,10 @@ graphTemplateCommand
 
       if (options.format === "tree") {
         // ── tree view ──
-        for (const repo of [...repos].sort((a, b) =>
-          a.name.localeCompare(b.name),
-        )) {
+        for (const repo of [...repos].sort((a, b) => a.name.localeCompare(b.name))) {
           const repoLabel = chalk.cyan(repo.name);
           const tplLabel = chalk.magenta(repo.template ?? "(no template)");
-          const role = repo.isTemplate
-            ? chalk.green("template")
-            : chalk.dim("uses");
+          const role = repo.isTemplate ? chalk.green("template") : chalk.dim("uses");
           process.stdout.write(`  ${repoLabel}\n`);
           process.stdout.write(`    └── ${tplLabel}\n`);
           process.stdout.write(`          └── ${role}\n`);
@@ -199,19 +170,14 @@ graphTemplateCommand
           repoRoot,
           "template-relation",
           options.format,
-          options.outputFile,
+          options.outputFile
         );
 
-        const graph = GraphvizGenerator.createDigraph(
-          "template_usage",
-          "Template Usage Graph",
-        );
+        const graph = GraphvizGenerator.createDigraph("template_usage", "Template Usage Graph");
 
         // Repo nodes
         for (const repo of repos) {
-          const styleType = GraphvizGenerator.getRepoStyleType(
-            repo.template ?? "",
-          );
+          const styleType = GraphvizGenerator.getRepoStyleType(repo.template ?? "");
           const label = `${repo.name}\\n(${repo.template ?? "none"})`;
           GraphvizGenerator.addNode(graph, repo.name, label, styleType);
         }
@@ -244,9 +210,7 @@ graphTemplateCommand
 // graph repo
 // ============================================================================
 
-const graphRepoCommand = new Command("repo").description(
-  "Repository relationship graphs",
-);
+const graphRepoCommand = new Command("repo").description("Repository relationship graphs");
 
 // ── graph repo hierarchy ────────────────────────────────────────────────────
 
@@ -256,116 +220,98 @@ graphRepoCommand
   .option("-F, --format <format>", "Output format (tree, dot, png, svg)", "tree")
   .option("-f, --filter <filter>", "Filter by suffix (e.g. .topic) or name pattern")
   .option("-o, --output-file <path>", "Output file path")
-  .action(
-    async (options: {
-      format: string;
-      filter?: string;
-      outputFile?: string;
-    }) => {
-      const spinner = ora("Loading repositories...").start();
+  .action(async (options: { format: string; filter?: string; outputFile?: string }) => {
+    const spinner = ora("Loading repositories...").start();
 
-      try {
-        const service = getOrgService();
-        const resolver = getPathResolver();
-        const repoRoot = (await resolver.getRepoPath()) ?? process.cwd();
+    try {
+      const service = getOrgService();
+      const resolver = getPathResolver();
+      const repoRoot = (await resolver.getRepoPath()) ?? process.cwd();
 
-        let repos = await service.getAllRepos();
+      let repos = await service.getAllRepos();
 
-        // Apply filter
-        if (options.filter) {
-          const f = options.filter;
-          if (f.startsWith(".")) {
-            // suffix filter (e.g. .topic)
-            repos = repos.filter((r) => r.suffix === f);
-          } else {
-            // pattern filter
-            const regex = new RegExp(f);
-            repos = repos.filter((r) => regex.test(r.name));
-          }
-        }
-
-        spinner.stop();
-
-        if (options.format === "tree") {
-          // ── tree view — indent by level, color by template type ──
-          for (const repo of repos) {
-            const indent = "  ".repeat(repo.level + 1);
-            const tpl = repo.template ?? "";
-            let emoji: string;
-            let color: (s: string) => string;
-            if (tpl.includes("template")) {
-              emoji = "📄";
-              color = chalk.blue;
-            } else if (tpl.includes("topic")) {
-              emoji = "📚";
-              color = chalk.cyan;
-            } else if (tpl.includes("project")) {
-              emoji = "🚀";
-              color = chalk.green;
-            } else {
-              emoji = "📦";
-              color = chalk.yellow;
-            }
-            process.stdout.write(`${indent}${emoji} ${color(repo.name)} ${chalk.dim(tpl)}\n`);
-          }
+      // Apply filter
+      if (options.filter) {
+        const f = options.filter;
+        if (f.startsWith(".")) {
+          // suffix filter (e.g. .topic)
+          repos = repos.filter((r) => r.suffix === f);
         } else {
-          // ── graphviz ──
-          ensureGraphviz();
-          const outPath = resolveOutputPath(
-            repoRoot,
-            "repo-hierarchy",
-            options.format,
-            options.outputFile,
-          );
+          // pattern filter
+          const regex = new RegExp(f);
+          repos = repos.filter((r) => regex.test(r.name));
+        }
+      }
 
-          const graph = GraphvizGenerator.createDigraph(
-            "repo_hierarchy",
-            "Repository Hierarchy Graph",
-            { rankdir: "LR" },
-          );
+      spinner.stop();
 
-          const repoNames = new Set(repos.map((r) => r.name));
-
-          for (const repo of repos) {
-            const styleType = GraphvizGenerator.getRepoStyleType(
-              repo.template ?? "",
-            );
-            const label = `${repo.name}\\nLevel: ${repo.level}`;
-            GraphvizGenerator.addNode(graph, repo.name, label, styleType);
+      if (options.format === "tree") {
+        // ── tree view — indent by level, color by template type ──
+        for (const repo of repos) {
+          const indent = "  ".repeat(repo.level + 1);
+          const tpl = repo.template ?? "";
+          let emoji: string;
+          let color: (s: string) => string;
+          if (tpl.includes("template")) {
+            emoji = "📄";
+            color = chalk.blue;
+          } else if (tpl.includes("topic")) {
+            emoji = "📚";
+            color = chalk.cyan;
+          } else if (tpl.includes("project")) {
+            emoji = "🚀";
+            color = chalk.green;
+          } else {
+            emoji = "📦";
+            color = chalk.yellow;
           }
+          process.stdout.write(`${indent}${emoji} ${color(repo.name)} ${chalk.dim(tpl)}\n`);
+        }
+      } else {
+        // ── graphviz ──
+        ensureGraphviz();
+        const outPath = resolveOutputPath(
+          repoRoot,
+          "repo-hierarchy",
+          options.format,
+          options.outputFile
+        );
 
-          // Add edges: child → last parent-level repo seen before it
-          const lastParent = new Map<number, string>();
-          for (const repo of repos) {
-            lastParent.set(repo.level, repo.name);
-            const parentName = lastParent.get(repo.level - 1);
-            if (parentName && repoNames.has(parentName)) {
-              GraphvizGenerator.addEdge(
-                graph,
-                repo.name,
-                parentName,
-                `L${repo.level}`,
-                "hierarchy",
-              );
-            }
-          }
+        const graph = GraphvizGenerator.createDigraph(
+          "repo_hierarchy",
+          "Repository Hierarchy Graph",
+          { rankdir: "LR" }
+        );
 
-          GraphvizGenerator.render(
-            graph,
-            options.format as RenderFormat,
-            outPath,
-          );
-          if (outPath) {
-            output.success(`Graph saved to: ${outPath}`);
+        const repoNames = new Set(repos.map((r) => r.name));
+
+        for (const repo of repos) {
+          const styleType = GraphvizGenerator.getRepoStyleType(repo.template ?? "");
+          const label = `${repo.name}\\nLevel: ${repo.level}`;
+          GraphvizGenerator.addNode(graph, repo.name, label, styleType);
+        }
+
+        // Add edges: child → last parent-level repo seen before it
+        const lastParent = new Map<number, string>();
+        for (const repo of repos) {
+          lastParent.set(repo.level, repo.name);
+          const parentName = lastParent.get(repo.level - 1);
+          if (parentName && repoNames.has(parentName)) {
+            GraphvizGenerator.addEdge(graph, repo.name, parentName, `L${repo.level}`, "hierarchy");
           }
         }
-      } catch (err) {
-        spinner.stop();
-        output.error(String(err));
-        process.exit(1);
+
+        GraphvizGenerator.render(graph, options.format as RenderFormat, outPath);
+        if (outPath) {
+          output.success(`Graph saved to: ${outPath}`);
+        }
       }
-    },
-  );
+    } catch (err) {
+      spinner.stop();
+      output.error(String(err));
+      process.exit(1);
+    }
+  });
 
 // ============================================================================
 // graph docs
@@ -390,10 +336,7 @@ function hasMoreAtLevel(headers: Header[], i: number, level: number): boolean {
   return false;
 }
 
-function renderHeaderTree(
-  headers: Header[],
-  isTypedFn: (h: Header) => boolean,
-): void {
+function renderHeaderTree(headers: Header[], isTypedFn: (h: Header) => boolean): void {
   for (let i = 0; i < headers.length; i++) {
     const h = headers[i]!;
     const connector = isLastSibling(headers, i) ? "└──" : "├──";
@@ -409,9 +352,7 @@ function renderHeaderTree(
   }
 }
 
-const graphDocsCommand = new Command("docs").description(
-  "Documentation structure graphs",
-);
+const graphDocsCommand = new Command("docs").description("Documentation structure graphs");
 
 // ── graph docs structure ────────────────────────────────────────────────────
 
@@ -422,10 +363,12 @@ graphDocsCommand
   .option("-o, --output-file <path>", "Output file path")
   .option("--repo <path>", "Repository path (default: repo root or cwd)")
   .action(
-    async (file: string | undefined, options: { format: string; outputFile?: string; repo?: string }) => {
+    async (
+      file: string | undefined,
+      options: { format: string; outputFile?: string; repo?: string }
+    ) => {
       const resolver = getPathResolver();
-      const repoRoot =
-        options.repo ?? (await resolver.getRepoPath()) ?? process.cwd();
+      const repoRoot = options.repo ?? (await resolver.getRepoPath()) ?? process.cwd();
 
       // ── single-file mode: show typed headers ────────────────────────────
       if (file) {
@@ -452,7 +395,7 @@ graphDocsCommand
         process.stdout.write("\n");
         renderHeaderTree(
           doc.headers,
-          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
+          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined
         );
         process.stdout.write("\n");
         return;
@@ -491,20 +434,18 @@ graphDocsCommand
 
         renderHeaderTree(
           doc.headers,
-          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
+          (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined
         );
       }
       process.stdout.write("\n");
-    },
+    }
   );
 
 // ============================================================================
 // Assemble graph command
 // ============================================================================
 
-export const graphCommand = new Command("graph").description(
-  "Visual graph generation",
-);
+export const graphCommand = new Command("graph").description("Visual graph generation");
 
 graphCommand.addCommand(graphAgentsCommand);
 graphCommand.addCommand(graphTemplateCommand);

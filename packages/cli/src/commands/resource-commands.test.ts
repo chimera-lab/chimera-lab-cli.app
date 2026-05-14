@@ -23,12 +23,14 @@ const mockGetRepoPath = vi.fn<[], Promise<string | null>>();
 const mockGetOrgPath = vi.fn<[], Promise<string | null>>();
 
 vi.mock("@chimera-lab/services", async () => {
-  const actual = await vi.importActual<typeof import("@chimera-lab/services")>(
-    "@chimera-lab/services"
-  );
+  const actual =
+    await vi.importActual<typeof import("@chimera-lab/services")>("@chimera-lab/services");
   return {
     ...actual,
-    getPathResolver: (): { getRepoPath: typeof mockGetRepoPath; getOrgPath: typeof mockGetOrgPath } => ({
+    getPathResolver: (): {
+      getRepoPath: typeof mockGetRepoPath;
+      getOrgPath: typeof mockGetOrgPath;
+    } => ({
       getRepoPath: mockGetRepoPath,
       getOrgPath: mockGetOrgPath,
     }),
@@ -37,22 +39,25 @@ vi.mock("@chimera-lab/services", async () => {
 });
 
 // Silence console output during tests
-vi.spyOn(console, "log").mockImplementation(() => { });
-vi.spyOn(console, "warn").mockImplementation(() => { });
-vi.spyOn(console, "error").mockImplementation(() => { });
+vi.spyOn(console, "log").mockImplementation(() => {});
+vi.spyOn(console, "warn").mockImplementation(() => {});
+vi.spyOn(console, "error").mockImplementation(() => {});
 
 // Capture JSON written directly to stdout (e.g. --json flag)
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
 // Prevent process.exit from killing the test runner
-vi.spyOn(process, "exit").mockImplementation((() => { }) as never);
+vi.spyOn(process, "exit").mockImplementation((() => {}) as never);
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function makeTmpDir(prefix: string): string {
-  const dir = join(tmpdir(), `cl-test-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const dir = join(
+    tmpdir(),
+    `cl-test-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
   mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -111,8 +116,15 @@ describe("Command structure", () => {
   });
 
   const expectedSubcommands = [
-    "list", "info", "plan", "create", "update",
-    "delete", "check", "apply", "sync",
+    "list",
+    "info",
+    "plan",
+    "create",
+    "update",
+    "delete",
+    "check",
+    "apply",
+    "sync",
   ];
 
   it.each([
@@ -180,9 +192,7 @@ describe("Command structure", () => {
     ["milestones", (): Command => milestonesCmd],
   ])("%s has no duplicate short flags on list", (_name, getCmd) => {
     const listCmd = getCmd().commands.find((c) => c.name() === "list")!;
-    const shorts = listCmd.options
-      .map((o) => o.short)
-      .filter((s): s is string => s !== undefined);
+    const shorts = listCmd.options.map((o) => o.short).filter((s): s is string => s !== undefined);
     const unique = new Set(shorts);
     expect(shorts.length).toBe(unique.size);
   });
@@ -193,9 +203,7 @@ describe("Command structure", () => {
     ["milestones", (): Command => milestonesCmd],
   ])("%s has no duplicate short flags on any subcommand", (_name, getCmd) => {
     for (const sub of getCmd().commands) {
-      const shorts = sub.options
-        .map((o) => o.short)
-        .filter((s): s is string => s !== undefined);
+      const shorts = sub.options.map((o) => o.short).filter((s): s is string => s !== undefined);
       const unique = new Set(shorts);
       expect(shorts.length, `${sub.name()} has duplicate short flags`).toBe(unique.size);
     }
@@ -222,9 +230,7 @@ describe("issues local operations", () => {
 
   it("plan creates an issue locally", async () => {
     const { issuesCommand } = await import("./issues.js");
-    await runCommand(issuesCommand, [
-      "plan", "-t", "Fix login bug", "-m", "v1.0",
-    ]);
+    await runCommand(issuesCommand, ["plan", "-t", "Fix login bug", "-m", "v1.0"]);
 
     const settings = readSettings(repoDir);
     const issues = settings["issues"] as Record<string, unknown[]>;
@@ -238,9 +244,7 @@ describe("issues local operations", () => {
 
   it("plan defaults to 'unassigned' group when -m unassigned is explicit", async () => {
     const { issuesCommand } = await import("./issues.js");
-    await runCommand(issuesCommand, [
-      "plan", "-t", "Standalone task", "-m", "unassigned",
-    ]);
+    await runCommand(issuesCommand, ["plan", "-t", "Standalone task", "-m", "unassigned"]);
 
     const settings = readSettings(repoDir);
     const issues = settings["issues"] as Record<string, unknown[]>;
@@ -250,7 +254,13 @@ describe("issues local operations", () => {
   it("plan with labels creates comma-separated labels", async () => {
     const { issuesCommand } = await import("./issues.js");
     await runCommand(issuesCommand, [
-      "plan", "-t", "Labeled issue", "--labels", "bug,urgent", "-m", "backlog",
+      "plan",
+      "-t",
+      "Labeled issue",
+      "--labels",
+      "bug,urgent",
+      "-m",
+      "backlog",
     ]);
 
     const settings = readSettings(repoDir);
@@ -264,9 +274,7 @@ describe("issues local operations", () => {
     // Pre-seed one issue, then plan another to verify ID increments
     writeSettings(repoDir, {
       issues: {
-        sprint: [
-          { localId: 3, title: "Existing", state: "open", labels: [], status: "planned" },
-        ],
+        sprint: [{ localId: 3, title: "Existing", state: "open", labels: [], status: "planned" }],
       },
     });
 
@@ -303,9 +311,7 @@ describe("issues local operations", () => {
   it("list --local --json outputs valid JSON", async () => {
     writeSettings(repoDir, {
       issues: {
-        "v1.0": [
-          { localId: 1, title: "Issue A", state: "open", labels: [], status: "planned" },
-        ],
+        "v1.0": [{ localId: 1, title: "Issue A", state: "open", labels: [], status: "planned" }],
       },
     });
 
@@ -374,7 +380,13 @@ describe("labels local operations", () => {
   it("plan creates a label locally", async () => {
     const { labelsCommand } = await import("./labels.js");
     await runCommand(labelsCommand, [
-      "plan", "-n", "bug", "-c", "d73a4a", "-d", "Something broken",
+      "plan",
+      "-n",
+      "bug",
+      "-c",
+      "d73a4a",
+      "-d",
+      "Something broken",
     ]);
 
     const settings = readSettings(repoDir);
@@ -391,15 +403,21 @@ describe("labels local operations", () => {
     const { labelsCommand } = await import("./labels.js");
 
     // buildPlanItem throws for invalid color
-    await expect(
-      runCommand(labelsCommand, ["plan", "-n", "bad", "-c", "xyz"])
-    ).rejects.toThrow(/[Ii]nvalid color/);
+    await expect(runCommand(labelsCommand, ["plan", "-n", "bad", "-c", "xyz"])).rejects.toThrow(
+      /[Ii]nvalid color/
+    );
   });
 
   it("plan creates label in custom group", async () => {
     const { labelsCommand } = await import("./labels.js");
     await runCommand(labelsCommand, [
-      "plan", "-n", "priority:high", "-c", "ff0000", "-g", "priority",
+      "plan",
+      "-n",
+      "priority:high",
+      "-c",
+      "ff0000",
+      "-g",
+      "priority",
     ]);
 
     const settings = readSettings(repoDir);
@@ -508,7 +526,13 @@ describe("milestones local operations", () => {
   it("plan creates a milestone locally", async () => {
     const { milestonesCommand } = await import("./milestones.js");
     await runCommand(milestonesCommand, [
-      "plan", "-t", "v1.0", "-d", "First release", "--due", "2025-06-01",
+      "plan",
+      "-t",
+      "v1.0",
+      "-d",
+      "First release",
+      "--due",
+      "2025-06-01",
     ]);
 
     const settings = readSettings(repoDir);
@@ -523,9 +547,7 @@ describe("milestones local operations", () => {
 
   it("plan creates milestone in custom group", async () => {
     const { milestonesCommand } = await import("./milestones.js");
-    await runCommand(milestonesCommand, [
-      "plan", "-t", "v2.0-beta", "-g", "beta",
-    ]);
+    await runCommand(milestonesCommand, ["plan", "-t", "v2.0-beta", "-g", "beta"]);
 
     const settings = readSettings(repoDir);
     const milestones = settings["milestones"] as Record<string, unknown[]>;
@@ -548,7 +570,9 @@ describe("milestones local operations", () => {
     const milestones = settings["milestones"] as Record<string, unknown[]>;
     expect(milestones["default"]).toHaveLength(2);
 
-    const titles = (milestones["default"]! as Array<Record<string, unknown>>).map((m) => m["title"]);
+    const titles = (milestones["default"]! as Array<Record<string, unknown>>).map(
+      (m) => m["title"]
+    );
     expect(titles).toContain("v1.0");
     expect(titles).toContain("v2.0");
   });
@@ -556,9 +580,7 @@ describe("milestones local operations", () => {
   it("list --local --json outputs milestones as JSON", async () => {
     writeSettings(repoDir, {
       milestones: {
-        default: [
-          { title: "v1.0", description: "First release" },
-        ],
+        default: [{ title: "v1.0", description: "First release" }],
       },
     });
 
@@ -628,10 +650,7 @@ describe("milestones local operations", () => {
   it("delete --local removes a milestone by title", async () => {
     writeSettings(repoDir, {
       milestones: {
-        default: [
-          { title: "v1.0" },
-          { title: "v2.0" },
-        ],
+        default: [{ title: "v1.0" }, { title: "v2.0" }],
       },
     });
 

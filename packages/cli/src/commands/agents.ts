@@ -11,9 +11,7 @@ import { discoverAgents } from "@chimera-lab/documents";
 import { getPathResolver, GitClient } from "@chimera-lab/services";
 import { output, icons } from "../utils/console.js";
 
-export const agentsCommand = new Command("agents").description(
-  "Manage AI agent documents"
-);
+export const agentsCommand = new Command("agents").description("Manage AI agent documents");
 
 /**
  * agents list - List agents
@@ -93,9 +91,7 @@ agentsCommand
       const ignore = await gitClient.getSubmoduleIgnorePatterns();
 
       const agents = discoverAgents(repoPath, { ignore });
-      const agent = agents.find(
-        (a) => a.name.toLowerCase() === name.toLowerCase()
-      );
+      const agent = agents.find((a) => a.name.toLowerCase() === name.toLowerCase());
 
       spinner.stop();
 

@@ -69,9 +69,7 @@ describe("BadgesResolver", () => {
       ConfigService: class {
         loadConfig(): RepoConfig | null {
           return {
-            badges: [
-              { name: "version", provider: "shields.io", message: "1.0.0", color: "blue" },
-            ],
+            badges: [{ name: "version", provider: "shields.io", message: "1.0.0", color: "blue" }],
           };
         }
       },
@@ -94,9 +92,7 @@ describe("BadgesResolver", () => {
     });
 
     expect(result).not.toBeNull();
-    expect(result!.markdown).toBe(
-      "![1.0.0](https://img.shields.io/badge/1.0.0-blue)"
-    );
+    expect(result!.markdown).toBe("![1.0.0](https://img.shields.io/badge/1.0.0-blue)");
     expect(result!.missing).toHaveLength(0);
   });
 
@@ -189,9 +185,7 @@ describe("BadgesResolver", () => {
       ConfigService: class {
         loadConfig(): RepoConfig | null {
           return {
-            badges: [
-              { name: "version", provider: "shields.io", message: "1.0.0" },
-            ],
+            badges: [{ name: "version", provider: "shields.io", message: "1.0.0" }],
           };
         }
       },
@@ -224,9 +218,7 @@ describe("BadgesResolver", () => {
       ConfigService: class {
         loadConfig(): RepoConfig | null {
           return {
-            badges: [
-              { name: "version", provider: "shields.io", message: "1.0.0" },
-            ],
+            badges: [{ name: "version", provider: "shields.io", message: "1.0.0" }],
           };
         }
       },

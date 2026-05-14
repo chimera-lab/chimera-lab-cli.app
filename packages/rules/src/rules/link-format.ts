@@ -52,14 +52,10 @@ export class LinkFormatRule extends BaseRule {
         }
 
         issues.push(
-          this.createIssue(
-            `Bare URL found: "${url}" - should use markdown link format`,
-            lineNum,
-            {
-              fix: `Convert to: [descriptive text](${url})`,
-              context: { url },
-            }
-          )
+          this.createIssue(`Bare URL found: "${url}" - should use markdown link format`, lineNum, {
+            fix: `Convert to: [descriptive text](${url})`,
+            context: { url },
+          })
         );
       }
     }
@@ -68,15 +64,11 @@ export class LinkFormatRule extends BaseRule {
     for (const link of document.links) {
       if (!link.text.trim()) {
         issues.push(
-          this.createIssue(
-            `Link has empty text: "${link.href}"`,
-            link.line,
-            {
-              severity: "warning",
-              fix: "Add descriptive text to link",
-              context: { href: link.href },
-            }
-          )
+          this.createIssue(`Link has empty text: "${link.href}"`, link.line, {
+            severity: "warning",
+            fix: "Add descriptive text to link",
+            context: { href: link.href },
+          })
         );
       }
     }

@@ -9,9 +9,7 @@ import chalk from "chalk";
 import { getRuleMetadata } from "@chimera-lab/rules";
 import { output, printTable } from "../utils/console.js";
 
-export const rulesCommand = new Command("rules").description(
-  "Manage validation rules"
-);
+export const rulesCommand = new Command("rules").description("Manage validation rules");
 
 /**
  * rules list - List all registered rules

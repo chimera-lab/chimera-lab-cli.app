@@ -42,8 +42,7 @@ function parseTables(content: string): ParsedTable[] {
         .map((c) => c.trim());
 
       // Check if separator row
-      const isSeparator =
-        cells.length > 0 && cells.every((c) => /^:?-+:?$/.test(c));
+      const isSeparator = cells.length > 0 && cells.every((c) => /^:?-+:?$/.test(c));
 
       if (currentTable === null && !isSeparator) {
         // Start new table

@@ -62,13 +62,11 @@ interface Token {
 
 // Open: <!-- <tagName attrs...> -->
 // Supports: key="value"  key='value'  barekey (applied)
-const LAYOUT_OPEN_RE =
-  /<!--\s*<(list|table|card|data|cmr|code|var|link)\b([^>]*?)>\s*-->/g;
+const LAYOUT_OPEN_RE = /<!--\s*<(list|table|card|data|cmr|code|var|link)\b([^>]*?)>\s*-->/g;
 
 // Close: <!-- </tagName> --> or <!-- </tagName attrs...> -->
 // Optional attrs in close tag are allowed (e.g. <!-- </data name="X"> -->) and ignored.
-const LAYOUT_CLOSE_RE =
-  /<!--\s*<\/(list|table|card|data|cmr|code|var|link)(?:\s[^>]*)?\s*>\s*-->/g;
+const LAYOUT_CLOSE_RE = /<!--\s*<\/(list|table|card|data|cmr|code|var|link)(?:\s[^>]*)?\s*>\s*-->/g;
 
 // ─── Attribute parser ────────────────────────────────────────────────────────
 

@@ -11,9 +11,7 @@ defaultRegistry.register({
   description:
     "List typed (canonical) markdown headers with emoji, category, description and examples",
   handler: async (params) => {
-    const headers = Object.values(ALL_TYPED_HEADERS).sort((a, b) =>
-      a.name.localeCompare(b.name)
-    );
+    const headers = Object.values(ALL_TYPED_HEADERS).sort((a, b) => a.name.localeCompare(b.name));
 
     if (params.output === "json") {
       const items = headers.map((h) => ({
@@ -36,10 +34,7 @@ defaultRegistry.register({
     ]);
     return {
       success: true,
-      content: mdTable(
-        ["Emoji", "Name", "Category", "Description", "Examples"],
-        rows
-      ),
+      content: mdTable(["Emoji", "Name", "Category", "Description", "Examples"], rows),
     };
   },
 });
@@ -48,7 +43,8 @@ defaultRegistry.register({
 defaultRegistry.register({
   group: "docs",
   subcommand: "directives.list",
-  description: "List all registered CMR directive handlers with group, command, description, and allowed types",
+  description:
+    "List all registered CMR directive handlers with group, command, description, and allowed types",
   handler: async (params) => {
     const handlers = defaultRegistry.list().sort((a, b) => {
       const ka = `${a.group}.${a.subcommand}`;
@@ -57,7 +53,8 @@ defaultRegistry.register({
     });
 
     if (handlers.length === 0) {
-      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No handlers registered._" };
     }
 
@@ -97,7 +94,8 @@ defaultRegistry.register({
     const entries = Object.entries(prompts).sort(([a], [b]) => a.localeCompare(b));
 
     if (entries.length === 0) {
-      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No LLM header prompts configured._" };
     }
 

@@ -31,10 +31,7 @@ function interpolate(template: string, vars: Record<string, string>): string {
  * Spaces → underscores, hyphens → -- (shields.io escaping), underscores → __ .
  */
 function encodeShieldsSegment(text: string): string {
-  return text
-    .replace(/_/g, "__")
-    .replace(/-/g, "--")
-    .replace(/ /g, "_");
+  return text.replace(/_/g, "__").replace(/-/g, "--").replace(/ /g, "_");
 }
 
 /**
@@ -79,7 +76,8 @@ function buildLinkUrl(def: BadgeDefinition, vars: Record<string, string>): strin
  * Build the alt text for a badge, interpolating vars.
  */
 function buildAlt(def: BadgeDefinition, vars: Record<string, string>): string {
-  const raw = def.alt ?? (def.label ? `${def.label} ${def.message ?? ""}`.trim() : (def.message ?? def.name));
+  const raw =
+    def.alt ?? (def.label ? `${def.label} ${def.message ?? ""}`.trim() : (def.message ?? def.name));
   return interpolate(raw, vars);
 }
 
@@ -136,7 +134,7 @@ export class BadgesResolver {
    */
   async resolve(
     directive: BadgesDirective,
-    vars: Record<string, string> = {},
+    vars: Record<string, string> = {}
   ): Promise<BadgesResolveResult | null> {
     const badgeDefs = await this.loadBadgeDefs();
     if (badgeDefs.length === 0) return null;
@@ -153,9 +151,10 @@ export class BadgesResolver {
       const def = badgeDefs.find((b) => b.name === name);
       if (def) {
         // Apply directive-level overrides on top of the config definition
-        const effective: BadgeDefinition = directive.overrides && Object.keys(directive.overrides).length > 0
-          ? { ...def, ...directive.overrides }
-          : def;
+        const effective: BadgeDefinition =
+          directive.overrides && Object.keys(directive.overrides).length > 0
+            ? { ...def, ...directive.overrides }
+            : def;
         rendered.push(renderBadge(effective, vars));
       } else {
         missing.push(name);
@@ -164,10 +163,7 @@ export class BadgesResolver {
 
     if (rendered.length === 0) return null;
 
-    const markdown =
-      directive.layout === "inline"
-        ? rendered.join(" ")
-        : rendered.join("\\\n");
+    const markdown = directive.layout === "inline" ? rendered.join(" ") : rendered.join("\\\n");
     return { markdown, missing };
   }
 }

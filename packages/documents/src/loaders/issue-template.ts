@@ -7,10 +7,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parse as parseYaml } from "yaml";
-import {
-  IssueTemplateDocumentSchema,
-  type IssueTemplateDocument,
-} from "@chimera-lab/core";
+import { IssueTemplateDocumentSchema, type IssueTemplateDocument } from "@chimera-lab/core";
 import { isRecord } from "./type-guards.js";
 
 /**
@@ -28,12 +25,8 @@ export function loadIssueTemplate(filePath: string): IssueTemplateDocument {
   }
 
   // Extract template properties
-  const name =
-    typeof parsed["name"] === "string"
-      ? parsed["name"]
-      : basename(filePath, ".yml");
-  const description =
-    typeof parsed["description"] === "string" ? parsed["description"] : undefined;
+  const name = typeof parsed["name"] === "string" ? parsed["name"] : basename(filePath, ".yml");
+  const description = typeof parsed["description"] === "string" ? parsed["description"] : undefined;
   const labels = Array.isArray(parsed["labels"])
     ? parsed["labels"].filter((label): label is string => typeof label === "string")
     : [];

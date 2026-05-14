@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  getIgnoreState,
-  isIgnored,
-} from "./directives.js";
+import { getIgnoreState, isIgnored } from "./directives.js";
 
 // ---------------------------------------------------------------------------
 // getIgnoreState — directive parsing (via public API)
@@ -76,12 +73,9 @@ describe("getIgnoreState — directive parsing", () => {
   });
 
   it("records correct directive line for multi-line content", () => {
-    const content = [
-      "# Title",
-      "Some text",
-      "<!-- control<ignoreRule:toc> -->",
-      "## Section",
-    ].join("\n");
+    const content = ["# Title", "Some text", "<!-- control<ignoreRule:toc> -->", "## Section"].join(
+      "\n"
+    );
     const state = getIgnoreState(content);
     // Directive on line 3 targets line 4
     expect(isIgnored(state, "toc", 4)).toBe(true);

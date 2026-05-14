@@ -12,11 +12,7 @@
  */
 
 import type { Issue } from "@chimera-lab/core";
-import {
-  getTypedHeader,
-  matchVariableHeader,
-  stripEmoji,
-} from "@chimera-lab/core";
+import { getTypedHeader, matchVariableHeader, stripEmoji } from "@chimera-lab/core";
 import { BaseRule, type DocumentContext } from "../base.js";
 
 /**
@@ -29,8 +25,7 @@ const PARENT_REQUIREMENTS: Record<string, Set<string>> = {
 
 export class HeaderEmojiRule extends BaseRule {
   readonly name = "header-emoji";
-  readonly description =
-    "Validate header emoji prefixes and inheritance across all levels";
+  readonly description = "Validate header emoji prefixes and inheritance across all levels";
   readonly category = "headers" as const;
   readonly defaultSeverity = "warning" as const;
 
@@ -54,8 +49,7 @@ export class HeaderEmojiRule extends BaseRule {
       const cleanText = header.text;
 
       // Canonical emoji for this header: from registry, not from the document
-      const typedHeader =
-        getTypedHeader(cleanText) ?? matchVariableHeader(cleanText);
+      const typedHeader = getTypedHeader(cleanText) ?? matchVariableHeader(cleanText);
       const canonicalEmoji = typedHeader?.emoji ?? null;
 
       // Update parent tracking at this level, clear all deeper levels
@@ -214,9 +208,7 @@ export class HeaderEmojiRule extends BaseRule {
     let changed = false;
 
     // Apply fixes from bottom to top to preserve line offsets
-    const sortedIssues = [...issues].sort(
-      (a, b) => (b.line ?? 0) - (a.line ?? 0)
-    );
+    const sortedIssues = [...issues].sort((a, b) => (b.line ?? 0) - (a.line ?? 0));
 
     for (const issue of sortedIssues) {
       if (!issue.line || !issue.context) continue;
@@ -238,8 +230,7 @@ export class HeaderEmojiRule extends BaseRule {
       const foundEmoji =
         (issue.context["found"] as string | undefined) ??
         (issue.context["actualEmoji"] as string | undefined);
-      const headerLevel =
-        (issue.context["headerLevel"] as number | undefined) ?? 2;
+      const headerLevel = (issue.context["headerLevel"] as number | undefined) ?? 2;
 
       if (!expectedEmoji || !headerText) continue;
 

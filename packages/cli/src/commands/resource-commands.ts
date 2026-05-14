@@ -51,9 +51,7 @@ function capitalise(s: string): string {
 export function createResourceCommand<TLocal, TRemote>(
   adapter: ResourceAdapter<TLocal, TRemote>
 ): Command {
-  const root = new Command(adapter.name).description(
-    `Manage repository ${adapter.name}`
-  );
+  const root = new Command(adapter.name).description(`Manage repository ${adapter.name}`);
 
   const groupKey = extractGroupOptionKey(adapter.groupFlag);
 
@@ -98,10 +96,7 @@ export function createResourceCommand<TLocal, TRemote>(
         return;
       }
 
-      const totalItems = groupNames.reduce(
-        (sum, g) => sum + (groups[g]?.length ?? 0),
-        0
-      );
+      const totalItems = groupNames.reduce((sum, g) => sum + (groups[g]?.length ?? 0), 0);
       output.heading(
         `${capitalise(adapter.singular)} definitions \u2014 ${groupNames.length} ${adapter.groupLabel}(s), ${totalItems} ${adapter.singular}(s)`
       );
@@ -125,9 +120,7 @@ export function createResourceCommand<TLocal, TRemote>(
 
     try {
       const backend = await getGitHubBackend(repoPath);
-      const filter = adapter.buildListFilter
-        ? adapter.buildListFilter(options)
-        : undefined;
+      const filter = adapter.buildListFilter ? adapter.buildListFilter(options) : undefined;
       const remoteItems = await adapter.listRemote(backend, filter);
 
       spinner.stop();
@@ -203,9 +196,7 @@ export function createResourceCommand<TLocal, TRemote>(
   // -----------------------------------------------------------------------
   const planCmd = root
     .command("plan")
-    .description(
-      `Define a ${adapter.singular} locally (no GitHub call)`
-    );
+    .description(`Define a ${adapter.singular} locally (no GitHub call)`);
 
   addOptions(planCmd, adapter.planOptions);
   planCmd.option(adapter.groupFlag, `${capitalise(adapter.groupLabel)} name`, adapter.defaultGroup);
@@ -231,9 +222,7 @@ export function createResourceCommand<TLocal, TRemote>(
   // -----------------------------------------------------------------------
   // 4. create
   // -----------------------------------------------------------------------
-  const createCmd = root
-    .command("create")
-    .description(`Create a ${adapter.singular} on GitHub`);
+  const createCmd = root.command("create").description(`Create a ${adapter.singular} on GitHub`);
 
   addOptions(createCmd, adapter.createOptions);
 
@@ -249,9 +238,7 @@ export function createResourceCommand<TLocal, TRemote>(
       const payload = adapter.buildCreatePayload(options);
       const result = await adapter.createRemote(backend, payload);
 
-      spinner.succeed(
-        `Created ${adapter.singular}: ${adapter.remoteDisplayId(result)}`
-      );
+      spinner.succeed(`Created ${adapter.singular}: ${adapter.remoteDisplayId(result)}`);
     } catch (error) {
       spinner.fail(`Failed to create ${adapter.singular}`);
       exitWithError(String(error));
@@ -331,9 +318,11 @@ export function createResourceCommand<TLocal, TRemote>(
         let removedGroup: string | undefined;
 
         for (const g of Object.keys(groups)) {
-          const result = adapter.store.removeItem(repoPath, g, (item) =>
-            adapter.matchKey(item) === id.toLowerCase() ||
-            adapter.localDisplayName(item) === id
+          const result = adapter.store.removeItem(
+            repoPath,
+            g,
+            (item) =>
+              adapter.matchKey(item) === id.toLowerCase() || adapter.localDisplayName(item) === id
           );
           if (result) {
             removed = result;
@@ -376,9 +365,7 @@ export function createResourceCommand<TLocal, TRemote>(
   // -----------------------------------------------------------------------
   const checkCmd = root
     .command("check")
-    .description(
-      `Compare local ${adapter.singular} definitions with GitHub`
-    )
+    .description(`Compare local ${adapter.singular} definitions with GitHub`)
     .option(adapter.groupFlag, `Resolve only this ${adapter.groupLabel}`)
     .option("--json", "Output as JSON");
 
@@ -407,19 +394,15 @@ export function createResourceCommand<TLocal, TRemote>(
       }
 
       if (options["json"]) {
-        const missing = allItems.filter(
-          (item) => !remoteByKey.has(adapter.matchKey(item))
+        const missing = allItems.filter((item) => !remoteByKey.has(adapter.matchKey(item)));
+        const present = allItems.filter((item) => remoteByKey.has(adapter.matchKey(item)));
+        process.stdout.write(
+          JSON.stringify({ defined: allItems, missing, present }, null, 2) + "\n"
         );
-        const present = allItems.filter((item) =>
-          remoteByKey.has(adapter.matchKey(item))
-        );
-        process.stdout.write(JSON.stringify({ defined: allItems, missing, present }, null, 2) + "\n");
         return;
       }
 
-      output.heading(
-        `${capitalise(adapter.singular)} Check (${allItems.length} defined)`
-      );
+      output.heading(`${capitalise(adapter.singular)} Check (${allItems.length} defined)`);
       process.stdout.write("\n");
 
       if (allItems.length === 0) {
@@ -439,7 +422,9 @@ export function createResourceCommand<TLocal, TRemote>(
           const displayName = adapter.localDisplayName(item);
           if (remoteByKey.has(key)) {
             const remote = remoteByKey.get(key)!;
-            process.stdout.write(`    ${icons.check} ${chalk.green(displayName)} ${chalk.dim(adapter.remoteDisplayId(remote))}\n`);
+            process.stdout.write(
+              `    ${icons.check} ${chalk.green(displayName)} ${chalk.dim(adapter.remoteDisplayId(remote))}\n`
+            );
           } else {
             process.stdout.write(`    ${icons.cross} ${chalk.yellow(displayName)}\n`);
           }
@@ -466,9 +451,7 @@ export function createResourceCommand<TLocal, TRemote>(
   // -----------------------------------------------------------------------
   root
     .command("apply")
-    .description(
-      `Apply local ${adapter.singular} definitions to GitHub`
-    )
+    .description(`Apply local ${adapter.singular} definitions to GitHub`)
     .option(adapter.groupFlag, `Apply only this ${adapter.groupLabel}`)
     .option("--overwrite", "Delete and recreate already-existing items")
     .option("--dry-run", "Preview changes without touching GitHub")
@@ -487,9 +470,7 @@ export function createResourceCommand<TLocal, TRemote>(
         const allItems = Object.values(groups).flat();
 
         if (allItems.length === 0) {
-          spinner.info(
-            `No ${adapter.singular} definitions found`
-          );
+          spinner.info(`No ${adapter.singular} definitions found`);
           return;
         }
 
@@ -546,9 +527,7 @@ export function createResourceCommand<TLocal, TRemote>(
           return;
         }
 
-        const created = results.filter(
-          (r) => r.status === "created" || r.status === "overwritten"
-        );
+        const created = results.filter((r) => r.status === "created" || r.status === "overwritten");
         const skipped = results.filter((r) => r.status === "skipped");
         const dryRun = results.filter((r) => r.status === "dry-run");
 
@@ -562,14 +541,14 @@ export function createResourceCommand<TLocal, TRemote>(
           process.stdout.write(`  ${icons.info} ${chalk.cyan(r.name)} \u2014 would be applied\n`);
         }
         for (const r of skipped) {
-          process.stdout.write(`  ${icons.bullet} ${chalk.dim(r.name)} \u2014 skipped (already exists)\n`);
+          process.stdout.write(
+            `  ${icons.bullet} ${chalk.dim(r.name)} \u2014 skipped (already exists)\n`
+          );
         }
 
         process.stdout.write("\n");
         if (options["dryRun"]) {
-          output.info(
-            `Dry-run: ${dryRun.length} ${adapter.singular}(s) would be applied.`
-          );
+          output.info(`Dry-run: ${dryRun.length} ${adapter.singular}(s) would be applied.`);
         } else {
           output.success(
             `Applied ${created.length} ${adapter.singular}(s). Skipped ${skipped.length}.`
@@ -586,9 +565,7 @@ export function createResourceCommand<TLocal, TRemote>(
   // -----------------------------------------------------------------------
   root
     .command("sync")
-    .description(
-      `Pull ${adapter.name} from GitHub into local store`
-    )
+    .description(`Pull ${adapter.name} from GitHub into local store`)
     .option(adapter.groupFlag, `Group name to store synced ${adapter.name} under`, "synced")
     .action(async (options: Record<string, unknown>) => {
       const spinner = ora(`Syncing ${adapter.name}...`).start();
@@ -602,8 +579,7 @@ export function createResourceCommand<TLocal, TRemote>(
         const remoteItems = await adapter.listRemote(backend);
         const localItems = remoteItems.map((r) => adapter.toLocal(r));
 
-        const targetGroup =
-          (options[groupKey] as string | undefined) ?? "synced";
+        const targetGroup = (options[groupKey] as string | undefined) ?? "synced";
 
         if (adapter.store.hasSyncSection()) {
           const syncGroups = adapter.store.loadSyncGroups(repoPath);

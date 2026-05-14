@@ -11,9 +11,7 @@ import { discoverSkills } from "@chimera-lab/documents";
 import { getPathResolver, GitClient } from "@chimera-lab/services";
 import { output, icons } from "../utils/console.js";
 
-export const skillsCommand = new Command("skills").description(
-  "Manage skill documents"
-);
+export const skillsCommand = new Command("skills").description("Manage skill documents");
 
 /**
  * skills list - List skills
@@ -93,9 +91,7 @@ skillsCommand
       const ignore = await gitClient.getSubmoduleIgnorePatterns();
 
       const skills = discoverSkills(repoPath, { ignore });
-      const skill = skills.find(
-        (s) => s.name.toLowerCase() === name.toLowerCase()
-      );
+      const skill = skills.find((s) => s.name.toLowerCase() === name.toLowerCase());
 
       spinner.stop();
 

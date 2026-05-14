@@ -46,10 +46,7 @@ describe("syncDirectives", () => {
     });
 
     it("dry-run: already present — returns alreadyPresent, no file change", () => {
-      writeReadme(
-        repoDir,
-        `# My Topic\n\n<!-- <cmr cmd="submodule.list"> --><!-- </cmr> -->\n`
-      );
+      writeReadme(repoDir, `# My Topic\n\n<!-- <cmr cmd="submodule.list"> --><!-- </cmr> -->\n`);
 
       const result = syncDirectives(repoDir, { dryRun: true });
 
@@ -107,8 +104,7 @@ describe("syncDirectives", () => {
     });
 
     it("injects before the last <!-- </llm> --> when present", () => {
-      const llmBlock =
-        `# My Topic\n\n<!-- <llm prompt="Overview" applied> -->\n\nSome text.\n\n<!-- </llm> -->\n`;
+      const llmBlock = `# My Topic\n\n<!-- <llm prompt="Overview" applied> -->\n\nSome text.\n\n<!-- </llm> -->\n`;
       writeReadme(repoDir, llmBlock);
 
       syncDirectives(repoDir);

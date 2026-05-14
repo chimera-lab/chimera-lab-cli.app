@@ -72,7 +72,7 @@ export class OrgGitHubService {
     if (cached) return cached;
 
     const headers: Record<string, string> = {
-      "Accept": "application/vnd.github+json",
+      Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
     };
     if (this.token) {
@@ -86,7 +86,7 @@ export class OrgGitHubService {
       const url = `${this.baseUrl}/orgs/${this.owner}/repos?per_page=100&type=public&sort=pushed&page=${page}`;
       const res = await fetch(url, { headers });
       if (!res.ok) break;
-      const data = await res.json() as unknown[];
+      const data = (await res.json()) as unknown[];
       if (!Array.isArray(data) || data.length === 0) break;
       for (const r of data) {
         const repo = r as Record<string, unknown>;
@@ -141,24 +141,28 @@ export class OrgGitHubService {
     const res = await fetch("https://api.github.com/graphql", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${this.token}`,
+        Authorization: `Bearer ${this.token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ query, variables: { org: this.owner } }),
     });
     if (!res.ok) return [];
-    const json = await res.json() as Record<string, unknown>;
-    const orgNode = ((json["data"] as Record<string, unknown>)?.["organization"]) as Record<string, unknown> | undefined;
-    const items = ((orgNode?.["pinnedItems"] as Record<string, unknown>)?.["nodes"] as unknown[]) ?? [];
+    const json = (await res.json()) as Record<string, unknown>;
+    const orgNode = (json["data"] as Record<string, unknown>)?.["organization"] as
+      | Record<string, unknown>
+      | undefined;
+    const items =
+      ((orgNode?.["pinnedItems"] as Record<string, unknown>)?.["nodes"] as unknown[]) ?? [];
     const pinned: PinnedRepo[] = items.map((node) => {
       const n = node as Record<string, unknown>;
       return {
         name: String(n["name"] ?? ""),
         description: n["description"] != null ? String(n["description"]) : null,
         stars: Number(n["stargazerCount"] ?? 0),
-        language: (n["primaryLanguage"] as Record<string, unknown> | null)?.["name"] != null
-          ? String((n["primaryLanguage"] as Record<string, unknown>)["name"])
-          : null,
+        language:
+          (n["primaryLanguage"] as Record<string, unknown> | null)?.["name"] != null
+            ? String((n["primaryLanguage"] as Record<string, unknown>)["name"])
+            : null,
         htmlUrl: String(n["url"] ?? ""),
       };
     });
@@ -170,7 +174,7 @@ export class OrgGitHubService {
   async getRecentReleases(owner: string, count: number): Promise<ReleaseInfo[]> {
     const repos = await this.getOrgRepos();
     // limit to 30 repos to avoid rate limiting
-    const candidates = repos.filter(r => !r.isArchived && !r.isFork).slice(0, 30);
+    const candidates = repos.filter((r) => !r.isArchived && !r.isFork).slice(0, 30);
 
     const results: ReleaseInfo[] = [];
     for (const repo of candidates) {
@@ -182,13 +186,15 @@ export class OrgGitHubService {
       }
       try {
         const headers: Record<string, string> = {
-          "Accept": "application/vnd.github+json",
+          Accept: "application/vnd.github+json",
           "X-GitHub-Api-Version": "2022-11-28",
         };
         if (this.token) headers["Authorization"] = `Bearer ${this.token}`;
-        const res = await fetch(`${this.baseUrl}/repos/${owner}/${repo.name}/releases/latest`, { headers });
+        const res = await fetch(`${this.baseUrl}/repos/${owner}/${repo.name}/releases/latest`, {
+          headers,
+        });
         if (!res.ok) continue;
-        const data = await res.json() as Record<string, unknown>;
+        const data = (await res.json()) as Record<string, unknown>;
         const rel: ReleaseInfo = {
           repo: repo.name,
           tagName: String(data["tag_name"] ?? ""),
@@ -197,7 +203,9 @@ export class OrgGitHubService {
         };
         this.saveCache(cacheKey, rel);
         results.push(rel);
-      } catch { /* ignore per-repo failures */ }
+      } catch {
+        /* ignore per-repo failures */
+      }
     }
     return results
       .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
@@ -217,19 +225,19 @@ export class OrgGitHubService {
 
     const map = new Map<string, ContributorInfo>();
     const headers: Record<string, string> = {
-      "Accept": "application/vnd.github+json",
+      Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
-      "Authorization": `Bearer ${this.token}`,
+      Authorization: `Bearer ${this.token}`,
     };
 
     for (const repo of candidates) {
       try {
         const res = await fetch(
           `${this.baseUrl}/repos/${this.owner}/${repo.name}/contributors?per_page=100`,
-          { headers },
+          { headers }
         );
         if (!res.ok) continue;
-        const data = await res.json() as unknown[];
+        const data = (await res.json()) as unknown[];
         if (!Array.isArray(data)) continue;
         for (const c of data) {
           const contributor = c as Record<string, unknown>;
@@ -247,7 +255,9 @@ export class OrgGitHubService {
             });
           }
         }
-      } catch { /* ignore per-repo failures */ }
+      } catch {
+        /* ignore per-repo failures */
+      }
     }
 
     const all = [...map.values()].sort((a, b) => b.contributions - a.contributions);
@@ -269,28 +279,28 @@ export class OrgGitHubService {
 
     const repoDateMap = new Map<string, Map<string, number>>();
     const headers: Record<string, string> = {
-      "Accept": "application/vnd.github+json",
+      Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
-      "Authorization": `Bearer ${this.token}`,
+      Authorization: `Bearer ${this.token}`,
     };
 
     for (const repo of candidates) {
       try {
         const res = await fetch(
           `${this.baseUrl}/repos/${this.owner}/${repo.name}/commits?since=${since}&per_page=100`,
-          { headers },
+          { headers }
         );
         if (!res.ok) continue;
-        const data = await res.json() as unknown[];
+        const data = (await res.json()) as unknown[];
         if (!Array.isArray(data) || data.length === 0) continue;
 
         for (const c of data) {
           const commit = c as Record<string, unknown>;
-          const committer = (commit["commit"] as Record<string, unknown> | undefined)
-            ?.["committer"] as Record<string, unknown> | undefined;
-          const dateStr = committer?.["date"] != null
-            ? String(committer["date"]).substring(0, 10)
-            : null;
+          const committer = (commit["commit"] as Record<string, unknown> | undefined)?.[
+            "committer"
+          ] as Record<string, unknown> | undefined;
+          const dateStr =
+            committer?.["date"] != null ? String(committer["date"]).substring(0, 10) : null;
           if (!dateStr) continue;
 
           let dateMap = repoDateMap.get(repo.name);
@@ -300,7 +310,9 @@ export class OrgGitHubService {
           }
           dateMap.set(dateStr, (dateMap.get(dateStr) ?? 0) + 1);
         }
-      } catch { /* ignore per-repo failures */ }
+      } catch {
+        /* ignore per-repo failures */
+      }
     }
 
     const entries: ActivityEntry[] = [];
@@ -322,7 +334,9 @@ export class OrgGitHubService {
       const raw = JSON.parse(readFileSync(file, "utf-8")) as { ts: number; data: T };
       if (Date.now() - raw.ts > CACHE_TTL_MS) return null;
       return raw.data;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }
 
   private saveCache<T>(key: string, data: T): void {
@@ -330,7 +344,9 @@ export class OrgGitHubService {
       mkdirSync(CACHE_DIR, { recursive: true });
       const file = join(CACHE_DIR, `${key}.json`);
       writeFileSync(file, JSON.stringify({ ts: Date.now(), data }), "utf-8");
-    } catch { /* ignore cache write failures */ }
+    } catch {
+      /* ignore cache write failures */
+    }
   }
 }
 
@@ -354,7 +370,9 @@ export function getOrgOwner(): string {
         if (orgName && typeof orgName === "string") return orgName;
       }
     }
-  } catch { /* fall through */ }
+  } catch {
+    /* fall through */
+  }
 
   // 2. Try git remote URL
   try {
@@ -364,7 +382,9 @@ export function getOrgOwner(): string {
     }).trim();
     const match = remote.match(/github\.com[:/]([^/]+)\//);
     if (match?.[1]) return match[1];
-  } catch { /* fall through */ }
+  } catch {
+    /* fall through */
+  }
 
   // 3. Ultimate fallback
   return "chimera-lab";

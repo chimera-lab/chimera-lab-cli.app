@@ -73,8 +73,7 @@ export class MarkdownASTParser {
       if (token?.type === "heading_open") {
         const level = parseInt(token.tag.slice(1), 10);
         const tokenLine = token.map?.[0];
-        const line =
-          typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
+        const line = typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
 
         // Get inline content from next token
         const inlineToken = tokens[i + 1];
@@ -160,8 +159,7 @@ export class MarkdownASTParser {
         // Recurse into children
         if (token.children) {
           const tokenLine = token.map?.[0];
-          const line =
-            typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : parentLine;
+          const line = typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : parentLine;
           processTokens(token.children, line);
         }
       }
@@ -194,8 +192,7 @@ export class MarkdownASTParser {
         currentLevel = Math.max(0, currentLevel - 1);
       } else if (token.type === "list_item_open") {
         const tokenLine = token.map?.[0];
-        const line =
-          typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
+        const line = typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
         const ordered = orderedStack[orderedStack.length - 1] ?? false;
 
         // Find inline content
@@ -236,18 +233,14 @@ export class MarkdownASTParser {
         currentTable = {
           rows: [],
           startLine:
-            typeof token.map?.[0] === "number"
-              ? token.map[0] + 1 + lineOffset
-              : 1 + lineOffset,
+            typeof token.map?.[0] === "number" ? token.map[0] + 1 + lineOffset : 1 + lineOffset,
         };
       } else if (token.type === "table_close" && currentTable) {
         tables.push({
           rows: currentTable.rows,
           startLine: currentTable.startLine,
           endLine:
-            typeof token.map?.[1] === "number"
-              ? token.map[1] + lineOffset
-              : currentTable.startLine,
+            typeof token.map?.[1] === "number" ? token.map[1] + lineOffset : currentTable.startLine,
           alignments: currentTable.alignments,
         });
         currentTable = null;
@@ -257,8 +250,7 @@ export class MarkdownASTParser {
         inHeader = false;
       } else if (token.type === "tr_open" && currentTable) {
         const tokenLine = token.map?.[0];
-        const line =
-          typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
+        const line = typeof tokenLine === "number" ? tokenLine + 1 + lineOffset : 1 + lineOffset;
         currentTable.rows.push({
           cells: [],
           isHeader: inHeader,

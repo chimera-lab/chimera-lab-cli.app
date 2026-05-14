@@ -6,12 +6,7 @@
  */
 
 import type { Issue } from "@chimera-lab/core";
-import {
-  extractEmoji,
-  getTypedHeader,
-  matchVariableHeader,
-  stripEmoji,
-} from "@chimera-lab/core";
+import { extractEmoji, getTypedHeader, matchVariableHeader, stripEmoji } from "@chimera-lab/core";
 import { BaseRule, type DocumentContext } from "../base.js";
 
 /**
@@ -24,8 +19,7 @@ const PARENT_REQUIREMENTS: Record<string, Set<string>> = {
 
 export class HeaderInheritanceRule extends BaseRule {
   readonly name = "header-inheritance";
-  readonly description =
-    "Validate H3+ headers inherit parent emoji and typed header placement";
+  readonly description = "Validate H3+ headers inherit parent emoji and typed header placement";
   readonly category = "headers" as const;
   readonly defaultSeverity = "warning" as const;
 
@@ -37,8 +31,7 @@ export class HeaderInheritanceRule extends BaseRule {
     if (headers.length === 0) return issues;
 
     // Track current parent headers at each level
-    const parentAtLevel: Map<number, { emoji: string | null; text: string }> =
-      new Map();
+    const parentAtLevel: Map<number, { emoji: string | null; text: string }> = new Map();
 
     for (const header of headers) {
       const extracted = extractEmoji(header.text);

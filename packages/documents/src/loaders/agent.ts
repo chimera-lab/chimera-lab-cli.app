@@ -39,9 +39,7 @@ export function loadAgent(filePath: string): AgentDocument {
 /**
  * Extract embedded JSON configuration from agent content
  */
-function extractEmbeddedConfig(
-  content: string
-): Record<string, unknown> | undefined {
+function extractEmbeddedConfig(content: string): Record<string, unknown> | undefined {
   // Look for JSON block in content
   const jsonMatch = content.match(/```json\n([\s\S]*?)\n```/);
   if (!jsonMatch?.[1]) return undefined;

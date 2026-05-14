@@ -84,18 +84,8 @@ export class ConfigResolver {
     const effectiveBadges = this.mergeBadges(orgSettings?.badges, repoSettings?.badges);
     const effectivePatterns = this.mergePatterns(orgSettings?.patterns, repoSettings?.patterns);
     const trace: ConfigTrace = {
-      template: options.template
-        ? "cli"
-        : repoTemplate
-          ? "repo"
-          : orgTemplate
-            ? "org"
-            : "default",
-      validation: repoSettings?.validation
-        ? "repo"
-        : orgValidation
-          ? "org"
-          : "default",
+      template: options.template ? "cli" : repoTemplate ? "repo" : orgTemplate ? "org" : "default",
+      validation: repoSettings?.validation ? "repo" : orgValidation ? "org" : "default",
       validationRuleConfig: repoValidation?.ruleConfig
         ? "repo"
         : orgValidation?.ruleConfig
@@ -116,21 +106,18 @@ export class ConfigResolver {
         : orgSettings?.display?.colors
           ? "org"
           : "default",
-      vars: repoSettings?.vars?.length
-        ? "repo"
-        : orgSettings?.vars?.length
-          ? "org"
-          : "default",
+      vars: repoSettings?.vars?.length ? "repo" : orgSettings?.vars?.length ? "org" : "default",
       badges: repoSettings?.badges?.length
         ? "repo"
         : orgSettings?.badges?.length
           ? "org"
           : "default",
-      patterns: repoSettings?.patterns && Object.keys(repoSettings.patterns).length
-        ? "repo"
-        : orgSettings?.patterns && Object.keys(orgSettings.patterns).length
-          ? "org"
-          : "default",
+      patterns:
+        repoSettings?.patterns && Object.keys(repoSettings.patterns).length
+          ? "repo"
+          : orgSettings?.patterns && Object.keys(orgSettings.patterns).length
+            ? "org"
+            : "default",
     };
 
     return {
@@ -179,7 +166,8 @@ export class ConfigResolver {
 
     const validation: NonNullable<RepoConfig["validation"]> = {};
     if (Object.keys(mergedRuleConfig).length > 0) validation.ruleConfig = mergedRuleConfig;
-    if (mergedDisabledRules.length > 0) validation.disabledRules = [...new Set(mergedDisabledRules)];
+    if (mergedDisabledRules.length > 0)
+      validation.disabledRules = [...new Set(mergedDisabledRules)];
     return Object.keys(validation).length > 0 ? validation : undefined;
   }
 
@@ -205,8 +193,8 @@ export class ConfigResolver {
   ): VarDefinition[] | undefined {
     if (!orgVars?.length && !repoVars?.length) return undefined;
     const map = new Map<string, VarDefinition>();
-    for (const v of (orgVars ?? [])) map.set(v.key, v);
-    for (const v of (repoVars ?? [])) map.set(v.key, v);
+    for (const v of orgVars ?? []) map.set(v.key, v);
+    for (const v of repoVars ?? []) map.set(v.key, v);
     return [...map.values()];
   }
 
@@ -219,8 +207,8 @@ export class ConfigResolver {
   ): BadgeDefinition[] | undefined {
     if (!orgBadges?.length && !repoBadges?.length) return undefined;
     const map = new Map<string, BadgeDefinition>();
-    for (const b of (orgBadges ?? [])) map.set(b.name, b);
-    for (const b of (repoBadges ?? [])) map.set(b.name, b);
+    for (const b of orgBadges ?? []) map.set(b.name, b);
+    for (const b of repoBadges ?? []) map.set(b.name, b);
     return [...map.values()];
   }
 
@@ -232,7 +220,10 @@ export class ConfigResolver {
     repoPatterns: Record<string, string[] | string> | undefined
   ): Record<string, string[] | string> | undefined {
     if (!orgPatterns && !repoPatterns) return undefined;
-    const merged: Record<string, string[] | string> = { ...(orgPatterns ?? {}), ...(repoPatterns ?? {}) };
+    const merged: Record<string, string[] | string> = {
+      ...(orgPatterns ?? {}),
+      ...(repoPatterns ?? {}),
+    };
     return Object.keys(merged).length > 0 ? merged : undefined;
   }
 }

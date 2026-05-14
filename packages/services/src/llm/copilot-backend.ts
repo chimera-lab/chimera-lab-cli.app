@@ -8,11 +8,7 @@
 
 import { spawnSync, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import type {
-  LLMBackend,
-  LLMCompletionOptions,
-  LLMCompletionResult,
-} from "./backend.js";
+import type { LLMBackend, LLMCompletionOptions, LLMCompletionResult } from "./backend.js";
 
 /** All active gh copilot child processes — killed on SIGINT/abort. */
 const activeProcesses = new Set<ChildProcess>();
@@ -20,7 +16,11 @@ const activeProcesses = new Set<ChildProcess>();
 /** Kill every running gh copilot subprocess immediately. */
 export function killAllActiveProcesses(): void {
   for (const proc of activeProcesses) {
-    try { proc.kill("SIGTERM"); } catch { /* already dead */ }
+    try {
+      proc.kill("SIGTERM");
+    } catch {
+      /* already dead */
+    }
   }
   activeProcesses.clear();
 }
@@ -149,8 +149,12 @@ function runCopilotPrompt(
       settle({ success: false, error: "copilot timed out (300s)" });
     }, 300000);
 
-    proc.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString(); });
-    proc.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+    proc.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    proc.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
 
     proc.on("close", (code) => {
       clearTimeout(timer);
@@ -174,12 +178,16 @@ function runCopilotPrompt(
       settle({ success: false, error: `Failed to run copilot: ${err.message}` });
     });
 
-    opts?.signal?.addEventListener("abort", () => {
-      clearTimeout(timer);
-      proc.kill("SIGTERM");
-      activeProcesses.delete(proc);
-      settle({ success: false, error: "Aborted" });
-    }, { once: true });
+    opts?.signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        proc.kill("SIGTERM");
+        activeProcesses.delete(proc);
+        settle({ success: false, error: "Aborted" });
+      },
+      { once: true }
+    );
   });
 }
 
@@ -193,7 +201,8 @@ export class GhCopilotBackend implements LLMBackend {
 
   async isAvailable(): Promise<boolean> {
     if (!isCopilotAvailable()) {
-      this._availabilityError = "copilot CLI not installed. Install from https://github.com/github/copilot-cli or run: npm install -g @github-copilot/cli";
+      this._availabilityError =
+        "copilot CLI not installed. Install from https://github.com/github/copilot-cli or run: npm install -g @github-copilot/cli";
       return false;
     }
     return true;

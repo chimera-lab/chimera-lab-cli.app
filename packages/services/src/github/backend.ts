@@ -59,13 +59,24 @@ export interface GitHubBackend {
   // Labels
   listLabels(): Promise<Label[]>;
   createLabel(label: Label): Promise<Label>;
-  updateLabel(name: string, updates: { name?: string; color?: string; description?: string }): Promise<Label>;
+  updateLabel(
+    name: string,
+    updates: { name?: string; color?: string; description?: string }
+  ): Promise<Label>;
   deleteLabel(name: string): Promise<void>;
 
   // Milestones
   listMilestones(state?: IssueState): Promise<Milestone[]>;
   createMilestone(milestone: Milestone): Promise<Milestone>;
-  updateMilestone(id: number, updates: { title?: string; description?: string; dueOn?: string | null; state?: "open" | "closed" }): Promise<Milestone>;
+  updateMilestone(
+    id: number,
+    updates: {
+      title?: string;
+      description?: string;
+      dueOn?: string | null;
+      state?: "open" | "closed";
+    }
+  ): Promise<Milestone>;
   closeMilestone(number: number): Promise<void>;
 }
 

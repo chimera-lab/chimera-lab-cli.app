@@ -14,16 +14,19 @@ function makeRepo(overrides: Partial<RepoModel> & { name: string; path: string }
 
 describe("buildTopicTree", () => {
   it("returns empty array when no topic repos exist", () => {
-    const repos = [
-      makeRepo({ name: "foo.app", path: "/org/foo.app", suffix: ".app" }),
-    ];
+    const repos = [makeRepo({ name: "foo.app", path: "/org/foo.app", suffix: ".app" })];
     expect(buildTopicTree(repos)).toHaveLength(0);
   });
 
   it("builds root nodes from top-level topics", () => {
     const repos = [
       makeRepo({ name: "arts.topic", path: "/org/arts.topic", suffix: ".topic", level: 1 }),
-      makeRepo({ name: "humanities.topic", path: "/org/humanities.topic", suffix: ".topic", level: 1 }),
+      makeRepo({
+        name: "humanities.topic",
+        path: "/org/humanities.topic",
+        suffix: ".topic",
+        level: 1,
+      }),
     ];
     const tree = buildTopicTree(repos);
     expect(tree).toHaveLength(2);
@@ -33,7 +36,12 @@ describe("buildTopicTree", () => {
   it("wires child topics under their parent", () => {
     const repos = [
       makeRepo({ name: "arts.topic", path: "/org/arts.topic", suffix: ".topic", level: 1 }),
-      makeRepo({ name: "art.topic", path: "/org/arts.topic/art.topic", suffix: ".topic", level: 2 }),
+      makeRepo({
+        name: "art.topic",
+        path: "/org/arts.topic/art.topic",
+        suffix: ".topic",
+        level: 2,
+      }),
     ];
     const tree = buildTopicTree(repos);
     expect(tree).toHaveLength(1);
@@ -44,7 +52,12 @@ describe("buildTopicTree", () => {
   it("assigns leaf repos to their direct parent topic", () => {
     const repos = [
       makeRepo({ name: "arts.topic", path: "/org/arts.topic", suffix: ".topic", level: 1 }),
-      makeRepo({ name: "gallery.app", path: "/org/arts.topic/gallery.app", suffix: ".app", level: 2 }),
+      makeRepo({
+        name: "gallery.app",
+        path: "/org/arts.topic/gallery.app",
+        suffix: ".app",
+        level: 2,
+      }),
     ];
     const tree = buildTopicTree(repos);
     expect(tree[0]!.leafRepos).toHaveLength(1);
@@ -54,7 +67,13 @@ describe("buildTopicTree", () => {
   it("does not assign templates as leaf repos", () => {
     const repos = [
       makeRepo({ name: "arts.topic", path: "/org/arts.topic", suffix: ".topic", level: 1 }),
-      makeRepo({ name: "app.template", path: "/org/arts.topic/app.template", suffix: ".app", level: 2, isTemplate: true }),
+      makeRepo({
+        name: "app.template",
+        path: "/org/arts.topic/app.template",
+        suffix: ".app",
+        level: 2,
+        isTemplate: true,
+      }),
     ];
     const tree = buildTopicTree(repos);
     expect(tree[0]!.leafRepos).toHaveLength(0);

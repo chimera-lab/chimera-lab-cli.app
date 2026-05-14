@@ -8,11 +8,7 @@ import { Command } from "commander";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, basename, resolve } from "node:path";
 import chalk from "chalk";
-import {
-  getTypeDefinition,
-  inferRepoType,
-  buildPendingCmrDirective,
-} from "@chimera-lab/core";
+import { getTypeDefinition, inferRepoType, buildPendingCmrDirective } from "@chimera-lab/core";
 import { getPathResolver } from "@chimera-lab/services";
 import { output, icons } from "../utils/console.js";
 
@@ -70,7 +66,11 @@ const DIRECTIVE_SECTIONS: Readonly<Record<string, DirectiveSectionConfig>> = {
  */
 function findSectionEnd(lines: string[], sectionText: string): number {
   const normalise = (s: string): string =>
-    s.replace(/^#+\s+/, "").replace(/:[a-z0-9_+-]+:/g, "").trim().toLowerCase();
+    s
+      .replace(/^#+\s+/, "")
+      .replace(/:[a-z0-9_+-]+:/g, "")
+      .trim()
+      .toLowerCase();
 
   let inSection = false;
   let lastLineInSection = -1;
@@ -233,80 +233,81 @@ export function syncDirectives(
 // Commander wiring
 // ---------------------------------------------------------------------------
 
-export const templateCommand = new Command("template").description(
-  "Template management"
-);
+export const templateCommand = new Command("template").description("Template management");
 
 /**
  * template sync-directives — inject missing requiredDirectives into README
  */
 templateCommand
   .command("sync-directives")
-  .description(
-    "Inject missing required CMR directives into the repository README"
-  )
+  .description("Inject missing required CMR directives into the repository README")
   .option("--path <readme-path>", "Path to the README file (defaults to README.md in repo root)")
   .option("--dry-run", "Preview changes without writing to disk")
-  .action(
-    async (options: { path?: string; dryRun?: boolean }) => {
-      const resolver = getPathResolver();
-      const repoPath = await resolver.getRepoPath();
+  .action(async (options: { path?: string; dryRun?: boolean }) => {
+    const resolver = getPathResolver();
+    const repoPath = await resolver.getRepoPath();
 
-      if (!repoPath) {
-        output.error("Not in a git repository");
-        process.exit(1);
-      }
-
-      let result: SyncDirectivesResult;
-      try {
-        result = syncDirectives(repoPath, {
-          readmePath: options.path ? resolve(options.path) : undefined,
-          dryRun: options.dryRun,
-        });
-      } catch (err) {
-        output.error(err instanceof Error ? err.message : String(err));
-        process.exit(1);
-      }
-
-      const { repoType, alreadyPresent, injected } = result;
-
-      if (!repoType) {
-        output.error(`Unable to determine repository type for: ${basename(repoPath)}`);
-        process.exit(1);
-      }
-
-      if (!getTypeDefinition(repoType) || result.alreadyPresent.length + result.injected.length === 0) {
-        process.stdout.write(`${icons.bullet} Nothing to sync (no requiredDirectives for type ".${repoType}")\n`);
-        return;
-      }
-
-      output.heading(`Template sync-directives (type: .${repoType})`);
-      process.stdout.write("\n");
-
-      for (const d of alreadyPresent) {
-        process.stdout.write(`  ${chalk.green(icons.bullet)} already present: ${chalk.dim(d)}\n`);
-      }
-
-      for (const d of injected) {
-        if (options.dryRun) {
-          process.stdout.write(`  ${chalk.yellow(icons.bullet)} would inject:    ${chalk.cyan(d)}\n`);
-        } else {
-          process.stdout.write(`  ${chalk.blue(icons.bullet)} injected:         ${chalk.cyan(d)}\n`);
-        }
-      }
-
-      process.stdout.write("\n");
-
-      if (injected.length === 0) {
-        process.stdout.write(`  All required directives already present. Nothing to do.\n`);
-        return;
-      }
-
-      if (options.dryRun) {
-        process.stdout.write(`  ${chalk.yellow("Dry-run:")} ${injected.length} directive(s) would be injected. No files written.\n`);
-        return;
-      }
-
-      process.stdout.write(`  ${chalk.green("✔")} Wrote ${injected.length} directive(s) to README\n`);
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
     }
-  );
+
+    let result: SyncDirectivesResult;
+    try {
+      result = syncDirectives(repoPath, {
+        readmePath: options.path ? resolve(options.path) : undefined,
+        dryRun: options.dryRun,
+      });
+    } catch (err) {
+      output.error(err instanceof Error ? err.message : String(err));
+      process.exit(1);
+    }
+
+    const { repoType, alreadyPresent, injected } = result;
+
+    if (!repoType) {
+      output.error(`Unable to determine repository type for: ${basename(repoPath)}`);
+      process.exit(1);
+    }
+
+    if (
+      !getTypeDefinition(repoType) ||
+      result.alreadyPresent.length + result.injected.length === 0
+    ) {
+      process.stdout.write(
+        `${icons.bullet} Nothing to sync (no requiredDirectives for type ".${repoType}")\n`
+      );
+      return;
+    }
+
+    output.heading(`Template sync-directives (type: .${repoType})`);
+    process.stdout.write("\n");
+
+    for (const d of alreadyPresent) {
+      process.stdout.write(`  ${chalk.green(icons.bullet)} already present: ${chalk.dim(d)}\n`);
+    }
+
+    for (const d of injected) {
+      if (options.dryRun) {
+        process.stdout.write(`  ${chalk.yellow(icons.bullet)} would inject:    ${chalk.cyan(d)}\n`);
+      } else {
+        process.stdout.write(`  ${chalk.blue(icons.bullet)} injected:         ${chalk.cyan(d)}\n`);
+      }
+    }
+
+    process.stdout.write("\n");
+
+    if (injected.length === 0) {
+      process.stdout.write(`  All required directives already present. Nothing to do.\n`);
+      return;
+    }
+
+    if (options.dryRun) {
+      process.stdout.write(
+        `  ${chalk.yellow("Dry-run:")} ${injected.length} directive(s) would be injected. No files written.\n`
+      );
+      return;
+    }
+
+    process.stdout.write(`  ${chalk.green("✔")} Wrote ${injected.length} directive(s) to README\n`);
+  });

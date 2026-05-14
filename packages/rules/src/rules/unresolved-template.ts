@@ -14,8 +14,7 @@ import { BaseRule, type DocumentContext } from "../base.js";
 // Matches any opening tag from the supported directive types
 // <!-- <type attr="value" ...> -->
 // A pending tag has no `applied` attribute.
-const OPEN_TAG_PATTERN =
-  /<!--\s*<(var|llm|fragment|i18n|cmr|toc|badges)\b([^>]*?)>\s*-->/g;
+const OPEN_TAG_PATTERN = /<!--\s*<(var|llm|fragment|i18n|cmr|toc|badges)\b([^>]*?)>\s*-->/g;
 
 interface PendingMatch {
   match: string;

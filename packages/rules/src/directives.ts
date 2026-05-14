@@ -43,8 +43,7 @@ export interface IgnoreState {
   ranges: IgnoreRange[];
 }
 
-const CONTROL_DIRECTIVE_PATTERN =
-  /<!--\s*control<([\w-]+):([*\w-]+)>\s*-->/g;
+const CONTROL_DIRECTIVE_PATTERN = /<!--\s*control<([\w-]+):([*\w-]+)>\s*-->/g;
 
 /**
  * Parse control directives from markdown content.
@@ -164,11 +163,7 @@ function buildIgnoreState(directives: IgnoreDirective[]): IgnoreState {
 /**
  * Check if a rule should be ignored at a specific line
  */
-export function isIgnored(
-  state: IgnoreState,
-  ruleName: string,
-  lineNumber: number
-): boolean {
+export function isIgnored(state: IgnoreState, ruleName: string, lineNumber: number): boolean {
   const lineIgnores = state.ignoredLines.get(lineNumber);
   if (lineIgnores) {
     if (lineIgnores.has(ruleName) || lineIgnores.has("*")) {

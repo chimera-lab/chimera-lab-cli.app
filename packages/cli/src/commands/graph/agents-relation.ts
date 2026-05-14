@@ -407,7 +407,9 @@ export const agentsRelationCommand = new Command("relation")
               output.success(`Image rendered to: ${imagePath}`);
               return;
             } catch {
-              output.warning("plantuml binary not found or render failed. Install plantuml to render images.");
+              output.warning(
+                "plantuml binary not found or render failed. Install plantuml to render images."
+              );
             }
           }
         }

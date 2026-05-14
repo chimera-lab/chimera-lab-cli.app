@@ -11,17 +11,7 @@ describe("FragmentResolver section modes", () => {
     try {
       writeFileSync(
         join(root, "README.md"),
-        [
-          "# Top",
-          "",
-          "## Overview",
-          "Line A",
-          "Line B",
-          "",
-          "## Next",
-          "Line C",
-          "",
-        ].join("\n")
+        ["# Top", "", "## Overview", "Line A", "Line B", "", "## Next", "Line C", ""].join("\n")
       );
 
       const resolver = new FragmentResolver(root);

@@ -44,8 +44,7 @@ const issueAdapter: ResourceAdapter<IssueState, IssueModel> = {
   store: issueStore,
 
   // GitHub ops
-  listRemote: (backend, opts?) =>
-    backend.listIssues(opts as IssueListOptions | undefined),
+  listRemote: (backend, opts?) => backend.listIssues(opts as IssueListOptions | undefined),
   getRemote: async (backend, id) => backend.getIssue(parseInt(id, 10)),
   createRemote: async (backend, item) =>
     backend.createIssue({
@@ -56,9 +55,7 @@ const issueAdapter: ResourceAdapter<IssueState, IssueModel> = {
     }),
   updateRemote: async (backend, id, updates) => {
     const state =
-      updates["state"] === "open" || updates["state"] === "closed"
-        ? (updates["state"])
-        : undefined;
+      updates["state"] === "open" || updates["state"] === "closed" ? updates["state"] : undefined;
     return backend.updateIssue(parseInt(id, 10), {
       title: updates["title"] as string | undefined,
       body: updates["body"] as string | undefined,
@@ -104,7 +101,11 @@ const issueAdapter: ResourceAdapter<IssueState, IssueModel> = {
 
   // Command options
   listRemoteOptions: [
-    { flags: "-s, --state <state>", description: "Filter by state (open, closed, all)", defaultValue: "open" },
+    {
+      flags: "-s, --state <state>",
+      description: "Filter by state (open, closed, all)",
+      defaultValue: "open",
+    },
     { flags: "--labels <labels...>", description: "Filter by labels" },
   ],
   planOptions: [
@@ -128,7 +129,9 @@ const issueAdapter: ResourceAdapter<IssueState, IssueModel> = {
   buildPlanItem: (options, group, existingItems) => {
     const nextId = existingItems.reduce((max, i) => Math.max(max, i.localId ?? 0), 0) + 1;
     const labels = options["labels"]
-      ? String(options["labels"]).split(",").map((l) => l.trim())
+      ? String(options["labels"])
+          .split(",")
+          .map((l) => l.trim())
       : [];
     return {
       localId: nextId,

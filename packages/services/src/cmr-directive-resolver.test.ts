@@ -4,7 +4,13 @@ import type { CmrDirective, RepoMetadata } from "@chimera-lab/core";
 vi.mock("./org-service.js", () => {
   return {
     getOrgService: (): object => ({
-      getReposByFilter: async ({ suffix }: { suffix: string }): Promise<Array<{ name: string; path: string; suffix: string; level: number; isTemplate: boolean }>> => {
+      getReposByFilter: async ({
+        suffix,
+      }: {
+        suffix: string;
+      }): Promise<
+        Array<{ name: string; path: string; suffix: string; level: number; isTemplate: boolean }>
+      > => {
         if (suffix === ".project") {
           return [
             {
@@ -18,7 +24,9 @@ vi.mock("./org-service.js", () => {
         }
         return [];
       },
-      getAllRepos: async (): Promise<Array<{ name: string; path: string; suffix: string; level: number; isTemplate: boolean }>> => [
+      getAllRepos: async (): Promise<
+        Array<{ name: string; path: string; suffix: string; level: number; isTemplate: boolean }>
+      > => [
         {
           name: "chimera-lab-cli.project",
           path: "/org/projects.topic/chimera-lab-cli.project",
@@ -62,7 +70,12 @@ vi.mock("./org-service.js", () => {
           isTemplate: true,
         },
       ],
-      getStats: async (): Promise<{ totalRepos: number; templateCount: number; bySuffix: Record<string, number>; byLevel: Record<string, number> }> => ({
+      getStats: async (): Promise<{
+        totalRepos: number;
+        templateCount: number;
+        bySuffix: Record<string, number>;
+        byLevel: Record<string, number>;
+      }> => ({
         totalRepos: 3,
         templateCount: 1,
         bySuffix: { ".project": 1, ".app": 1, ".topic": 1 },
@@ -88,7 +101,9 @@ vi.mock("./config-service.js", () => {
   return {
     ConfigService: class {
       private path: string;
-      constructor(path: string) { this.path = path; }
+      constructor(path: string) {
+        this.path = path;
+      }
       loadMetadata(): RepoMetadata | null {
         const parent = templateParents[this.path];
         if (parent !== undefined) {
@@ -290,15 +305,21 @@ describe("CmrDirectiveResolver", () => {
       path: "arts.topic/",
       url: "./arts.topic/",
     });
-    expect(parsed.items.some((item: { path: string }) => item.path === ".chimera-lab/.template/")).toBe(false);
+    expect(
+      parsed.items.some((item: { path: string }) => item.path === ".chimera-lab/.template/")
+    ).toBe(false);
   });
 
   it("resolves submodule.list including template when requested", async () => {
-    const result = await resolver.resolve(makeCmrDirective("submodule.list[output=json,include-template=true]"));
+    const result = await resolver.resolve(
+      makeCmrDirective("submodule.list[output=json,include-template=true]")
+    );
     expect(result.success).toBe(true);
     const parsed = JSON.parse(result.content || "{}");
     expect(Array.isArray(parsed.items)).toBe(true);
-    expect(parsed.items.some((item: { path: string }) => item.path === ".chimera-lab/.template/")).toBe(true);
+    expect(
+      parsed.items.some((item: { path: string }) => item.path === ".chimera-lab/.template/")
+    ).toBe(true);
   });
 
   it("resolves org.tools to a table of apps and packages", async () => {
@@ -354,4 +375,3 @@ describe("CmrDirectiveResolver", () => {
     expect(result.error).toContain("nonexistent.command");
   });
 });
-

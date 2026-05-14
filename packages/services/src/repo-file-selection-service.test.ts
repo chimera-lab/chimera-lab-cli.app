@@ -38,18 +38,17 @@ describe("RepoFileSelectionService", () => {
 
   it("filters files inside submodule paths from git ls-files output", async () => {
     const service = new RepoFileSelectionService(repoDir, {
-      listFiles: vi.fn().mockResolvedValue([
-        "README.md",
-        ".chimera-lab/.template",
-        ".chimera-lab/.template/README.md",
-        "docs/guide.md",
-      ]),
+      listFiles: vi
+        .fn()
+        .mockResolvedValue([
+          "README.md",
+          ".chimera-lab/.template",
+          ".chimera-lab/.template/README.md",
+          "docs/guide.md",
+        ]),
       getSubmodulePaths: vi.fn().mockResolvedValue([".chimera-lab/.template"]),
     });
 
-    await expect(service.listRepositoryFiles()).resolves.toEqual([
-      "README.md",
-      "docs/guide.md",
-    ]);
+    await expect(service.listRepositoryFiles()).resolves.toEqual(["README.md", "docs/guide.md"]);
   });
 });

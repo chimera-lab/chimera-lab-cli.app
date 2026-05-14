@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { findCmrDirectives, findPendingCmrDirectives, buildPendingCmrDirective } from "./template-directives.js";
+import {
+  findCmrDirectives,
+  findPendingCmrDirectives,
+  buildPendingCmrDirective,
+} from "./template-directives.js";
 
 describe("cmr directives", () => {
   it("parses a simple cmr directive", () => {
@@ -27,7 +31,8 @@ describe("cmr directives", () => {
   });
 
   it("parses a directive with multiple params", () => {
-    const content = '# Title\n\n<!-- <cmr cmd="org.list[suffix=app,pattern=cli]"> --><!-- </cmr> -->\n';
+    const content =
+      '# Title\n\n<!-- <cmr cmd="org.list[suffix=app,pattern=cli]"> --><!-- </cmr> -->\n';
     const result = findCmrDirectives(content);
 
     expect(result).toHaveLength(1);
@@ -126,7 +131,7 @@ describe("cmr directives", () => {
   });
 
   it("skips cmr directive with missing cmd", () => {
-    const content = '<!-- <cmr> --><!-- </cmr> -->\n';
+    const content = "<!-- <cmr> --><!-- </cmr> -->\n";
     const result = findCmrDirectives(content);
     expect(result).toHaveLength(0);
   });

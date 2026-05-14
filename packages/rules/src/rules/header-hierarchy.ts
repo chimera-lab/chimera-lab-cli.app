@@ -31,11 +31,9 @@ export class HeaderHierarchyRule extends BaseRule {
         // First header should be H1
         if (level !== 1) {
           issues.push(
-            this.createIssue(
-              `First header should be H1, found H${level}: "${rawText}"`,
-              line,
-              { severity: "info" }
-            )
+            this.createIssue(`First header should be H1, found H${level}: "${rawText}"`, line, {
+              severity: "info",
+            })
           );
         }
         lastLevel = level;

@@ -123,7 +123,7 @@ export class PlantUMLGenerator {
       "  BorderColor #616161",
       "  FontStyle bold",
       "}",
-      "",
+      ""
     );
 
     // Group components by type (sorted by ID for deterministic output)
@@ -158,7 +158,7 @@ export class PlantUMLGenerator {
       label: string,
       stereotype: string,
       color: string,
-      entries: ComponentEntry[],
+      entries: ComponentEntry[]
     ): void => {
       if (entries.length === 0) return;
       lines.push(`package "${label}" <<${stereotype}>> {`);
@@ -187,7 +187,7 @@ export class PlantUMLGenerator {
       };
 
       const sortedRels = [...this.relationshipMap.values()].sort((a, b) =>
-        `${a.srcId}|${a.dstId}`.localeCompare(`${b.srcId}|${b.dstId}`),
+        `${a.srcId}|${a.dstId}`.localeCompare(`${b.srcId}|${b.dstId}`)
       );
 
       for (const rel of sortedRels) {

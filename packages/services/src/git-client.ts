@@ -61,11 +61,7 @@ export class GitClient {
    */
   async getDefaultBranch(): Promise<string> {
     try {
-      const result = await this.git.raw([
-        "symbolic-ref",
-        "refs/remotes/origin/HEAD",
-        "--short",
-      ]);
+      const result = await this.git.raw(["symbolic-ref", "refs/remotes/origin/HEAD", "--short"]);
       return result.trim().replace("origin/", "");
     } catch {
       // Fallback to main
@@ -165,12 +161,7 @@ export class GitClient {
             ).trim();
             branch =
               (
-                await this.git.raw([
-                  "config",
-                  "-f",
-                  ".gitmodules",
-                  `submodule.${path}.branch`,
-                ])
+                await this.git.raw(["config", "-f", ".gitmodules", `submodule.${path}.branch`])
               ).trim() || undefined;
           } catch {
             // Ignore config read errors
@@ -320,12 +311,7 @@ export class GitClient {
    */
   async listFiles(options: GitListFilesOptions = {}): Promise<string[]> {
     const args = ["ls-files", "-z"];
-    const {
-      cached = true,
-      others = true,
-      modified = false,
-      excludeStandard = true,
-    } = options;
+    const { cached = true, others = true, modified = false, excludeStandard = true } = options;
 
     if (cached) {
       args.push("--cached");
@@ -517,12 +503,20 @@ export class GitClient {
       try {
         if (savedUrl) {
           await this.git.raw([
-            "config", "-f", ".gitmodules", `submodule.${submodulePath}.url`, savedUrl,
+            "config",
+            "-f",
+            ".gitmodules",
+            `submodule.${submodulePath}.url`,
+            savedUrl,
           ]);
         }
         if (savedBranch) {
           await this.git.raw([
-            "config", "-f", ".gitmodules", `submodule.${submodulePath}.branch`, savedBranch,
+            "config",
+            "-f",
+            ".gitmodules",
+            `submodule.${submodulePath}.branch`,
+            savedBranch,
           ]);
         }
       } catch {

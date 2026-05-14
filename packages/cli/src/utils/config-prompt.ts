@@ -39,12 +39,12 @@ export function warnMissingSetting(
 ): void {
   if (warnedKeys.has(key)) return;
   warnedKeys.add(key);
-  const field = SETTINGS_FIELDS.find(f => f.key === key);
+  const field = SETTINGS_FIELDS.find((f) => f.key === key);
   const label = field?.label ?? key;
   const where = options.source ? ` while ${options.source}` : "";
   output.warning(`${label} (\`${key}\`) is missing${where}`);
   console.warn(
-    `  ${icons.info} ${options.suggestion ?? "Run `cmr config init` to fill it interactively, or `cmr config set " + key + " \"…\"` to set it directly."}`
+    `  ${icons.info} ${options.suggestion ?? "Run `cmr config init` to fill it interactively, or `cmr config set " + key + ' "…"` to set it directly.'}`
   );
 }
 
@@ -52,10 +52,7 @@ export function warnMissingSetting(
  * Conditional warn — silently no-ops when `key` is not registered as an
  * important settings field. Convenient for the var-resolution loop.
  */
-export function maybeWarnMissingSetting(
-  key: string,
-  options: { source?: string } = {}
-): void {
+export function maybeWarnMissingSetting(key: string, options: { source?: string } = {}): void {
   if (!isImportantSettingsKey(key)) return;
   warnMissingSetting(key, options);
 }
@@ -80,14 +77,14 @@ function isInteractive(): boolean {
 export async function promptForMissingSettings(
   options: PromptForMissingSettingsOptions
 ): Promise<PromptForMissingSettingsResult> {
-  const current: RepoConfig = (options.current ?? {});
+  const current: RepoConfig = options.current ?? {};
   let working = current;
 
   const candidates = listMissingSettings(current, {
     onlyImportant: options.onlyImportant,
   });
   const wanted: SettingsFieldDefinition<unknown>[] = options.only
-    ? candidates.filter(f => options.only!.includes(f.key))
+    ? candidates.filter((f) => options.only!.includes(f.key))
     : candidates;
 
   const filled: string[] = [];

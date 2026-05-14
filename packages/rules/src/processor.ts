@@ -73,7 +73,9 @@ export class DocumentProcessor {
     ignoreState?: ReturnType<typeof getIgnoreState>
   ): DocumentValidationResult {
     const repoTypeSuffix = this.options.repoType
-      ? (this.options.repoType.startsWith(".") ? this.options.repoType : `.${this.options.repoType}`)
+      ? this.options.repoType.startsWith(".")
+        ? this.options.repoType
+        : `.${this.options.repoType}`
       : undefined;
     const repoTypePolicy = repoTypeSuffix
       ? resolveRepoTypePolicy(repoTypeSuffix, this.options.policyOverride)
@@ -92,7 +94,7 @@ export class DocumentProcessor {
 
     // Resolve effective rules for this document (filter by policy)
     const effectiveRules = repoTypePolicy?.disabledRules?.length
-      ? this.rules.filter(r => !repoTypePolicy.disabledRules!.includes(r.name))
+      ? this.rules.filter((r) => !repoTypePolicy.disabledRules!.includes(r.name))
       : this.rules;
 
     for (const rule of effectiveRules) {
@@ -100,7 +102,11 @@ export class DocumentProcessor {
 
       // Filter out ignored issues
       for (const issue of issues) {
-        if (ignoreState && issue.line !== undefined && isIgnored(ignoreState, rule.name, issue.line)) {
+        if (
+          ignoreState &&
+          issue.line !== undefined &&
+          isIgnored(ignoreState, rule.name, issue.line)
+        ) {
           continue;
         }
         allIssues.push(issue);
@@ -108,9 +114,7 @@ export class DocumentProcessor {
     }
 
     const errorCount = allIssues.filter((i) => i.severity === "error").length;
-    const warningCount = allIssues.filter(
-      (i) => i.severity === "warning"
-    ).length;
+    const warningCount = allIssues.filter((i) => i.severity === "warning").length;
     const infoCount = allIssues.filter((i) => i.severity === "info").length;
 
     return {

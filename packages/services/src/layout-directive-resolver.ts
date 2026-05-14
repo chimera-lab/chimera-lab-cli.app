@@ -19,10 +19,7 @@
 
 import { parseLayoutDirectives, replaceDirectiveContent } from "@chimera-lab/core";
 import type { LayoutDirectiveNode } from "@chimera-lab/core";
-import {
-  defaultDataProviderRegistry,
-  type RenderContext,
-} from "./data/provider.js";
+import { defaultDataProviderRegistry, type RenderContext } from "./data/provider.js";
 import { MarkdownVisitor } from "./render/markdown-visitor.js";
 import type { DirectiveVisitor, BindingScope } from "./render/visitor.js";
 
@@ -84,10 +81,7 @@ export class LayoutDirectiveResolver {
    * @param content  Markdown source string.
    * @param options  Resolution options.
    */
-  async resolve(
-    content: string,
-    options: LayoutResolveOptions
-  ): Promise<LayoutResolveResult> {
+  async resolve(content: string, options: LayoutResolveOptions): Promise<LayoutResolveResult> {
     const ctx: RenderContext = {
       cwd: options.cwd,
       cache: new Map(),

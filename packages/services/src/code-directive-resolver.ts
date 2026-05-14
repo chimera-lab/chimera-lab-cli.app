@@ -11,10 +11,7 @@
  */
 
 import type { CodeNode } from "@chimera-lab/core";
-import {
-  getVarDeclaration,
-  hasVarDeclaration,
-} from "@chimera-lab/core";
+import { getVarDeclaration, hasVarDeclaration } from "@chimera-lab/core";
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
@@ -69,10 +66,7 @@ export function resolveCodeDirectives(
     const newCodeBlock =
       declarations.length === 0
         ? "```" + node.lang + "\n" + node.codeBody + "```"
-        : "```" + node.lang + "\n" +
-        declarations.join("\n") + "\n\n" +
-        node.codeBody +
-        "```";
+        : "```" + node.lang + "\n" + declarations.join("\n") + "\n\n" + node.codeBody + "```";
 
     // Take the exact original text for this node from the current result
     // (safe because nodes are processed in reverse offset order — earlier
@@ -84,10 +78,7 @@ export function resolveCodeDirectives(
     const fenceRe = /```[\w.-]*\n[\s\S]*?```/;
     const replacement = originalNodeText.replace(fenceRe, newCodeBlock);
 
-    result =
-      result.slice(0, node.range.start) +
-      replacement +
-      result.slice(node.range.end);
+    result = result.slice(0, node.range.start) + replacement + result.slice(node.range.end);
   }
 
   return result;

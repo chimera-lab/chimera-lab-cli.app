@@ -80,10 +80,7 @@ export function resolveLinkDirectives(
       replacement = replacement.replace(node.rawOpen, addAppliedAttr(node.rawOpen));
     }
 
-    result =
-      result.slice(0, node.range.start) +
-      replacement +
-      result.slice(node.range.end);
+    result = result.slice(0, node.range.start) + replacement + result.slice(node.range.end);
   }
 
   return result;

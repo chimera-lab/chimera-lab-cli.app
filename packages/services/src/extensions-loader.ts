@@ -62,15 +62,15 @@ export async function loadExtensions(repoRoot: string): Promise<void> {
     ) {
       throw new Error(
         `Failed to load extensions from ${extensionsPath}: ${msg}\n` +
-        `Install @chimera-lab/registry as a dependency of your project:\n` +
-        `  pnpm add @chimera-lab/registry\n` +
-        `  npm install @chimera-lab/registry`
+          `Install @chimera-lab/registry as a dependency of your project:\n` +
+          `  pnpm add @chimera-lab/registry\n` +
+          `  npm install @chimera-lab/registry`
       );
     }
 
     throw new Error(
       `Failed to load extensions from ${extensionsPath}: ${msg}\n` +
-      `Ensure .chimera-lab/extensions.js is valid ESM or CommonJS.`
+        `Ensure .chimera-lab/extensions.js is valid ESM or CommonJS.`
     );
   }
 }

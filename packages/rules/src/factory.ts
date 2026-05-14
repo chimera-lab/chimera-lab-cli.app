@@ -54,9 +54,7 @@ for (const RuleClass of BUILTIN_RULES) {
  * Create all available rules (built-in + registered plugins)
  */
 export function createAllRules(): DocumentRule[] {
-  return Array.from(getRegisteredRuleClasses().values()).map(
-    (RuleClass) => new RuleClass()
-  );
+  return Array.from(getRegisteredRuleClasses().values()).map((RuleClass) => new RuleClass());
 }
 
 /**

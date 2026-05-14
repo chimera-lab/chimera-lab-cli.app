@@ -10,7 +10,7 @@ function buildBashSrc(codeLines: string[]): string {
     '<!-- <code lang="bash"> -->',
     '<!-- <data name="REPO_SRC"> -->',
     '<!-- <var key="repo.remote"> --><!-- </var> -->',
-    '<!-- </data> -->',
+    "<!-- </data> -->",
     "```bash",
     ...codeLines,
     "```",
@@ -24,7 +24,11 @@ describe("resolveCodeDirectives", () => {
   it("prepends shell-style var for bash when REPO_SRC not in block", () => {
     const content = buildBashSrc(["git clone $REPO_SRC"]);
     const nodes = parseCodeDirectives(content);
-    const result = resolveCodeDirectives(nodes, { "repo.remote": "https://github.com/x/y" }, content);
+    const result = resolveCodeDirectives(
+      nodes,
+      { "repo.remote": "https://github.com/x/y" },
+      content
+    );
     expect(result).toContain("REPO_SRC=https://github.com/x/y");
     expect(result).toContain("git clone $REPO_SRC");
   });
@@ -32,7 +36,11 @@ describe("resolveCodeDirectives", () => {
   it("preserves directive wrapper after resolution (idempotent structure)", () => {
     const content = buildBashSrc(["git clone $REPO_SRC"]);
     const nodes = parseCodeDirectives(content);
-    const result = resolveCodeDirectives(nodes, { "repo.remote": "https://github.com/x/y" }, content);
+    const result = resolveCodeDirectives(
+      nodes,
+      { "repo.remote": "https://github.com/x/y" },
+      content
+    );
     // Directive tags must survive so the file can be re-rendered
     expect(result).toContain('<!-- <code lang="bash"> -->');
     expect(result).toContain("<!-- </code> -->");
@@ -43,12 +51,13 @@ describe("resolveCodeDirectives", () => {
   });
 
   it("does not inject duplicate when REPO_SRC already declared in block", () => {
-    const content = buildBashSrc([
-      "REPO_SRC=https://github.com/x/y",
-      "git clone $REPO_SRC",
-    ]);
+    const content = buildBashSrc(["REPO_SRC=https://github.com/x/y", "git clone $REPO_SRC"]);
     const nodes = parseCodeDirectives(content);
-    const result = resolveCodeDirectives(nodes, { "repo.remote": "https://github.com/x/y" }, content);
+    const result = resolveCodeDirectives(
+      nodes,
+      { "repo.remote": "https://github.com/x/y" },
+      content
+    );
     // REPO_SRC= appears exactly once (the original line, no duplicate prepended)
     const matches = result.match(/REPO_SRC=/g);
     expect(matches).toHaveLength(1);
@@ -59,7 +68,7 @@ describe("resolveCodeDirectives", () => {
       '<!-- <code lang="html"> -->',
       '<!-- <data name="APP_URL"> -->',
       '<!-- <var key="app.url"> --><!-- </var> -->',
-      '<!-- </data> -->',
+      "<!-- </data> -->",
       "```html",
       '<a href="APP_URL">click</a>',
       "```",
@@ -79,7 +88,7 @@ describe("resolveCodeDirectives", () => {
       '<!-- <code lang="js"> -->',
       '<!-- <data name="API_URL"> -->',
       '<!-- <var key="api.url"> --><!-- </var> -->',
-      '<!-- </data> -->',
+      "<!-- </data> -->",
       "```js",
       "fetch(API_URL)",
       "```",
@@ -96,11 +105,9 @@ describe("resolveCodeDirectives", () => {
   it("warns and skips injection when var key is not found in vars dict", () => {
     const content = buildBashSrc(["git clone $REPO_SRC"]);
     const nodes = parseCodeDirectives(content);
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => { });
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const result = resolveCodeDirectives(nodes, {}, content);
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('"repo.remote"')
-    );
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('"repo.remote"'));
     expect(result).not.toContain("REPO_SRC=");
     expect(result).toContain("git clone $REPO_SRC");
     // Directive must still be present even when no injection happened
@@ -115,4 +122,3 @@ describe("resolveCodeDirectives", () => {
     expect(result).toBe(content);
   });
 });
-

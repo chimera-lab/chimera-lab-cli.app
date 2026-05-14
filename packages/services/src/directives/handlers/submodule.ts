@@ -16,10 +16,7 @@ function isTemplateSubmodulePath(submodulePath: string): boolean {
 }
 
 function parseIncludeTemplate(params: Record<string, string>): boolean {
-  const raw =
-    params["include-template"] ??
-    params["include-templates"] ??
-    params.includeTemplate;
+  const raw = params["include-template"] ?? params["include-templates"] ?? params.includeTemplate;
   if (!raw) return false;
   const normalized = raw.toLowerCase();
   return normalized === "1" || normalized === "true" || normalized === "yes";
@@ -131,9 +128,7 @@ defaultRegistry.register({
       // Build full HTTPS link including the pinned commit hash
       const httpsBase = sub.url ? gitUrlToHttps(sub.url) : "";
       const githubSlug = httpsBase ? extractGithubSlug(httpsBase) : null;
-      const httpLink = httpsBase
-        ? (sub.hash ? `${httpsBase}/tree/${sub.hash}` : httpsBase)
-        : null;
+      const httpLink = httpsBase ? (sub.hash ? `${httpsBase}/tree/${sub.hash}` : httpsBase) : null;
       return {
         name: sub.name,
         type: typeName,
@@ -155,7 +150,9 @@ defaultRegistry.register({
       : ["Name", "Type", "Path"];
     const rows = items.map((item) => {
       const base = [item.name, item.type || "-", item.path];
-      return hasDescription ? [...base, (item as { description?: string | null }).description ?? "-"] : base;
+      return hasDescription
+        ? [...base, (item as { description?: string | null }).description ?? "-"]
+        : base;
     });
     return { success: true, content: mdTable(headers, rows) };
   },

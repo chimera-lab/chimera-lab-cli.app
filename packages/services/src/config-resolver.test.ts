@@ -7,7 +7,10 @@ describe("ConfigResolver", () => {
 
     vi.doMock("node:fs", () => ({ existsSync: (): boolean => true }));
     vi.doMock("./path-resolver.js", () => ({
-      getPathResolver: (): { getRepoPath: () => Promise<string>; getOrgPath: () => Promise<string> } => ({
+      getPathResolver: (): {
+        getRepoPath: () => Promise<string>;
+        getOrgPath: () => Promise<string>;
+      } => ({
         getRepoPath: async (): Promise<string> => "/repo",
         getOrgPath: async (): Promise<string> => "/org",
       }),
@@ -23,7 +26,9 @@ describe("ConfigResolver", () => {
       },
     }));
     vi.doMock("./json-io.js", () => ({
-      readValidatedJsonFile: (): { data: { template: string } } => ({ data: { template: "org.template" } }),
+      readValidatedJsonFile: (): { data: { template: string } } => ({
+        data: { template: "org.template" },
+      }),
     }));
 
     const { ConfigResolver } = await import("./config-resolver.js");
@@ -40,7 +45,10 @@ describe("ConfigResolver", () => {
 
     vi.doMock("node:fs", () => ({ existsSync: (): boolean => true }));
     vi.doMock("./path-resolver.js", () => ({
-      getPathResolver: (): { getRepoPath: () => Promise<string>; getOrgPath: () => Promise<string> } => ({
+      getPathResolver: (): {
+        getRepoPath: () => Promise<string>;
+        getOrgPath: () => Promise<string>;
+      } => ({
         getRepoPath: async (): Promise<string> => "/repo",
         getOrgPath: async (): Promise<string> => "/org",
       }),

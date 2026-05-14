@@ -51,23 +51,15 @@ describe("parseReferences", () => {
   });
 
   it("handles emoji shortcode prefix on section header", () => {
-    const content = [
-      "## :books: References",
-      "",
-      "- [Skill A](./skills/a.md)",
-      "",
-    ].join("\n");
+    const content = ["## :books: References", "", "- [Skill A](./skills/a.md)", ""].join("\n");
 
     expect(parseReferences(content)).toEqual(["./skills/a.md"]);
   });
 
   it("returns hrefs only, not display text", () => {
-    const content = [
-      "## References",
-      "",
-      "- [My Display Text](https://example.org/page)",
-      "",
-    ].join("\n");
+    const content = ["## References", "", "- [My Display Text](https://example.org/page)", ""].join(
+      "\n"
+    );
 
     const result = parseReferences(content);
     expect(result).toEqual(["https://example.org/page"]);
@@ -97,12 +89,7 @@ describe("parseReferences", () => {
   });
 
   it("handles Related Topics section as an alias for References", () => {
-    const content = [
-      "## Related Topics",
-      "",
-      "- [Topic One](./topic-one.md)",
-      "",
-    ].join("\n");
+    const content = ["## Related Topics", "", "- [Topic One](./topic-one.md)", ""].join("\n");
 
     expect(parseReferences(content)).toEqual(["./topic-one.md"]);
   });

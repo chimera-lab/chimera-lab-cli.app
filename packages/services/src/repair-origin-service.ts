@@ -77,11 +77,7 @@ function parseGitHubRemote(url: string): { owner: string; repoName: string } | n
  * Run a gh CLI command and return parsed JSON output.
  * Returns null on failure.
  */
-function ghJson<T>(
-  args: string[],
-  spawnFn: SpawnSyncFn,
-  cwd?: string
-): T | null {
+function ghJson<T>(args: string[], spawnFn: SpawnSyncFn, cwd?: string): T | null {
   try {
     const result = spawnFn("gh", args, {
       cwd,
@@ -162,8 +158,19 @@ export class RepairOriginService {
     gitClientFactory?: (repoPath: string) => GitClientLike
   ) {
     this.orgPath = orgPath;
-    this.spawnFn = spawnFn ?? ((cmd, args, opts): { status: number | null; stdout: string; stderr: string } => spawnSync(cmd, args, opts as Parameters<typeof spawnSync>[2]) as { status: number | null; stdout: string; stderr: string });
-    this.execFn = execFn ?? ((cmd, args, opts): void => { execFileSync(cmd, args, opts as Parameters<typeof execFileSync>[2]); });
+    this.spawnFn =
+      spawnFn ??
+      ((cmd, args, opts): { status: number | null; stdout: string; stderr: string } =>
+        spawnSync(cmd, args, opts as Parameters<typeof spawnSync>[2]) as {
+          status: number | null;
+          stdout: string;
+          stderr: string;
+        });
+    this.execFn =
+      execFn ??
+      ((cmd, args, opts): void => {
+        execFileSync(cmd, args, opts as Parameters<typeof execFileSync>[2]);
+      });
     this.gitClientFactory = gitClientFactory ?? ((path): GitClientLike => new GitClient(path));
   }
 
@@ -176,7 +183,10 @@ export class RepairOriginService {
    * Does not modify any state.
    * @param templateOverride - explicit template name to use instead of auto-detecting
    */
-  async runPreflight(repoPath: string, templateOverride?: string): Promise<RepairOriginPreflightResult> {
+  async runPreflight(
+    repoPath: string,
+    templateOverride?: string
+  ): Promise<RepairOriginPreflightResult> {
     const issues: string[] = [];
 
     const git = this.gitClientFactory(repoPath);
@@ -197,11 +207,10 @@ export class RepairOriginService {
     }
 
     // 2. Working tree must be clean (ignore submodule internal state)
-    const gitStatus = this.spawnFn(
-      "git",
-      ["status", "--porcelain", "--ignore-submodules=all"],
-      { cwd: repoPath, encoding: "utf8" }
-    );
+    const gitStatus = this.spawnFn("git", ["status", "--porcelain", "--ignore-submodules=all"], {
+      cwd: repoPath,
+      encoding: "utf8",
+    });
     const workingTreeClean = gitStatus.status === 0 && gitStatus.stdout.trim() === "";
     if (!workingTreeClean) {
       issues.push("Working tree has uncommitted changes — commit or stash before repairing");
@@ -435,12 +444,7 @@ export class RepairOriginService {
     const { owner, repoName, templateName } = preflight;
     const stamp = todayStamp();
 
-    const defaultBackupDir = join(
-      process.env["HOME"] ?? "/tmp",
-      ".chimera-lab",
-      "backups",
-      stamp
-    );
+    const defaultBackupDir = join(process.env["HOME"] ?? "/tmp", ".chimera-lab", "backups", stamp);
     const backupDir = options.backupDir ?? defaultBackupDir;
 
     const checkpoints: RepairOriginCheckpoint[] = this.buildCheckpointPlan(preflight);

@@ -28,10 +28,7 @@ function getSuggestions(text: string, maxSuggestions = 3): string[] {
 
   for (const name of knownHeaders) {
     // Check prefix match
-    if (
-      textLower.length >= 3 &&
-      name.toLowerCase().startsWith(textLower.slice(0, 3))
-    ) {
+    if (textLower.length >= 3 && name.toLowerCase().startsWith(textLower.slice(0, 3))) {
       suggestions.push(name);
       if (suggestions.length >= maxSuggestions) break;
       continue;
@@ -60,7 +57,8 @@ function getSuggestions(text: string, maxSuggestions = 3): string[] {
 
 export class TypedHeaderContentRule extends BaseRule {
   readonly name = "typed-header-content";
-  readonly description = "Validate headers against typed headers registry (H2 must be typed; typed headers at any level are validated)";
+  readonly description =
+    "Validate headers against typed headers registry (H2 must be typed; typed headers at any level are validated)";
   readonly category = "headers" as const;
   readonly defaultSeverity = "error" as const;
 
@@ -74,8 +72,11 @@ export class TypedHeaderContentRule extends BaseRule {
     const mergedConfig = fmConfig ? { ...config, ...fmConfig } : config;
 
     // Check if enforcement is enabled
-    const validation = isRecord(mergedConfig["validation"]) ? mergedConfig["validation"] : undefined;
-    const headerSettings = validation && isRecord(validation["headers"]) ? validation["headers"] : undefined;
+    const validation = isRecord(mergedConfig["validation"])
+      ? mergedConfig["validation"]
+      : undefined;
+    const headerSettings =
+      validation && isRecord(validation["headers"]) ? validation["headers"] : undefined;
 
     const enforceTypedHeaders =
       typeof headerSettings?.["enforceTypedHeaders"] === "boolean"
@@ -94,10 +95,7 @@ export class TypedHeaderContentRule extends BaseRule {
       const cleanText = stripEmoji(header.text);
 
       // Skip Table of Contents (special case)
-      if (
-        cleanText.toLowerCase() === "table of contents" ||
-        cleanText.toLowerCase() === "toc"
-      ) {
+      if (cleanText.toLowerCase() === "table of contents" || cleanText.toLowerCase() === "toc") {
         continue;
       }
 
@@ -143,7 +141,7 @@ export class TypedHeaderContentRule extends BaseRule {
     if (issues.length === 0) return null;
 
     // Split content into lines
-    const lines = context.document.content.split('\n');
+    const lines = context.document.content.split("\n");
     let changed = false;
 
     // Sort issues by line descending (bottom-to-top processing)
@@ -151,7 +149,7 @@ export class TypedHeaderContentRule extends BaseRule {
 
     for (const issue of sortedIssues) {
       const headerText = issue.context?.headerText;
-      if (typeof headerText !== 'string') continue;
+      if (typeof headerText !== "string") continue;
 
       // Find unambiguous fix using precise containment matching
       const match = this.findUnambiguousFix(headerText);
@@ -176,7 +174,7 @@ export class TypedHeaderContentRule extends BaseRule {
       changed = true;
     }
 
-    return changed ? lines.join('\n') : null;
+    return changed ? lines.join("\n") : null;
   }
 
   /**
@@ -190,24 +188,20 @@ export class TypedHeaderContentRule extends BaseRule {
 
     // Strategy 1: The invalid text contains exactly one typed header name
     // e.g. "Configuration Guide" contains "Configuration"
-    const containMatches = knownHeaders.filter(
-      (name) => textLower.includes(name.toLowerCase())
-    );
+    const containMatches = knownHeaders.filter((name) => textLower.includes(name.toLowerCase()));
     if (containMatches.length === 1) return containMatches[0]!;
 
     // Strategy 2: Exactly one typed header name contains the invalid text
     // e.g. "Config" is contained in "Configuration"
     if (textLower.length >= 4) {
-      const reverseMatches = knownHeaders.filter(
-        (name) => name.toLowerCase().includes(textLower)
-      );
+      const reverseMatches = knownHeaders.filter((name) => name.toLowerCase().includes(textLower));
       if (reverseMatches.length === 1) return reverseMatches[0]!;
     }
 
     // Strategy 3: Check variable headers — text starts with a variable header prefix
     // e.g. "Step: Configure" matches "Step: <description>"
-    if (text.includes(':')) {
-      const prefix = text.split(':')[0]?.trim().toLowerCase();
+    if (text.includes(":")) {
+      const prefix = text.split(":")[0]?.trim().toLowerCase();
       if (prefix) {
         // Variable headers are kept as-is (user text is correct form)
         // No auto-fix for variable headers
@@ -223,7 +217,7 @@ export class TypedHeaderContentRule extends BaseRule {
   private getFrontmatterConfig(content: string): Record<string, unknown> | null {
     try {
       const { frontmatter } = parseFrontmatter(content);
-      if (frontmatter && typeof frontmatter === 'object' && Object.keys(frontmatter).length > 0) {
+      if (frontmatter && typeof frontmatter === "object" && Object.keys(frontmatter).length > 0) {
         return frontmatter as Record<string, unknown>;
       }
     } catch {

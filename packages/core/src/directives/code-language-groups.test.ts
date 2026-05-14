@@ -21,9 +21,7 @@ describe("getVarDeclaration", () => {
   });
 
   it("typescript — const declaration", () => {
-    expect(getVarDeclaration("typescript", "TOKEN", "abc123")).toBe(
-      'const TOKEN = "abc123"'
-    );
+    expect(getVarDeclaration("typescript", "TOKEN", "abc123")).toBe('const TOKEN = "abc123"');
   });
 
   it("python — assignment declaration", () => {

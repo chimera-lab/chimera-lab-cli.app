@@ -16,12 +16,17 @@ defaultRegistry.register({
 
     const stack = inferTechStack(repoPath);
     if (stack.length === 0) {
-      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No recognizable tech stack detected._" };
     }
 
     if (params.output === "json") {
-      const items = stack.map((e) => ({ name: e.name, category: e.category, version: e.version ?? "" }));
+      const items = stack.map((e) => ({
+        name: e.name,
+        category: e.category,
+        version: e.version ?? "",
+      }));
       return { success: true, content: JSON.stringify({ items }) };
     }
 

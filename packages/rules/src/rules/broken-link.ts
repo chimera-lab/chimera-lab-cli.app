@@ -48,18 +48,14 @@ export class BrokenLinkRule extends BaseRule {
       // Check if file exists
       if (!existsSync(targetPath)) {
         issues.push(
-          this.createIssue(
-            `Broken link: "${link.href}" - file not found`,
-            link.line,
-            {
-              context: {
-                href: link.href,
-                targetPath,
-                text: link.text,
-              },
-              fix: `Remove or fix link to "${link.href}"`,
-            }
-          )
+          this.createIssue(`Broken link: "${link.href}" - file not found`, link.line, {
+            context: {
+              href: link.href,
+              targetPath,
+              text: link.text,
+            },
+            fix: `Remove or fix link to "${link.href}"`,
+          })
         );
       }
     }
@@ -73,7 +69,7 @@ export class BrokenLinkRule extends BaseRule {
     let hasChanges = false;
 
     // Collect broken links with their line indices
-    const brokenLinks: Array<{ link: typeof document.links[0]; lineIndex: number }> = [];
+    const brokenLinks: Array<{ link: (typeof document.links)[0]; lineIndex: number }> = [];
 
     for (const link of document.links) {
       // Skip external links
@@ -138,11 +134,7 @@ export class BrokenLinkRule extends BaseRule {
    * (the intended target), then walk upward from the current directory
    * toward repo root checking if the suffix exists at each level.
    */
-  private findCorrectPath(
-    brokenHref: string,
-    currentDir: string,
-    repoRoot: string
-  ): string | null {
+  private findCorrectPath(brokenHref: string, currentDir: string, repoRoot: string): string | null {
     // Extract the meaningful suffix from the broken path
     // e.g., "../../README.md" → "README.md"
     // e.g., "./.github/skills/template/SKILL.md" → ".github/skills/template/SKILL.md"

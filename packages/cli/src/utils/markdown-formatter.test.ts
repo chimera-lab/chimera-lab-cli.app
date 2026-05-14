@@ -19,10 +19,7 @@ describe("renderMarkdownTable", () => {
   });
 
   it("renders correct number of rows", () => {
-    const result = renderMarkdownTable(
-      ["H"],
-      [["r1"], ["r2"], ["r3"]],
-    );
+    const result = renderMarkdownTable(["H"], [["r1"], ["r2"], ["r3"]]);
     const lines = result.split("\n");
     // header + separator + 3 data rows
     expect(lines).toHaveLength(5);
@@ -48,17 +45,13 @@ describe("renderMarkdownTree", () => {
   });
 
   it("uses 📚 icon for .topic suffix", () => {
-    const result = renderMarkdownTree([
-      { name: "science", level: 0, suffix: ".topic" },
-    ]);
+    const result = renderMarkdownTree([{ name: "science", level: 0, suffix: ".topic" }]);
     expect(result).toContain("📚");
     expect(result).toContain("(.topic)");
   });
 
   it("uses custom icon when provided", () => {
-    const result = renderMarkdownTree([
-      { name: "item", level: 0, suffix: ".topic", icon: "star" },
-    ]);
+    const result = renderMarkdownTree([{ name: "item", level: 0, suffix: ".topic", icon: "star" }]);
     // custom icon overrides the default 📚
     expect(result).not.toContain("📚");
   });

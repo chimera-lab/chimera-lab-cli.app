@@ -61,11 +61,9 @@ export class LayoutDirectivesRule extends BaseRule {
         // ── 3. Missing required `text` attribute ──────────────────────────
         if (!node.attrs["text"]) {
           issues.push(
-            this.createIssue(
-              '<list> is missing required attribute "text"',
-              line,
-              { severity: "error" }
-            )
+            this.createIssue('<list> is missing required attribute "text"', line, {
+              severity: "error",
+            })
           );
         }
       } else if (node.type === "table") {

@@ -144,7 +144,7 @@ export class ForeachExecutor {
 
       const statusChar = match[1] ?? " ";
       const sha1 = match[2] ?? "";
-      const relPath = match[3] ?? "";  // relative to currentDir
+      const relPath = match[3] ?? ""; // relative to currentDir
       const isPopulated = statusChar !== "-";
 
       const fullSubPath = pathPrefix ? `${pathPrefix}/${relPath}` : relPath;
@@ -153,7 +153,10 @@ export class ForeachExecutor {
       if (!fullSubPath) continue;
 
       // Skip template submodules unless explicitly included
-      if (!includeTemplates && DEFAULT_IGNORE_PATTERNS.some((p) => fullSubPath === p || fullSubPath.endsWith(`/${p}`))) {
+      if (
+        !includeTemplates &&
+        DEFAULT_IGNORE_PATTERNS.some((p) => fullSubPath === p || fullSubPath.endsWith(`/${p}`))
+      ) {
         continue;
       }
 
@@ -382,10 +385,7 @@ export class ForeachExecutor {
   /**
    * Check if execution should continue after an error
    */
-  private shouldContinue(
-    exitCode: number,
-    continueOnError: boolean | number | undefined
-  ): boolean {
+  private shouldContinue(exitCode: number, continueOnError: boolean | number | undefined): boolean {
     if (continueOnError === true) {
       return true;
     }
@@ -442,9 +442,7 @@ export class ForeachExecutor {
       const groups = this.groupByParent(submodules, jobs);
       // Sort groups by size descending so larger groups start first
       // This prevents sequential tail where a large group finishes alone
-      const groupNames = Object.keys(groups).sort(
-        (a, b) => groups[b]!.length - groups[a]!.length
-      );
+      const groupNames = Object.keys(groups).sort((a, b) => groups[b]!.length - groups[a]!.length);
 
       // Execute groups in parallel, but submodules within each group sequentially
       const executingGroups = new Set<Promise<SubmoduleExecResult[]>>();
@@ -472,7 +470,11 @@ export class ForeachExecutor {
 
             // Check if any result should abort
             for (const r of groupResults) {
-              if (!r.success && !r.skipped && !this.shouldContinue(r.exitCode, options.continueOnError)) {
+              if (
+                !r.success &&
+                !r.skipped &&
+                !this.shouldContinue(r.exitCode, options.continueOnError)
+              ) {
                 aborted = true;
                 break;
               }

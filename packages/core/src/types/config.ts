@@ -76,7 +76,7 @@ export type BadgeDefinition = z.infer<typeof BadgeDefinitionSchema>;
  * Convert a vars array to a key→value record for template rendering.
  */
 export function varsToRecord(vars: VarDefinition[]): Record<string, unknown> {
-  return Object.fromEntries(vars.map(v => [v.key, v.value]));
+  return Object.fromEntries(vars.map((v) => [v.key, v.value]));
 }
 
 /**
@@ -159,9 +159,7 @@ export const ConfigSchema = z
      * Values are glob arrays; a single string is also accepted for one-pattern groups.
      * Consumed by template/file-selection helpers; cascade is repo-deep-merge over org.
      */
-    patterns: z
-      .record(z.union([z.array(z.string()), z.string()]))
-      .optional(),
+    patterns: z.record(z.union([z.array(z.string()), z.string()])).optional(),
   })
   .passthrough();
 

@@ -125,11 +125,7 @@ export const output = {
 /**
  * Format table row
  */
-export function formatRow(
-  columns: string[],
-  widths: number[],
-  separator = "  "
-): string {
+export function formatRow(columns: string[], widths: number[], separator = "  "): string {
   return columns
     .map((col, i) => {
       const width = widths[i] ?? 20;
@@ -141,18 +137,11 @@ export function formatRow(
 /**
  * Print a simple table
  */
-export function printTable(
-  headers: string[],
-  rows: string[][],
-  widths?: number[]
-): void {
+export function printTable(headers: string[], rows: string[][], widths?: number[]): void {
   const desiredWidths =
     widths ??
     headers.map((h, i) => {
-      const maxContent = Math.max(
-        visibleLength(h),
-        ...rows.map((r) => visibleLength(r[i] ?? ""))
-      );
+      const maxContent = Math.max(visibleLength(h), ...rows.map((r) => visibleLength(r[i] ?? "")));
       return Math.min(maxContent, 50);
     });
 

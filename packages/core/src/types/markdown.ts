@@ -133,14 +133,16 @@ export type ParsedDocument = z.infer<typeof ParsedDocumentSchema>;
 /**
  * YAML frontmatter extracted from document
  */
-export const FrontmatterSchema = z.object({
-  /** Document name/identifier */
-  name: z.string().optional(),
-  /** Human-readable description */
-  description: z.string().optional(),
-  /** Associated agent name */
-  agent: z.string().optional(),
-  /** Additional metadata (catch-all) */
-}).passthrough();
+export const FrontmatterSchema = z
+  .object({
+    /** Document name/identifier */
+    name: z.string().optional(),
+    /** Human-readable description */
+    description: z.string().optional(),
+    /** Associated agent name */
+    agent: z.string().optional(),
+    /** Additional metadata (catch-all) */
+  })
+  .passthrough();
 
 export type Frontmatter = z.infer<typeof FrontmatterSchema>;

@@ -179,7 +179,7 @@ export class GraphvizGenerator {
     comment?: string,
     graphAttrs?: Record<string, string>,
     nodeAttrs?: Record<string, string>,
-    edgeAttrs?: Record<string, string>,
+    edgeAttrs?: Record<string, string>
   ): DotGraph {
     return {
       name,
@@ -206,7 +206,7 @@ export class GraphvizGenerator {
     nodeId: string,
     label: string,
     styleType: string,
-    shape?: string,
+    shape?: string
   ): void {
     const base = NODE_STYLES[styleType] ?? NODE_STYLES["default"] ?? {};
     const attrs: Record<string, string> = { ...base };
@@ -231,7 +231,7 @@ export class GraphvizGenerator {
     src: string,
     dst: string,
     label?: string,
-    styleType = "hierarchy",
+    styleType = "hierarchy"
   ): void {
     const base = EDGE_STYLES[styleType] ?? EDGE_STYLES["hierarchy"] ?? {};
     const attrs: Record<string, string> = { ...base };

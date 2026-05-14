@@ -67,10 +67,7 @@ function parsePipeline(expr: string): { path: string; pipeline: Pipeline | null 
 }
 
 /** Walk a non-wildcard path. Returns `undefined` when not found. */
-function walkPath(
-  root: unknown,
-  segments: string[]
-): unknown {
+function walkPath(root: unknown, segments: string[]): unknown {
   let cur: unknown = root;
   for (const seg of segments) {
     if (cur === null || cur === undefined) return undefined;
@@ -93,10 +90,7 @@ function walkPath(
 }
 
 /** Walk a path that contains exactly one `*` wildcard segment. */
-function walkWildcard(
-  root: unknown,
-  segments: string[]
-): unknown[] {
+function walkWildcard(root: unknown, segments: string[]): unknown[] {
   const starIdx = segments.indexOf("*");
   if (starIdx < 0) return [];
 
@@ -106,9 +100,7 @@ function walkWildcard(
   const arrValue = walkPath(root, before);
   if (!Array.isArray(arrValue)) return [];
 
-  return arrValue.map((item) =>
-    after.length > 0 ? walkPath(item, after) : item
-  );
+  return arrValue.map((item) => (after.length > 0 ? walkPath(item, after) : item));
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -130,10 +122,7 @@ export type ArrayResult = (ScalarResult | Record<string, unknown>)[];
  * @throws {BindingPathError}  when a required segment is missing.
  * @throws {BindingTypeError}  when a type mismatch prevents traversal.
  */
-export function evalBinding(
-  expr: string,
-  scope: Record<string, unknown>
-): unknown | unknown[] {
+export function evalBinding(expr: string, scope: Record<string, unknown>): unknown | unknown[] {
   const { path, pipeline } = parsePipeline(expr);
   const segments = path.split(".");
 
@@ -185,10 +174,7 @@ export function evalBinding(
  * Convenience: evaluate and coerce to `string`.
  * Returns `""` when the value is nullish.
  */
-export function evalBindingAsString(
-  expr: string,
-  scope: Record<string, unknown>
-): string {
+export function evalBindingAsString(expr: string, scope: Record<string, unknown>): string {
   const value = evalBinding(expr, scope);
   if (value === null || value === undefined) return "";
   if (Array.isArray(value)) return value.filter(Boolean).join(", ");
@@ -199,16 +185,11 @@ export function evalBindingAsString(
  * Convenience: evaluate and coerce to `string[]`.
  * Non-array results are wrapped in a single-element array.
  */
-export function evalBindingAsArray(
-  expr: string,
-  scope: Record<string, unknown>
-): string[] {
+export function evalBindingAsArray(expr: string, scope: Record<string, unknown>): string[] {
   const value = evalBinding(expr, scope);
   if (value === null || value === undefined) return [];
   if (Array.isArray(value)) {
-    return (value as unknown[]).map((v) =>
-      v === null || v === undefined ? "" : String(v)
-    );
+    return (value as unknown[]).map((v) => (v === null || v === undefined ? "" : String(v)));
   }
   return [String(value)];
 }

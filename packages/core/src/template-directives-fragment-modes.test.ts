@@ -9,9 +9,7 @@ describe("fragment mode parsing", () => {
       '<!-- <fragment src="submodule@template.topic/README.md#overview" mode="header"> --><!-- </fragment> -->',
     ].join("\n");
 
-    const directives = parseTemplateDirectives(markdown).filter(
-      (d) => d.type === "fragment"
-    );
+    const directives = parseTemplateDirectives(markdown).filter((d) => d.type === "fragment");
 
     expect(directives).toHaveLength(3);
     expect(directives[0]?.parsed.provider).toBe("submodule");
@@ -27,9 +25,7 @@ describe("fragment mode parsing", () => {
       '<!-- <fragment src="./README.md#overview"> --><!-- </fragment> -->',
     ].join("\n");
 
-    const directives = parseTemplateDirectives(markdown).filter(
-      (d) => d.type === "fragment"
-    );
+    const directives = parseTemplateDirectives(markdown).filter((d) => d.type === "fragment");
 
     expect(directives).toHaveLength(3);
     expect(directives[0]?.parsed.provider).toBe("local");

@@ -20,14 +20,14 @@ import { varsToRecord, SUFFIX_DESCRIPTIONS } from "@chimera-lab/core";
 import { output, printTable, icons } from "../utils/console.js";
 import { renderMarkdownTable, renderMarkdownStats } from "../utils/markdown-formatter.js";
 
-export const orgCommand = new Command("org").description(
-  "Organization and repository management"
-);
+export const orgCommand = new Command("org").description("Organization and repository management");
 
 /**
  * Generate GraphML output for repositories
  */
-function generateGraphML(repos: Array<{ name: string; suffix?: string; level: number; path: string }>): string {
+function generateGraphML(
+  repos: Array<{ name: string; suffix?: string; level: number; path: string }>
+): string {
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<graphml xmlns="http://graphml.graphdrawing.org/xmlns">',
@@ -50,25 +50,29 @@ function generateGraphML(repos: Array<{ name: string; suffix?: string; level: nu
   for (const repo of sortedRepos) {
     // Find parent (repo whose path is a prefix of this repo's path)
     for (const potentialParent of sortedRepos) {
-      if (potentialParent.path !== repo.path &&
+      if (
+        potentialParent.path !== repo.path &&
         repo.path.startsWith(potentialParent.path + "/") &&
-        repo.level === potentialParent.level + 1) {
+        repo.level === potentialParent.level + 1
+      ) {
         lines.push(`    <edge source="${potentialParent.name}" target="${repo.name}"/>`);
         break;
       }
     }
   }
 
-  lines.push('  </graph>');
-  lines.push('</graphml>');
+  lines.push("  </graph>");
+  lines.push("</graphml>");
 
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 /**
  * Generate tree output for repositories
  */
-function generateTreeOutput(repos: Array<{ name: string; suffix?: string; level: number; path: string; isTemplate?: boolean }>): void {
+function generateTreeOutput(
+  repos: Array<{ name: string; suffix?: string; level: number; path: string; isTemplate?: boolean }>
+): void {
   if (repos.length === 0) {
     output.warning("No repositories found");
     return;
@@ -267,9 +271,7 @@ orgCommand
       return;
     }
 
-    const repos = rootPath
-      ? await service.getReposFromPath(rootPath)
-      : await service.getAllRepos();
+    const repos = rootPath ? await service.getReposFromPath(rootPath) : await service.getAllRepos();
     let topicRepos = repos.filter((r) => r.suffix === ".topic");
     if (depth !== undefined) topicRepos = topicRepos.filter((r) => r.level <= depth);
 
@@ -326,9 +328,14 @@ orgCommand
       const meta = varsToRecord(orgSettings.loadConfig()?.vars ?? []);
       if (Object.keys(meta).length > 0) {
         orgContacts = {
-          securityEmail: typeof meta["org.contacts.email.security"] === "string" ? meta["org.contacts.email.security"] : undefined,
-          authorName: typeof meta["org.author.name"] === "string" ? meta["org.author.name"] : undefined,
-          authorEmail: typeof meta["org.author.email"] === "string" ? meta["org.author.email"] : undefined,
+          securityEmail:
+            typeof meta["org.contacts.email.security"] === "string"
+              ? meta["org.contacts.email.security"]
+              : undefined,
+          authorName:
+            typeof meta["org.author.name"] === "string" ? meta["org.author.name"] : undefined,
+          authorEmail:
+            typeof meta["org.author.email"] === "string" ? meta["org.author.email"] : undefined,
         };
       }
     }
@@ -345,7 +352,7 @@ orgCommand
       case "md": {
         const entries: Record<string, string | number> = {
           "Total repositories": stats.totalRepos,
-          "Templates": stats.templateCount,
+          Templates: stats.templateCount,
         };
         for (const [suffix, count] of Object.entries(stats.bySuffix)) {
           entries[suffix] = count;
@@ -354,7 +361,10 @@ orgCommand
           entries[`Level ${level}`] = count;
         }
         if (orgContacts.securityEmail) entries["Security contact"] = orgContacts.securityEmail;
-        if (orgContacts.authorName) entries["Author"] = orgContacts.authorName + (orgContacts.authorEmail ? ` <${orgContacts.authorEmail}>` : "");
+        if (orgContacts.authorName)
+          entries["Author"] =
+            orgContacts.authorName +
+            (orgContacts.authorEmail ? ` <${orgContacts.authorEmail}>` : "");
         process.stdout.write(renderMarkdownStats(entries) + "\n");
         break;
       }
@@ -364,7 +374,9 @@ orgCommand
         output.heading("Organization Statistics");
         process.stdout.write("\n");
 
-        process.stdout.write(`  ${icons.bullet} Total repositories: ${chalk.bold(stats.totalRepos)}\n`);
+        process.stdout.write(
+          `  ${icons.bullet} Total repositories: ${chalk.bold(stats.totalRepos)}\n`
+        );
         process.stdout.write(`  ${icons.bullet} Templates: ${chalk.bold(stats.templateCount)}\n`);
         process.stdout.write("\n");
 
@@ -386,7 +398,9 @@ orgCommand
           process.stdout.write("\n");
           output.heading("Contacts");
           if (orgContacts.securityEmail) {
-            process.stdout.write(`  ${icons.bullet} Security: ${chalk.cyan(orgContacts.securityEmail)}\n`);
+            process.stdout.write(
+              `  ${icons.bullet} Security: ${chalk.cyan(orgContacts.securityEmail)}\n`
+            );
           }
           if (orgContacts.authorName) {
             const nameWithEmail = orgContacts.authorEmail
@@ -410,78 +424,78 @@ orgCommand
   .description("Export full organization snapshot as JSON")
   .option("-s, --section <name>", "Export specific section only (repos, projects, topics, stats)")
   .option("-o, --output <file>", "Write to file instead of stdout")
-  .action(
-    async (options: { section?: string; output?: string }) => {
-      const spinner = ora("Exporting organization data...").start();
+  .action(async (options: { section?: string; output?: string }) => {
+    const spinner = ora("Exporting organization data...").start();
 
-      const service = getOrgService();
-      const allRepos = await service.getAllRepos();
-      const stats = await service.getStats();
-      const config = await service.getOrgInfo();
+    const service = getOrgService();
+    const allRepos = await service.getAllRepos();
+    const stats = await service.getStats();
+    const config = await service.getOrgInfo();
 
-      // Build project data
-      const projectRepos = allRepos.filter((r) => r.suffix === ".project");
-      const projects = projectRepos.map((repo) => {
-        const meta = new ConfigService(repo.path).loadMetadata();
-        const members = allRepos.filter(
-          (r) => r.path !== repo.path && r.path.startsWith(repo.path + "/")
-        );
-        return {
-          name: repo.name.replace(/\.project$/, ""),
-          description: meta?.description ?? null,
-          tags: meta?.tags ?? [],
-          path: repo.path.replace(process.cwd() + "/", ""),
-          members: members.map((m) => m.name),
-        };
-      });
-
-      // Build topic data
-      const topicRepos = allRepos.filter((r) => r.suffix === ".topic");
-      const topics = topicRepos.map((repo) => ({
-        name: repo.name.replace(".topic", ""),
-        level: repo.level,
+    // Build project data
+    const projectRepos = allRepos.filter((r) => r.suffix === ".project");
+    const projects = projectRepos.map((repo) => {
+      const meta = new ConfigService(repo.path).loadMetadata();
+      const members = allRepos.filter(
+        (r) => r.path !== repo.path && r.path.startsWith(repo.path + "/")
+      );
+      return {
+        name: repo.name.replace(/\.project$/, ""),
+        description: meta?.description ?? null,
+        tags: meta?.tags ?? [],
         path: repo.path.replace(process.cwd() + "/", ""),
-      }));
-
-      // Build full export
-      const exportData: Record<string, unknown> = {
-        org: config,
-        repos: allRepos.map((r) => ({
-          ...r,
-          path: r.path.replace(process.cwd() + "/", ""),
-        })),
-        projects,
-        topics,
-        stats,
-        exportedAt: new Date().toISOString(),
+        members: members.map((m) => m.name),
       };
+    });
 
-      spinner.stop();
+    // Build topic data
+    const topicRepos = allRepos.filter((r) => r.suffix === ".topic");
+    const topics = topicRepos.map((repo) => ({
+      name: repo.name.replace(".topic", ""),
+      level: repo.level,
+      path: repo.path.replace(process.cwd() + "/", ""),
+    }));
 
-      // Section filter
-      let outputData: unknown = exportData;
-      if (options.section) {
-        const section = exportData[options.section];
-        if (section === undefined) {
-          output.error(`Unknown section: ${options.section}. Available: ${Object.keys(exportData).join(", ")}`);
-          process.exit(1);
-        }
-        outputData = section;
+    // Build full export
+    const exportData: Record<string, unknown> = {
+      org: config,
+      repos: allRepos.map((r) => ({
+        ...r,
+        path: r.path.replace(process.cwd() + "/", ""),
+      })),
+      projects,
+      topics,
+      stats,
+      exportedAt: new Date().toISOString(),
+    };
+
+    spinner.stop();
+
+    // Section filter
+    let outputData: unknown = exportData;
+    if (options.section) {
+      const section = exportData[options.section];
+      if (section === undefined) {
+        output.error(
+          `Unknown section: ${options.section}. Available: ${Object.keys(exportData).join(", ")}`
+        );
+        process.exit(1);
       }
-
-      const json = JSON.stringify(outputData, null, 2);
-
-      // Output
-      if (options.output) {
-        const { writeFileSync } = await import("node:fs");
-        const { resolve } = await import("node:path");
-        writeFileSync(resolve(process.cwd(), options.output), json);
-        output.success(`Exported to ${options.output}`);
-      } else {
-        process.stdout.write(json + "\n");
-      }
+      outputData = section;
     }
-  );
+
+    const json = JSON.stringify(outputData, null, 2);
+
+    // Output
+    if (options.output) {
+      const { writeFileSync } = await import("node:fs");
+      const { resolve } = await import("node:path");
+      writeFileSync(resolve(process.cwd(), options.output), json);
+      output.success(`Exported to ${options.output}`);
+    } else {
+      process.stdout.write(json + "\n");
+    }
+  });
 
 /**
  * org types - Show all repository-type suffixes and their purposes
@@ -771,12 +785,7 @@ orgCommand
     process.stdout.write("\n");
 
     const headers = ["Tool", "Type", "Tags", "Description"];
-    const rows = tools.map((t) => [
-      chalk.bold(t.name),
-      t.type,
-      t.tags.join(", "),
-      t.description,
-    ]);
+    const rows = tools.map((t) => [chalk.bold(t.name), t.type, t.tags.join(", "), t.description]);
 
     printTable(headers, rows, [24, 10, 20, 50]);
   });
@@ -807,11 +816,7 @@ orgCommand
     process.stdout.write("\n");
 
     const headers = ["Contributor", "Contributions", "Profile"];
-    const rows = contributors.map((c) => [
-      c.login,
-      String(c.contributions),
-      c.htmlUrl,
-    ]);
+    const rows = contributors.map((c) => [c.login, String(c.contributions), c.htmlUrl]);
 
     printTable(headers, rows, [24, 14, 50]);
   });

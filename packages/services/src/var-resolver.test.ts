@@ -32,21 +32,23 @@ function makeConfig(overrides: Partial<ResolvedSettings> = {}): ResolvedSettings
   };
 }
 
-function makeResolver(opts: {
-  repoPath?: string;
-  config?: Partial<ResolvedSettings>;
-  meta?: RepoMetadata | null;
-  orgMeta?: RepoMetadata | null;
-  remoteUrl?: string | null;
-  onWarn?: (field: string, options?: { source?: string }) => void;
-} = {}): VarResolver {
+function makeResolver(
+  opts: {
+    repoPath?: string;
+    config?: Partial<ResolvedSettings>;
+    meta?: RepoMetadata | null;
+    orgMeta?: RepoMetadata | null;
+    remoteUrl?: string | null;
+    onWarn?: (field: string, options?: { source?: string }) => void;
+  } = {}
+): VarResolver {
   return new VarResolver(
     opts.repoPath ?? "/org/my-repo",
     makeConfig(opts.config ?? {}),
     opts.meta ?? null,
     opts.orgMeta ?? null,
     opts.remoteUrl ?? null,
-    opts.onWarn,
+    opts.onWarn
   );
 }
 

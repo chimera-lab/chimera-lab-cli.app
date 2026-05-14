@@ -36,8 +36,8 @@ describe("RepoTypeContractRule", () => {
       '<!-- <card header="submodules.items.*.name" link="submodules.items.*.url"> -->',
       '<!-- <data name="submodules"> -->',
       '<!-- <cmr cmd="submodule.list[output=json]" applied> --><!-- </cmr> -->',
-      '<!-- </data> -->',
-      '<!-- </card> -->',
+      "<!-- </data> -->",
+      "<!-- </card> -->",
     ].join("\n");
     const ctx = makeContext(content, "/repos/my-repo.topic");
     expect(rule.check(ctx)).toHaveLength(0);
@@ -81,7 +81,14 @@ describe("RepoTypeContractRule", () => {
 
   describe(".org repo-type-contract", () => {
     // All six required directives for .org using standard cmr syntax
-    const ORG_REQUIRED = ["org.topic", "project.list", "org.tools", "org.stats", "org.types", "org.inheritance"];
+    const ORG_REQUIRED = [
+      "org.topic",
+      "project.list",
+      "org.tools",
+      "org.stats",
+      "org.types",
+      "org.inheritance",
+    ];
     function fullOrgContent(syntax: (d: string) => string): string {
       return ORG_REQUIRED.map(syntax).join("\n");
     }
@@ -106,10 +113,10 @@ describe("RepoTypeContractRule", () => {
 
     it("no violations when .org README mixes syntaxes", () => {
       const content = [
-        '<!-- <cmr:org.stats> -->',
-        '<!-- <cmr:org.types> -->',
-        '<!-- <cmr:org.inheritance> -->',
-        '<!-- <cmr:org.tools> -->',
+        "<!-- <cmr:org.stats> -->",
+        "<!-- <cmr:org.types> -->",
+        "<!-- <cmr:org.inheritance> -->",
+        "<!-- <cmr:org.tools> -->",
         '<!-- <cmr cmd="org.topic" applied> --><!-- </cmr> -->',
         '<!-- <cmr cmd="project.list" applied> --><!-- </cmr> -->',
       ].join("\n");

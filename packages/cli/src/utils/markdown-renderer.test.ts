@@ -15,17 +15,13 @@ describe("renderMarkdownToTerminal", () => {
   });
 
   it("renders h2 with single-line underline", () => {
-    const out = stripAnsi(
-      renderMarkdownToTerminal("## Subtitle", { width: 80 })
-    );
+    const out = stripAnsi(renderMarkdownToTerminal("## Subtitle", { width: 80 }));
     expect(out).toContain("Subtitle");
     expect(out).toContain("─");
   });
 
   it("renders h3 without underline", () => {
-    const out = stripAnsi(
-      renderMarkdownToTerminal("### Small", { width: 80 })
-    );
+    const out = stripAnsi(renderMarkdownToTerminal("### Small", { width: 80 }));
     expect(out).toContain("Small");
     expect(out).not.toContain("═");
     expect(out).not.toContain("─");

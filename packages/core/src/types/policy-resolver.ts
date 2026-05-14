@@ -7,12 +7,9 @@ import { getTypeDefinition } from "./repo-type-registry.js";
 
 function mergePolicies(
   base: Partial<RepoTypePolicy>,
-  override: Partial<RepoTypePolicy>,
+  override: Partial<RepoTypePolicy>
 ): RepoTypePolicy {
-  const disabledRules = [
-    ...(base.disabledRules ?? []),
-    ...(override.disabledRules ?? []),
-  ];
+  const disabledRules = [...(base.disabledRules ?? []), ...(override.disabledRules ?? [])];
   const skipRenderPhases: RenderPhase[] = [
     ...(base.skipRenderPhases ?? []),
     ...(override.skipRenderPhases ?? []),
@@ -49,10 +46,7 @@ const _userPolicyOverrides = new Map<string, RepoTypePolicy>();
  * Merge rules: disabledRules and skipRenderPhases are additive (union, deduped).
  * isTemplateSource: last write wins.
  */
-export function _registerPolicyOverride(
-  suffix: string,
-  override: Partial<RepoTypePolicy>,
-): void {
+export function _registerPolicyOverride(suffix: string, override: Partial<RepoTypePolicy>): void {
   const existing = _userPolicyOverrides.get(suffix) ?? {};
   _userPolicyOverrides.set(suffix, mergePolicies(existing, override));
 }

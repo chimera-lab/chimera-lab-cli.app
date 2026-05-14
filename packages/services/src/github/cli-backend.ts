@@ -26,7 +26,10 @@ const IssueCliSchema = z.object({
   number: z.number().int().optional(),
   title: z.string(),
   body: z.string().nullable().optional(),
-  state: z.string().optional().transform((v) => v?.toLowerCase() as "open" | "closed" | undefined),
+  state: z
+    .string()
+    .optional()
+    .transform((v) => v?.toLowerCase() as "open" | "closed" | undefined),
   labels: z.array(z.object({ name: z.string() })).optional(),
   milestone: z.object({ title: z.string() }).nullable().optional(),
   assignees: z.array(z.object({ login: z.string() })).optional(),
@@ -149,10 +152,7 @@ export class GitHubCLIBackend implements GitHubBackend {
     };
   }
 
-  async updateIssue(
-    number: number,
-    updates: IssueUpdateOptions
-  ): Promise<IssueModel> {
+  async updateIssue(number: number, updates: IssueUpdateOptions): Promise<IssueModel> {
     const args = ["issue", "edit", String(number)];
 
     if (updates.title) {
@@ -227,7 +227,10 @@ export class GitHubCLIBackend implements GitHubBackend {
     this.runGh(["label", "delete", name, "--yes"]);
   }
 
-  async updateLabel(name: string, updates: { name?: string; color?: string; description?: string }): Promise<Label> {
+  async updateLabel(
+    name: string,
+    updates: { name?: string; color?: string; description?: string }
+  ): Promise<Label> {
     const args = ["label", "edit", name];
     if (updates.name) args.push("--name", updates.name);
     if (updates.color) args.push("--color", updates.color);
@@ -242,10 +245,7 @@ export class GitHubCLIBackend implements GitHubBackend {
 
   async listMilestones(state?: "open" | "closed"): Promise<Milestone[]> {
     // gh doesn't have direct milestone list, use API
-    const args = [
-      "api",
-      `repos/{owner}/{repo}/milestones${state ? `?state=${state}` : ""}`,
-    ];
+    const args = ["api", `repos/{owner}/{repo}/milestones${state ? `?state=${state}` : ""}`];
 
     try {
       const output = this.runGh(args);
@@ -307,13 +307,16 @@ export class GitHubCLIBackend implements GitHubBackend {
     ]);
   }
 
-  async updateMilestone(id: number, updates: { title?: string; description?: string; dueOn?: string | null; state?: "open" | "closed" }): Promise<Milestone> {
-    const args = [
-      "api",
-      `repos/{owner}/{repo}/milestones/${id}`,
-      "-X",
-      "PATCH",
-    ];
+  async updateMilestone(
+    id: number,
+    updates: {
+      title?: string;
+      description?: string;
+      dueOn?: string | null;
+      state?: "open" | "closed";
+    }
+  ): Promise<Milestone> {
+    const args = ["api", `repos/{owner}/{repo}/milestones/${id}`, "-X", "PATCH"];
     if (updates.title !== undefined) args.push("-f", `title=${updates.title}`);
     if (updates.description !== undefined) args.push("-f", `description=${updates.description}`);
     if (updates.dueOn !== undefined) args.push("-f", `due_on=${updates.dueOn ?? ""}`);
@@ -349,7 +352,10 @@ export class GitHubCLIBackend implements GitHubBackend {
     }
     if (result.status !== 0) {
       const stderr = result.stderr ?? "";
-      throw new GitHubBackendError(`gh command failed (exit ${result.status ?? "?"}): ${stderr}`, this.name);
+      throw new GitHubBackendError(
+        `gh command failed (exit ${result.status ?? "?"}): ${stderr}`,
+        this.name
+      );
     }
     return result.stdout ?? "";
   }

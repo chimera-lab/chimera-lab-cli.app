@@ -21,10 +21,7 @@ export class TocDirectiveResolver {
   /**
    * Resolve a toc directive — generate TOC from document headers
    */
-  resolve(
-    _directive: TocDirective,
-    documentContent: string
-  ): TocResolveResult {
+  resolve(_directive: TocDirective, documentContent: string): TocResolveResult {
     try {
       return this.resolveToc(documentContent);
     } catch (error) {
@@ -38,9 +35,7 @@ export class TocDirectiveResolver {
   private resolveToc(content: string): TocResolveResult {
     const parser = new MarkdownASTParser();
     const doc = parser.parseDocument(content);
-    const headers = doc.headers.filter(
-      (h) => !/table of contents?/i.test(h.text)
-    );
+    const headers = doc.headers.filter((h) => !/table of contents?/i.test(h.text));
 
     if (headers.length === 0) {
       return { success: true, content: "_No headers found._" };
@@ -64,9 +59,7 @@ export class TocDirectiveResolver {
       return `./#${header.slug}`;
     }
 
-    const shortcode = header.emoji.startsWith(":")
-      ? header.emoji
-      : emojiToShortcode(header.emoji);
+    const shortcode = header.emoji.startsWith(":") ? header.emoji : emojiToShortcode(header.emoji);
     const emojiSlug = shortcode.replace(/^:/, "").replace(/:$/, "");
 
     return `./#${emojiSlug}-${header.slug}`;

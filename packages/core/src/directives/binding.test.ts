@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  evalBinding,
-  evalBindingAsString,
-  evalBindingAsArray,
-} from "./binding.js";
+import { evalBinding, evalBindingAsString, evalBindingAsArray } from "./binding.js";
 
 // ─── evalBinding ──────────────────────────────────────────────────────────────
 

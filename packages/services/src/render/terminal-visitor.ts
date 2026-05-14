@@ -39,9 +39,7 @@ export class TerminalVisitor implements DirectiveVisitor<string> {
   }
 
   visitTable(node: TableNode, scope: BindingScope): string {
-    const columns = Object.entries(node.attrs).filter(
-      ([k]) => k !== "applied"
-    );
+    const columns = Object.entries(node.attrs).filter(([k]) => k !== "applied");
 
     if (columns.length === 0) {
       return "[table: no column attributes defined]";
@@ -64,15 +62,10 @@ export class TerminalVisitor implements DirectiveVisitor<string> {
     const pad = (s: string, w: number): string => s.padEnd(w, " ");
     const sep = widths.map((w) => "-".repeat(w));
 
-    const lines: string[] = [
-      headers.map((h, i) => pad(h, widths[i]!)).join("  "),
-      sep.join("  "),
-    ];
+    const lines: string[] = [headers.map((h, i) => pad(h, widths[i]!)).join("  "), sep.join("  ")];
 
     for (let r = 0; r < rowCount; r++) {
-      lines.push(
-        colData.map((col, i) => pad(col[r] ?? "", widths[i]!)).join("  ")
-      );
+      lines.push(colData.map((col, i) => pad(col[r] ?? "", widths[i]!)).join("  "));
     }
 
     return lines.join("\n");

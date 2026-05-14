@@ -11,7 +11,9 @@ describe("MarkdownVisitor.visitList", () => {
     return {
       type: "list",
       attrs,
-      rawOpen: `<!-- <list ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ")}> -->`,
+      rawOpen: `<!-- <list ${Object.entries(attrs)
+        .map(([k, v]) => `${k}="${v}"`)
+        .join(" ")}> -->`,
       rawClose: "<!-- </list> -->",
       range: { start: 0, end: 0 },
       applied: false,
@@ -151,7 +153,11 @@ describe("MarkdownVisitor.visitCard", () => {
     });
     const scope = {
       repos: [
-        { name: "chimera-cli", desc: "CLI tool", url: "https://github.com/chimera-lab/chimera-cli" },
+        {
+          name: "chimera-cli",
+          desc: "CLI tool",
+          url: "https://github.com/chimera-lab/chimera-cli",
+        },
       ],
     };
     const result = visitor.visitCard(node, scope);
@@ -169,9 +175,7 @@ describe("MarkdownVisitor.visitCard", () => {
       level: "3",
     });
     const scope = {
-      repos: [
-        { name: "my-repo", desc: "A description", url: "https://example.com" },
-      ],
+      repos: [{ name: "my-repo", desc: "A description", url: "https://example.com" }],
     };
     const result = visitor.visitCard(node, scope);
     expect(result).toContain("### [my-repo](https://example.com)");

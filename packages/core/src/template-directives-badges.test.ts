@@ -7,8 +7,7 @@ import {
 
 describe("badges directive parsing", () => {
   it("parses a pending badges directive", () => {
-    const content =
-      '<!-- <badges provider="shields.io" name="version"> --><!-- </badges> -->';
+    const content = '<!-- <badges provider="shields.io" name="version"> --><!-- </badges> -->';
     const result = findBadgesDirectives(content);
 
     expect(result).toHaveLength(1);
@@ -26,9 +25,7 @@ describe("badges directive parsing", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0]!.applied).toBe(true);
-    expect(result[0]!.innerContent).toBe(
-      "![v](https://img.shields.io/badge/version-1.0.0-blue)"
-    );
+    expect(result[0]!.innerContent).toBe("![v](https://img.shields.io/badge/version-1.0.0-blue)");
   });
 
   it("parses comma-separated names", () => {
@@ -57,8 +54,7 @@ describe("badges directive parsing", () => {
   });
 
   it("returns empty array when no badges directive present", () => {
-    const content =
-      '# Title\n\n<!-- <cmr cmd="org.list"> --><!-- </cmr> -->\n\nSome text.';
+    const content = '# Title\n\n<!-- <cmr cmd="org.list"> --><!-- </cmr> -->\n\nSome text.';
     const result = findBadgesDirectives(content);
 
     expect(result).toHaveLength(0);
@@ -82,7 +78,7 @@ describe("badges directive parsing", () => {
     const content = [
       '<!-- <llm prompt="Overview"> --><!-- </llm> -->',
       '<!-- <badges provider="shields.io" name="version"> --><!-- </badges> -->',
-      '<!-- <toc> --><!-- </toc> -->',
+      "<!-- <toc> --><!-- </toc> -->",
     ].join("\n");
 
     const directives = parseTemplateDirectives(content);

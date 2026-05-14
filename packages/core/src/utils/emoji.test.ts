@@ -8,12 +8,8 @@ describe("emoji utils — markdown-escaped shortcodes", () => {
   // not produce false positives.
 
   it("normalizeToShortcodes unescapes \\_ inside shortcodes", () => {
-    expect(normalizeToShortcodes(":building\\_construction:")).toBe(
-      ":building_construction:"
-    );
-    expect(normalizeToShortcodes(":hammer\\_and\\_wrench:")).toBe(
-      ":hammer_and_wrench:"
-    );
+    expect(normalizeToShortcodes(":building\\_construction:")).toBe(":building_construction:");
+    expect(normalizeToShortcodes(":hammer\\_and\\_wrench:")).toBe(":hammer_and_wrench:");
   });
 
   it("extractEmoji recognises escaped leading shortcodes", () => {
@@ -33,9 +29,7 @@ describe("emoji utils — markdown-escaped shortcodes", () => {
 
   it("stripEmoji removes escaped shortcodes from text", () => {
     expect(stripEmoji(":control\\_knobs: Customization")).toBe("Customization");
-    expect(stripEmoji(":hammer\\_and\\_wrench: Common Problems")).toBe(
-      "Common Problems"
-    );
+    expect(stripEmoji(":hammer\\_and\\_wrench: Common Problems")).toBe("Common Problems");
   });
 
   it("raw shortcodes still work after unescape pass", () => {

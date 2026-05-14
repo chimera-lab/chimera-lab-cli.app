@@ -21,11 +21,7 @@ function parseFragmentParam(
   };
 }
 
-function readRepoFragment(
-  repoPath: string,
-  file: string,
-  anchor: string
-): string | null {
+function readRepoFragment(repoPath: string, file: string, anchor: string): string | null {
   const absolutePath = resolve(repoPath, file);
   if (!existsSync(absolutePath)) return null;
   try {
@@ -54,7 +50,8 @@ defaultRegistry.register({
     const fragmentOpt = parseFragmentParam(params);
 
     if (repos.length === 0) {
-      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No projects found._" };
     }
 
@@ -91,13 +88,9 @@ defaultRegistry.register({
       const meta = new ConfigService(repo.path).loadMetadata();
       const name = repo.name.replace(/\.project$/, "");
       const description = meta?.description?.trim();
-      const descCell = description && description.length > 0
-        ? description
-        : "_(no description)_";
+      const descCell = description && description.length > 0 ? description : "_(no description)_";
       const tags = meta?.tags ?? [];
-      const tagsCell = tags.length > 0
-        ? tags.map((t) => `\`${t}\``).join(" ")
-        : "";
+      const tagsCell = tags.length > 0 ? tags.map((t) => `\`${t}\``).join(" ") : "";
       return [`**${name}**`, descCell, tagsCell];
     });
 
@@ -148,12 +141,11 @@ defaultRegistry.register({
     const allRepos = await service.getAllRepos();
 
     const cwd = process.cwd();
-    const projectRepos = allRepos.filter(
-      (r) => r.path !== cwd && r.path.startsWith(cwd + "/")
-    );
+    const projectRepos = allRepos.filter((r) => r.path !== cwd && r.path.startsWith(cwd + "/"));
 
     if (projectRepos.length === 0) {
-      if (params["group-by"] === undefined && params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (params["group-by"] === undefined && params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No member repositories found._" };
     }
 
@@ -186,11 +178,7 @@ defaultRegistry.register({
     }
 
     const headers = ["Name", "Type", "Path"];
-    const rows = projectRepos.map((r) => [
-      r.name,
-      r.suffix ?? "-",
-      r.path.replace(cwd + "/", ""),
-    ]);
+    const rows = projectRepos.map((r) => [r.name, r.suffix ?? "-", r.path.replace(cwd + "/", "")]);
     return { success: true, content: mdTable(headers, rows) };
   },
 });
@@ -206,9 +194,7 @@ defaultRegistry.register({
     const allRepos = await service.getAllRepos();
 
     const cwd = process.cwd();
-    const members = allRepos.filter(
-      (r) => r.path !== cwd && r.path.startsWith(cwd + "/")
-    );
+    const members = allRepos.filter((r) => r.path !== cwd && r.path.startsWith(cwd + "/"));
 
     if (members.length === 0) {
       return { success: true, content: "_No member repositories found._" };

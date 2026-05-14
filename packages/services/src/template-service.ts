@@ -105,7 +105,7 @@ export interface TemplateStatusResult {
   /** Number of managed files in the template */
   managedFileCount: number;
   /** Number of files that differ between template and repository */
-  divergedFileCount: number;  /** Number of managed files that contain pending directives */
+  divergedFileCount: number; /** Number of managed files that contain pending directives */
   unresolvedFileCount: number;
 }
 
@@ -142,8 +142,6 @@ const SUFFIX_TO_TEMPLATE: Record<RepoSuffix, string> = {
   ".org": "org.template",
 };
 
-
-
 /**
  * Template Service
  */
@@ -159,7 +157,8 @@ export class TemplateService {
    */
   detect(repoPath: string): TemplateDetectionResult {
     const repoName = basename(repoPath);
-    const templateName = this.readInstalledTemplateName(repoPath) ?? this.detectTemplateFromSuffix(repoName);
+    const templateName =
+      this.readInstalledTemplateName(repoPath) ?? this.detectTemplateFromSuffix(repoName);
 
     if (!templateName) {
       return { templateName: null, templatePath: null, manifest: null };
@@ -325,10 +324,7 @@ export class TemplateService {
     const templates: Array<{ name: string; path: string }> = [];
 
     // Scan known template container directories
-    const searchDirs = [
-      join(this.orgPath, "template.topic"),
-      join(this.orgPath, ".templates"),
-    ];
+    const searchDirs = [join(this.orgPath, "template.topic"), join(this.orgPath, ".templates")];
 
     for (const searchDir of searchDirs) {
       if (!existsSync(searchDir)) continue;
@@ -548,10 +544,7 @@ export class TemplateService {
     }
 
     const selector = new RepoFileSelectionService(templatePath);
-    return selector.buildTemplateContentHash(
-      templatePath,
-      this.getManagedFiles(templatePath)
-    );
+    return selector.buildTemplateContentHash(templatePath, this.getManagedFiles(templatePath));
   }
 
   /**
@@ -779,7 +772,8 @@ export class TemplateService {
     if (await templateGit.isRepo()) {
       // Use meta.json applied hash as "local" so this aligns with template status "Applied".
       // Fall back to git HEAD when no meta hash is recorded (fresh install).
-      localHash = this.readTemplateHashFromMeta(repoPath) ?? await templateGit.getRevisionHash("HEAD");
+      localHash =
+        this.readTemplateHashFromMeta(repoPath) ?? (await templateGit.getRevisionHash("HEAD"));
       try {
         // Fetch to update remote-tracking refs without changing working tree
         await templateGit.getRawGit().fetch();
@@ -791,7 +785,7 @@ export class TemplateService {
         }
       } catch {
         // Fetch failed (offline or no remote) — use current HEAD
-        upstreamHash = await templateGit.getRevisionHash("HEAD") ?? localHash;
+        upstreamHash = (await templateGit.getRevisionHash("HEAD")) ?? localHash;
       }
     } else {
       // Non-git template: compare saved hash against content hash

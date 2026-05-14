@@ -5,12 +5,11 @@ const getLLMBackendMock = vi.fn();
 const buildCodebaseContextMock = vi.fn();
 
 vi.mock("@chimera-lab/services", async () => {
-  const actual = await vi.importActual<typeof import("@chimera-lab/services")>(
-    "@chimera-lab/services"
-  );
+  const actual =
+    await vi.importActual<typeof import("@chimera-lab/services")>("@chimera-lab/services");
 
   class MockContextBuilder {
-    constructor(_cwd: string) { }
+    constructor(_cwd: string) {}
 
     buildCodebaseContext(): unknown {
       return buildCodebaseContextMock();
@@ -216,7 +215,9 @@ describe("renderLLMDirectives", () => {
   });
 
   it("uses the backend passed via options instead of calling getLLMBackend", async () => {
-    const directBackendComplete = vi.fn().mockResolvedValue({ success: true, content: '{"0":"Direct backend content"}' });
+    const directBackendComplete = vi
+      .fn()
+      .mockResolvedValue({ success: true, content: '{"0":"Direct backend content"}' });
     const directBackend = { name: "direct-mock", complete: directBackendComplete };
     const { renderLLMDirectives } = await import("./docs.js");
 
@@ -261,10 +262,7 @@ describe("renderLLMDirectives", () => {
     );
 
     expect(result.hasUnresolved).toBe(true);
-    expect(onUnresolved).toHaveBeenCalledWith(
-      "LLM response is not valid JSON",
-      expect.any(String)
-    );
+    expect(onUnresolved).toHaveBeenCalledWith("LLM response is not valid JSON", expect.any(String));
   });
 
   it("calls onStart with all prompt names and onComplete with resolved names", async () => {

@@ -6,7 +6,14 @@
 
 import { Command } from "commander";
 import { basename } from "node:path";
-import { ConfigService, getPathResolver, GitClient, METADATA_FIELD_BY_KEY, applyFieldAnswer, parseGitHubRemote } from "@chimera-lab/services";
+import {
+  ConfigService,
+  getPathResolver,
+  GitClient,
+  METADATA_FIELD_BY_KEY,
+  applyFieldAnswer,
+  parseGitHubRemote,
+} from "@chimera-lab/services";
 import {
   RepoMetadataSchema,
   type RepoMetadata,
@@ -35,7 +42,7 @@ function getJsonPath(obj: unknown, path: string): unknown {
 function detectUnknownKeys(raw: unknown, schemaShape: Record<string, unknown>): string[] {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return [];
   const schemaKeys = new Set(Object.keys(schemaShape));
-  return Object.keys(raw).filter(k => !schemaKeys.has(k));
+  return Object.keys(raw).filter((k) => !schemaKeys.has(k));
 }
 
 // Known metadata extensions used across chimera-lab repositories.
@@ -52,15 +59,9 @@ const KNOWN_TOP_LEVEL_META_KEYS = new Set([
   "validation",
 ]);
 
-const KNOWN_REPO_META_KEYS = new Set([
-  "issues",
-  "labels",
-  "milestones",
-]);
+const KNOWN_REPO_META_KEYS = new Set(["issues", "labels", "milestones"]);
 
-export const metaCommand = new Command("meta").description(
-  "Metadata management"
-);
+export const metaCommand = new Command("meta").description("Metadata management");
 
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -143,7 +144,7 @@ metaCommand
     // Detect unknown top-level keys
     const repoMetaShapeKeys = RepoMetadataSchema.shape;
     const unknownKeys = detectUnknownKeys(raw, repoMetaShapeKeys).filter(
-      k => !KNOWN_TOP_LEVEL_META_KEYS.has(k)
+      (k) => !KNOWN_TOP_LEVEL_META_KEYS.has(k)
     );
 
     // Detect unknown keys in nested repo object
@@ -151,11 +152,17 @@ metaCommand
     const rawRepo = rawRecord["repo"];
     const repoShape = RepoMetadataSchema.shape.repo.unwrap().shape;
     const unknownRepoKeys = detectUnknownKeys(rawRepo, repoShape).filter(
-      k => !KNOWN_REPO_META_KEYS.has(k)
+      (k) => !KNOWN_REPO_META_KEYS.has(k)
     );
 
     if (options.json) {
-      process.stdout.write(JSON.stringify({ valid: validation.valid, errors: validation.errors, unknownKeys, unknownRepoKeys, }, null, 2) + "\n");
+      process.stdout.write(
+        JSON.stringify(
+          { valid: validation.valid, errors: validation.errors, unknownKeys, unknownRepoKeys },
+          null,
+          2
+        ) + "\n"
+      );
       process.exit(validation.valid ? 0 : 1);
     }
 
@@ -211,7 +218,8 @@ metaCommand
     const currentRepo = asRecord(current.repo);
 
     // Infer project from path or name prefix
-    const existingProject = typeof currentRepo["project"] === "string" ? currentRepo["project"] : undefined;
+    const existingProject =
+      typeof currentRepo["project"] === "string" ? currentRepo["project"] : undefined;
     let inferredProject = existingProject;
     if (!inferredProject) {
       // Path inference: repo under projects.topic/X.project/ → project = X
@@ -228,9 +236,9 @@ metaCommand
         name: repoName,
         type: inferRepoType(repoName) || String(currentRepo["type"] ?? ""),
         template:
-          (typeof currentRepo["template"] === "string" || currentRepo["template"] === null
+          typeof currentRepo["template"] === "string" || currentRepo["template"] === null
             ? currentRepo["template"]
-            : null),
+            : null,
         ...(inferredProject ? { project: inferredProject } : {}),
       },
       createdAt: current.createdAt ?? now,
@@ -247,7 +255,13 @@ metaCommand
     }
 
     if (options.json) {
-      process.stdout.write(JSON.stringify({ mode: options.apply ? "apply" : "dry-run", metadata: parsed.data, }, null, 2) + "\n");
+      process.stdout.write(
+        JSON.stringify(
+          { mode: options.apply ? "apply" : "dry-run", metadata: parsed.data },
+          null,
+          2
+        ) + "\n"
+      );
       if (options.apply) {
         service.saveMetadata(parsed.data);
       }
@@ -258,9 +272,15 @@ metaCommand
     process.stdout.write("\n");
     process.stdout.write(`  ${icons.bullet} Mode: ${options.apply ? "apply" : "dry-run"}\n`);
     process.stdout.write(`  ${icons.bullet} Repository: ${repoName}\n`);
-    process.stdout.write(`  ${icons.bullet} Inferred repo.type: ${String(asRecord(parsed.data.repo)["type"] ?? "")}\n`);
-    process.stdout.write(`  ${icons.bullet} Inferred repo.template: ${String(asRecord(parsed.data.repo)["template"] ?? "")}\n`);
-    process.stdout.write(`  ${icons.bullet} Inferred repo.project: ${String(asRecord(parsed.data.repo)["project"] ?? "")}\n`);
+    process.stdout.write(
+      `  ${icons.bullet} Inferred repo.type: ${String(asRecord(parsed.data.repo)["type"] ?? "")}\n`
+    );
+    process.stdout.write(
+      `  ${icons.bullet} Inferred repo.template: ${String(asRecord(parsed.data.repo)["template"] ?? "")}\n`
+    );
+    process.stdout.write(
+      `  ${icons.bullet} Inferred repo.project: ${String(asRecord(parsed.data.repo)["project"] ?? "")}\n`
+    );
 
     if (options.apply) {
       service.saveMetadata(parsed.data);
@@ -288,7 +308,9 @@ metaCommand
       output.warning("This will overwrite meta.json with defaults");
       const readline = await import("readline");
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      const answer = await new Promise<string>(resolve => rl.question("  Are you sure? [y/N] ", resolve));
+      const answer = await new Promise<string>((resolve) =>
+        rl.question("  Are you sure? [y/N] ", resolve)
+      );
       rl.close();
       if (answer.toLowerCase() !== "y") {
         output.info("Cancelled");
@@ -385,7 +407,15 @@ metaCommand
 /**
  * Build a MetadataFieldContext for the current repo (path + git remote + path-derived project).
  */
-async function buildFieldContext(repoPath: string, orgName: string | undefined): Promise<{ repoPath: string; orgName: string | undefined; remote: { owner: string; repo: string } | null; projectName: string | null }> {
+async function buildFieldContext(
+  repoPath: string,
+  orgName: string | undefined
+): Promise<{
+  repoPath: string;
+  orgName: string | undefined;
+  remote: { owner: string; repo: string } | null;
+  projectName: string | null;
+}> {
   let remote: { owner: string; repo: string } | null = null;
   try {
     const url = await new GitClient(repoPath).getRemoteUrl();
@@ -424,9 +454,7 @@ export interface RunMetaInitResult {
  * Returns a structured result instead of exiting; callers decide
  * how to surface errors.
  */
-export async function runMetaInit(
-  options: RunMetaInitOptions = {}
-): Promise<RunMetaInitResult> {
+export async function runMetaInit(options: RunMetaInitOptions = {}): Promise<RunMetaInitResult> {
   const resolver = getPathResolver();
   const repoPath = await resolver.getRepoPath();
   if (!repoPath) {
@@ -453,9 +481,7 @@ export async function runMetaInit(
     createdAt: result.metadata.createdAt ?? new Date().toISOString(),
   });
   if (!parsed.success) {
-    const errs = parsed.error.issues
-      .map(i => `[${i.path.join(".")}] ${i.message}`)
-      .join("; ");
+    const errs = parsed.error.issues.map((i) => `[${i.path.join(".")}] ${i.message}`).join("; ");
     throw new Error(`Resulting metadata failed schema validation: ${errs}`);
   }
 
@@ -511,7 +537,19 @@ metaCommand
         });
 
         if (options.json) {
-          process.stdout.write(JSON.stringify({ mode: options.dryRun ? "dry-run" : "apply", filled: r.filled, inferred: r.inferred, skipped: r.skipped, metadata: r.metadata, }, null, 2) + "\n");
+          process.stdout.write(
+            JSON.stringify(
+              {
+                mode: options.dryRun ? "dry-run" : "apply",
+                filled: r.filled,
+                inferred: r.inferred,
+                skipped: r.skipped,
+                metadata: r.metadata,
+              },
+              null,
+              2
+            ) + "\n"
+          );
           return;
         }
 
@@ -534,9 +572,7 @@ metaCommand
 
 metaCommand
   .command("get <key>")
-  .description(
-    "Get a single metadata field value (dotted path, e.g. `cmr meta get description`)"
-  )
+  .description("Get a single metadata field value (dotted path, e.g. `cmr meta get description`)")
   .option("--json", "Output as raw JSON")
   .action(async (key: string, options: { json?: boolean }) => {
     const resolver = getPathResolver();
@@ -563,7 +599,7 @@ metaCommand
 metaCommand
   .command("set <key> <value>")
   .description(
-    "Set a single metadata field non-interactively (e.g. `cmr meta set description \"…\"`)"
+    'Set a single metadata field non-interactively (e.g. `cmr meta set description "…"`)'
   )
   .action(async (key: string, value: string) => {
     const field = METADATA_FIELD_BY_KEY.get(key);
@@ -627,7 +663,13 @@ metaCommand
     const missing = listMissingFields(current, { onlyImportant: options.importantOnly });
 
     if (options.json) {
-      process.stdout.write(JSON.stringify(missing.map(f => ({ key: f.key, label: f.label, important: !!f.important })), null, 2) + "\n");
+      process.stdout.write(
+        JSON.stringify(
+          missing.map((f) => ({ key: f.key, label: f.label, important: !!f.important })),
+          null,
+          2
+        ) + "\n"
+      );
       return;
     }
 

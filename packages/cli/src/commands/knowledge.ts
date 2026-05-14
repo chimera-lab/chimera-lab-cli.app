@@ -93,9 +93,7 @@ knowledgeCommand
       const ignore = await gitClient.getSubmoduleIgnorePatterns();
 
       const knowledge = discoverKnowledge(repoPath, { ignore });
-      const doc = knowledge.find(
-        (k) => k.name.toLowerCase() === name.toLowerCase()
-      );
+      const doc = knowledge.find((k) => k.name.toLowerCase() === name.toLowerCase());
 
       spinner.stop();
 
@@ -244,9 +242,7 @@ knowledgeCommand
       for (const dir of orgKnowledgeDirs) {
         const files = readdirSync(dir);
         const match = files.find(
-          (f) =>
-            f.toLowerCase().includes(name.toLowerCase()) &&
-            f.endsWith(".knowledge.md")
+          (f) => f.toLowerCase().includes(name.toLowerCase()) && f.endsWith(".knowledge.md")
         );
         if (match) {
           sourceFile = join(dir, match);
@@ -316,9 +312,7 @@ knowledgeCommand
 
       const repoFiles = readdirSync(repoKnowledgeDir);
       const currentFile = repoFiles.find(
-        (f) =>
-          f.toLowerCase().includes(name.toLowerCase()) &&
-          f.endsWith(".knowledge.md")
+        (f) => f.toLowerCase().includes(name.toLowerCase()) && f.endsWith(".knowledge.md")
       );
 
       if (!currentFile) {

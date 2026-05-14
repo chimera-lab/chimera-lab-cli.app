@@ -33,11 +33,7 @@ function parseOrgFragmentParam(
  * Returns the first paragraph of the section content, or null if not found.
  * HTML comments (e.g. CMR/LLM directives) and template placeholders are stripped.
  */
-function readRepoFragment(
-  repoPath: string,
-  file: string,
-  anchor: string
-): string | null {
+function readRepoFragment(repoPath: string, file: string, anchor: string): string | null {
   const absolutePath = resolve(repoPath, file);
   if (!existsSync(absolutePath)) return null;
   try {
@@ -77,7 +73,8 @@ defaultRegistry.register({
     repos = repos.filter((r) => !r.isTemplate);
 
     if (repos.length === 0) {
-      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "_No repositories found._" };
     }
 
@@ -109,7 +106,8 @@ defaultRegistry.register({
   group: "org",
   subcommand: "topic",
   allowedTypes: [".org"],
-  description: "List topic repositories as a hierarchical bullet list. Params: depth (max nesting level), path (root dir, default \".\").",
+  description:
+    'List topic repositories as a hierarchical bullet list. Params: depth (max nesting level), path (root dir, default ".").',
   handler: async (params) => {
     const service = getOrgService();
     const depth = params.depth !== undefined ? parseInt(String(params.depth), 10) : undefined;
@@ -138,7 +136,8 @@ defaultRegistry.register({
             visibility: isPublic ? "public" : "private",
             local_license: detectLicense(r.path) ?? "",
             local_last_commit: getLastCommitDate(r.path) ?? "",
-            local_issues: getLocalIssuesCount(meta) !== null ? String(getLocalIssuesCount(meta)) : "",
+            local_issues:
+              getLocalIssuesCount(meta) !== null ? String(getLocalIssuesCount(meta)) : "",
             description: fragmentOpt
               ? (readRepoFragment(r.path, fragmentOpt.file, fragmentOpt.anchor) ?? "")
               : "",
@@ -166,7 +165,7 @@ defaultRegistry.register({
       [
         ["Repositories", String(stats.totalRepos)],
         ["Templates", String(stats.templateCount)],
-      ],
+      ]
     );
 
     const typeRows = Object.entries(stats.bySuffix)
@@ -248,8 +247,7 @@ defaultRegistry.register({
     for (const tmpl of templates) {
       const meta = new ConfigService(tmpl.path).loadMetadata();
       const parent =
-        meta?.repo?.template ??
-        ((meta as Record<string, unknown>)?.template as string | undefined);
+        meta?.repo?.template ?? ((meta as Record<string, unknown>)?.template as string | undefined);
       parentMap.set(tmpl.name, parent ?? null);
     }
 
@@ -298,9 +296,7 @@ defaultRegistry.register({
     const headers = ["Name", "Type", "Path"];
     const rows = submodules.map((sub) => {
       const suffix = resolver.getSuffix(sub.name);
-      const displayName = suffix
-        ? sub.name.replace(suffix, "")
-        : sub.name;
+      const displayName = suffix ? sub.name.replace(suffix, "") : sub.name;
       const typeName = suffix ? suffix.replace(".", "") : "-";
       return [displayName, typeName, `${sub.path}/`];
     });
@@ -382,15 +378,12 @@ defaultRegistry.register({
     const owner = getOrgOwner();
     const svc = new OrgGitHubService(owner);
     let repos = await svc.getOrgRepos();
-    repos = repos.filter(r => !r.isArchived && !r.isFork);
-    if (suffix) repos = repos.filter(r => r.name.endsWith(suffix));
+    repos = repos.filter((r) => !r.isArchived && !r.isFork);
+    if (suffix) repos = repos.filter((r) => r.name.endsWith(suffix));
     repos = repos.sort((a, b) => b.stars - a.stars).slice(0, count);
     if (repos.length === 0) return { success: true, content: "", omit: true };
     const headers = ["Repository", "Stars"];
-    const rows = repos.map(r => [
-      `[${r.name}](${r.htmlUrl})`,
-      `⭐ ${r.stars}`,
-    ]);
+    const rows = repos.map((r) => [`[${r.name}](${r.htmlUrl})`, `⭐ ${r.stars}`]);
     return { success: true, content: mdTable(headers, rows) };
   },
 });
@@ -408,7 +401,7 @@ defaultRegistry.register({
       return { success: true, content: "", omit: true };
     }
     const headers = ["Repository", "Stars", "Description"];
-    const rows = pinned.map(r => [
+    const rows = pinned.map((r) => [
       `[${r.name}](${r.htmlUrl})`,
       `⭐ ${r.stars}`,
       r.description ?? "",
@@ -427,11 +420,13 @@ defaultRegistry.register({
     const owner = getOrgOwner();
     const svc = new OrgGitHubService(owner);
     let repos = await svc.getOrgRepos();
-    repos = repos.filter(r => !r.isArchived && !r.isFork && r.pushedAt != null);
-    repos = repos.sort((a, b) => (b.pushedAt ?? "").localeCompare(a.pushedAt ?? "")).slice(0, count);
+    repos = repos.filter((r) => !r.isArchived && !r.isFork && r.pushedAt != null);
+    repos = repos
+      .sort((a, b) => (b.pushedAt ?? "").localeCompare(a.pushedAt ?? ""))
+      .slice(0, count);
     if (repos.length === 0) return { success: true, content: "", omit: true };
     const headers = ["Repository", "Last Push"];
-    const rows = repos.map(r => [
+    const rows = repos.map((r) => [
       `[${r.name}](${r.htmlUrl})`,
       r.pushedAt ? r.pushedAt.substring(0, 10) : "-",
     ]);
@@ -450,7 +445,10 @@ defaultRegistry.register({
     const svc = new OrgGitHubService(owner);
     const contributors = await svc.getContributors(count);
     if (contributors.length === 0) {
-      return { success: true, content: "_No activity data available. Set GITHUB_TOKEN to enable._" };
+      return {
+        success: true,
+        content: "_No activity data available. Set GITHUB_TOKEN to enable._",
+      };
     }
     const headers = ["Contributor", "Contributions", "Profile"];
     const rows = contributors.map((c) => [
@@ -473,7 +471,7 @@ defaultRegistry.register({
     const releases = await svc.getRecentReleases(owner, count);
     if (releases.length === 0) return { success: true, content: "_No recent releases found._" };
     const headers = ["Repository", "Release", "Published"];
-    const rows = releases.map(r => [
+    const rows = releases.map((r) => [
       `[${r.repo}](${r.htmlUrl})`,
       r.tagName,
       r.publishedAt ? r.publishedAt.substring(0, 10) : "-",
@@ -493,7 +491,10 @@ defaultRegistry.register({
     const svc = new OrgGitHubService(owner);
     const activity = await svc.getRecentActivity(count);
     if (activity.length === 0) {
-      return { success: true, content: "_No activity data available. Set GITHUB_TOKEN to enable._" };
+      return {
+        success: true,
+        content: "_No activity data available. Set GITHUB_TOKEN to enable._",
+      };
     }
     const headers = ["Date", "Repository", "Commits"];
     const rows = activity.map((a) => [a.date, a.repo, String(a.commits)]);
@@ -552,7 +553,8 @@ defaultRegistry.register({
     }
 
     if (matches.length === 0) {
-      if (params.output === "json") return { success: true, content: JSON.stringify({ items: [] }) };
+      if (params.output === "json")
+        return { success: true, content: JSON.stringify({ items: [] }) };
       return { success: true, content: "", omit: true };
     }
 

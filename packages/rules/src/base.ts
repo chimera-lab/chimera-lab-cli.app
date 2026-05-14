@@ -81,11 +81,7 @@ export abstract class BaseRule implements DocumentRule {
   /**
    * Create an issue with this rule's name
    */
-  protected createIssue(
-    message: string,
-    line?: number,
-    options?: Partial<Issue>
-  ): Issue {
+  protected createIssue(message: string, line?: number, options?: Partial<Issue>): Issue {
     return {
       rule: this.name,
       severity: options?.severity ?? this.defaultSeverity,

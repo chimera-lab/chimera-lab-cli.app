@@ -63,7 +63,7 @@ export class AppRegistry {
     const existing = getTypeDefinition(def.suffix);
     if (existing) {
       throw new Error(
-        `Cannot define "${def.suffix}" — suffix already exists. Use overrideRepoType() or replaceRepoType() instead.`,
+        `Cannot define "${def.suffix}" — suffix already exists. Use overrideRepoType() or replaceRepoType() instead.`
       );
     }
     _registerCustomRepoType(toFullDefinition(def));
@@ -85,7 +85,7 @@ export class AppRegistry {
     const existing = getTypeDefinition(override.suffix);
     if (!existing) {
       throw new Error(
-        `Cannot override "${override.suffix}" — suffix not found. Use defineRepoType() to register a new type.`,
+        `Cannot override "${override.suffix}" — suffix not found. Use defineRepoType() to register a new type.`
       );
     }
 

@@ -45,16 +45,21 @@ function getJsonPath(obj: unknown, path: string): unknown {
  * Set a value at a dotted path in a plain object (mutates a deep copy).
  * Intermediate objects are created as needed.
  */
-function setJsonPath(obj: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> {
+function setJsonPath(
+  obj: Record<string, unknown>,
+  path: string,
+  value: unknown
+): Record<string, unknown> {
   const parts = path.split(".");
   const result: Record<string, unknown> = { ...obj };
   let cur: Record<string, unknown> = result;
   for (let i = 0; i < parts.length - 1; i++) {
     const part = parts[i]!;
     const next = cur[part];
-    cur[part] = (next !== null && typeof next === "object" && !Array.isArray(next))
-      ? { ...(next as Record<string, unknown>) }
-      : {};
+    cur[part] =
+      next !== null && typeof next === "object" && !Array.isArray(next)
+        ? { ...(next as Record<string, unknown>) }
+        : {};
     cur = cur[part] as Record<string, unknown>;
   }
   cur[parts[parts.length - 1]!] = value;
@@ -67,10 +72,19 @@ function setJsonPath(obj: Record<string, unknown>, path: string, value: unknown)
  */
 function parseCliValue(raw: string): unknown {
   const trimmed = raw.trim();
-  if (trimmed.startsWith("{") || trimmed.startsWith("[") ||
-    trimmed === "true" || trimmed === "false" || trimmed === "null" ||
-    /^-?\d/.test(trimmed)) {
-    try { return JSON.parse(trimmed); } catch { /* fallthrough */ }
+  if (
+    trimmed.startsWith("{") ||
+    trimmed.startsWith("[") ||
+    trimmed === "true" ||
+    trimmed === "false" ||
+    trimmed === "null" ||
+    /^-?\d/.test(trimmed)
+  ) {
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      /* fallthrough */
+    }
   }
   return raw;
 }
@@ -81,12 +95,10 @@ function parseCliValue(raw: string): unknown {
 function detectUnknownKeys(raw: unknown, schemaShape: Record<string, unknown>): string[] {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return [];
   const schemaKeys = new Set(Object.keys(schemaShape));
-  return Object.keys(raw).filter(k => !schemaKeys.has(k));
+  return Object.keys(raw).filter((k) => !schemaKeys.has(k));
 }
 
-export const configCommand = new Command("config").description(
-  "Configuration management"
-);
+export const configCommand = new Command("config").description("Configuration management");
 
 interface ShowConfig {
   repoPath: string | null;
@@ -115,75 +127,92 @@ configCommand
   .option("--effective", "Show effective merged configuration")
   .option("--trace", "Show field source trace for effective configuration")
   .option("--template <template>", "Override template for effective config preview")
-  .action(async (options: { json?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
-    const resolver = getPathResolver();
-    const repoPath = await resolver.getRepoPath();
-    const orgPath = await resolver.getOrgPath();
+  .action(
+    async (options: {
+      json?: boolean;
+      effective?: boolean;
+      trace?: boolean;
+      template?: string;
+    }) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
+      const orgPath = await resolver.getOrgPath();
 
-    const config: ShowConfig = {
-      repoPath,
-      orgPath,
-      env: {
-        CHIMERA_LAB_CLI_ORG_PATH: process.env["CHIMERA_LAB_CLI_ORG_PATH"] ?? null,
-        CHIMERA_LAB_GITHUB_BACKEND: process.env["CHIMERA_LAB_GITHUB_BACKEND"] ?? null,
-        CHIMERA_LAB_CLI_GITHUB_API: process.env["CHIMERA_LAB_CLI_GITHUB_API"]
-          ? "(set)"
-          : null,
-      },
-    };
+      const config: ShowConfig = {
+        repoPath,
+        orgPath,
+        env: {
+          CHIMERA_LAB_CLI_ORG_PATH: process.env["CHIMERA_LAB_CLI_ORG_PATH"] ?? null,
+          CHIMERA_LAB_GITHUB_BACKEND: process.env["CHIMERA_LAB_GITHUB_BACKEND"] ?? null,
+          CHIMERA_LAB_CLI_GITHUB_API: process.env["CHIMERA_LAB_CLI_GITHUB_API"] ? "(set)" : null,
+        },
+      };
 
-    // Load repo settings if available
-    if (repoPath) {
-      const settings = new ConfigService(repoPath);
-      config["settings"] = settings.loadConfig();
-    }
-
-    if (options.effective || options.trace || options.template) {
-      const configResolver = getConfigResolver();
-      const resolved = await configResolver.resolve({ template: options.template });
-      config["effective"] = resolved.effective;
-      if (options.trace) {
-        config["trace"] = resolved.trace;
+      // Load repo settings if available
+      if (repoPath) {
+        const settings = new ConfigService(repoPath);
+        config["settings"] = settings.loadConfig();
       }
-    }
 
-    if (options.json) {
-      process.stdout.write(JSON.stringify(config, null, 2) + "\n");
-      return;
-    }
+      if (options.effective || options.trace || options.template) {
+        const configResolver = getConfigResolver();
+        const resolved = await configResolver.resolve({ template: options.template });
+        config["effective"] = resolved.effective;
+        if (options.trace) {
+          config["trace"] = resolved.trace;
+        }
+      }
 
-    output.heading("Configuration");
-    process.stdout.write("\n");
+      if (options.json) {
+        process.stdout.write(JSON.stringify(config, null, 2) + "\n");
+        return;
+      }
 
-    process.stdout.write(`  ${icons.bullet} Repository: ${repoPath ?? chalk.dim("(not in repo)")}\n`);
-    process.stdout.write(`  ${icons.bullet} Organization: ${orgPath ?? chalk.dim("(not found)")}\n`);
-    process.stdout.write("\n");
-
-    output.heading("Environment");
-    for (const [key, value] of Object.entries(config.env)) {
-      const display = value ?? chalk.dim("(not set)");
-      process.stdout.write(`  ${icons.bullet} ${key}: ${display}\n`);
-    }
-
-    if (options.effective || options.trace || options.template) {
+      output.heading("Configuration");
       process.stdout.write("\n");
-      output.heading("Effective Configuration");
-      const effective = config.effective;
-      process.stdout.write(`  ${icons.bullet} Template: ${String(effective?.template ?? "(none)")}\n`);
-      process.stdout.write(`  ${icons.bullet} Validation: ${effective?.validation ? chalk.green("configured") : chalk.dim("(none)") }\n`);
-      process.stdout.write(`  ${icons.bullet} Settings: ${chalk.green("configured")}\n`);
 
-      if (options.trace) {
+      process.stdout.write(
+        `  ${icons.bullet} Repository: ${repoPath ?? chalk.dim("(not in repo)")}\n`
+      );
+      process.stdout.write(
+        `  ${icons.bullet} Organization: ${orgPath ?? chalk.dim("(not found)")}\n`
+      );
+      process.stdout.write("\n");
+
+      output.heading("Environment");
+      for (const [key, value] of Object.entries(config.env)) {
+        const display = value ?? chalk.dim("(not set)");
+        process.stdout.write(`  ${icons.bullet} ${key}: ${display}\n`);
+      }
+
+      if (options.effective || options.trace || options.template) {
         process.stdout.write("\n");
-        output.heading("Configuration Trace");
-        const trace = config.trace;
-        process.stdout.write(`  ${icons.bullet} template: ${trace?.template ?? "default"}\n`);
-        process.stdout.write(`  ${icons.bullet} validation: ${trace?.validation ?? "default"}\n`);
-        process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${trace?.validationRuleConfig ?? "default"}\n`);
-        process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${trace?.validationDisabledRules ?? "default"}\n`);
+        output.heading("Effective Configuration");
+        const effective = config.effective;
+        process.stdout.write(
+          `  ${icons.bullet} Template: ${String(effective?.template ?? "(none)")}\n`
+        );
+        process.stdout.write(
+          `  ${icons.bullet} Validation: ${effective?.validation ? chalk.green("configured") : chalk.dim("(none)")}\n`
+        );
+        process.stdout.write(`  ${icons.bullet} Settings: ${chalk.green("configured")}\n`);
+
+        if (options.trace) {
+          process.stdout.write("\n");
+          output.heading("Configuration Trace");
+          const trace = config.trace;
+          process.stdout.write(`  ${icons.bullet} template: ${trace?.template ?? "default"}\n`);
+          process.stdout.write(`  ${icons.bullet} validation: ${trace?.validation ?? "default"}\n`);
+          process.stdout.write(
+            `  ${icons.bullet} validation.ruleConfig: ${trace?.validationRuleConfig ?? "default"}\n`
+          );
+          process.stdout.write(
+            `  ${icons.bullet} validation.disabledRules: ${trace?.validationDisabledRules ?? "default"}\n`
+          );
+        }
       }
     }
-  });
+  );
 
 /**
  * config github - Show GitHub backend status
@@ -200,8 +229,12 @@ configCommand
     output.heading("GitHub Backend Status");
     process.stdout.write("\n");
 
-    process.stdout.write(`  ${status.cli ? icons.check : icons.cross} CLI backend (gh): ${status.cli ? chalk.green("available") : chalk.red("not available") }\n`);
-    process.stdout.write(`  ${status.api ? icons.check : icons.cross} API backend: ${status.api ? chalk.green("token set") : chalk.red("not configured") }\n`);
+    process.stdout.write(
+      `  ${status.cli ? icons.check : icons.cross} CLI backend (gh): ${status.cli ? chalk.green("available") : chalk.red("not available")}\n`
+    );
+    process.stdout.write(
+      `  ${status.api ? icons.check : icons.cross} API backend: ${status.api ? chalk.green("token set") : chalk.red("not configured")}\n`
+    );
     process.stdout.write("\n");
     process.stdout.write(`  ${icons.arrow} Preferred: ${chalk.bold(status.preferred)}\n`);
 
@@ -232,12 +265,7 @@ configCommand
     process.stdout.write("\n");
 
     const headers = ["Name", "Category", "Severity", "Description"];
-    const rows = rules.map((r) => [
-      r.name,
-      r.category,
-      r.defaultSeverity,
-      r.description,
-    ]);
+    const rows = rules.map((r) => [r.name, r.category, r.defaultSeverity, r.description]);
 
     printTable(headers, rows, [20, 12, 10, 50]);
   });
@@ -245,9 +273,7 @@ configCommand
 /**
  * config headers - subgroup for typed headers
  */
-const headersCommand = new Command("headers").description(
-  "Typed headers configuration"
-);
+const headersCommand = new Command("headers").description("Typed headers configuration");
 
 headersCommand
   .command("list")
@@ -295,7 +321,11 @@ headersCommand
       output.warning("No header prompts configured");
       process.stdout.write("\n");
       process.stdout.write(chalk.dim("Add to config.json:") + "\n");
-      process.stdout.write(chalk.dim('  { "llm": { "headerPrompts": { "Overview": "Write a concise overview..." } } }') + "\n");
+      process.stdout.write(
+        chalk.dim(
+          '  { "llm": { "headerPrompts": { "Overview": "Write a concise overview..." } } }'
+        ) + "\n"
+      );
       return;
     }
 
@@ -316,9 +346,7 @@ configCommand.addCommand(headersCommand);
 /**
  * config org - Organization configuration subgroup
  */
-const orgConfigCommand = new Command("org").description(
-  "Organization configuration"
-);
+const orgConfigCommand = new Command("org").description("Organization configuration");
 
 orgConfigCommand
   .command("init")
@@ -349,7 +377,11 @@ orgConfigCommand
     // Delegate the interactive prompts to the centralized settings prompter,
     // which knows about org.contacts.email.security / org.author.name / .email.
     output.heading("Organization Contact Information");
-    process.stdout.write(chalk.dim( "  These values are stored in metadata and resolve <!-- <var key=\"…\"> --> directives in docs.\n" ) + "\n");
+    process.stdout.write(
+      chalk.dim(
+        '  These values are stored in metadata and resolve <!-- <var key="…"> --> directives in docs.\n'
+      ) + "\n"
+    );
 
     const promptResult = await promptForMissingSettings({
       onlyImportant: true,
@@ -430,7 +462,10 @@ orgConfigCommand
   .action(async (key: string, options: { json?: boolean }) => {
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
-    if (!orgPath) { output.error("Could not find organization root"); process.exit(1); }
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
     const service = new ConfigService(orgPath);
     const { raw } = service.loadConfigWithValidation();
     const value = getJsonPath(raw, key);
@@ -447,16 +482,20 @@ orgConfigCommand
 
 orgConfigCommand
   .command("set <key> <value>")
-  .description("Set a configuration field value (dotted path, e.g. org.name \"chimera-lab\")")
+  .description('Set a configuration field value (dotted path, e.g. org.name "chimera-lab")')
   .action(async (key: string, value: string) => {
     const resolver = getPathResolver();
     const orgPath = await resolver.getOrgPath();
-    if (!orgPath) { output.error("Could not find organization root"); process.exit(1); }
+    if (!orgPath) {
+      output.error("Could not find organization root");
+      process.exit(1);
+    }
     const service = new ConfigService(orgPath);
     const { raw } = service.loadConfigWithValidation();
-    const base = (raw !== null && typeof raw === "object" && !Array.isArray(raw))
-      ? (raw as Record<string, unknown>)
-      : {};
+    const base =
+      raw !== null && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : {};
     const updated = setJsonPath(base, key, parseCliValue(value));
     const parsed = OrgConfigSchema.safeParse(updated);
     if (!parsed.success) {
@@ -513,7 +552,13 @@ orgConfigCommand
     const unknownKeys = detectUnknownKeys(raw, RepoConfigSchema.shape);
 
     if (options.json) {
-      process.stdout.write(JSON.stringify({ valid: validation.valid, errors: validation.errors, unknownKeys, }, null, 2) + "\n");
+      process.stdout.write(
+        JSON.stringify(
+          { valid: validation.valid, errors: validation.errors, unknownKeys },
+          null,
+          2
+        ) + "\n"
+      );
       process.exit(validation.valid ? 0 : 1);
     }
 
@@ -558,7 +603,9 @@ orgConfigCommand
       output.warning("This will overwrite organization config.json with defaults");
       const readline = await import("readline");
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      const answer = await new Promise<string>(resolve => rl.question("  Are you sure? [y/N] ", resolve));
+      const answer = await new Promise<string>((resolve) =>
+        rl.question("  Are you sure? [y/N] ", resolve)
+      );
       rl.close();
       if (answer.toLowerCase() !== "y") {
         output.info("Cancelled");
@@ -579,84 +626,111 @@ orgConfigCommand
 orgConfigCommand
   .command("set-contact")
   .description("Set or update organization contact metadata")
-  .option("--security-email <email>", "Security contact email (resolves var<org.contacts.email.security>)")
+  .option(
+    "--security-email <email>",
+    "Security contact email (resolves var<org.contacts.email.security>)"
+  )
   .option("--author-name <name>", "Responsible author name (resolves var<org.author.name>)")
   .option("--author-email <email>", "Responsible author email (resolves var<org.author.email>)")
   .option("--interactive", "Prompt for all contact fields interactively")
-  .action(async (options: {
-    securityEmail?: string;
-    authorName?: string;
-    authorEmail?: string;
-    interactive?: boolean;
-  }) => {
-    const resolver = getPathResolver();
-    const orgPath = await resolver.getOrgPath();
+  .action(
+    async (options: {
+      securityEmail?: string;
+      authorName?: string;
+      authorEmail?: string;
+      interactive?: boolean;
+    }) => {
+      const resolver = getPathResolver();
+      const orgPath = await resolver.getOrgPath();
 
-    if (!orgPath) {
-      output.error("Could not find organization root");
-      process.exit(1);
+      if (!orgPath) {
+        output.error("Could not find organization root");
+        process.exit(1);
+      }
+
+      const { basename } = await import("path");
+
+      const svc = new ConfigService(orgPath);
+
+      if (!svc.hasSettingsDir()) {
+        output.error("No organization settings found. Run: cmr config org init");
+        process.exit(1);
+      }
+
+      let securityEmail = options.securityEmail ?? "";
+      let authorName = options.authorName ?? "";
+      let authorEmail = options.authorEmail ?? "";
+
+      if (options.interactive || (!securityEmail && !authorName && !authorEmail)) {
+        const readline = await import("readline");
+        const ask = (rl: ReturnType<typeof readline.createInterface>, q: string): Promise<string> =>
+          new Promise((resolve) => rl.question(q, resolve));
+
+        const orgName = basename(orgPath);
+
+        // Read current values to show as defaults
+        const currentSettings: RepoConfig = svc.loadConfig() ?? {};
+
+        output.heading("Organization Contact Information");
+        process.stdout.write(chalk.dim("  Press Enter to keep current value.\n") + "\n");
+
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+        const curSec =
+          (SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")?.get(currentSettings) as
+            | string
+            | undefined) ?? `security@${orgName.replace(/\.org$/, ".com")}`;
+        const rawSec = await ask(rl, `  ${icons.bullet} Security email [${curSec}]: `);
+        securityEmail = rawSec.trim() || curSec;
+
+        const curAuthorName =
+          (SETTINGS_FIELD_BY_KEY.get("org.author.name")?.get(currentSettings) as
+            | string
+            | undefined) ?? "";
+        const rawAuthorName = await ask(
+          rl,
+          `  ${icons.bullet} Author name${curAuthorName ? ` [${curAuthorName}]` : ""}: `
+        );
+        authorName = rawAuthorName.trim() || curAuthorName;
+
+        const curAuthorEmail =
+          (SETTINGS_FIELD_BY_KEY.get("org.author.email")?.get(currentSettings) as
+            | string
+            | undefined) ?? "";
+        const rawAuthorEmail = await ask(
+          rl,
+          `  ${icons.bullet} Author email${curAuthorEmail ? ` [${curAuthorEmail}]` : ""}: `
+        );
+        authorEmail = rawAuthorEmail.trim() || curAuthorEmail;
+
+        rl.close();
+        process.stdout.write("\n");
+      }
+
+      // Apply contact fields via ConfigService (writes VarDefinition[] format)
+      let settings: RepoConfig = svc.loadConfig() ?? {};
+      if (securityEmail)
+        settings = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")!.set(
+          settings,
+          securityEmail
+        );
+      if (authorName)
+        settings = SETTINGS_FIELD_BY_KEY.get("org.author.name")!.set(settings, authorName);
+      if (authorEmail)
+        settings = SETTINGS_FIELD_BY_KEY.get("org.author.email")!.set(settings, authorEmail);
+      svc.saveConfig(settings);
+      output.success("Updated organization contact metadata");
+      if (securityEmail) output.info(`Security email: ${securityEmail}`);
+      if (authorName) output.info(`Author: ${authorName}${authorEmail ? ` <${authorEmail}>` : ""}`);
     }
-
-    const { basename } = await import("path");
-
-    const svc = new ConfigService(orgPath);
-
-    if (!svc.hasSettingsDir()) {
-      output.error("No organization settings found. Run: cmr config org init");
-      process.exit(1);
-    }
-
-    let securityEmail = options.securityEmail ?? "";
-    let authorName = options.authorName ?? "";
-    let authorEmail = options.authorEmail ?? "";
-
-    if (options.interactive || (!securityEmail && !authorName && !authorEmail)) {
-      const readline = await import("readline");
-      const ask = (rl: ReturnType<typeof readline.createInterface>, q: string): Promise<string> =>
-        new Promise(resolve => rl.question(q, resolve));
-
-      const orgName = basename(orgPath);
-
-      // Read current values to show as defaults
-      const currentSettings: RepoConfig = svc.loadConfig() ?? {};
-
-      output.heading("Organization Contact Information");
-      process.stdout.write(chalk.dim("  Press Enter to keep current value.\n") + "\n");
-
-      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-
-      const curSec = (SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")?.get(currentSettings) as string | undefined) ?? `security@${orgName.replace(/\.org$/, ".com")}`;
-      const rawSec = await ask(rl, `  ${icons.bullet} Security email [${curSec}]: `);
-      securityEmail = rawSec.trim() || curSec;
-
-      const curAuthorName = (SETTINGS_FIELD_BY_KEY.get("org.author.name")?.get(currentSettings) as string | undefined) ?? "";
-      const rawAuthorName = await ask(rl, `  ${icons.bullet} Author name${curAuthorName ? ` [${curAuthorName}]` : ""}: `);
-      authorName = rawAuthorName.trim() || curAuthorName;
-
-      const curAuthorEmail = (SETTINGS_FIELD_BY_KEY.get("org.author.email")?.get(currentSettings) as string | undefined) ?? "";
-      const rawAuthorEmail = await ask(rl, `  ${icons.bullet} Author email${curAuthorEmail ? ` [${curAuthorEmail}]` : ""}: `);
-      authorEmail = rawAuthorEmail.trim() || curAuthorEmail;
-
-      rl.close();
-      process.stdout.write("\n");
-    }
-
-    // Apply contact fields via ConfigService (writes VarDefinition[] format)
-    let settings: RepoConfig = svc.loadConfig() ?? {};
-    if (securityEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.contacts.email.security")!.set(settings, securityEmail);
-    if (authorName) settings = SETTINGS_FIELD_BY_KEY.get("org.author.name")!.set(settings, authorName);
-    if (authorEmail) settings = SETTINGS_FIELD_BY_KEY.get("org.author.email")!.set(settings, authorEmail);
-    svc.saveConfig(settings);
-    output.success("Updated organization contact metadata");
-    if (securityEmail) output.info(`Security email: ${securityEmail}`);
-    if (authorName) output.info(`Author: ${authorName}${authorEmail ? ` <${authorEmail}>` : ""}`);
-  });
+  );
 
 configCommand.addCommand(orgConfigCommand);
 
-function buildSettingsFromEffective(
-  effective: { template?: string; validation?: RepoConfig["validation"] }
-): RepoConfig {
+function buildSettingsFromEffective(effective: {
+  template?: string;
+  validation?: RepoConfig["validation"];
+}): RepoConfig {
   const parsed = RepoConfigSchema.safeParse({
     ...(effective.template ? { template: effective.template } : {}),
     ...(effective.validation ? { validation: effective.validation } : {}),
@@ -665,9 +739,10 @@ function buildSettingsFromEffective(
   return parsed.success ? parsed.data : {};
 }
 
-function formatValidationFromIssues(
-  issues: Array<{ path: string; message: string }>
-): { valid: boolean; errors: Array<{ path: string; message: string }> } {
+function formatValidationFromIssues(issues: Array<{ path: string; message: string }>): {
+  valid: boolean;
+  errors: Array<{ path: string; message: string }>;
+} {
   return {
     valid: issues.length === 0,
     errors: issues,
@@ -677,9 +752,7 @@ function formatValidationFromIssues(
 /**
  * config repo - Repository configuration subgroup
  */
-const repoConfigCommand = new Command("repo").description(
-  "Repository configuration"
-);
+const repoConfigCommand = new Command("repo").description("Repository configuration");
 
 repoConfigCommand
   .command("init")
@@ -731,7 +804,9 @@ repoConfigCommand
       output.warning("This will overwrite config.json with defaults");
       const readline = await import("readline");
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      const answer = await new Promise<string>(resolve => rl.question("  Are you sure? [y/N] ", resolve));
+      const answer = await new Promise<string>((resolve) =>
+        rl.question("  Are you sure? [y/N] ", resolve)
+      );
       rl.close();
       if (answer.toLowerCase() !== "y") {
         output.info("Cancelled");
@@ -752,77 +827,104 @@ repoConfigCommand
   .option("--effective", "Show effective merged configuration")
   .option("--trace", "Show field source trace for effective configuration")
   .option("--template <template>", "Override template for effective config preview")
-  .action(async (options: { json?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
-    const resolver = getPathResolver();
-    const repoPath = await resolver.getRepoPath();
+  .action(
+    async (options: {
+      json?: boolean;
+      effective?: boolean;
+      trace?: boolean;
+      template?: string;
+    }) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
 
-    if (!repoPath) {
-      output.error("Not in a git repository");
-      process.exit(1);
-    }
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
 
-    const settings = new ConfigService(repoPath);
-    const config = settings.loadConfig();
-    const shouldResolveEffective = options.effective || options.trace || options.template;
-    const resolved = shouldResolveEffective
-      ? await getConfigResolver().resolve({ template: options.template })
-      : null;
+      const settings = new ConfigService(repoPath);
+      const config = settings.loadConfig();
+      const shouldResolveEffective = options.effective || options.trace || options.template;
+      const resolved = shouldResolveEffective
+        ? await getConfigResolver().resolve({ template: options.template })
+        : null;
 
-    if (options.json) {
-      process.stdout.write(JSON.stringify( { settings: config, ...(resolved ? { effective: resolved.effective } : {}), ...(options.trace && resolved ? { trace: resolved.trace } : {}), }, null, 2 ) + "\n");
-      return;
-    }
+      if (options.json) {
+        process.stdout.write(
+          JSON.stringify(
+            {
+              settings: config,
+              ...(resolved ? { effective: resolved.effective } : {}),
+              ...(options.trace && resolved ? { trace: resolved.trace } : {}),
+            },
+            null,
+            2
+          ) + "\n"
+        );
+        return;
+      }
 
-    output.heading("Repository Configuration");
-    process.stdout.write("\n");
+      output.heading("Repository Configuration");
+      process.stdout.write("\n");
 
-    const { basename } = await import("path");
-    const repoName = basename(repoPath);
+      const { basename } = await import("path");
+      const repoName = basename(repoPath);
 
-    if (config) {
-      process.stdout.write(`  ${icons.bullet} Name: ${repoName}\n`);
+      if (config) {
+        process.stdout.write(`  ${icons.bullet} Name: ${repoName}\n`);
 
-      if (resolved) {
-        process.stdout.write("\n");
-        output.heading("Effective Configuration");
-        const effective = resolved.effective;
-        process.stdout.write(`  ${icons.bullet} Template: ${String(effective.template ?? "(none)")}\n`);
-        process.stdout.write(`  ${icons.bullet} Validation: ${effective.validation ? chalk.green("configured") : chalk.dim("(none)") }\n`);
-        process.stdout.write(`  ${icons.bullet} Settings: ${chalk.green("configured")}\n`);
-
-        if (options.trace) {
+        if (resolved) {
           process.stdout.write("\n");
-          output.heading("Configuration Trace");
-          process.stdout.write(`  ${icons.bullet} template: ${resolved.trace.template}\n`);
-          process.stdout.write(`  ${icons.bullet} validation: ${resolved.trace.validation}\n`);
-          process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${resolved.trace.validationRuleConfig}\n`);
-          process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${resolved.trace.validationDisabledRules}\n`);
-        }
-      }
-      // LLM settings
-      const llm = config.llm;
-      if (llm?.headerPrompts && Object.keys(llm.headerPrompts).length > 0) {
-        process.stdout.write("\n");
-        output.heading("LLM Header Prompts");
-        for (const [header, prompt] of Object.entries(llm.headerPrompts)) {
-          const truncated = prompt.length > 50 ? prompt.slice(0, 47) + "..." : prompt;
-          process.stdout.write(`  ${icons.bullet} ${chalk.bold(header)}: ${chalk.dim(truncated)}\n`);
-        }
-      }
+          output.heading("Effective Configuration");
+          const effective = resolved.effective;
+          process.stdout.write(
+            `  ${icons.bullet} Template: ${String(effective.template ?? "(none)")}\n`
+          );
+          process.stdout.write(
+            `  ${icons.bullet} Validation: ${effective.validation ? chalk.green("configured") : chalk.dim("(none)")}\n`
+          );
+          process.stdout.write(`  ${icons.bullet} Settings: ${chalk.green("configured")}\n`);
 
-      // Display settings
-      const display = config.display;
-      if (display?.colors && Object.keys(display.colors).length > 0) {
-        process.stdout.write("\n");
-        output.heading("Display Colors");
-        for (const [element, color] of Object.entries(display.colors)) {
-          process.stdout.write(`  ${icons.bullet} ${chalk.bold(element)}: ${color}\n`);
+          if (options.trace) {
+            process.stdout.write("\n");
+            output.heading("Configuration Trace");
+            process.stdout.write(`  ${icons.bullet} template: ${resolved.trace.template}\n`);
+            process.stdout.write(`  ${icons.bullet} validation: ${resolved.trace.validation}\n`);
+            process.stdout.write(
+              `  ${icons.bullet} validation.ruleConfig: ${resolved.trace.validationRuleConfig}\n`
+            );
+            process.stdout.write(
+              `  ${icons.bullet} validation.disabledRules: ${resolved.trace.validationDisabledRules}\n`
+            );
+          }
         }
+        // LLM settings
+        const llm = config.llm;
+        if (llm?.headerPrompts && Object.keys(llm.headerPrompts).length > 0) {
+          process.stdout.write("\n");
+          output.heading("LLM Header Prompts");
+          for (const [header, prompt] of Object.entries(llm.headerPrompts)) {
+            const truncated = prompt.length > 50 ? prompt.slice(0, 47) + "..." : prompt;
+            process.stdout.write(
+              `  ${icons.bullet} ${chalk.bold(header)}: ${chalk.dim(truncated)}\n`
+            );
+          }
+        }
+
+        // Display settings
+        const display = config.display;
+        if (display?.colors && Object.keys(display.colors).length > 0) {
+          process.stdout.write("\n");
+          output.heading("Display Colors");
+          for (const [element, color] of Object.entries(display.colors)) {
+            process.stdout.write(`  ${icons.bullet} ${chalk.bold(element)}: ${color}\n`);
+          }
+        }
+      } else {
+        output.warning("No settings found. Run: cmr config repo init");
       }
-    } else {
-      output.warning("No settings found. Run: cmr config repo init");
     }
-  });
+  );
 
 repoConfigCommand
   .command("get <key>")
@@ -831,7 +933,10 @@ repoConfigCommand
   .action(async (key: string, options: { json?: boolean }) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
-    if (!repoPath) { output.error("Not in a git repository"); process.exit(1); }
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
     const service = new ConfigService(repoPath);
     const { raw } = service.loadConfigWithValidation();
     const value = getJsonPath(raw, key);
@@ -852,12 +957,16 @@ repoConfigCommand
   .action(async (key: string, value: string) => {
     const resolver = getPathResolver();
     const repoPath = await resolver.getRepoPath();
-    if (!repoPath) { output.error("Not in a git repository"); process.exit(1); }
+    if (!repoPath) {
+      output.error("Not in a git repository");
+      process.exit(1);
+    }
     const service = new ConfigService(repoPath);
     const { raw } = service.loadConfigWithValidation();
-    const base = (raw !== null && typeof raw === "object" && !Array.isArray(raw))
-      ? (raw as Record<string, unknown>)
-      : {};
+    const base =
+      raw !== null && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : {};
     const updated = setJsonPath(base, key, parseCliValue(value));
     const parsed = RepoConfigSchema.safeParse(updated);
     if (!parsed.success) {
@@ -903,113 +1012,133 @@ repoConfigCommand
   .option("--effective", "Also validate effective merged configuration")
   .option("--trace", "Show field source trace when validating effective config")
   .option("--template <template>", "Override template for effective validation preview")
-  .action(async (options: { json?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
-    const resolver = getPathResolver();
-    const repoPath = await resolver.getRepoPath();
+  .action(
+    async (options: {
+      json?: boolean;
+      effective?: boolean;
+      trace?: boolean;
+      template?: string;
+    }) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
 
-    if (!repoPath) {
-      output.error("Not in a git repository");
-      process.exit(1);
-    }
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
 
-    const settings = new ConfigService(repoPath);
-    const validation = settings.validate();
-    const { raw } = settings.loadConfigWithValidation();
-    const unknownKeys = detectUnknownKeys(raw, RepoConfigSchema.shape);
+      const settings = new ConfigService(repoPath);
+      const validation = settings.validate();
+      const { raw } = settings.loadConfigWithValidation();
+      const unknownKeys = detectUnknownKeys(raw, RepoConfigSchema.shape);
 
-    let effectiveValidation:
-      | {
+      let effectiveValidation: {
         settings: { valid: boolean; errors: Array<{ path: string; message: string }> };
-      }
-      | null = null;
-    let trace: Record<string, string> | null = null;
+      } | null = null;
+      let trace: Record<string, string> | null = null;
 
-    if (options.effective || options.trace || options.template) {
-      const resolved = await getConfigResolver().resolve({ template: options.template });
-      const effectiveSettingsInput = buildSettingsFromEffective(resolved.effective);
-      const parsedSettings = RepoConfigSchema.safeParse(effectiveSettingsInput);
+      if (options.effective || options.trace || options.template) {
+        const resolved = await getConfigResolver().resolve({ template: options.template });
+        const effectiveSettingsInput = buildSettingsFromEffective(resolved.effective);
+        const parsedSettings = RepoConfigSchema.safeParse(effectiveSettingsInput);
 
-      effectiveValidation = {
-        settings: parsedSettings.success
-          ? { valid: true, errors: [] }
-          : formatValidationFromIssues(
-            parsedSettings.error.issues.map((issue) => ({
-              path: issue.path.join("."),
-              message: issue.message,
-            }))
-          ),
-      };
-
-      if (options.trace) {
-        trace = {
-          template: resolved.trace.template,
-          validation: resolved.trace.validation,
-          validationRuleConfig: resolved.trace.validationRuleConfig,
-          validationDisabledRules: resolved.trace.validationDisabledRules,
+        effectiveValidation = {
+          settings: parsedSettings.success
+            ? { valid: true, errors: [] }
+            : formatValidationFromIssues(
+                parsedSettings.error.issues.map((issue) => ({
+                  path: issue.path.join("."),
+                  message: issue.message,
+                }))
+              ),
         };
+
+        if (options.trace) {
+          trace = {
+            template: resolved.trace.template,
+            validation: resolved.trace.validation,
+            validationRuleConfig: resolved.trace.validationRuleConfig,
+            validationDisabledRules: resolved.trace.validationDisabledRules,
+          };
+        }
       }
-    }
 
-    if (options.json) {
-      process.stdout.write(JSON.stringify( { ...validation, unknownKeys, ...(effectiveValidation ? { effective: effectiveValidation } : {}), ...(trace ? { trace } : {}), }, null, 2 ) + "\n");
-      const baseValid = validation.settings.valid;
-      const effectiveValid = !effectiveValidation || effectiveValidation.settings.valid;
-      process.exit(baseValid && effectiveValid ? 0 : 1);
-    }
-
-    output.heading("Validation Results");
-    process.stdout.write("\n");
-
-    // Settings validation
-    process.stdout.write(`  ${icons.bullet} config.json:\n`);
-    if (validation.settings.valid) {
-      process.stdout.write(`    ${icons.check} ${chalk.green("Valid")}\n`);
-    } else {
-      process.stdout.write(`    ${icons.cross} ${chalk.red("Invalid")}\n`);
-      for (const err of validation.settings.errors) {
-        const path = err.path ? `[${err.path}] ` : "";
-        process.stdout.write(`      ${chalk.red("-")} ${path}${err.message}\n`);
+      if (options.json) {
+        process.stdout.write(
+          JSON.stringify(
+            {
+              ...validation,
+              unknownKeys,
+              ...(effectiveValidation ? { effective: effectiveValidation } : {}),
+              ...(trace ? { trace } : {}),
+            },
+            null,
+            2
+          ) + "\n"
+        );
+        const baseValid = validation.settings.valid;
+        const effectiveValid = !effectiveValidation || effectiveValidation.settings.valid;
+        process.exit(baseValid && effectiveValid ? 0 : 1);
       }
-    }
 
-    if (unknownKeys.length > 0) {
+      output.heading("Validation Results");
       process.stdout.write("\n");
-      output.warning(`Unknown keys in config.json: ${unknownKeys.join(", ")}`);
-      process.stdout.write(`  ${icons.info} These keys are not defined in the settings schema\n`);
-    }
 
-    if (effectiveValidation) {
-      process.stdout.write("\n");
-      output.heading("Effective Validation Results");
-
-      process.stdout.write(`  ${icons.bullet} effective settings:\n`);
-      if (effectiveValidation.settings.valid) {
+      // Settings validation
+      process.stdout.write(`  ${icons.bullet} config.json:\n`);
+      if (validation.settings.valid) {
         process.stdout.write(`    ${icons.check} ${chalk.green("Valid")}\n`);
       } else {
         process.stdout.write(`    ${icons.cross} ${chalk.red("Invalid")}\n`);
-        for (const err of effectiveValidation.settings.errors) {
+        for (const err of validation.settings.errors) {
           const path = err.path ? `[${err.path}] ` : "";
           process.stdout.write(`      ${chalk.red("-")} ${path}${err.message}\n`);
         }
       }
 
-      if (trace) {
+      if (unknownKeys.length > 0) {
         process.stdout.write("\n");
-        output.heading("Configuration Trace");
-        process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
-        process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
-        process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`);
-        process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`);
+        output.warning(`Unknown keys in config.json: ${unknownKeys.join(", ")}`);
+        process.stdout.write(`  ${icons.info} These keys are not defined in the settings schema\n`);
+      }
+
+      if (effectiveValidation) {
+        process.stdout.write("\n");
+        output.heading("Effective Validation Results");
+
+        process.stdout.write(`  ${icons.bullet} effective settings:\n`);
+        if (effectiveValidation.settings.valid) {
+          process.stdout.write(`    ${icons.check} ${chalk.green("Valid")}\n`);
+        } else {
+          process.stdout.write(`    ${icons.cross} ${chalk.red("Invalid")}\n`);
+          for (const err of effectiveValidation.settings.errors) {
+            const path = err.path ? `[${err.path}] ` : "";
+            process.stdout.write(`      ${chalk.red("-")} ${path}${err.message}\n`);
+          }
+        }
+
+        if (trace) {
+          process.stdout.write("\n");
+          output.heading("Configuration Trace");
+          process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
+          process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
+          process.stdout.write(
+            `  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`
+          );
+          process.stdout.write(
+            `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`
+          );
+        }
+      }
+
+      const baseValid = validation.settings.valid;
+      const effectiveValid = !effectiveValidation || effectiveValidation.settings.valid;
+
+      if (!baseValid || !effectiveValid) {
+        process.exit(1);
       }
     }
-
-    const baseValid = validation.settings.valid;
-    const effectiveValid = !effectiveValidation || effectiveValidation.settings.valid;
-
-    if (!baseValid || !effectiveValid) {
-      process.exit(1);
-    }
-  });
+  );
 
 repoConfigCommand
   .command("expand")
@@ -1019,61 +1148,73 @@ repoConfigCommand
   .option("--effective", "Use effective merged config as expansion input")
   .option("--trace", "Show field source trace when using --effective")
   .option("--template <template>", "Override template for effective expansion preview")
-  .action(async (options: { config?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
-    const resolver = getPathResolver();
-    const repoPath = await resolver.getRepoPath();
+  .action(
+    async (options: {
+      config?: boolean;
+      dryRun?: boolean;
+      effective?: boolean;
+      trace?: boolean;
+      template?: string;
+    }) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
 
-    if (!repoPath) {
-      output.error("Not in a git repository");
-      process.exit(1);
-    }
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
+      }
 
-    const service = new ConfigService(repoPath);
-    const expandBoth = !options.config;
+      const service = new ConfigService(repoPath);
+      const expandBoth = !options.config;
 
-    let effectiveBaseSettings: RepoConfig | undefined;
-    let trace: Record<string, string> | null = null;
+      let effectiveBaseSettings: RepoConfig | undefined;
+      let trace: Record<string, string> | null = null;
 
-    if (options.effective) {
-      const resolved = await getConfigResolver().resolve({ template: options.template });
-      effectiveBaseSettings = buildSettingsFromEffective(resolved.effective);
-      if (options.trace) {
-        trace = {
-          template: resolved.trace.template,
-          validation: resolved.trace.validation,
-          validationRuleConfig: resolved.trace.validationRuleConfig,
-          validationDisabledRules: resolved.trace.validationDisabledRules,
-        };
+      if (options.effective) {
+        const resolved = await getConfigResolver().resolve({ template: options.template });
+        effectiveBaseSettings = buildSettingsFromEffective(resolved.effective);
+        if (options.trace) {
+          trace = {
+            template: resolved.trace.template,
+            validation: resolved.trace.validation,
+            validationRuleConfig: resolved.trace.validationRuleConfig,
+            validationDisabledRules: resolved.trace.validationDisabledRules,
+          };
+        }
+      }
+
+      if (options.config || expandBoth) {
+        const base = effectiveBaseSettings ?? service.loadConfig() ?? {};
+        const expanded = RepoConfigSchema.parse({
+          validation: {
+            disabledRules: base.validation?.disabledRules ?? [],
+            ruleConfig: base.validation?.ruleConfig ?? {},
+          },
+          vars: base.vars ?? {},
+        });
+        if (options.dryRun) {
+          process.stdout.write(chalk.dim("# config.json (expanded)") + "\n");
+          process.stdout.write(JSON.stringify(expanded, null, 2) + "\n");
+        } else {
+          service.saveConfig(expanded);
+          output.success("Expanded config.json");
+        }
+      }
+
+      if (trace) {
+        process.stdout.write("\n");
+        output.heading("Configuration Trace");
+        process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
+        process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
+        process.stdout.write(
+          `  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`
+        );
+        process.stdout.write(
+          `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`
+        );
       }
     }
-
-    if (options.config || expandBoth) {
-      const base = effectiveBaseSettings ?? service.loadConfig() ?? {};
-      const expanded = RepoConfigSchema.parse({
-        validation: {
-          disabledRules: base.validation?.disabledRules ?? [],
-          ruleConfig: base.validation?.ruleConfig ?? {},
-        },
-        vars: base.vars ?? {},
-      });
-      if (options.dryRun) {
-        process.stdout.write(chalk.dim("# config.json (expanded)") + "\n");
-        process.stdout.write(JSON.stringify(expanded, null, 2) + "\n");
-      } else {
-        service.saveConfig(expanded);
-        output.success("Expanded config.json");
-      }
-    }
-
-    if (trace) {
-      process.stdout.write("\n");
-      output.heading("Configuration Trace");
-      process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
-      process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
-      process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`);
-      process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`);
-    }
-  });
+  );
 
 repoConfigCommand
   .command("minimize")
@@ -1083,59 +1224,71 @@ repoConfigCommand
   .option("--effective", "Use effective merged config as minimization input")
   .option("--trace", "Show field source trace when using --effective")
   .option("--template <template>", "Override template for effective minimization preview")
-  .action(async (options: { config?: boolean; dryRun?: boolean; effective?: boolean; trace?: boolean; template?: string }) => {
-    const resolver = getPathResolver();
-    const repoPath = await resolver.getRepoPath();
+  .action(
+    async (options: {
+      config?: boolean;
+      dryRun?: boolean;
+      effective?: boolean;
+      trace?: boolean;
+      template?: string;
+    }) => {
+      const resolver = getPathResolver();
+      const repoPath = await resolver.getRepoPath();
 
-    if (!repoPath) {
-      output.error("Not in a git repository");
-      process.exit(1);
-    }
-
-    const service = new ConfigService(repoPath);
-    const minimizeBoth = !options.config;
-
-    let effectiveBaseSettings: RepoConfig | undefined;
-    let trace: Record<string, string> | null = null;
-
-    if (options.effective) {
-      const resolved = await getConfigResolver().resolve({ template: options.template });
-      effectiveBaseSettings = buildSettingsFromEffective(resolved.effective);
-      if (options.trace) {
-        trace = {
-          template: resolved.trace.template,
-          validation: resolved.trace.validation,
-          validationRuleConfig: resolved.trace.validationRuleConfig,
-          validationDisabledRules: resolved.trace.validationDisabledRules,
-        };
+      if (!repoPath) {
+        output.error("Not in a git repository");
+        process.exit(1);
       }
-    }
 
-    if (options.config || minimizeBoth) {
-      const current = effectiveBaseSettings ?? service.loadConfig();
-      if (current) {
-        const minimized = service.minimizeConfig(current);
-        if (options.dryRun) {
-          process.stdout.write(chalk.dim("# config.json (minimized)") + "\n");
-          process.stdout.write(JSON.stringify(minimized, null, 2) + "\n");
-        } else {
-          service.saveConfig(minimized);
-          output.success("Minimized config.json");
+      const service = new ConfigService(repoPath);
+      const minimizeBoth = !options.config;
+
+      let effectiveBaseSettings: RepoConfig | undefined;
+      let trace: Record<string, string> | null = null;
+
+      if (options.effective) {
+        const resolved = await getConfigResolver().resolve({ template: options.template });
+        effectiveBaseSettings = buildSettingsFromEffective(resolved.effective);
+        if (options.trace) {
+          trace = {
+            template: resolved.trace.template,
+            validation: resolved.trace.validation,
+            validationRuleConfig: resolved.trace.validationRuleConfig,
+            validationDisabledRules: resolved.trace.validationDisabledRules,
+          };
         }
-      } else {
-        output.warning("No config.json found");
+      }
+
+      if (options.config || minimizeBoth) {
+        const current = effectiveBaseSettings ?? service.loadConfig();
+        if (current) {
+          const minimized = service.minimizeConfig(current);
+          if (options.dryRun) {
+            process.stdout.write(chalk.dim("# config.json (minimized)") + "\n");
+            process.stdout.write(JSON.stringify(minimized, null, 2) + "\n");
+          } else {
+            service.saveConfig(minimized);
+            output.success("Minimized config.json");
+          }
+        } else {
+          output.warning("No config.json found");
+        }
+      }
+
+      if (trace) {
+        process.stdout.write("\n");
+        output.heading("Configuration Trace");
+        process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
+        process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
+        process.stdout.write(
+          `  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`
+        );
+        process.stdout.write(
+          `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`
+        );
       }
     }
-
-    if (trace) {
-      process.stdout.write("\n");
-      output.heading("Configuration Trace");
-      process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
-      process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
-      process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`);
-      process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`);
-    }
-  });
+  );
 
 configCommand.addCommand(repoConfigCommand);
 
@@ -1176,9 +1329,7 @@ async function resolveScopeAndService(
  */
 configCommand
   .command("init")
-  .description(
-    "Interactively populate missing settings (security email, author info, …)"
-  )
+  .description("Interactively populate missing settings (security email, author info, …)")
   .option("--at <at>", "Target: org | repo (default: auto)")
   .option("--important-only", "Only prompt for important fields", true)
   .option("--non-interactive", "Skip prompts; only validate current document", false)
@@ -1201,9 +1352,11 @@ configCommand
       if (scope === "repo") {
         const resolved = await getConfigResolver().resolve();
         const effectiveSettings = resolved.effective.vars?.length
-          ? { ...current, vars: resolved.effective.vars } as RepoConfig
+          ? ({ ...current, vars: resolved.effective.vars } as RepoConfig)
           : current;
-        onlyKeys = listMissingSettings(effectiveSettings, { onlyImportant: options.importantOnly ?? true }).map(f => f.key);
+        onlyKeys = listMissingSettings(effectiveSettings, {
+          onlyImportant: options.importantOnly ?? true,
+        }).map((f) => f.key);
       }
 
       const result = await promptForMissingSettings({
@@ -1223,7 +1376,19 @@ configCommand
       }
 
       if (options.json) {
-        process.stdout.write(JSON.stringify( { mode: options.dryRun ? "dry-run" : "apply", scope, filled: result.filled, skipped: result.skipped, settings: parsed.data, }, null, 2 ) + "\n");
+        process.stdout.write(
+          JSON.stringify(
+            {
+              mode: options.dryRun ? "dry-run" : "apply",
+              scope,
+              filled: result.filled,
+              skipped: result.skipped,
+              settings: parsed.data,
+            },
+            null,
+            2
+          ) + "\n"
+        );
         if (!options.dryRun) service.saveConfig(parsed.data);
         return;
       }
@@ -1256,7 +1421,7 @@ configCommand
 configCommand
   .command("set <key> <value>")
   .description(
-    "Set a single settings field (e.g. `cmr config set org.contacts.email.security \"…\"`)"
+    'Set a single settings field (e.g. `cmr config set org.contacts.email.security "…"`)'
   )
   .option("--at <at>", "Target: org | repo (default: auto)")
   .action(async (key: string, value: string, options: { at?: "org" | "repo" }) => {
@@ -1300,42 +1465,46 @@ configCommand
   .option("--at <at>", "Target: org | repo (default: auto)")
   .option("--important-only", "Only list important fields", true)
   .option("--json", "Output as JSON")
-  .action(
-    async (options: { at?: "org" | "repo"; importantOnly?: boolean; json?: boolean }) => {
-      const { scope, service } = await resolveScopeAndService(options.at);
-      const current = service.loadConfig();
-      // When at repo scope, check the effective merged config (org + repo) so
-      // fields already set at org level don't appear as missing.
-      let checkSettings = current;
-      if (scope === "repo") {
-        const resolved = await getConfigResolver().resolve();
-        if (resolved.effective.vars?.length) {
-          checkSettings = { ...(current ?? {}), vars: resolved.effective.vars } as RepoConfig;
-        }
+  .action(async (options: { at?: "org" | "repo"; importantOnly?: boolean; json?: boolean }) => {
+    const { scope, service } = await resolveScopeAndService(options.at);
+    const current = service.loadConfig();
+    // When at repo scope, check the effective merged config (org + repo) so
+    // fields already set at org level don't appear as missing.
+    let checkSettings = current;
+    if (scope === "repo") {
+      const resolved = await getConfigResolver().resolve();
+      if (resolved.effective.vars?.length) {
+        checkSettings = { ...(current ?? {}), vars: resolved.effective.vars } as RepoConfig;
       }
-      const missing = listMissingSettings(checkSettings, {
-        onlyImportant: options.importantOnly,
-      });
-
-      if (options.json) {
-        process.stdout.write(JSON.stringify( missing.map(f => ({ key: f.key, label: f.label, important: !!f.important, })), null, 2 ) + "\n");
-        return;
-      }
-
-      output.heading(`Missing settings (${scope})`);
-      process.stdout.write("\n");
-      if (missing.length === 0) {
-        output.success("All known fields are populated");
-        return;
-      }
-      for (const f of missing) {
-        const star = f.important ? "*" : " ";
-        process.stdout.write(`  ${star} ${f.key}  — ${f.description}\n`);
-      }
-      process.stdout.write("\n");
-      output.info("Run `cmr config init` to fill them interactively.");
     }
-  );
+    const missing = listMissingSettings(checkSettings, {
+      onlyImportant: options.importantOnly,
+    });
+
+    if (options.json) {
+      process.stdout.write(
+        JSON.stringify(
+          missing.map((f) => ({ key: f.key, label: f.label, important: !!f.important })),
+          null,
+          2
+        ) + "\n"
+      );
+      return;
+    }
+
+    output.heading(`Missing settings (${scope})`);
+    process.stdout.write("\n");
+    if (missing.length === 0) {
+      output.success("All known fields are populated");
+      return;
+    }
+    for (const f of missing) {
+      const star = f.important ? "*" : " ";
+      process.stdout.write(`  ${star} ${f.key}  — ${f.description}\n`);
+    }
+    process.stdout.write("\n");
+    output.info("Run `cmr config init` to fill them interactively.");
+  });
 
 // Surface SETTINGS_FIELDS in JSON for tooling.
 configCommand
@@ -1344,7 +1513,19 @@ configCommand
   .option("--json", "Output as JSON")
   .action((options: { json?: boolean }) => {
     if (options.json) {
-      process.stdout.write(JSON.stringify( SETTINGS_FIELDS.map(f => ({ key: f.key, label: f.label, description: f.description, important: !!f.important, isList: !!f.isList, })), null, 2 ) + "\n");
+      process.stdout.write(
+        JSON.stringify(
+          SETTINGS_FIELDS.map((f) => ({
+            key: f.key,
+            label: f.label,
+            description: f.description,
+            important: !!f.important,
+            isList: !!f.isList,
+          })),
+          null,
+          2
+        ) + "\n"
+      );
       return;
     }
     output.heading("Settings fields");
@@ -1429,7 +1610,12 @@ configCommand
           hint: "Run: cmr config org init",
         });
       } else {
-        checks.push({ id: "org-config-file", label: "Org config file", status: "ok", message: orgConfigPath });
+        checks.push({
+          id: "org-config-file",
+          label: "Org config file",
+          status: "ok",
+          message: orgConfigPath,
+        });
 
         // ── Stale settings.json alongside config.json ───────────────────────
         if (existsSync(orgLegacyPath)) {
@@ -1447,7 +1633,9 @@ configCommand
         const { validation: orgValidation, raw: orgRaw } = orgService.loadConfigWithValidation();
 
         if (!orgValidation.valid) {
-          const errs = orgValidation.errors.map(e => (e.path ? `[${e.path}] ${e.message}` : e.message)).join("; ");
+          const errs = orgValidation.errors
+            .map((e) => (e.path ? `[${e.path}] ${e.message}` : e.message))
+            .join("; ");
           checks.push({
             id: "org-schema",
             label: "Org config schema",
@@ -1481,7 +1669,7 @@ configCommand
             id: "org-vars",
             label: "Org important vars",
             status: "warn",
-            message: `Missing: ${missingVars.map(f => f.key).join(", ")}`,
+            message: `Missing: ${missingVars.map((f) => f.key).join(", ")}`,
             hint: "Run: cmr config init --at org",
           });
         } else {
@@ -1504,7 +1692,12 @@ configCommand
           hint: `Rename: mv "${repoLegacyPath}" "${repoConfigPath}"`,
         });
       } else if (existsSync(repoConfigPath)) {
-        checks.push({ id: "repo-config-file", label: "Repo config file", status: "ok", message: repoConfigPath });
+        checks.push({
+          id: "repo-config-file",
+          label: "Repo config file",
+          status: "ok",
+          message: repoConfigPath,
+        });
 
         // ── Stale settings.json alongside config.json ───────────────────────
         if (existsSync(repoLegacyPath)) {
@@ -1521,7 +1714,9 @@ configCommand
         const { validation: repoValidation, raw: repoRaw } = repoService.loadConfigWithValidation();
 
         if (!repoValidation.valid) {
-          const errs = repoValidation.errors.map(e => (e.path ? `[${e.path}] ${e.message}` : e.message)).join("; ");
+          const errs = repoValidation.errors
+            .map((e) => (e.path ? `[${e.path}] ${e.message}` : e.message))
+            .join("; ");
           checks.push({
             id: "repo-schema",
             label: "Repo config schema",
@@ -1547,7 +1742,12 @@ configCommand
         }
       } else {
         // No repo config is fine — it's optional
-        checks.push({ id: "repo-config-file", label: "Repo config file", status: "ok", message: "(none — inheriting org defaults)" });
+        checks.push({
+          id: "repo-config-file",
+          label: "Repo config file",
+          status: "ok",
+          message: "(none — inheriting org defaults)",
+        });
       }
     }
 
@@ -1564,19 +1764,31 @@ configCommand
           hint: "Run: gh auth login  OR  set CHIMERA_LAB_CLI_GITHUB_TOKEN",
         });
       } else {
-        checks.push({ id: "github-backend", label: "GitHub backend", status: "ok", message: backendStatus.preferred });
+        checks.push({
+          id: "github-backend",
+          label: "GitHub backend",
+          status: "ok",
+          message: backendStatus.preferred,
+        });
       }
     } catch {
-      checks.push({ id: "github-backend", label: "GitHub backend", status: "warn", message: "Could not determine backend status" });
+      checks.push({
+        id: "github-backend",
+        label: "GitHub backend",
+        status: "warn",
+        message: "Could not determine backend status",
+      });
     }
 
     // ── Output ────────────────────────────────────────────────────────────
-    const errorCount = checks.filter(c => c.status === "error").length;
-    const warnCount = checks.filter(c => c.status === "warn").length;
+    const errorCount = checks.filter((c) => c.status === "error").length;
+    const warnCount = checks.filter((c) => c.status === "warn").length;
     const allOk = errorCount === 0 && warnCount === 0;
 
     if (options.json) {
-      process.stdout.write(JSON.stringify({ checks, errorCount, warnCount, healthy: allOk }, null, 2) + "\n");
+      process.stdout.write(
+        JSON.stringify({ checks, errorCount, warnCount, healthy: allOk }, null, 2) + "\n"
+      );
       const shouldFail = errorCount > 0 || (options.strict && warnCount > 0);
       process.exit(shouldFail ? 1 : 0);
     }
@@ -1585,16 +1797,18 @@ configCommand
     process.stdout.write("\n");
 
     for (const check of checks) {
-      const icon = check.status === "ok"
-        ? icons.check
-        : check.status === "warn"
-          ? chalk.yellow("!")
-          : icons.cross;
-      const label = check.status === "ok"
-        ? chalk.green(check.label)
-        : check.status === "warn"
-          ? chalk.yellow(check.label)
-          : chalk.red(check.label);
+      const icon =
+        check.status === "ok"
+          ? icons.check
+          : check.status === "warn"
+            ? chalk.yellow("!")
+            : icons.cross;
+      const label =
+        check.status === "ok"
+          ? chalk.green(check.label)
+          : check.status === "warn"
+            ? chalk.yellow(check.label)
+            : chalk.red(check.label);
       const msg = check.message ? chalk.dim(` — ${check.message}`) : "";
       process.stdout.write(`  ${icon} ${label}${msg}\n`);
       if (check.hint && check.status !== "ok") {

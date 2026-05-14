@@ -65,7 +65,10 @@ export const cdCommand = new Command("cd")
         score: fuzzyMatch(query, repo.name),
       }))
       .filter((r: { repo: RepoModel; score: number }) => r.score > 0)
-      .sort((a: { repo: RepoModel; score: number }, b: { repo: RepoModel; score: number }) => b.score - a.score);
+      .sort(
+        (a: { repo: RepoModel; score: number }, b: { repo: RepoModel; score: number }) =>
+          b.score - a.score
+      );
 
     if (scored.length === 0) {
       output.error(`No repositories matching "${query}"`);

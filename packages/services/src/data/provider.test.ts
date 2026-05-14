@@ -37,9 +37,7 @@ describe("CmrDataProvider", () => {
 
     // This will fail because defaultRegistry.resolve() returns null for nonexistent commands
     // The provider should throw an error about the command not being found
-    await expect(provider.resolve(dataNode, ctx)).rejects.toThrow(
-      /CMR command not found/
-    );
+    await expect(provider.resolve(dataNode, ctx)).rejects.toThrow(/CMR command not found/);
   });
 
   it("caches resolved data by command key", async () => {
@@ -53,4 +51,3 @@ describe("CmrDataProvider", () => {
   // mocking or patching the defaultRegistry at the module level, which is better
   // suited for integration tests in the CLI command layer (docs.ts).
 });
-

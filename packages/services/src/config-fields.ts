@@ -54,10 +54,11 @@ function setMetadataKey(settings: RepoConfig, metaKey: string, value: string): R
   const rawVars = settings.vars;
   const currentVars: VarDefinition[] = rawVars ?? [];
 
-  const exists = currentVars.findIndex(v => v.key === metaKey);
-  const next: VarDefinition[] = exists >= 0
-    ? currentVars.map((v, i) => (i === exists ? { ...v, value } : v))
-    : [...currentVars, { key: metaKey, value }];
+  const exists = currentVars.findIndex((v) => v.key === metaKey);
+  const next: VarDefinition[] =
+    exists >= 0
+      ? currentVars.map((v, i) => (i === exists ? { ...v, value } : v))
+      : [...currentVars, { key: metaKey, value }];
 
   return { ...settings, vars: next } as RepoConfig;
 }
@@ -73,10 +74,9 @@ export const SETTINGS_FIELDS = [
   {
     key: "org.contacts.email.security",
     label: "Security contact email",
-    description:
-      "Address shown in SECURITY.md / CODE_OF_CONDUCT.md for private escalation.",
+    description: "Address shown in SECURITY.md / CODE_OF_CONDUCT.md for private escalation.",
     important: true,
-    get: s => getMetadataKey(s, "org.contacts.email.security"),
+    get: (s) => getMetadataKey(s, "org.contacts.email.security"),
     set: (s, v) => setMetadataKey(s, "org.contacts.email.security", v as string),
     validate: validateEmail,
   } as SettingsFieldDefinition<unknown>,
@@ -85,16 +85,16 @@ export const SETTINGS_FIELDS = [
     label: "Responsible author name",
     description: "Name of the maintainer / responsible author for the organization.",
     important: true,
-    get: s => getMetadataKey(s, "org.author.name"),
+    get: (s) => getMetadataKey(s, "org.author.name"),
     set: (s, v) => setMetadataKey(s, "org.author.name", v as string),
-    validate: v => (String(v ?? "").trim().length > 0 ? null : "Required"),
+    validate: (v) => (String(v ?? "").trim().length > 0 ? null : "Required"),
   } as SettingsFieldDefinition<unknown>,
   {
     key: "org.author.email",
     label: "Responsible author email",
     description: "Contact email for the responsible author.",
     important: true,
-    get: s => getMetadataKey(s, "org.author.email"),
+    get: (s) => getMetadataKey(s, "org.author.email"),
     set: (s, v) => setMetadataKey(s, "org.author.email", v as string),
     validate: validateEmail,
   } as SettingsFieldDefinition<unknown>,
@@ -102,7 +102,7 @@ export const SETTINGS_FIELDS = [
     key: "template",
     label: "Template override",
     description: "Repository-specific template name (overrides org default).",
-    get: s => {
+    get: (s) => {
       const v = s.template;
       return typeof v === "string" && v.length > 0 ? v : undefined;
     },
@@ -113,19 +113,20 @@ export const SETTINGS_FIELDS = [
     label: "Disabled validation rules",
     description: "Comma-separated list of validation rule IDs to disable.",
     isList: true,
-    get: s => {
+    get: (s) => {
       const v = s.validation?.disabledRules;
       return Array.isArray(v) && v.length > 0 ? v : undefined;
     },
-    set: (s, v) => ({
-      ...s,
-      validation: { ...s.validation, disabledRules: v as string[] },
-    }) as RepoConfig,
+    set: (s, v) =>
+      ({
+        ...s,
+        validation: { ...s.validation, disabledRules: v as string[] },
+      }) as RepoConfig,
   } as SettingsFieldDefinition<unknown>,
 ] satisfies ReadonlyArray<SettingsFieldDefinition<unknown>>;
 
 export const SETTINGS_FIELD_BY_KEY: Map<string, SettingsFieldDefinition<unknown>> = new Map(
-  SETTINGS_FIELDS.map(f => [f.key, f])
+  SETTINGS_FIELDS.map((f) => [f.key, f])
 );
 
 /** True when this key is registered as an important settings field. */
@@ -144,8 +145,8 @@ export function listMissingSettings(
   settings: RepoConfig | null | undefined,
   options: ListMissingSettingsOptions = {}
 ): SettingsFieldDefinition<unknown>[] {
-  const s = (settings ?? {});
-  return SETTINGS_FIELDS.filter(f => {
+  const s = settings ?? {};
+  return SETTINGS_FIELDS.filter((f) => {
     if (options.onlyImportant && !f.important) return false;
     const v = f.get(s);
     return isMissingValue(v);
@@ -163,8 +164,8 @@ export function applySettingsFieldAnswer(
   if (field.isList) {
     parsed = raw
       .split(",")
-      .map(s => singleLine(s))
-      .filter(s => s.length > 0);
+      .map((s) => singleLine(s))
+      .filter((s) => s.length > 0);
   } else {
     parsed = singleLine(raw);
   }

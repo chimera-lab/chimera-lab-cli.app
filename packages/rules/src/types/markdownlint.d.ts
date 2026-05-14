@@ -39,10 +39,7 @@ declare module "markdownlint/sync" {
 }
 
 declare module "markdownlint" {
-  export function applyFixes(
-    input: string,
-    errors: MarkdownLintError[]
-  ): string;
+  export function applyFixes(input: string, errors: MarkdownLintError[]): string;
   export function applyFix(
     line: string,
     fixInfo: MarkdownLintFixInfo,

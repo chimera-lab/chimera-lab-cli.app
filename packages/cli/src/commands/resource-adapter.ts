@@ -55,7 +55,11 @@ export interface ResourceAdapter<TLocal, TRemote> {
   /** Create an item on GitHub. Returns the created remote item. */
   createRemote(backend: GitHubBackend, item: TLocal): Promise<TRemote>;
   /** Update an item on GitHub. Optional — guard against undefined in the command. */
-  updateRemote?(backend: GitHubBackend, id: string, updates: Record<string, unknown>): Promise<TRemote | void>;
+  updateRemote?(
+    backend: GitHubBackend,
+    id: string,
+    updates: Record<string, unknown>
+  ): Promise<TRemote | void>;
   /** Delete an item on GitHub. Optional. */
   deleteRemote?(backend: GitHubBackend, id: string): Promise<void>;
   /** Close an item on GitHub (issues/milestones). Optional. */

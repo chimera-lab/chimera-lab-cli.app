@@ -152,11 +152,7 @@ export class GitHubAPIBackend implements GitHubBackend {
       assignees: options.assignees,
     };
 
-    const response = await this.request(
-      "POST",
-      `/repos/${this.owner}/${this.repo}/issues`,
-      body
-    );
+    const response = await this.request("POST", `/repos/${this.owner}/${this.repo}/issues`, body);
 
     if (!response.ok) {
       throw new GitHubBackendError(
@@ -174,10 +170,7 @@ export class GitHubAPIBackend implements GitHubBackend {
     return this.parseIssue(parsed.data);
   }
 
-  async updateIssue(
-    number: number,
-    updates: IssueUpdateOptions
-  ): Promise<IssueModel> {
+  async updateIssue(number: number, updates: IssueUpdateOptions): Promise<IssueModel> {
     const response = await this.request(
       "PATCH",
       `/repos/${this.owner}/${this.repo}/issues/${number}`,
@@ -246,15 +239,11 @@ export class GitHubAPIBackend implements GitHubBackend {
   }
 
   async createLabel(label: Label): Promise<Label> {
-    const response = await this.request(
-      "POST",
-      `/repos/${this.owner}/${this.repo}/labels`,
-      {
-        name: label.name,
-        color: label.color,
-        description: label.description,
-      }
-    );
+    const response = await this.request("POST", `/repos/${this.owner}/${this.repo}/labels`, {
+      name: label.name,
+      color: label.color,
+      description: label.description,
+    });
 
     if (!response.ok) {
       throw new GitHubBackendError(
@@ -292,7 +281,10 @@ export class GitHubAPIBackend implements GitHubBackend {
     }
   }
 
-  async updateLabel(name: string, updates: { name?: string; color?: string; description?: string }): Promise<Label> {
+  async updateLabel(
+    name: string,
+    updates: { name?: string; color?: string; description?: string }
+  ): Promise<Label> {
     const response = await this.request(
       "PATCH",
       `/repos/${this.owner}/${this.repo}/labels/${encodeURIComponent(name)}`,
@@ -358,15 +350,11 @@ export class GitHubAPIBackend implements GitHubBackend {
   }
 
   async createMilestone(milestone: Milestone): Promise<Milestone> {
-    const response = await this.request(
-      "POST",
-      `/repos/${this.owner}/${this.repo}/milestones`,
-      {
-        title: milestone.title,
-        description: milestone.description,
-        due_on: milestone.dueOn,
-      }
-    );
+    const response = await this.request("POST", `/repos/${this.owner}/${this.repo}/milestones`, {
+      title: milestone.title,
+      description: milestone.description,
+      due_on: milestone.dueOn,
+    });
 
     if (!response.ok) {
       throw new GitHubBackendError(
@@ -407,7 +395,15 @@ export class GitHubAPIBackend implements GitHubBackend {
     }
   }
 
-  async updateMilestone(id: number, updates: { title?: string; description?: string; dueOn?: string | null; state?: "open" | "closed" }): Promise<Milestone> {
+  async updateMilestone(
+    id: number,
+    updates: {
+      title?: string;
+      description?: string;
+      dueOn?: string | null;
+      state?: "open" | "closed";
+    }
+  ): Promise<Milestone> {
     const body: Record<string, unknown> = {};
     if (updates.title !== undefined) body["title"] = updates.title;
     if (updates.description !== undefined) body["description"] = updates.description;
@@ -446,11 +442,7 @@ export class GitHubAPIBackend implements GitHubBackend {
   /**
    * Make authenticated request
    */
-  private async request(
-    method: string,
-    path: string,
-    body?: unknown
-  ): Promise<Response> {
+  private async request(method: string, path: string, body?: unknown): Promise<Response> {
     const url = path.startsWith("http") ? path : `${this.baseUrl}${path}`;
 
     const headers: Record<string, string> = {

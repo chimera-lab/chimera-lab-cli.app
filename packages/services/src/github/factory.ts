@@ -71,8 +71,8 @@ export async function getGitHubBackend(
 
   throw new Error(
     "No GitHub backend available. Either:\n" +
-    "  1. Install and authenticate gh CLI: gh auth login\n" +
-    "  2. Set CHIMERA_LAB_CLI_GITHUB_TOKEN environment variable with a GitHub token"
+      "  1. Install and authenticate gh CLI: gh auth login\n" +
+      "  2. Set CHIMERA_LAB_CLI_GITHUB_TOKEN environment variable with a GitHub token"
   );
 }
 
@@ -88,9 +88,8 @@ function createAPIBackend(
   if (!token) return null;
 
   // Get owner/repo from git remote if not provided
-  const [resolvedOwner, resolvedRepo] = owner && repo
-    ? [owner, repo]
-    : getOwnerRepoFromRemote(repoPath);
+  const [resolvedOwner, resolvedRepo] =
+    owner && repo ? [owner, repo] : getOwnerRepoFromRemote(repoPath);
 
   if (!resolvedOwner || !resolvedRepo) return null;
 

@@ -25,9 +25,7 @@ function isLLMProvider(value: string): value is LLMProvider {
  *
  * @throws Error if no backend is available
  */
-export async function getLLMBackend(
-  provider: LLMProvider = "auto"
-): Promise<LLMBackend> {
+export async function getLLMBackend(provider: LLMProvider = "auto"): Promise<LLMBackend> {
   // Check environment override
   const envProvider = process.env.CHIMERA_LAB_LLM_PROVIDER;
   if (envProvider && isLLMProvider(envProvider)) {

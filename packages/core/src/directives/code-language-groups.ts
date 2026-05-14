@@ -6,28 +6,49 @@
  */
 
 /** Languages that use UPPER_CASE=value shell-style variable declarations */
-export const LanguageVariables = new Set([
-  "bash", "sh", "zsh", "shell", "fish",
-]);
+export const LanguageVariables = new Set(["bash", "sh", "zsh", "shell", "fish"]);
 
 /**
  * Languages that use `const NAME = "value"` declarations (JS/TS style).
  * Covers all C-family and similar languages that use assignment with `const`/`let`/`var`.
  */
 export const CamelCaseLanguageVariables = new Set([
-  "js", "javascript", "ts", "typescript", "node",
-  "java", "kotlin", "swift", "c", "cpp", "c++", "c#", "csharp",
-  "rust", "go", "ruby", "perl",
+  "js",
+  "javascript",
+  "ts",
+  "typescript",
+  "node",
+  "java",
+  "kotlin",
+  "swift",
+  "c",
+  "cpp",
+  "c++",
+  "c#",
+  "csharp",
+  "rust",
+  "go",
+  "ruby",
+  "perl",
 ]);
 
 /** Languages that use NAME = "value" assignment-style declarations (Python/R style) */
-export const AssignmentLanguageVariables = new Set([
-  "python", "py", "r",
-]);
+export const AssignmentLanguageVariables = new Set(["python", "py", "r"]);
 
 /** Markup and config languages — no variable declarations, injection is skipped */
 export const MarkupLanguage = new Set([
-  "html", "xml", "markdown", "md", "yaml", "yml", "json", "toml", "ini", "css", "scss", "sass",
+  "html",
+  "xml",
+  "markdown",
+  "md",
+  "yaml",
+  "yml",
+  "json",
+  "toml",
+  "ini",
+  "css",
+  "scss",
+  "sass",
 ]);
 
 /**

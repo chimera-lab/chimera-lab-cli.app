@@ -38,10 +38,7 @@ interface RenderContext {
 }
 
 /** Render markdown content as chalk-styled terminal output. */
-export function renderMarkdownToTerminal(
-  markdown: string,
-  options: RenderOptions = {}
-): string {
+export function renderMarkdownToTerminal(markdown: string, options: RenderOptions = {}): string {
   const width = options.width ?? process.stdout.columns ?? 80;
   const showDirectives = options.showDirectives !== false;
 
@@ -63,11 +60,7 @@ export function renderMarkdownToTerminal(
   return lines.join("\n");
 }
 
-function renderTokens(
-  tokens: Token[],
-  lines: string[],
-  ctx: RenderContext
-): void {
+function renderTokens(tokens: Token[], lines: string[], ctx: RenderContext): void {
   let i = 0;
   while (i < tokens.length) {
     const token = tokens[i]!;
@@ -499,14 +492,18 @@ function resolveColor(chain: string): ((text: string) => string) | null {
         return null;
       }
     }
-    return typeof style === "function" ? style as (text: string) => string : null;
+    return typeof style === "function" ? (style as (text: string) => string) : null;
   } catch {
     return null;
   }
 }
 
 /** Get styling function: user override from settings, or fallback default. */
-function getStyle(ctx: RenderContext, element: string, fallback: (text: string) => string): (text: string) => string {
+function getStyle(
+  ctx: RenderContext,
+  element: string,
+  fallback: (text: string) => string
+): (text: string) => string {
   const override = ctx.colors[element];
   if (override) {
     const resolved = resolveColor(override);

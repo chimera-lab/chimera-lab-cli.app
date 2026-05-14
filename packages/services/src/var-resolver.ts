@@ -86,8 +86,8 @@ export class VarResolver {
     private readonly meta: RepoMetadata | null,
     private readonly orgMeta: RepoMetadata | null,
     private readonly remoteUrl: string | null,
-    private readonly onWarn?: WarnCallback,
-  ) { }
+    private readonly onWarn?: WarnCallback
+  ) {}
 
   resolve(): Record<string, string> {
     const vars: Record<string, string> = {};
@@ -104,7 +104,9 @@ export class VarResolver {
       typeof createdAt === "string" && createdAt.length > 0
         ? new Date(createdAt).getFullYear()
         : NaN;
-    vars["org.year"] = String(Number.isFinite(foundedYear) ? foundedYear : new Date().getFullYear());
+    vars["org.year"] = String(
+      Number.isFinite(foundedYear) ? foundedYear : new Date().getFullYear()
+    );
 
     // ── Step 2: Repo meta typed fields ───────────────────────────────────────
     if (meta?.repo?.name) {
@@ -146,7 +148,9 @@ export class VarResolver {
     // ── Step 6: Org meta.json (only when still basename of orgPath) ───────────
     if (orgPath && vars["org.name"] === basename(orgPath)) {
       const orgMetaRaw = orgMeta as Record<string, unknown> | null;
-      const orgNameFromMeta = (orgMetaRaw?.["org"] as Record<string, unknown> | undefined)?.["name"];
+      const orgNameFromMeta = (orgMetaRaw?.["org"] as Record<string, unknown> | undefined)?.[
+        "name"
+      ];
       if (typeof orgNameFromMeta === "string") {
         vars["org.name"] = orgNameFromMeta;
       }

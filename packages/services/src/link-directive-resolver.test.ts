@@ -8,10 +8,7 @@ import { parseLinkDirectives } from "@chimera-lab/core";
 
 // ─── Test helpers ─────────────────────────────────────────────────────────────
 
-function make(
-  attrs: string,
-  inner = ""
-): string {
+function make(attrs: string, inner = ""): string {
   const open = `<!-- <link ${attrs}> -->`;
   const close = `<!-- </link> -->`;
   return `${open}${inner}${close}`;
@@ -69,7 +66,9 @@ describe("resolveLinkDirectives", () => {
 
   // 6. Icon prefix
   it("prepends icon to display text", () => {
-    const directive = make(`link="org.contacts.email.security" type="mailto" text="Security Contact" icon=":link:"`);
+    const directive = make(
+      `link="org.contacts.email.security" type="mailto" text="Security Contact" icon=":link:"`
+    );
     const nodes = parseLinkDirectives(directive);
     const result = resolveLinkDirectives(nodes, vars, directive);
     expect(result).toContain("[:link: Security Contact](mailto:security@chimera-lab.com)");
@@ -88,7 +87,9 @@ describe("resolveLinkDirectives", () => {
 
   // 8. Idempotency: second resolve call returns same string
   it("is idempotent on second resolve", () => {
-    const directive = make(`link="org.contacts.email.security" type="mailto" text=":link: Security Contact"`);
+    const directive = make(
+      `link="org.contacts.email.security" type="mailto" text=":link: Security Contact"`
+    );
     const nodes1 = parseLinkDirectives(directive);
     const first = resolveLinkDirectives(nodes1, vars, directive);
     const nodes2 = parseLinkDirectives(first);

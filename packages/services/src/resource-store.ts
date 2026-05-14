@@ -72,9 +72,7 @@ export class ResourceStore<T> {
     const groups: Record<string, T[]> = {};
     for (const [key, value] of Object.entries(sectionData)) {
       if (Array.isArray(value)) {
-        groups[key] = value.filter(
-          (item): item is T => typeof item === "object" && item !== null
-        );
+        groups[key] = value.filter((item): item is T => typeof item === "object" && item !== null);
       }
     }
     return groups;
@@ -94,14 +92,10 @@ export class ResourceStore<T> {
 
     const existing = readJsonFile(metaPath).data;
     const existingMeta = asRecord(existing);
-    const meta: Record<string, unknown> = existingMeta
-      ? { ...existingMeta }
-      : {};
+    const meta: Record<string, unknown> = existingMeta ? { ...existingMeta } : {};
 
     const existingRepo = asRecord(meta["repo"]);
-    const repo: Record<string, unknown> = existingRepo
-      ? { ...existingRepo }
-      : {};
+    const repo: Record<string, unknown> = existingRepo ? { ...existingRepo } : {};
 
     repo[section] = groups;
     meta["repo"] = repo;
@@ -117,17 +111,11 @@ export class ResourceStore<T> {
     }
   }
 
-  resolveEffective(
-    repoPath: string,
-    orgPath?: string | null,
-    group?: string
-  ): Record<string, T[]> {
+  resolveEffective(repoPath: string, orgPath?: string | null, group?: string): Record<string, T[]> {
     const repoGroups = this.loadGroups(repoPath);
 
     if (!this.config.orgInheritance || !orgPath) {
-      return group !== undefined
-        ? this.filterByGroup(repoGroups, group)
-        : repoGroups;
+      return group !== undefined ? this.filterByGroup(repoGroups, group) : repoGroups;
     }
 
     const orgGroups = this.loadGroups(orgPath);
@@ -135,8 +123,7 @@ export class ResourceStore<T> {
     // Opt-in: if repo explicitly declares the section key in its definitions
     // file, only inherit the org groups the repo lists by name.
     // If repo has no section key at all, inherit all org groups (backward compat).
-    const useOptIn =
-      this.config.file === "settings" && this.hasSettingsSection(repoPath);
+    const useOptIn = this.config.file === "settings" && this.hasSettingsSection(repoPath);
     const merged = useOptIn
       ? this.mergeGroupsOptIn(orgGroups, repoGroups)
       : this.mergeGroups(orgGroups, repoGroups);
@@ -148,9 +135,7 @@ export class ResourceStore<T> {
     const groups = this.loadGroups(repoPath);
     const groupItems = [...(groups[group] ?? [])];
     const key = this.config.matchKey(item);
-    const idx = groupItems.findIndex(
-      (existing) => this.config.matchKey(existing) === key
-    );
+    const idx = groupItems.findIndex((existing) => this.config.matchKey(existing) === key);
     if (idx >= 0) {
       groupItems[idx] = item;
     } else {
@@ -159,11 +144,7 @@ export class ResourceStore<T> {
     this.saveGroups(repoPath, { ...groups, [group]: groupItems });
   }
 
-  removeItem(
-    repoPath: string,
-    group: string,
-    predicate: (item: T) => boolean
-  ): T | undefined {
+  removeItem(repoPath: string, group: string, predicate: (item: T) => boolean): T | undefined {
     const groups = this.loadGroups(repoPath);
     const groupItems = groups[group];
     if (!groupItems) return undefined;
@@ -206,9 +187,7 @@ export class ResourceStore<T> {
     const groups: Record<string, T[]> = {};
     for (const [key, value] of Object.entries(sectionData)) {
       if (Array.isArray(value)) {
-        groups[key] = value.filter(
-          (item): item is T => typeof item === "object" && item !== null
-        );
+        groups[key] = value.filter((item): item is T => typeof item === "object" && item !== null);
       }
     }
     return groups;
@@ -221,14 +200,10 @@ export class ResourceStore<T> {
 
     const existing = readJsonFile(metaPath).data;
     const existingMeta = asRecord(existing);
-    const meta: Record<string, unknown> = existingMeta
-      ? { ...existingMeta }
-      : {};
+    const meta: Record<string, unknown> = existingMeta ? { ...existingMeta } : {};
 
     const existingRepo = asRecord(meta["repo"]);
-    const repo: Record<string, unknown> = existingRepo
-      ? { ...existingRepo }
-      : {};
+    const repo: Record<string, unknown> = existingRepo ? { ...existingRepo } : {};
 
     repo[this.config.section] = groups;
     meta["repo"] = repo;
@@ -256,28 +231,20 @@ export class ResourceStore<T> {
     const result: Record<string, T[]> = {};
     for (const [key, value] of Object.entries(groups)) {
       if (Array.isArray(value)) {
-        result[key] = value.filter(
-          (item): item is T => typeof item === "object" && item !== null
-        );
+        result[key] = value.filter((item): item is T => typeof item === "object" && item !== null);
       }
     }
     return result;
   }
 
-  private saveSettingsGroups(
-    repoPath: string,
-    groups: Record<string, T[]>
-  ): void {
+  private saveSettingsGroups(repoPath: string, groups: Record<string, T[]>): void {
     const svc = new ConfigService(repoPath);
     const settings = svc.loadConfig() ?? {};
     (settings as Record<string, unknown>)[this.config.section] = groups;
     svc.saveConfig(settings);
   }
 
-  private filterByGroup(
-    groups: Record<string, T[]>,
-    group: string
-  ): Record<string, T[]> {
+  private filterByGroup(groups: Record<string, T[]>, group: string): Record<string, T[]> {
     const items = groups[group];
     if (!items) return {};
     return { [group]: items };
@@ -287,10 +254,7 @@ export class ResourceStore<T> {
     orgGroups: Record<string, T[]>,
     repoGroups: Record<string, T[]>
   ): Record<string, T[]> {
-    const allGroupNames = new Set([
-      ...Object.keys(orgGroups),
-      ...Object.keys(repoGroups),
-    ]);
+    const allGroupNames = new Set([...Object.keys(orgGroups), ...Object.keys(repoGroups)]);
 
     const merged: Record<string, T[]> = {};
     for (const name of allGroupNames) {

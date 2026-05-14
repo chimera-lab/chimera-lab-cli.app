@@ -7,14 +7,17 @@
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
-import { getPathResolver, GitClient, ForeachExecutor, extractMarkdownFragment } from "@chimera-lab/services";
+import {
+  getPathResolver,
+  GitClient,
+  ForeachExecutor,
+  extractMarkdownFragment,
+} from "@chimera-lab/services";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { output, icons } from "../utils/console.js";
 
-export const submoduleCommand = new Command("submodule").description(
-  "Manage git submodules"
-);
+export const submoduleCommand = new Command("submodule").description("Manage git submodules");
 
 const TEMPLATE_SUBMODULE_PATH = ".chimera-lab/.template";
 
@@ -66,13 +69,14 @@ submoduleCommand
       const enriched = filteredSubmodules.map((sub) => {
         // Build HTTPS link with pinned commit hash
         const httpsBase = sub.url
-          ? sub.url
-            .replace(/^git@([^:]+):(.+?)(?:\.git)?$/, "https://$1/$2")
-            .replace(/\.git$/, "")
+          ? sub.url.replace(/^git@([^:]+):(.+?)(?:\.git)?$/, "https://$1/$2").replace(/\.git$/, "")
           : "";
-        const githubSlug = httpsBase.match(/^https?:\/\/[^/]+\/([^/]+\/[^/]+?)(?:\/.*)?$/)?.[1] ?? null;
+        const githubSlug =
+          httpsBase.match(/^https?:\/\/[^/]+\/([^/]+\/[^/]+?)(?:\/.*)?$/)?.[1] ?? null;
         const httpLink = httpsBase
-          ? (sub.hash ? `${httpsBase}/tree/${sub.hash}` : httpsBase)
+          ? sub.hash
+            ? `${httpsBase}/tree/${sub.hash}`
+            : httpsBase
           : null;
 
         if (!fragmentFile || !fragmentAnchor) {
@@ -195,11 +199,7 @@ submoduleCommand
       process.stdout.write("\n");
 
       for (const sub of status) {
-        const icon = sub.initialized
-          ? sub.upToDate
-            ? icons.check
-            : icons.warning
-          : icons.cross;
+        const icon = sub.initialized ? (sub.upToDate ? icons.check : icons.warning) : icons.cross;
         const state = sub.initialized
           ? sub.upToDate
             ? chalk.green("up to date")
@@ -411,7 +411,11 @@ submoduleCommand
         if (!options.quiet) {
           output.heading(`Executing in ${submodules.length} submodule(s)`);
           if (jobs > 1) {
-            process.stdout.write(chalk.dim(`  ${groupCount} group(s), ${effectiveJobs} parallel, sequential within groups`) + "\n");
+            process.stdout.write(
+              chalk.dim(
+                `  ${groupCount} group(s), ${effectiveJobs} parallel, sequential within groups`
+              ) + "\n"
+            );
           }
           process.stdout.write("\n");
         }
@@ -522,10 +526,13 @@ submoduleCommand
                       process.stdout.write(r.stdout.endsWith("\n") ? r.stdout : r.stdout + "\n");
                     }
                     if (r.stderr.trim()) {
-                      process.stderr.write(chalk.yellow(r.stderr.endsWith("\n") ? r.stderr : r.stderr + "\n"));
+                      process.stderr.write(
+                        chalk.yellow(r.stderr.endsWith("\n") ? r.stderr : r.stderr + "\n")
+                      );
                     }
                   }
-                  if (process.stdout.isTTY) process.stdout.write(renderProgress(completedCount, totalCount));
+                  if (process.stdout.isTTY)
+                    process.stdout.write(renderProgress(completedCount, totalCount));
                 }
                 break;
               }
@@ -544,7 +551,9 @@ submoduleCommand
         // Summary
         process.stdout.write("\n");
         if (result.failedCount === 0 && result.skippedCount === 0) {
-          output.success(`All ${result.successCount} submodule(s) completed successfully in ${totalElapsed}s`);
+          output.success(
+            `All ${result.successCount} submodule(s) completed successfully in ${totalElapsed}s`
+          );
         } else {
           const parts = [`${result.successCount}/${result.totalCount} succeeded`];
           if (result.failedCount > 0) {

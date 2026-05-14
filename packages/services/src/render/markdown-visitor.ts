@@ -60,7 +60,7 @@ function shieldsBadgeEncode(s: string): string {
 function buildGithubBadges(
   slug: string,
   spec: string,
-  extras: Record<string, string> = {},
+  extras: Record<string, string> = {}
 ): string {
   const isPrivate = extras["visibility"] === "private";
   return spec
@@ -91,7 +91,13 @@ function buildGithubBadges(
           const count = extras["local_issues"];
           if (count === "" || count === undefined) return "";
           const n = parseInt(count, 10);
-          const color = isNaN(n) ? "lightgrey" : n === 0 ? "brightgreen" : n < 5 ? "yellow" : "orange";
+          const color = isNaN(n)
+            ? "lightgrey"
+            : n === 0
+              ? "brightgreen"
+              : n < 5
+                ? "yellow"
+                : "orange";
           return `[![Issues](https://img.shields.io/badge/issues-${count}-${color}?style=flat-square)](https://github.com/${slug}/issues)`;
         }
         // stars: no local data available — skip for private repos
@@ -133,9 +139,7 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
 
   visitTable(node: TableNode, scope: BindingScope): string {
     // Each attribute (except 'applied') defines a column: name → binding expr
-    const columns = Object.entries(node.attrs).filter(
-      ([k]) => k !== "applied"
-    );
+    const columns = Object.entries(node.attrs).filter(([k]) => k !== "applied");
 
     if (columns.length === 0) {
       return "_[table: no column attributes defined]_";
@@ -180,7 +184,9 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
     const repos = repoExpr ? evalBindingAsArray(repoExpr, scope) : [];
     const visibilities = visibilityExpr ? evalBindingAsArray(visibilityExpr, scope) : [];
     const localLicenses = localLicenseExpr ? evalBindingAsArray(localLicenseExpr, scope) : [];
-    const localLastCommits = localLastCommitExpr ? evalBindingAsArray(localLastCommitExpr, scope) : [];
+    const localLastCommits = localLastCommitExpr
+      ? evalBindingAsArray(localLastCommitExpr, scope)
+      : [];
     const localIssuesList = localIssuesExpr ? evalBindingAsArray(localIssuesExpr, scope) : [];
 
     const itemCount = headers.length;
@@ -191,7 +197,10 @@ export class MarkdownVisitor implements DirectiveVisitor<string> {
     // Parse layout string: rows separated by ",", fields in same row by "|"
     const layoutStr = node.attrs["layout"] ?? "header,context,link";
     const rows = layoutStr.split(",").map((row) =>
-      row.trim().split("|").map((f) => f.trim())
+      row
+        .trim()
+        .split("|")
+        .map((f) => f.trim())
     );
 
     const levelNum = parseInt(node.attrs["level"] ?? "3", 10);

@@ -85,7 +85,11 @@ const milestoneAdapter: ResourceAdapter<MilestoneDefinition, Milestone> = {
 
   // Command options
   listRemoteOptions: [
-    { flags: "-s, --state <state>", description: "Filter by state (open, closed, all)", defaultValue: "open" },
+    {
+      flags: "-s, --state <state>",
+      description: "Filter by state (open, closed, all)",
+      defaultValue: "open",
+    },
   ],
   planOptions: [
     { flags: "-t, --title <title>", description: "Milestone title", required: true },

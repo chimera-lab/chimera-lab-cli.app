@@ -11,12 +11,7 @@ export interface JsonValidationIssue {
 }
 
 export interface JsonIOError {
-  code:
-    | "not-found"
-    | "read-failed"
-    | "parse-failed"
-    | "validation-failed"
-    | "write-failed";
+  code: "not-found" | "read-failed" | "parse-failed" | "validation-failed" | "write-failed";
   path: string;
   message: string;
   issues?: JsonValidationIssue[];
@@ -86,10 +81,7 @@ export function readJsonFile(filePath: string): JsonReadResult<unknown> {
 /**
  * Read, parse, and validate JSON file using a Zod schema.
  */
-export function readValidatedJsonFile<T>(
-  filePath: string,
-  schema: ZodType<T>
-): JsonReadResult<T> {
+export function readValidatedJsonFile<T>(filePath: string, schema: ZodType<T>): JsonReadResult<T> {
   const parsed = readJsonFile(filePath);
   if (!parsed.data) {
     return {
@@ -130,11 +122,7 @@ export function writeJsonFile(
   data: unknown,
   options: WriteJsonOptions = {}
 ): JsonWriteResult {
-  const {
-    pretty = true,
-    trailingNewline = true,
-    atomic = false,
-  } = options;
+  const { pretty = true, trailingNewline = true, atomic = false } = options;
 
   const payload = pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data);
   const finalPayload = trailingNewline ? `${payload}\n` : payload;

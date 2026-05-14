@@ -151,10 +151,7 @@ export class PathResolver {
   /**
    * Get nested repositories within a parent directory
    */
-  private async getNestedRepos(
-    parentPath: string,
-    level: number
-  ): Promise<RepoModel[]> {
+  private async getNestedRepos(parentPath: string, level: number): Promise<RepoModel[]> {
     const repos: RepoModel[] = [];
 
     try {

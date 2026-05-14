@@ -51,10 +51,7 @@ export interface DiscoveryOptions {
 /**
  * Discover all agent documents in a repository
  */
-export function discoverAgents(
-  repoRoot: string,
-  options?: DiscoveryOptions
-): AgentDocument[] {
+export function discoverAgents(repoRoot: string, options?: DiscoveryOptions): AgentDocument[] {
   const pattern = join(repoRoot, AGENT_PATTERN);
   const ignore = [...DEFAULT_IGNORE_PATTERNS, ...(options?.ignore ?? [])];
   const files = globSync(pattern, { ignore });
@@ -77,10 +74,7 @@ export function discoverKnowledge(
 /**
  * Discover all prompt documents in a repository
  */
-export function discoverPrompts(
-  repoRoot: string,
-  options?: DiscoveryOptions
-): PromptDocument[] {
+export function discoverPrompts(repoRoot: string, options?: DiscoveryOptions): PromptDocument[] {
   const pattern = join(repoRoot, PROMPT_PATTERN);
   const ignore = [...DEFAULT_IGNORE_PATTERNS, ...(options?.ignore ?? [])];
   const files = globSync(pattern, { ignore });
@@ -90,10 +84,7 @@ export function discoverPrompts(
 /**
  * Discover all skill documents in a repository
  */
-export function discoverSkills(
-  repoRoot: string,
-  options?: DiscoveryOptions
-): SkillDocument[] {
+export function discoverSkills(repoRoot: string, options?: DiscoveryOptions): SkillDocument[] {
   const pattern = join(repoRoot, SKILL_PATTERN);
   const ignore = [...DEFAULT_IGNORE_PATTERNS, ...(options?.ignore ?? [])];
   const files = globSync(pattern, { ignore });

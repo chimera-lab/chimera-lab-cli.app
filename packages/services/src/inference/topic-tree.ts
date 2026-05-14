@@ -53,10 +53,7 @@ export function buildTopicTree(allRepos: RepoModel[]): TopicTreeNode[] {
 /**
  * Render a topic tree as markdown lines.
  */
-export function renderTopicTree(
-  nodes: TopicTreeNode[],
-  prefix = "",
-): string[] {
+export function renderTopicTree(nodes: TopicTreeNode[], prefix = ""): string[] {
   const lines: string[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i]!;
@@ -67,7 +64,9 @@ export function renderTopicTree(
     // Leaf repos
     for (const leaf of node.leafRepos) {
       const leafSuffix = leaf.suffix ? ` *(${leaf.suffix.replace(".", "")})*` : "";
-      lines.push(`${prefix}${childPrefix}  - ${leaf.name.replace(leaf.suffix ?? "", "")}${leafSuffix}`);
+      lines.push(
+        `${prefix}${childPrefix}  - ${leaf.name.replace(leaf.suffix ?? "", "")}${leafSuffix}`
+      );
     }
     // Child topics
     if (node.children.length > 0) {

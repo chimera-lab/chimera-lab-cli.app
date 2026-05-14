@@ -88,9 +88,7 @@ export class TocRule extends BaseRule {
       return `./#${header.slug}`;
     }
 
-    const shortcode = header.emoji.startsWith(":")
-      ? header.emoji
-      : emojiToShortcode(header.emoji);
+    const shortcode = header.emoji.startsWith(":") ? header.emoji : emojiToShortcode(header.emoji);
     const emojiSlug = shortcode.replace(/^:/, "").replace(/:$/, "");
 
     return `./#${emojiSlug}-${header.slug}`;

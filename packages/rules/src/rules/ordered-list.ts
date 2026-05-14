@@ -34,8 +34,7 @@ export class OrderedListRule extends BaseRule {
         const contentPart = match[3]!;
 
         // Check if starting new list
-        const isNewList =
-          currentIndent === null || indent !== currentIndent || hadBlankLine;
+        const isNewList = currentIndent === null || indent !== currentIndent || hadBlankLine;
 
         if (isNewList) {
           currentListNumber = 1;

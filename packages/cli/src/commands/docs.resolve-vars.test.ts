@@ -9,30 +9,40 @@ const loadSettingsMock = vi.fn();
 const resolveConfigMock = vi.fn();
 
 vi.mock("@chimera-lab/services", async () => {
-  const actual = await vi.importActual<typeof import("@chimera-lab/services")>(
-    "@chimera-lab/services"
-  );
+  const actual =
+    await vi.importActual<typeof import("@chimera-lab/services")>("@chimera-lab/services");
 
   class MockSettingsService {
-    constructor(_repoPath: string) { }
-    loadMetadata(): unknown { return loadMetadataMock(); }
-    loadConfig(): unknown { return loadSettingsMock(); }
+    constructor(_repoPath: string) {}
+    loadMetadata(): unknown {
+      return loadMetadataMock();
+    }
+    loadConfig(): unknown {
+      return loadSettingsMock();
+    }
   }
 
   class MockGitClient {
-    constructor(_repoPath: string) { }
-    async getRemoteUrl(): Promise<unknown> { return getRemoteUrlMock(); }
+    constructor(_repoPath: string) {}
+    async getRemoteUrl(): Promise<unknown> {
+      return getRemoteUrlMock();
+    }
   }
 
   return {
     ...actual,
     ConfigService: MockSettingsService,
     GitClient: MockGitClient,
-    getPathResolver: (): { getOrgPath: typeof getOrgPathMock; getRepoPath: typeof getRepoPathMock } => ({
+    getPathResolver: (): {
+      getOrgPath: typeof getOrgPathMock;
+      getRepoPath: typeof getRepoPathMock;
+    } => ({
       getOrgPath: getOrgPathMock,
       getRepoPath: getRepoPathMock,
     }),
-    getConfigResolver: (): { resolve: typeof resolveConfigMock } => ({ resolve: resolveConfigMock }),
+    getConfigResolver: (): { resolve: typeof resolveConfigMock } => ({
+      resolve: resolveConfigMock,
+    }),
   };
 });
 
@@ -86,24 +96,18 @@ describe("parseGitHubRemote", () => {
   });
 
   it("parses a repo name containing a dot (SSH)", async () => {
-    expect(
-      parseGitHubRemote("git@github.com:chimera-lab/chimera-lab-cli.app.git"),
-    ).toEqual({
+    expect(parseGitHubRemote("git@github.com:chimera-lab/chimera-lab-cli.app.git")).toEqual({
       owner: "chimera-lab",
       repo: "chimera-lab-cli.app",
     });
   });
 
   it("parses a repo name containing a dot (HTTPS)", async () => {
-    expect(
-      parseGitHubRemote("https://github.com/chimera-lab/chimera-lab-cli.app"),
-    ).toEqual({
+    expect(parseGitHubRemote("https://github.com/chimera-lab/chimera-lab-cli.app")).toEqual({
       owner: "chimera-lab",
       repo: "chimera-lab-cli.app",
     });
-    expect(
-      parseGitHubRemote("https://github.com/chimera-lab/chimera-lab-cli.app.git"),
-    ).toEqual({
+    expect(parseGitHubRemote("https://github.com/chimera-lab/chimera-lab-cli.app.git")).toEqual({
       owner: "chimera-lab",
       repo: "chimera-lab-cli.app",
     });

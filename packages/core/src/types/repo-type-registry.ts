@@ -26,16 +26,16 @@ export type RepoTypeCapability =
  * Phase labels correspond to the directive/transformer pass each name identifies.
  */
 export type RenderPhase =
-  | "layout"    // phase 0:   <list>/<table> expansion
-  | "badges"    // phase 0b:  badge injection
-  | "link"      // phase 0.9: <link> directive resolution
-  | "var"       // phase 1:   variable substitution
-  | "code"      // phase 1.5: code-block transforms
-  | "i18n"      // phase 2:   internationalisation
-  | "fragment"  // phase 3:   fragment inclusion
-  | "cmr"       // phase 4:   flat <cmr> directives
-  | "llm"       // phase 5:   LLM content generation
-  | "toc";      // phase 6:   table-of-contents injection
+  | "layout" // phase 0:   <list>/<table> expansion
+  | "badges" // phase 0b:  badge injection
+  | "link" // phase 0.9: <link> directive resolution
+  | "var" // phase 1:   variable substitution
+  | "code" // phase 1.5: code-block transforms
+  | "i18n" // phase 2:   internationalisation
+  | "fragment" // phase 3:   fragment inclusion
+  | "cmr" // phase 4:   flat <cmr> directives
+  | "llm" // phase 5:   LLM content generation
+  | "toc"; // phase 6:   table-of-contents injection
 
 // ---------------------------------------------------------------------------
 // Policy interface
@@ -170,7 +170,18 @@ export const REPO_TYPE_REGISTRY: readonly RepoTypeDefinition[] = [
       // Template repos are structural skeletons — all render phases skipped so
       // every directive remains as a visible placeholder, making the template
       // easy to read and understand before instantiation.
-      skipRenderPhases: ["layout", "badges", "link", "var", "code", "i18n", "fragment", "cmr", "llm", "toc"],
+      skipRenderPhases: [
+        "layout",
+        "badges",
+        "link",
+        "var",
+        "code",
+        "i18n",
+        "fragment",
+        "cmr",
+        "llm",
+        "toc",
+      ],
     },
   },
   {
@@ -201,8 +212,21 @@ export const REPO_TYPE_REGISTRY: readonly RepoTypeDefinition[] = [
     defaultTemplate: "org.template",
     parentTemplates: ["org.template", "repository.template"],
     capabilities: ["aggregates-children", "org-level"],
-    requiredDirectives: ["org.topic", "project.list", "org.tools", "org.stats", "org.types", "org.inheritance"],
-    recommendedDirectives: ["org.list", "org.popular", "org.pinned", "org.recent", "org.contributors"],
+    requiredDirectives: [
+      "org.topic",
+      "project.list",
+      "org.tools",
+      "org.stats",
+      "org.types",
+      "org.inheritance",
+    ],
+    recommendedDirectives: [
+      "org.list",
+      "org.popular",
+      "org.pinned",
+      "org.recent",
+      "org.contributors",
+    ],
     headerSections: ["Overview", "Tools", "Structure"],
     policy: {},
   },
@@ -221,7 +245,7 @@ export const REPO_TYPE_REGISTRY: readonly RepoTypeDefinition[] = [
  */
 export function getTypeDefinition(suffix: string): RepoTypeDefinition | undefined {
   const normalised = suffix.startsWith(".") ? suffix : `.${suffix}`;
-  return _customTypes.get(normalised) ?? REPO_TYPE_REGISTRY.find(t => t.suffix === normalised);
+  return _customTypes.get(normalised) ?? REPO_TYPE_REGISTRY.find((t) => t.suffix === normalised);
 }
 
 /**
@@ -230,8 +254,8 @@ export function getTypeDefinition(suffix: string): RepoTypeDefinition | undefine
  * Used by repository.ts to derive the Zod enum dynamically.
  */
 export function getAllSuffixes(): string[] {
-  const builtIn = REPO_TYPE_REGISTRY.map(t => t.suffix.slice(1));
-  const custom = Array.from(_customTypes.keys()).map(s => s.slice(1));
+  const builtIn = REPO_TYPE_REGISTRY.map((t) => t.suffix.slice(1));
+  const custom = Array.from(_customTypes.keys()).map((s) => s.slice(1));
   return [...new Set([...builtIn, ...custom])];
 }
 
