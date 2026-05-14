@@ -70,24 +70,22 @@ repoCommand
     spinner.stop();
 
     if (options.json) {
-      console.log(JSON.stringify(info, null, 2));
+      process.stdout.write(JSON.stringify(info, null, 2) + "\n");
       return;
     }
 
     output.heading("Repository Info");
-    console.log();
+    process.stdout.write("\n");
 
-    console.log(`  ${icons.bullet} Path: ${repoPath}`);
-    console.log(`  ${icons.bullet} Branch: ${chalk.cyan(branch)}`);
-    console.log(
-      `  ${icons.bullet} Status: ${status.isClean ? chalk.green("clean") : chalk.yellow("modified")}`
-    );
-    console.log(`  ${icons.bullet} Remote: ${remoteUrl ?? chalk.dim("(none)")}`);
-    console.log();
+    process.stdout.write(`  ${icons.bullet} Path: ${repoPath}\n`);
+    process.stdout.write(`  ${icons.bullet} Branch: ${chalk.cyan(branch)}\n`);
+    process.stdout.write(`  ${icons.bullet} Status: ${status.isClean ? chalk.green("clean") : chalk.yellow("modified")}\n`);
+    process.stdout.write(`  ${icons.bullet} Remote: ${remoteUrl ?? chalk.dim("(none)")}\n`);
+    process.stdout.write("\n");
 
     output.heading("Documents");
     for (const [type, count] of Object.entries(docCounts)) {
-      console.log(`  ${icons.bullet} ${type}: ${count}`);
+      process.stdout.write(`  ${icons.bullet} ${type}: ${count}\n`);
     }
   });
 
@@ -117,16 +115,16 @@ repoCommand
       }
 
       output.heading("Repository Init");
-      console.log();
-      console.log(`  ${icons.bullet} Repository: ${chalk.cyan(basename(repoPath))}`);
+      process.stdout.write("\n");
+      process.stdout.write(`  ${icons.bullet} Repository: ${chalk.cyan(basename(repoPath))}\n`);
 
       const settings = new ConfigService(repoPath);
       settings.ensureSettingsDir();
-      console.log(`  ${icons.check} Settings dir: ${chalk.dim(".chimera-lab/")}`);
+      process.stdout.write(`  ${icons.check} Settings dir: ${chalk.dim(".chimera-lab/")}\n`);
 
       if (options.template) {
-        console.log();
-        console.log(`  ${icons.bullet} Installing template: ${chalk.bold(options.template)}`);
+        process.stdout.write("\n");
+        process.stdout.write(`  ${icons.bullet} Installing template: ${chalk.bold(options.template)}\n`);
         const remoteUrl = buildTemplateRemoteUrl(options.template);
         const orgPath = await resolver.getOrgPath();
         const templateService = orgPath ? new TemplateService(orgPath) : null;
@@ -149,11 +147,11 @@ repoCommand
         if (!safeIsDirectory(templateRefPath) && !existsSync(templateRefPath)) {
           writeFileSync(templateRefPath, `${options.template}\n`);
         }
-        console.log(`  ${icons.check} Template installed: ${chalk.cyan(options.template)}`);
-        console.log(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}`);
+        process.stdout.write(`  ${icons.check} Template installed: ${chalk.cyan(options.template)}\n`);
+        process.stdout.write(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}\n`);
       }
 
-      console.log();
+      process.stdout.write("\n");
       try {
         await runMetaInit({
           importantOnly: options.importantOnly,
@@ -164,7 +162,7 @@ repoCommand
         process.exit(1);
       }
 
-      console.log();
+      process.stdout.write("\n");
       output.success("Repository initialized");
       output.info("Next: run `cmr docs render` to materialize templates and `cmr docs check` to validate.");
     }
@@ -311,24 +309,22 @@ templateCommand
       }
 
       output.heading("Template Install");
-      console.log();
-      console.log(`  ${icons.check} Installed template reference: ${chalk.bold(templateName)}`);
-      console.log(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}`);
-      console.log(
-        `  ${icons.bullet} Saved: ${savedAsFile ? chalk.cyan(relativePathFromRepo(repoPath, templateRefPath)) : chalk.dim("settings.json only (.template is a directory)")}`
-      );
+      process.stdout.write("\n");
+      process.stdout.write(`  ${icons.check} Installed template reference: ${chalk.bold(templateName)}\n`);
+      process.stdout.write(`  ${icons.bullet} Remote: ${chalk.blue(remoteUrl)}\n`);
+      process.stdout.write(`  ${icons.bullet} Saved: ${savedAsFile ? chalk.cyan(relativePathFromRepo(repoPath, templateRefPath)) : chalk.dim("settings.json only (.template is a directory)")}\n`);
 
       if (submoduleAdded) {
         const verb = submoduleReplaced ? "Replaced" : "Added";
-        console.log(`  ${icons.check} Submodule: ${verb} ${chalk.cyan(".chimera-lab/.template")} → ${chalk.blue(remoteUrl)}`);
+        process.stdout.write(`  ${icons.check} Submodule: ${verb} ${chalk.cyan(".chimera-lab/.template")} → ${chalk.blue(remoteUrl)}\n`);
       } else if (options.submodule !== false) {
-        console.log(`  ${icons.info} Submodule: ${chalk.dim(submoduleSkippedReason ?? "not added")}`);
+        process.stdout.write(`  ${icons.info} Submodule: ${chalk.dim(submoduleSkippedReason ?? "not added")}\n`);
       }
 
       if (templatePath) {
-        console.log(`  ${icons.bullet} Resolved: ${templatePath}`);
+        process.stdout.write(`  ${icons.bullet} Resolved: ${templatePath}\n`);
       } else {
-        console.log(`  ${icons.warning} Saved as fake template reference (template not resolved in organization)`);
+        process.stdout.write(`  ${icons.warning} Saved as fake template reference (template not resolved in organization)\n`);
       }
 
       if (options.copyDocs && templatePath) {
@@ -337,15 +333,15 @@ templateCommand
         });
 
         if (result) {
-          console.log();
-          console.log(`  ${icons.check} Copied template files: ${result.resetFiles.length}`);
+          process.stdout.write("\n");
+          process.stdout.write(`  ${icons.check} Copied template files: ${result.resetFiles.length}\n`);
         }
       }
 
       // After install, surface missing metadata so the new repo lands in
       // a renderable state. Skipped with `--no-meta-init`.
       if (options.metaInit !== false) {
-        console.log();
+        process.stdout.write("\n");
         try {
           await runMetaInit({ silent: false });
         } catch (err) {
@@ -405,15 +401,15 @@ templateCommand
     }
 
     output.heading("Template Uninstall");
-    console.log();
-    console.log(`  ${icons.check} Removed template setting${currentTemplate ? `: ${chalk.bold(currentTemplate)}` : ""}`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.check} Removed template setting${currentTemplate ? `: ${chalk.bold(currentTemplate)}` : ""}\n`);
     if (removedFile) {
-      console.log(`  ${icons.check} Removed file reference: ${chalk.cyan(relativePathFromRepo(repoPath, templateRefPath))}`);
+      process.stdout.write(`  ${icons.check} Removed file reference: ${chalk.cyan(relativePathFromRepo(repoPath, templateRefPath))}\n`);
     }
     if (removedSubmodule) {
-      console.log(`  ${icons.check} Removed submodule: ${chalk.cyan(".chimera-lab/.template")}`);
+      process.stdout.write(`  ${icons.check} Removed submodule: ${chalk.cyan(".chimera-lab/.template")}\n`);
     } else if (safeIsDirectory(templateRefPath)) {
-      console.log(`  ${icons.info} Submodule retained: ${chalk.dim(".chimera-lab/.template")}`);
+      process.stdout.write(`  ${icons.info} Submodule retained: ${chalk.dim(".chimera-lab/.template")}\n`);
     }
   });
 
@@ -461,15 +457,13 @@ templateCommand
     }
 
     output.heading("Template Detect");
-    console.log();
-    console.log(`  ${icons.bullet} Template: ${chalk.bold(result.templateName)}`);
-    console.log(
-      `  ${icons.bullet} Source: ${alreadySaved ? chalk.cyan("installed reference") : chalk.dim("suffix detection") + chalk.green(" → saved to meta.json")}`
-    );
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Template: ${chalk.bold(result.templateName)}\n`);
+    process.stdout.write(`  ${icons.bullet} Source: ${alreadySaved ? chalk.cyan("installed reference") : chalk.dim("suffix detection") + chalk.green(" → saved to meta.json")}\n`);
     if (result.templatePath) {
-      console.log(`  ${icons.bullet} Path: ${chalk.dim(result.templatePath)}`);
+      process.stdout.write(`  ${icons.bullet} Path: ${chalk.dim(result.templatePath)}\n`);
     } else {
-      console.log(`  ${icons.warning} Template not available locally`);
+      process.stdout.write(`  ${icons.warning} Template not available locally\n`);
     }
   });
 
@@ -513,44 +507,34 @@ templateCommand
     const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
 
     output.heading("Template Status");
-    console.log();
-    console.log(`  ${icons.bullet} Template:  ${chalk.bold(status.templateName)}`);
-    console.log(`  ${icons.bullet} Branch:    ${status.branch ?? chalk.dim("(not set)")}`);
-    console.log(`  ${icons.bullet} Manifest:  ${status.manifestPresent ? chalk.green("found") : chalk.yellow("not found")}`);
-    console.log(`  ${icons.bullet} Files:     ${status.managedFileCount} managed`);
-    console.log();
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Template:  ${chalk.bold(status.templateName)}\n`);
+    process.stdout.write(`  ${icons.bullet} Branch:    ${status.branch ?? chalk.dim("(not set)")}\n`);
+    process.stdout.write(`  ${icons.bullet} Manifest:  ${status.manifestPresent ? chalk.green("found") : chalk.yellow("not found")}\n`);
+    process.stdout.write(`  ${icons.bullet} Files:     ${status.managedFileCount} managed\n`);
+    process.stdout.write("\n");
 
     const localShort = status.localHash ? status.localHash.slice(0, 12) : chalk.dim("(none)");
     const upstreamShort = status.upstreamHash ? status.upstreamHash.slice(0, 12) : chalk.dim("(none)");
-    console.log(`  ${icons.bullet} Applied:   ${localShort}`);
-    console.log(`  ${icons.bullet} Current:   ${upstreamShort}`);
-    console.log(
-      `  ${status.isUpToDate ? icons.check : icons.warning} Sync:      ${status.isUpToDate ? chalk.green("up to date") : chalk.yellow("upgrade available")}`
-    );
+    process.stdout.write(`  ${icons.bullet} Applied:   ${localShort}\n`);
+    process.stdout.write(`  ${icons.bullet} Current:   ${upstreamShort}\n`);
+    process.stdout.write(`  ${status.isUpToDate ? icons.check : icons.warning} Sync:      ${status.isUpToDate ? chalk.green("up to date") : chalk.yellow("upgrade available")}\n`);
 
     if (status.divergedFileCount > 0) {
       if (repoTypePolicy.isTemplateSource) {
-        console.log(
-          `  ${icons.info} Diverged:  ${chalk.dim(`${status.divergedFileCount} file(s) diverge from parent template (expected — template source)`)}`
-        );
+        process.stdout.write(`  ${icons.info} Diverged:  ${chalk.dim(`${status.divergedFileCount} file(s) diverge from parent template (expected — template source)`)}\n`);
       } else {
-        console.log(
-          `  ${icons.warning} Diverged:  ${chalk.yellow(`${status.divergedFileCount} file(s) differ from template`)}`
-        );
+        process.stdout.write(`  ${icons.warning} Diverged:  ${chalk.yellow(`${status.divergedFileCount} file(s) differ from template`)}\n`);
       }
     } else {
-      console.log(`  ${icons.check} Files:     ${chalk.green("synchronized")}`);
+      process.stdout.write(`  ${icons.check} Files:     ${chalk.green("synchronized")}\n`);
     }
 
     if (status.unresolvedFileCount > 0) {
       if (repoTypePolicy.isTemplateSource) {
-        console.log(
-          `  ${icons.info} Unresolved: ${chalk.dim(`${status.unresolvedFileCount} file(s) with unresolved placeholders (expected — template source)`)}`
-        );
+        process.stdout.write(`  ${icons.info} Unresolved: ${chalk.dim(`${status.unresolvedFileCount} file(s) with unresolved placeholders (expected — template source)`)}\n`);
       } else {
-        console.log(
-          `  ${icons.warning} Unresolved: ${chalk.yellow(`${status.unresolvedFileCount} file(s) with unresolved placeholders`)}`
-        );
+        process.stdout.write(`  ${icons.warning} Unresolved: ${chalk.yellow(`${status.unresolvedFileCount} file(s) with unresolved placeholders`)}\n`);
       }
     }
   });
@@ -590,11 +574,11 @@ templateCommand
     }
 
     output.heading("Template Information");
-    console.log();
-    console.log(`  ${icons.bullet} Local template: ${chalk.cyan(detection.templateName)}`);
-    console.log(`  ${icons.bullet} Location: ${chalk.dim(detection.templatePath)}`);
-    console.log(`  ${icons.bullet} Files: ${chalk.cyan(String(files.length))}`);
-    console.log();
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Local template: ${chalk.cyan(detection.templateName)}\n`);
+    process.stdout.write(`  ${icons.bullet} Location: ${chalk.dim(detection.templatePath)}\n`);
+    process.stdout.write(`  ${icons.bullet} Files: ${chalk.cyan(String(files.length))}\n`);
+    process.stdout.write("\n");
 
     // Group files by directory and print as a tree
     const groups = new Map<string, string[]>();
@@ -614,11 +598,11 @@ templateCommand
     for (const dir of sortedDirs) {
       const dirFiles = groups.get(dir)!;
       const label = dir === "." ? chalk.bold.dim("/") : chalk.bold.dim(`${dir}/`);
-      console.log(`  ${label}`);
+      process.stdout.write(`  ${label}\n`);
       for (const name of dirFiles) {
-        console.log(`    ${name}`);
+        process.stdout.write(`    ${name}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
     }
   });
 
@@ -643,11 +627,11 @@ templateCommand
     }
 
     output.heading(`Templates (${templates.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     for (const template of templates) {
-      console.log(`  ${icons.bullet} ${template.name}`);
-      console.log(`    ${chalk.dim(template.path)}`);
+      process.stdout.write(`  ${icons.bullet} ${template.name}\n`);
+      process.stdout.write(`    ${chalk.dim(template.path)}\n`);
     }
   });
 
@@ -700,22 +684,20 @@ templateCommand
     const isTemplateSource = repoTypePolicy.isTemplateSource ?? false;
 
     output.heading("Template Diff");
-    console.log();
-    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Template: ${detection.templateName}\n`);
     if (isTemplateSource) {
-      console.log(`  ${icons.info} This repository is a template source — managed file divergence is expected.`);
+      process.stdout.write(`  ${icons.info} This repository is a template source — managed file divergence is expected.\n`);
     }
-    console.log();
+    process.stdout.write("\n");
 
     // Summary only mode
     if (options.summary) {
-      console.log(
-        `  ${result.isValid ? icons.check : (isTemplateSource ? icons.info : icons.cross)} Managed files: ${result.outdatedFiles.length + result.missingFiles.length > 0 ? "diverged" : "synchronized"}`
-      );
+      process.stdout.write(`  ${result.isValid ? icons.check : (isTemplateSource ? icons.info : icons.cross)} Managed files: ${result.outdatedFiles.length + result.missingFiles.length > 0 ? "diverged" : "synchronized"}\n`);
       if (options.listNewFiles || options.listNewFilesPattern) {
-        console.log(`  ${icons.info} New files: ${listedExtraFiles.length}`);
+        process.stdout.write(`  ${icons.info} New files: ${listedExtraFiles.length}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
 
       if (isTemplateSource ? hasListedExtraFiles : (!result.isValid || hasListedExtraFiles)) {
         process.exit(1);
@@ -725,36 +707,36 @@ templateCommand
 
     // Full diff output
     if (result.isValid && !hasListedExtraFiles) {
-      console.log(`  ${icons.check} All files synchronized`);
+      process.stdout.write(`  ${icons.check} All files synchronized\n`);
     } else {
       if (result.missingFiles.length > 0) {
         if (isTemplateSource) {
-          console.log(`  ${icons.info} Missing files (${result.missingFiles.length}):`);
+          process.stdout.write(`  ${icons.info} Missing files (${result.missingFiles.length}):\n`);
           for (const file of result.missingFiles) {
-            console.log(`    ${chalk.dim("-")} ${file}`);
+            process.stdout.write(`    ${chalk.dim("-")} ${file}\n`);
           }
         } else {
-          console.log(`  ${icons.cross} Missing files (${result.missingFiles.length}):`);
+          process.stdout.write(`  ${icons.cross} Missing files (${result.missingFiles.length}):\n`);
           for (const file of result.missingFiles) {
-            console.log(`    ${chalk.red("-")} ${file}`);
+            process.stdout.write(`    ${chalk.red("-")} ${file}\n`);
           }
         }
-        console.log();
+        process.stdout.write("\n");
       }
 
       if (result.outdatedFiles.length > 0) {
         if (isTemplateSource) {
-          console.log(`  ${icons.info} Outdated files (${result.outdatedFiles.length}):`);
+          process.stdout.write(`  ${icons.info} Outdated files (${result.outdatedFiles.length}):\n`);
           for (const file of result.outdatedFiles) {
-            console.log(`    ${chalk.dim("~")} ${file}`);
+            process.stdout.write(`    ${chalk.dim("~")} ${file}\n`);
           }
         } else {
-          console.log(`  ${icons.warning} Outdated files (${result.outdatedFiles.length}):`);
+          process.stdout.write(`  ${icons.warning} Outdated files (${result.outdatedFiles.length}):\n`);
           for (const file of result.outdatedFiles) {
-            console.log(`    ${chalk.yellow("~")} ${file}`);
+            process.stdout.write(`    ${chalk.yellow("~")} ${file}\n`);
           }
         }
-        console.log();
+        process.stdout.write("\n");
       }
 
       if (options.listNewFiles || options.listNewFilesPattern) {
@@ -762,17 +744,17 @@ templateCommand
           const suffix = options.listNewFilesPattern
             ? ` matching '${options.listNewFilesPattern}'`
             : "";
-          console.log(`  ${icons.info} New files (${listedExtraFiles.length})${suffix}:`);
+          process.stdout.write(`  ${icons.info} New files (${listedExtraFiles.length})${suffix}:\n`);
           for (const file of listedExtraFiles) {
-            console.log(`    ${chalk.cyan("+")} ${file}`);
+            process.stdout.write(`    ${chalk.cyan("+")} ${file}\n`);
           }
-          console.log();
+          process.stdout.write("\n");
         } else {
           const suffix = options.listNewFilesPattern
             ? ` matching '${options.listNewFilesPattern}'`
             : "";
-          console.log(`  ${icons.info} No new files found${suffix}`);
-          console.log();
+          process.stdout.write(`  ${icons.info} No new files found${suffix}\n`);
+          process.stdout.write("\n");
         }
       }
     }
@@ -828,16 +810,16 @@ templateCommand
     }
 
     output.heading("Template Clear");
-    console.log();
+    process.stdout.write("\n");
     const suffix = options.pattern ? ` matching '${options.pattern}'` : "";
-    console.log(`  ${icons.info} Extra files to remove${suffix} (${extraFiles.length}):`);
+    process.stdout.write(`  ${icons.info} Extra files to remove${suffix} (${extraFiles.length}):\n`);
     for (const file of extraFiles) {
-      console.log(`    ${chalk.red("-")} ${file}`);
+      process.stdout.write(`    ${chalk.red("-")} ${file}\n`);
     }
-    console.log();
+    process.stdout.write("\n");
 
     if (options.dryRun) {
-      console.log(`  ${icons.info} Dry run — no files removed`);
+      process.stdout.write(`  ${icons.info} Dry run — no files removed\n`);
       return;
     }
 
@@ -849,7 +831,7 @@ templateCommand
       });
       rl.close();
       if (answer.trim().toLowerCase() !== "y") {
-        console.log(`  ${icons.info} Cancelled`);
+        process.stdout.write(`  ${icons.info} Cancelled\n`);
         return;
       }
     }
@@ -860,19 +842,19 @@ templateCommand
       const absPath = join(repoPath, file);
       try {
         rmSync(absPath, { recursive: true, force: true });
-        console.log(`  ${icons.check} Removed: ${chalk.dim(file)}`);
+        process.stdout.write(`  ${icons.check} Removed: ${chalk.dim(file)}\n`);
         removed++;
       } catch (err) {
-        console.log(`  ${icons.cross} Failed:  ${chalk.red(file)} — ${err instanceof Error ? err.message : String(err)}`);
+        process.stdout.write(`  ${icons.cross} Failed:  ${chalk.red(file)} — ${err instanceof Error ? err.message : String(err)}\n`);
         failed++;
       }
     }
 
-    console.log();
+    process.stdout.write("\n");
     if (failed === 0) {
-      console.log(`  ${icons.check} Removed ${removed} file(s)`);
+      process.stdout.write(`  ${icons.check} Removed ${removed} file(s)\n`);
     } else {
-      console.log(`  ${icons.warning} Removed ${removed} file(s), ${failed} failed`);
+      process.stdout.write(`  ${icons.warning} Removed ${removed} file(s), ${failed} failed\n`);
     }
   });
 
@@ -934,24 +916,22 @@ templateCommand
     spinner.stop();
 
     output.heading("Template Reset");
-    console.log();
-    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
-    console.log();
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Template: ${detection.templateName}\n`);
+    process.stdout.write("\n");
 
     if (options.dryRun) {
       output.info("Dry-run mode: no changes made");
-      console.log();
+      process.stdout.write("\n");
     }
 
     if (result.resetFiles.length > 0) {
-      console.log(
-        `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would reset" : "Reset"} ${result.resetFiles.length} files:`
-      );
+      process.stdout.write(`  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would reset" : "Reset"} ${result.resetFiles.length} files:\n`);
       for (const file of result.resetFiles) {
-        console.log(`    ${chalk.green("+")} ${file}`);
+        process.stdout.write(`    ${chalk.green("+")} ${file}\n`);
       }
     } else {
-      console.log(`  ${icons.info} No files to reset`);
+      process.stdout.write(`  ${icons.info} No files to reset\n`);
     }
   });
 
@@ -992,50 +972,48 @@ templateCommand
     spinner.succeed("Fetched remote template refs");
 
     output.heading("Template Update");
-    console.log();
-    console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Template: ${detection.templateName}\n`);
     if (options.branch) {
-      console.log(`  ${icons.bullet} Branch: ${chalk.cyan(options.branch)}`);
+      process.stdout.write(`  ${icons.bullet} Branch: ${chalk.cyan(options.branch)}\n`);
     }
-    console.log();
+    process.stdout.write("\n");
 
     const localShort = result.localHash ? result.localHash.slice(0, 12) : chalk.dim("(none)");
     const upstreamShort = result.upstreamHash ? result.upstreamHash.slice(0, 12) : chalk.dim("(none)");
     const hashesMatch = result.localHash && result.upstreamHash && result.localHash === result.upstreamHash;
-    console.log(`  ${icons.bullet} Applied:  ${localShort}`);
-    console.log(`  ${icons.bullet} Remote:   ${upstreamShort}`);
-    console.log(
-      `  ${hashesMatch ? icons.check : icons.info} Hashes:   ${hashesMatch ? chalk.green("match") : chalk.yellow("differ")}`
-    );
-    console.log();
+    process.stdout.write(`  ${icons.bullet} Applied:  ${localShort}\n`);
+    process.stdout.write(`  ${icons.bullet} Remote:   ${upstreamShort}\n`);
+    process.stdout.write(`  ${hashesMatch ? icons.check : icons.info} Hashes:   ${hashesMatch ? chalk.green("match") : chalk.yellow("differ")}\n`);
+    process.stdout.write("\n");
 
     if (!result.hasUpdates) {
-      console.log(`  ${icons.check} No pending updates — repository is up to date`);
+      process.stdout.write(`  ${icons.check} No pending updates — repository is up to date\n`);
       return;
     }
 
     if (result.addableFiles.length > 0) {
-      console.log(`  ${icons.info} New files (${result.addableFiles.length}):`);
+      process.stdout.write(`  ${icons.info} New files (${result.addableFiles.length}):\n`);
       for (const file of result.addableFiles) {
-        console.log(`    ${chalk.green("+")} ${file}`);
+        process.stdout.write(`    ${chalk.green("+")} ${file}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
     }
 
     if (result.updatableFiles.length > 0) {
-      console.log(`  ${icons.warning} Changed files (${result.updatableFiles.length}):`);
+      process.stdout.write(`  ${icons.warning} Changed files (${result.updatableFiles.length}):\n`);
       for (const file of result.updatableFiles) {
-        console.log(`    ${chalk.yellow("~")} ${file}`);
+        process.stdout.write(`    ${chalk.yellow("~")} ${file}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
     }
 
     if (result.deletableFiles.length > 0) {
-      console.log(`  ${icons.info} Removable files (${result.deletableFiles.length}):`);
+      process.stdout.write(`  ${icons.info} Removable files (${result.deletableFiles.length}):\n`);
       for (const file of result.deletableFiles) {
-        console.log(`    ${chalk.red("-")} ${file}`);
+        process.stdout.write(`    ${chalk.red("-")} ${file}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
     }
 
     output.dim("Run 'cmr repo template upgrade' to apply these changes.");
@@ -1170,9 +1148,9 @@ templateCommand
 
           acceptedFiles = [];
           if (pendingFiles.length > 0) {
-            console.log();
+            process.stdout.write("\n");
             output.heading("Interactive Upgrade");
-            console.log();
+            process.stdout.write("\n");
 
             for (const file of pendingFiles) {
               const isNew = check.addableFiles.includes(file);
@@ -1193,7 +1171,7 @@ templateCommand
 
           // Handle deletions in interactive mode
           if (options.delete && check.deletableFiles.length > 0) {
-            console.log();
+            process.stdout.write("\n");
             const deletionAccepted: string[] = [];
             for (const file of check.deletableFiles) {
               const { accept } = await inquirer.prompt<{ accept: boolean }>([
@@ -1217,12 +1195,12 @@ templateCommand
         } else if (options.delete && check.deletableFiles.length > 0 && !options.yes) {
           // Non-interactive delete: confirm before removing files
           spinner.stop();
-          console.log();
-          console.log(`  ${icons.warning} The following files will be removed:`);
+          process.stdout.write("\n");
+          process.stdout.write(`  ${icons.warning} The following files will be removed:\n`);
           for (const file of check.deletableFiles) {
-            console.log(`    ${chalk.red("-")} ${file}`);
+            process.stdout.write(`    ${chalk.red("-")} ${file}\n`);
           }
-          console.log();
+          process.stdout.write("\n");
 
           const { confirmed } = await inquirer.prompt<{ confirmed: boolean }>([
             {
@@ -1263,52 +1241,46 @@ templateCommand
       }
 
       output.heading("Template Upgrade");
-      console.log();
-      console.log(`  ${icons.bullet} Template: ${detection.templateName}`);
+      process.stdout.write("\n");
+      process.stdout.write(`  ${icons.bullet} Template: ${detection.templateName}\n`);
       if (options.branch) {
-        console.log(`  ${icons.bullet} Branch: ${chalk.cyan(options.branch)}`);
+        process.stdout.write(`  ${icons.bullet} Branch: ${chalk.cyan(options.branch)}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
 
       if (options.dryRun) {
         output.info("Dry-run mode: no changes made");
-        console.log();
+        process.stdout.write("\n");
       }
 
       if (result.addedFiles.length > 0) {
-        console.log(
-          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would add" : "Added"} ${result.addedFiles.length} files:`
-        );
+        process.stdout.write(`  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would add" : "Added"} ${result.addedFiles.length} files:\n`);
         for (const file of result.addedFiles) {
-          console.log(`    ${chalk.green("+")} ${file}`);
+          process.stdout.write(`    ${chalk.green("+")} ${file}\n`);
         }
-        console.log();
+        process.stdout.write("\n");
       }
 
       if (result.updatedFiles.length > 0) {
-        console.log(
-          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would update" : "Updated"} ${result.updatedFiles.length} files:`
-        );
+        process.stdout.write(`  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would update" : "Updated"} ${result.updatedFiles.length} files:\n`);
         for (const file of result.updatedFiles) {
-          console.log(`    ${chalk.cyan("~")} ${file}`);
+          process.stdout.write(`    ${chalk.cyan("~")} ${file}\n`);
         }
-        console.log();
+        process.stdout.write("\n");
       }
 
       if (result.skippedFiles.length > 0) {
-        console.log(`  ${icons.info} Skipped ${result.skippedFiles.length} locally modified files`);
+        process.stdout.write(`  ${icons.info} Skipped ${result.skippedFiles.length} locally modified files\n`);
         output.dim("Use --overwrite to update modified files.");
-        console.log();
+        process.stdout.write("\n");
       }
 
       if (result.deletedFiles.length > 0) {
-        console.log(
-          `  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would remove" : "Removed"} ${result.deletedFiles.length} files:`
-        );
+        process.stdout.write(`  ${options.dryRun ? icons.info : icons.check} ${options.dryRun ? "Would remove" : "Removed"} ${result.deletedFiles.length} files:\n`);
         for (const file of result.deletedFiles) {
-          console.log(`    ${chalk.red("-")} ${file}`);
+          process.stdout.write(`    ${chalk.red("-")} ${file}\n`);
         }
-        console.log();
+        process.stdout.write("\n");
       }
 
       if (
@@ -1316,7 +1288,7 @@ templateCommand
         result.updatedFiles.length === 0 &&
         result.deletedFiles.length === 0
       ) {
-        console.log(`  ${icons.info} No changes — repository is up to date`);
+        process.stdout.write(`  ${icons.info} No changes — repository is up to date\n`);
       }
     }
   );
@@ -1364,35 +1336,24 @@ templateCommand
       spinner.stop();
 
       output.heading("Repair Origin — Preflight");
-      console.log();
-      console.log(
-        `  ${preflight.workingTreeClean ? icons.check : icons.cross} Working tree: ${preflight.workingTreeClean ? chalk.green("clean") : chalk.red("dirty")
-        }`
-      );
-      console.log(
-        `  ${preflight.remoteReachable ? icons.check : icons.cross} GitHub remote: ${preflight.remoteReachable ? chalk.green("reachable") : chalk.red("unreachable")
-        }`
-      );
-      console.log(
-        `  ${preflight.githubTemplateMissing ? icons.check : icons.warning} Template origin: ${preflight.githubTemplateMissing ? chalk.green("missing (repair needed)") : chalk.yellow("already set")
-        }`
-      );
+      process.stdout.write("\n");
+      process.stdout.write(`  ${preflight.workingTreeClean ? icons.check : icons.cross} Working tree: ${preflight.workingTreeClean ? chalk.green("clean") : chalk.red("dirty") }\n`);
+      process.stdout.write(`  ${preflight.remoteReachable ? icons.check : icons.cross} GitHub remote: ${preflight.remoteReachable ? chalk.green("reachable") : chalk.red("unreachable") }\n`);
+      process.stdout.write(`  ${preflight.githubTemplateMissing ? icons.check : icons.warning} Template origin: ${preflight.githubTemplateMissing ? chalk.green("missing (repair needed)") : chalk.yellow("already set") }\n`);
       if (preflight.owner && preflight.repoName) {
-        console.log(
-          `  ${icons.bullet} Repository: ${chalk.cyan(`${preflight.owner}/${preflight.repoName}`)}`
-        );
+        process.stdout.write(`  ${icons.bullet} Repository: ${chalk.cyan(`${preflight.owner}/${preflight.repoName}`)}\n`);
       }
       if (preflight.templateName) {
-        console.log(`  ${icons.bullet} Template: ${chalk.cyan(preflight.templateName)}`);
+        process.stdout.write(`  ${icons.bullet} Template: ${chalk.cyan(preflight.templateName)}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
 
       if (preflight.issues.length > 0) {
         output.warning("Preflight issues found:");
         for (const issue of preflight.issues) {
-          console.log(`  ${icons.cross} ${chalk.red(issue)}`);
+          process.stdout.write(`  ${icons.cross} ${chalk.red(issue)}\n`);
         }
-        console.log();
+        process.stdout.write("\n");
       }
 
       if (!preflight.canProceed) {
@@ -1405,29 +1366,21 @@ templateCommand
 
       if (options.dryRun) {
         output.info("Dry-run mode: no changes will be made");
-        console.log();
+        process.stdout.write("\n");
         output.heading("Execution Plan");
-        console.log();
+        process.stdout.write("\n");
         for (let i = 0; i < plan.length; i++) {
-          console.log(`  ${chalk.dim(`${i + 1}.`)} ${plan[i]!.label}`);
+          process.stdout.write(`  ${chalk.dim(`${i + 1}.`)} ${plan[i]!.label}\n`);
         }
-        console.log();
+        process.stdout.write("\n");
         return;
       }
 
       // ── Confirmation ───────────────────────────────────────────────────────
       if (!options.yes) {
-        console.log(
-          chalk.yellow(
-            `  ${icons.warning} This operation will archive the remote repo and create a new one.`
-          )
-        );
-        console.log(
-          chalk.dim(
-            `     A local backup will be created before any remote changes are made.`
-          )
-        );
-        console.log();
+        process.stdout.write(chalk.yellow( `  ${icons.warning} This operation will archive the remote repo and create a new one.` ) + "\n");
+        process.stdout.write(chalk.dim( `     A local backup will be created before any remote changes are made.` ) + "\n");
+        process.stdout.write("\n");
 
         const { confirmed } = await inquirer.prompt<{ confirmed: boolean }>([
           {
@@ -1442,12 +1395,12 @@ templateCommand
           output.warning("Cancelled by user");
           process.exit(0);
         }
-        console.log();
+        process.stdout.write("\n");
       }
 
       // ── Execute checkpoints ────────────────────────────────────────────────
       output.heading("Repair Origin — Executing");
-      console.log();
+      process.stdout.write("\n");
 
       const checkpointSpinners = new Map<string, ReturnType<typeof ora>>();
       for (const cp of plan) {
@@ -1467,7 +1420,7 @@ templateCommand
       });
 
       execSpinner.stop();
-      console.log();
+      process.stdout.write("\n");
 
       // Print checkpoint results
       for (const cp of result.checkpoints) {
@@ -1487,54 +1440,42 @@ templateCommand
               : cp.status === "failed"
                 ? chalk.red
                 : chalk.white;
-        console.log(`  ${statusIcon} ${statusColor(cp.label)}`);
+        process.stdout.write(`  ${statusIcon} ${statusColor(cp.label)}\n`);
         if (cp.error) {
-          console.log(`    ${chalk.red(cp.error)}`);
+          process.stdout.write(`    ${chalk.red(cp.error)}\n`);
         }
       }
-      console.log();
+      process.stdout.write("\n");
 
       if (!result.success) {
         output.error(result.error ?? "Repair failed");
-        console.log();
-        console.log(chalk.yellow("  Rollback instructions are included in the error message above."));
+        process.stdout.write("\n");
+        process.stdout.write(chalk.yellow("  Rollback instructions are included in the error message above.") + "\n");
         if (result.backupBundlePath) {
-          console.log(
-            `  ${icons.bullet} Local backup bundle: ${chalk.cyan(result.backupBundlePath)}`
-          );
+          process.stdout.write(`  ${icons.bullet} Local backup bundle: ${chalk.cyan(result.backupBundlePath)}\n`);
         }
         if (result.backupMirrorPath) {
-          console.log(
-            `  ${icons.bullet} Local mirror backup: ${chalk.cyan(result.backupMirrorPath)}`
-          );
+          process.stdout.write(`  ${icons.bullet} Local mirror backup: ${chalk.cyan(result.backupMirrorPath)}\n`);
         }
         process.exit(1);
       }
 
       // ── Success summary ───────────────────────────────────────────────────
       output.success("Repair complete!");
-      console.log();
+      process.stdout.write("\n");
       if (result.archivedRepoName) {
-        console.log(
-          `  ${icons.bullet} Archived old repo as: ${chalk.dim(result.archivedRepoName)}`
-        );
+        process.stdout.write(`  ${icons.bullet} Archived old repo as: ${chalk.dim(result.archivedRepoName)}\n`);
       }
       if (result.newRemoteUrl) {
-        console.log(
-          `  ${icons.check} New remote URL: ${chalk.cyan(result.newRemoteUrl)}`
-        );
+        process.stdout.write(`  ${icons.check} New remote URL: ${chalk.cyan(result.newRemoteUrl)}\n`);
       }
       if (result.backupBundlePath) {
-        console.log(
-          `  ${icons.bullet} Bundle backup: ${chalk.cyan(result.backupBundlePath)}`
-        );
+        process.stdout.write(`  ${icons.bullet} Bundle backup: ${chalk.cyan(result.backupBundlePath)}\n`);
       }
       if (result.backupMirrorPath) {
-        console.log(
-          `  ${icons.bullet} Mirror backup: ${chalk.cyan(result.backupMirrorPath)}`
-        );
+        process.stdout.write(`  ${icons.bullet} Mirror backup: ${chalk.cyan(result.backupMirrorPath)}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
     }
   );
 

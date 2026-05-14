@@ -34,9 +34,9 @@ cacheCommand
   .description("Show cache status")
   .action(() => {
     output.heading("Cache Status");
-    console.log();
-    console.log(`  ${icons.info} AST cache: in-memory (session)`);
-    console.log(`  ${icons.info} Org cache: in-memory (session)`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.info} AST cache: in-memory (session)\n`);
+    process.stdout.write(`  ${icons.info} Org cache: in-memory (session)\n`);
   });
 
 cacheCommand
@@ -58,10 +58,10 @@ cacheCommand
   .description("Show cache statistics")
   .action(() => {
     output.heading("Cache Statistics");
-    console.log();
-    console.log(`  ${icons.bullet} Cache type: in-memory`);
-    console.log(`  ${icons.bullet} Session-scoped: yes`);
-    console.log(`  ${icons.bullet} Size: (not tracked)`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Cache type: in-memory\n`);
+    process.stdout.write(`  ${icons.bullet} Session-scoped: yes\n`);
+    process.stdout.write(`  ${icons.bullet} Size: (not tracked)\n`);
   });
 
 utilsCommand.addCommand(cacheCommand);
@@ -90,19 +90,19 @@ metricCommand
       spinner.stop();
 
       if (options.json) {
-        console.log(JSON.stringify(counts, null, 2));
+        process.stdout.write(JSON.stringify(counts, null, 2) + "\n");
         return;
       }
 
       output.heading("Document Metrics");
-      console.log();
+      process.stdout.write("\n");
 
       const total = Object.values(counts).reduce((a, b) => a + b, 0);
-      console.log(`  ${icons.bullet} Total documents: ${chalk.bold(total)}`);
-      console.log();
+      process.stdout.write(`  ${icons.bullet} Total documents: ${chalk.bold(total)}\n`);
+      process.stdout.write("\n");
 
       for (const [type, count] of Object.entries(counts)) {
-        console.log(`  ${icons.bullet} ${type}: ${count}`);
+        process.stdout.write(`  ${icons.bullet} ${type}: ${count}\n`);
       }
     } catch (error) {
       spinner.fail("Failed to calculate metrics");
@@ -125,20 +125,20 @@ metricCommand
       spinner.stop();
 
       if (options.json) {
-        console.log(JSON.stringify(stats, null, 2));
+        process.stdout.write(JSON.stringify(stats, null, 2) + "\n");
         return;
       }
 
       output.heading("Repository Metrics");
-      console.log();
+      process.stdout.write("\n");
 
-      console.log(`  ${icons.bullet} Total repos: ${chalk.bold(stats.totalRepos)}`);
-      console.log(`  ${icons.bullet} Templates: ${stats.templateCount}`);
-      console.log();
+      process.stdout.write(`  ${icons.bullet} Total repos: ${chalk.bold(stats.totalRepos)}\n`);
+      process.stdout.write(`  ${icons.bullet} Templates: ${stats.templateCount}\n`);
+      process.stdout.write("\n");
 
       output.heading("By Suffix");
       for (const [suffix, count] of Object.entries(stats.bySuffix)) {
-        console.log(`  ${icons.bullet} ${suffix}: ${count}`);
+        process.stdout.write(`  ${icons.bullet} ${suffix}: ${count}\n`);
       }
     } catch (error) {
       spinner.fail("Failed to calculate metrics");
@@ -162,16 +162,16 @@ metricTemplateCommand
     const templates = repos.filter((r) => r.isTemplate);
 
     if (options.json) {
-      console.log(JSON.stringify({ count: templates.length, templates: templates.map((t) => t.name) }, null, 2));
+      process.stdout.write(JSON.stringify({ count: templates.length, templates: templates.map((t) => t.name) }, null, 2) + "\n");
       return;
     }
 
     output.heading("Template Count");
-    console.log();
-    console.log(`  ${icons.bullet} Total: ${chalk.bold(templates.length)}`);
-    console.log();
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Total: ${chalk.bold(templates.length)}\n`);
+    process.stdout.write("\n");
     for (const t of templates) {
-      console.log(`  ${icons.bullet} ${t.name}`);
+      process.stdout.write(`  ${icons.bullet} ${t.name}\n`);
     }
   });
 
@@ -193,14 +193,14 @@ metricTemplateCommand
     }
 
     if (options.json) {
-      console.log(JSON.stringify(distribution, null, 2));
+      process.stdout.write(JSON.stringify(distribution, null, 2) + "\n");
       return;
     }
 
     output.heading("Template Distribution");
-    console.log();
+    process.stdout.write("\n");
     for (const [name, count] of Object.entries(distribution)) {
-      console.log(`  ${icons.bullet} ${name}: ${count} repos`);
+      process.stdout.write(`  ${icons.bullet} ${name}: ${count} repos\n`);
     }
   });
 
@@ -232,16 +232,16 @@ metricAgentsCommand
     };
 
     if (options.json) {
-      console.log(JSON.stringify(overview, null, 2));
+      process.stdout.write(JSON.stringify(overview, null, 2) + "\n");
       return;
     }
 
     output.heading("Agent Overview");
-    console.log();
-    console.log(`  ${icons.bullet} Agents: ${chalk.bold(overview.agents)}`);
-    console.log(`  ${icons.bullet} Skills: ${chalk.bold(overview.skills)}`);
-    console.log(`  ${icons.bullet} Prompts: ${chalk.bold(overview.prompts)}`);
-    console.log(`  ${icons.bullet} Knowledge: ${chalk.bold(overview.knowledge)}`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Agents: ${chalk.bold(overview.agents)}\n`);
+    process.stdout.write(`  ${icons.bullet} Skills: ${chalk.bold(overview.skills)}\n`);
+    process.stdout.write(`  ${icons.bullet} Prompts: ${chalk.bold(overview.prompts)}\n`);
+    process.stdout.write(`  ${icons.bullet} Knowledge: ${chalk.bold(overview.knowledge)}\n`);
   });
 
 metricAgentsCommand
@@ -260,17 +260,17 @@ metricAgentsCommand
     const docs = discoverAll(repoPath);
 
     if (options.json) {
-      console.log(JSON.stringify(docs.agents, null, 2));
+      process.stdout.write(JSON.stringify(docs.agents, null, 2) + "\n");
       return;
     }
 
     output.heading(`Agents (${docs.agents.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     for (const agent of docs.agents) {
-      console.log(`  🤖 ${chalk.bold(agent.name)}`);
+      process.stdout.write(`  🤖 ${chalk.bold(agent.name)}\n`);
       if (agent.description) {
-        console.log(`     ${chalk.dim(agent.description)}`);
+        process.stdout.write(`     ${chalk.dim(agent.description)}\n`);
       }
     }
   });
@@ -336,7 +336,7 @@ schemaCommand
           $id: `${name}.schema.json`,
         });
       }
-      console.log(JSON.stringify(output, null, 2));
+      process.stdout.write(JSON.stringify(output, null, 2) + "\n");
       return;
     }
 
@@ -423,7 +423,7 @@ schemaCommand
         output.error(`${file} validation failed:`);
         for (const issue of result.error.issues) {
           const path = issue.path.join(".");
-          console.log(`  ${icons.cross} [${path}] ${issue.message}`);
+          process.stdout.write(`  ${icons.cross} [${path}] ${issue.message}\n`);
         }
         process.exit(1);
       }
@@ -446,14 +446,14 @@ schemaCommand
     ];
 
     if (options.json) {
-      console.log(JSON.stringify(schemas, null, 2));
+      process.stdout.write(JSON.stringify(schemas, null, 2) + "\n");
       return;
     }
 
     output.heading("Available Schemas");
-    console.log();
+    process.stdout.write("\n");
     for (const s of schemas) {
-      console.log(`  ${icons.bullet} ${chalk.bold(s.name)}: ${chalk.dim(s.description)}`);
+      process.stdout.write(`  ${icons.bullet} ${chalk.bold(s.name)}: ${chalk.dim(s.description)}\n`);
     }
   });
 

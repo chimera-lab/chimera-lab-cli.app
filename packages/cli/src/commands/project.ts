@@ -53,17 +53,17 @@ projectCommand
 
       switch (format) {
         case "json":
-          console.log(JSON.stringify(projects.map(p => ({ ...p.repo, metadata: p.meta })), null, 2));
+          process.stdout.write(JSON.stringify(projects.map(p => ({ ...p.repo, metadata: p.meta })), null, 2) + "\n");
           break;
 
         case "md": {
           if (projects.length === 0) {
-            console.log("_No projects found._");
+            process.stdout.write("_No projects found._" + "\n");
             break;
           }
           const headers = ["Name", "Description", "Tags"];
           const rows = projects.map((p) => [p.name, p.description, p.tags]);
-          console.log(renderMarkdownTable(headers, rows));
+          process.stdout.write(renderMarkdownTable(headers, rows) + "\n");
           break;
         }
 
@@ -75,7 +75,7 @@ projectCommand
           }
 
           output.heading(`Projects (${projects.length})`);
-          console.log();
+          process.stdout.write("\n");
 
           const headers = ["Name", "Description", "Tags"];
           const rows = projects.map((p) => [p.name, p.description, p.tags]);
@@ -139,19 +139,19 @@ projectCommand
 
       switch (format) {
         case "json":
-          console.log(JSON.stringify({ ...projectRepo, metadata: meta, members: memberRepos }, null, 2));
+          process.stdout.write(JSON.stringify({ ...projectRepo, metadata: meta, members: memberRepos }, null, 2) + "\n");
           break;
 
         case "md":
-          console.log(renderMarkdownCard(fields));
+          process.stdout.write(renderMarkdownCard(fields) + "\n");
           break;
 
         case "table":
         default:
           output.heading(normalizedName);
-          console.log();
+          process.stdout.write("\n");
           for (const field of fields) {
-            console.log(`  ${icons.bullet} ${chalk.bold(field.label)}: ${field.value}`);
+            process.stdout.write(`  ${icons.bullet} ${chalk.bold(field.label)}: ${field.value}\n`);
           }
           break;
       }
@@ -179,7 +179,7 @@ projectCommand
     }
 
     output.heading(`Project Hierarchy (${projectRepos.length} projects)`);
-    console.log();
+    process.stdout.write("\n");
 
     for (const project of projectRepos) {
       const name = project.name.replace(/\.project$/, "");
@@ -188,15 +188,15 @@ projectCommand
       );
 
       const icon = "📂";
-      console.log(`${icon} ${chalk.bold(name)}${chalk.dim(` (${members.length} repos)`)}`);
+      process.stdout.write(`${icon} ${chalk.bold(name)}${chalk.dim(` (${members.length} repos)`)}\n`);
 
       for (const member of members) {
         const memberIcon = member.suffix === ".topic" ? "📚" : member.isTemplate ? "📦" : "📁";
         const suffix = member.suffix ? chalk.dim(` (${member.suffix})`) : "";
-        console.log(`  ${memberIcon} ${member.name}${suffix}`);
+        process.stdout.write(`  ${memberIcon} ${member.name}${suffix}\n`);
       }
 
-      console.log();
+      process.stdout.write("\n");
     }
   });
 
@@ -250,13 +250,13 @@ projectCommand
             path: r.path.replace(projectPath + "/", ""),
             url: r.remoteUrl ?? "",
           }));
-          console.log(JSON.stringify({ items }, null, 2));
+          process.stdout.write(JSON.stringify({ items }, null, 2) + "\n");
           break;
         }
 
         case "md": {
           if (memberRepos.length === 0) {
-            console.log("_No member repositories found._");
+            process.stdout.write("_No member repositories found._" + "\n");
             break;
           }
           if (groupByType) {
@@ -276,7 +276,7 @@ projectCommand
                 );
               }
             }
-            console.log(lines.join("\n"));
+            process.stdout.write(lines.join("\n") + "\n");
           } else {
             const headers = ["Name", "Type", "Path"];
             const rows = memberRepos.map((r) => [
@@ -284,7 +284,7 @@ projectCommand
               r.suffix ?? "-",
               r.path.replace(projectPath + "/", ""),
             ]);
-            console.log(renderMarkdownTable(headers, rows));
+            process.stdout.write(renderMarkdownTable(headers, rows) + "\n");
           }
           break;
         }
@@ -304,18 +304,18 @@ projectCommand
             }
             for (const [suffix, repos] of grouped) {
               output.heading(suffix);
-              console.log();
+              process.stdout.write("\n");
               const headers = ["Name", "Path"];
               const rows = repos.map((r) => [
                 r.name,
                 r.path.replace(projectPath + "/", ""),
               ]);
               printTable(headers, rows, [40, 50]);
-              console.log();
+              process.stdout.write("\n");
             }
           } else {
             output.heading(`Members (${memberRepos.length})`);
-            console.log();
+            process.stdout.write("\n");
             const headers = ["Name", "Type", "Path"];
             const rows = memberRepos.map((r) => [
               r.name,
@@ -383,15 +383,15 @@ projectCommand
 
       switch (format) {
         case "json":
-          console.log(JSON.stringify(stats, null, 2));
+          process.stdout.write(JSON.stringify(stats, null, 2) + "\n");
           break;
 
         case "md": {
           if (members.length === 0) {
-            console.log("_No member repositories found._");
+            process.stdout.write("_No member repositories found._" + "\n");
             break;
           }
-          console.log(renderMarkdownStats(stats));
+          process.stdout.write(renderMarkdownStats(stats) + "\n");
           break;
         }
 
@@ -402,9 +402,9 @@ projectCommand
             return;
           }
           output.heading("Project Status");
-          console.log();
+          process.stdout.write("\n");
           for (const [key, value] of Object.entries(stats)) {
-            console.log(`  ${icons.bullet} ${chalk.bold(key)}: ${value}`);
+            process.stdout.write(`  ${icons.bullet} ${chalk.bold(key)}: ${value}\n`);
           }
           break;
         }

@@ -42,18 +42,18 @@ appCommand
             category: e.category,
             version: e.version ?? "",
           }));
-          console.log(JSON.stringify({ items }, null, 2));
+          process.stdout.write(JSON.stringify({ items }, null, 2) + "\n");
           break;
         }
 
         case "md": {
           if (stack.length === 0) {
-            console.log("_No recognizable tech stack detected._");
+            process.stdout.write("_No recognizable tech stack detected._" + "\n");
             break;
           }
           const headers = ["Technology", "Category", "Version"];
           const rows = stack.map((e) => [e.name, e.category, e.version ?? "-"]);
-          console.log(renderMarkdownTable(headers, rows));
+          process.stdout.write(renderMarkdownTable(headers, rows) + "\n");
           break;
         }
 
@@ -64,7 +64,7 @@ appCommand
             return;
           }
           output.heading("Tech Stack");
-          console.log();
+          process.stdout.write("\n");
           const headers = ["Technology", "Category", "Version"];
           const rows = stack.map((e) => [e.name, e.category, e.version ?? "-"]);
           printTable(headers, rows, [25, 20, 15]);

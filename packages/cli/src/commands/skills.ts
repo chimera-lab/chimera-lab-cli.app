@@ -43,7 +43,7 @@ skillsCommand
       spinner.stop();
 
       if (options.json) {
-        console.log(JSON.stringify(skills, null, 2));
+        process.stdout.write(JSON.stringify(skills, null, 2) + "\n");
         return;
       }
 
@@ -53,15 +53,15 @@ skillsCommand
       }
 
       output.heading(`Skills (${skills.length})`);
-      console.log();
+      process.stdout.write("\n");
 
       for (const skill of skills) {
-        console.log(`  ${icons.bullet} ${chalk.cyan(skill.name)}`);
+        process.stdout.write(`  ${icons.bullet} ${chalk.cyan(skill.name)}\n`);
         if (skill.description) {
-          console.log(`    ${chalk.dim(skill.description)}`);
+          process.stdout.write(`    ${chalk.dim(skill.description)}\n`);
         }
-        console.log(`    ${chalk.dim("Folder:")} ${skill.folderPath}`);
-        console.log();
+        process.stdout.write(`    ${chalk.dim("Folder:")} ${skill.folderPath}\n`);
+        process.stdout.write("\n");
       }
     } catch (error) {
       spinner.fail("Failed to discover skills");
@@ -105,19 +105,19 @@ skillsCommand
       }
 
       output.heading(skill.name);
-      console.log();
+      process.stdout.write("\n");
 
       if (skill.description) {
-        console.log(`  ${chalk.dim("Description:")} ${skill.description}`);
+        process.stdout.write(`  ${chalk.dim("Description:")} ${skill.description}\n`);
       }
-      console.log(`  ${chalk.dim("Folder:")} ${skill.folderPath}`);
-      console.log(`  ${chalk.dim("File:")} ${skill.path}`);
+      process.stdout.write(`  ${chalk.dim("Folder:")} ${skill.folderPath}\n`);
+      process.stdout.write(`  ${chalk.dim("File:")} ${skill.path}\n`);
 
       if (skill.frontmatter) {
-        console.log();
-        console.log(`  ${chalk.dim("Frontmatter:")}`);
+        process.stdout.write("\n");
+        process.stdout.write(`  ${chalk.dim("Frontmatter:")}\n`);
         for (const [key, value] of Object.entries(skill.frontmatter)) {
-          console.log(`    ${key}: ${JSON.stringify(value)}`);
+          process.stdout.write(`    ${key}: ${JSON.stringify(value)}\n`);
         }
       }
     } catch (error) {
@@ -177,7 +177,7 @@ How to use this skill.
       writeFileSync(join(skillsDir, "SKILL.md"), skillContent);
 
       spinner.succeed(`Created skill: ${name}`);
-      console.log(`  ${chalk.dim("Path:")} ${skillsDir}`);
+      process.stdout.write(`  ${chalk.dim("Path:")} ${skillsDir}\n`);
     } catch (error) {
       spinner.fail("Failed to create skill");
       output.error(String(error));
@@ -282,15 +282,15 @@ skillsCommand
         }
 
         if (issues.length === 0) {
-          console.log(`${icons.check} ${chalk.green(skill.name)}: valid`);
+          process.stdout.write(`${icons.check} ${chalk.green(skill.name)}: valid\n`);
           valid++;
         } else {
-          console.log(`${icons.cross} ${chalk.red(skill.name)}: ${issues.join(", ")}`);
+          process.stdout.write(`${icons.cross} ${chalk.red(skill.name)}: ${issues.join(", ")}\n`);
           invalid++;
         }
       }
 
-      console.log();
+      process.stdout.write("\n");
       output.info(`Valid: ${valid}, Invalid: ${invalid}`);
 
       if (invalid > 0) {

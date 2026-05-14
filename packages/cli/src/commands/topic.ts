@@ -38,7 +38,7 @@ topicCommand
       switch (format) {
         case "json": {
           if (roots.length === 0) {
-            console.log(JSON.stringify({ items: [] }, null, 2));
+            process.stdout.write(JSON.stringify({ items: [] }, null, 2) + "\n");
             break;
           }
           const flattenNodes = (
@@ -55,19 +55,19 @@ topicCommand
               ...(options.recursive ? flattenNodes(n.children, depth + 1) : []),
             ]);
           const items = flattenNodes(roots, 0);
-          console.log(JSON.stringify({ items }, null, 2));
+          process.stdout.write(JSON.stringify({ items }, null, 2) + "\n");
           break;
         }
 
         case "md": {
           if (roots.length === 0) {
-            console.log("_No sub-topics found._");
+            process.stdout.write("_No sub-topics found._" + "\n");
             break;
           }
           if (options.recursive) {
-            console.log(renderTopicTree(roots).join("\n"));
+            process.stdout.write(renderTopicTree(roots).join("\n") + "\n");
           } else {
-            console.log(roots.map((r) => `- **${r.name}**`).join("\n"));
+            process.stdout.write(roots.map((r) => `- **${r.name}**`).join("\n") + "\n");
           }
           break;
         }
@@ -79,14 +79,14 @@ topicCommand
             return;
           }
           output.heading("Topic Tree");
-          console.log();
+          process.stdout.write("\n");
           if (options.recursive) {
             for (const line of renderTopicTree(roots)) {
-              console.log(line);
+              process.stdout.write(line + "\n");
             }
           } else {
             for (const root of roots) {
-              console.log(`  ${chalk.bold(root.name)}`);
+              process.stdout.write(`  ${chalk.bold(root.name)}\n`);
             }
           }
           break;
@@ -122,13 +122,13 @@ topicCommand
             path: r.path.replace(process.cwd() + "/", ""),
             url: r.remoteUrl ?? "",
           }));
-          console.log(JSON.stringify({ items }, null, 2));
+          process.stdout.write(JSON.stringify({ items }, null, 2) + "\n");
           break;
         }
 
         case "md": {
           if (topics.length === 0) {
-            console.log("_No topics found._");
+            process.stdout.write("_No topics found._" + "\n");
             break;
           }
           const headers = ["Topic", "Level", "Path"];
@@ -137,7 +137,7 @@ topicCommand
             String(r.level),
             r.path.replace(process.cwd() + "/", ""),
           ]);
-          console.log(renderMarkdownTable(headers, rows));
+          process.stdout.write(renderMarkdownTable(headers, rows) + "\n");
           break;
         }
 
@@ -148,7 +148,7 @@ topicCommand
             return;
           }
           output.heading(`Topics (${topics.length})`);
-          console.log();
+          process.stdout.write("\n");
           const headers = ["Topic", "Level", "Path"];
           const rows = topics.map((r) => [
             r.name.replace(/\.topic$/, ""),

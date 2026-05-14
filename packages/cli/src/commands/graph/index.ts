@@ -93,11 +93,11 @@ graphAgentsCommand
           // ── tree view ──
           const dirLabel = chalk.cyan(".github/agents/");
           const count = chalk.dim(`(${agents.length} agents)`);
-          console.log(`  ${dirLabel} ${count}`);
+          process.stdout.write(`  ${dirLabel} ${count}\n`);
           for (const agent of agents.sort((a, b) =>
             a.name.localeCompare(b.name),
           )) {
-            console.log(`    └── ${chalk.magenta(basename(agent.path))}`);
+            process.stdout.write(`    └── ${chalk.magenta(basename(agent.path))}\n`);
           }
         } else {
           // ── graphviz ──
@@ -188,9 +188,9 @@ graphTemplateCommand
           const role = repo.isTemplate
             ? chalk.green("template")
             : chalk.dim("uses");
-          console.log(`  ${repoLabel}`);
-          console.log(`    └── ${tplLabel}`);
-          console.log(`          └── ${role}`);
+          process.stdout.write(`  ${repoLabel}\n`);
+          process.stdout.write(`    └── ${tplLabel}\n`);
+          process.stdout.write(`          └── ${role}\n`);
         }
       } else {
         // ── graphviz ──
@@ -306,9 +306,7 @@ graphRepoCommand
               emoji = "📦";
               color = chalk.yellow;
             }
-            console.log(
-              `${indent}${emoji} ${color(repo.name)} ${chalk.dim(tpl)}`,
-            );
+            process.stdout.write(`${indent}${emoji} ${color(repo.name)} ${chalk.dim(tpl)}\n`);
           }
         } else {
           // ── graphviz ──
@@ -407,7 +405,7 @@ function renderHeaderTree(
     const level = chalk.dim(`h${h.level}`);
     const renderedText = renderEmojiText(h.rawText);
     const line = `  ${prefix}${connector} ${level}  ${renderedText}`;
-    console.log(isTyped ? chalk.bold(line) : line);
+    process.stdout.write(isTyped ? chalk.bold(line) : line + "\n");
   }
 }
 
@@ -443,20 +441,20 @@ graphDocsCommand
 
         const relPath = relative(repoRoot, filePath);
         const countLabel = chalk.dim(`(${doc.headers.length} headers)`);
-        console.log();
-        console.log(`  ${chalk.bold.cyan(relPath)} ${countLabel}`);
+        process.stdout.write("\n");
+        process.stdout.write(`  ${chalk.bold.cyan(relPath)} ${countLabel}\n`);
 
         if (doc.headers.length === 0) {
           output.warning(":warning: No headers found in this file");
           return;
         }
 
-        console.log();
+        process.stdout.write("\n");
         renderHeaderTree(
           doc.headers,
           (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
         );
-        console.log();
+        process.stdout.write("\n");
         return;
       }
 
@@ -488,15 +486,15 @@ graphDocsCommand
         const doc = parser.parseDocument(content, absFile);
 
         const countLabel = chalk.dim(`(${doc.headers.length} headers)`);
-        console.log();
-        console.log(`  ${chalk.bold.cyan(relPath)} ${countLabel}`);
+        process.stdout.write("\n");
+        process.stdout.write(`  ${chalk.bold.cyan(relPath)} ${countLabel}\n`);
 
         renderHeaderTree(
           doc.headers,
           (h) => isTypedHeader(h.text) || matchVariableHeader(h.text) !== undefined,
         );
       }
-      console.log();
+      process.stdout.write("\n");
     },
   );
 

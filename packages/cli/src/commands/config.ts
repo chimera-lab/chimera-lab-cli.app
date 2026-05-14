@@ -148,48 +148,39 @@ configCommand
     }
 
     if (options.json) {
-      console.log(JSON.stringify(config, null, 2));
+      process.stdout.write(JSON.stringify(config, null, 2) + "\n");
       return;
     }
 
     output.heading("Configuration");
-    console.log();
+    process.stdout.write("\n");
 
-    console.log(`  ${icons.bullet} Repository: ${repoPath ?? chalk.dim("(not in repo)")}`);
-    console.log(`  ${icons.bullet} Organization: ${orgPath ?? chalk.dim("(not found)")}`);
-    console.log();
+    process.stdout.write(`  ${icons.bullet} Repository: ${repoPath ?? chalk.dim("(not in repo)")}\n`);
+    process.stdout.write(`  ${icons.bullet} Organization: ${orgPath ?? chalk.dim("(not found)")}\n`);
+    process.stdout.write("\n");
 
     output.heading("Environment");
     for (const [key, value] of Object.entries(config.env)) {
       const display = value ?? chalk.dim("(not set)");
-      console.log(`  ${icons.bullet} ${key}: ${display}`);
+      process.stdout.write(`  ${icons.bullet} ${key}: ${display}\n`);
     }
 
     if (options.effective || options.trace || options.template) {
-      console.log();
+      process.stdout.write("\n");
       output.heading("Effective Configuration");
       const effective = config.effective;
-      console.log(`  ${icons.bullet} Template: ${String(effective?.template ?? "(none)")}`);
-      console.log(
-        `  ${icons.bullet} Validation: ${effective?.validation ? chalk.green("configured") : chalk.dim("(none)")
-        }`
-      );
-      console.log(
-        `  ${icons.bullet} Settings: ${chalk.green("configured")}`
-      );
+      process.stdout.write(`  ${icons.bullet} Template: ${String(effective?.template ?? "(none)")}\n`);
+      process.stdout.write(`  ${icons.bullet} Validation: ${effective?.validation ? chalk.green("configured") : chalk.dim("(none)") }\n`);
+      process.stdout.write(`  ${icons.bullet} Settings: ${chalk.green("configured")}\n`);
 
       if (options.trace) {
-        console.log();
+        process.stdout.write("\n");
         output.heading("Configuration Trace");
         const trace = config.trace;
-        console.log(`  ${icons.bullet} template: ${trace?.template ?? "default"}`);
-        console.log(`  ${icons.bullet} validation: ${trace?.validation ?? "default"}`);
-        console.log(
-          `  ${icons.bullet} validation.ruleConfig: ${trace?.validationRuleConfig ?? "default"}`
-        );
-        console.log(
-          `  ${icons.bullet} validation.disabledRules: ${trace?.validationDisabledRules ?? "default"}`
-        );
+        process.stdout.write(`  ${icons.bullet} template: ${trace?.template ?? "default"}\n`);
+        process.stdout.write(`  ${icons.bullet} validation: ${trace?.validation ?? "default"}\n`);
+        process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${trace?.validationRuleConfig ?? "default"}\n`);
+        process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${trace?.validationDisabledRules ?? "default"}\n`);
       }
     }
   });
@@ -207,24 +198,18 @@ configCommand
     const status = await checkBackendStatus(repoPath);
 
     output.heading("GitHub Backend Status");
-    console.log();
+    process.stdout.write("\n");
 
-    console.log(
-      `  ${status.cli ? icons.check : icons.cross} CLI backend (gh): ${status.cli ? chalk.green("available") : chalk.red("not available")
-      }`
-    );
-    console.log(
-      `  ${status.api ? icons.check : icons.cross} API backend: ${status.api ? chalk.green("token set") : chalk.red("not configured")
-      }`
-    );
-    console.log();
-    console.log(`  ${icons.arrow} Preferred: ${chalk.bold(status.preferred)}`);
+    process.stdout.write(`  ${status.cli ? icons.check : icons.cross} CLI backend (gh): ${status.cli ? chalk.green("available") : chalk.red("not available") }\n`);
+    process.stdout.write(`  ${status.api ? icons.check : icons.cross} API backend: ${status.api ? chalk.green("token set") : chalk.red("not configured") }\n`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.arrow} Preferred: ${chalk.bold(status.preferred)}\n`);
 
     if (status.preferred === "none") {
-      console.log();
+      process.stdout.write("\n");
       output.warning("No GitHub backend available. Either:");
-      console.log("    1. Run: gh auth login");
-      console.log("    2. Set: CHIMERA_LAB_CLI_GITHUB_API=<token>");
+      process.stdout.write("    1. Run: gh auth login" + "\n");
+      process.stdout.write("    2. Set: CHIMERA_LAB_CLI_GITHUB_API=<token>" + "\n");
     }
   });
 
@@ -239,12 +224,12 @@ configCommand
     const rules = getRuleMetadata();
 
     if (options.json) {
-      console.log(JSON.stringify(rules, null, 2));
+      process.stdout.write(JSON.stringify(rules, null, 2) + "\n");
       return;
     }
 
     output.heading("Validation Rules");
-    console.log();
+    process.stdout.write("\n");
 
     const headers = ["Name", "Category", "Severity", "Description"];
     const rows = rules.map((r) => [
@@ -272,12 +257,12 @@ headersCommand
     const headers = Object.values(ALL_TYPED_HEADERS);
 
     if (options.json) {
-      console.log(JSON.stringify(headers, null, 2));
+      process.stdout.write(JSON.stringify(headers, null, 2) + "\n");
       return;
     }
 
     output.heading("Typed Headers");
-    console.log();
+    process.stdout.write("\n");
 
     const tableHeaders = ["Name", "Emoji", "Variable", "Description"];
     const rows = headers.map((h) => [
@@ -300,7 +285,7 @@ headersCommand
     const headerPrompts = service.loadConfig()?.llm?.headerPrompts ?? {};
 
     if (options.json) {
-      console.log(JSON.stringify(headerPrompts, null, 2));
+      process.stdout.write(JSON.stringify(headerPrompts, null, 2) + "\n");
       return;
     }
 
@@ -308,14 +293,14 @@ headersCommand
 
     if (entries.length === 0) {
       output.warning("No header prompts configured");
-      console.log();
-      console.log(chalk.dim("Add to config.json:"));
-      console.log(chalk.dim('  { "llm": { "headerPrompts": { "Overview": "Write a concise overview..." } } }'));
+      process.stdout.write("\n");
+      process.stdout.write(chalk.dim("Add to config.json:") + "\n");
+      process.stdout.write(chalk.dim('  { "llm": { "headerPrompts": { "Overview": "Write a concise overview..." } } }') + "\n");
       return;
     }
 
     output.heading(`Header Prompts (${entries.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const tableHeaders = ["Header", "Prompt"];
     const rows = entries.map(([header, prompt]) => [
@@ -364,11 +349,7 @@ orgConfigCommand
     // Delegate the interactive prompts to the centralized settings prompter,
     // which knows about org.contacts.email.security / org.author.name / .email.
     output.heading("Organization Contact Information");
-    console.log(
-      chalk.dim(
-        "  These values are stored in metadata and resolve <!-- <var key=\"…\"> --> directives in docs.\n"
-      )
-    );
+    process.stdout.write(chalk.dim( "  These values are stored in metadata and resolve <!-- <var key=\"…\"> --> directives in docs.\n" ) + "\n");
 
     const promptResult = await promptForMissingSettings({
       onlyImportant: true,
@@ -431,15 +412,15 @@ orgConfigCommand
     const config = JSON.parse(readFileSync(configFile, "utf-8"));
 
     if (options.json) {
-      console.log(JSON.stringify(config, null, 2));
+      process.stdout.write(JSON.stringify(config, null, 2) + "\n");
       return;
     }
 
     output.heading("Organization Settings");
-    console.log();
-    console.log(`  ${icons.bullet} Name: ${config.name ?? "(unknown)"}`);
-    console.log(`  ${icons.bullet} Version: ${config.version ?? "(unknown)"}`);
-    console.log(`  ${icons.bullet} Path: ${configFile}`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Name: ${config.name ?? "(unknown)"}\n`);
+    process.stdout.write(`  ${icons.bullet} Version: ${config.version ?? "(unknown)"}\n`);
+    process.stdout.write(`  ${icons.bullet} Path: ${configFile}\n`);
   });
 
 orgConfigCommand
@@ -458,9 +439,9 @@ orgConfigCommand
       process.exit(1);
     }
     if (options.json || typeof value !== "string") {
-      console.log(JSON.stringify(value, null, 2));
+      process.stdout.write(JSON.stringify(value, null, 2) + "\n");
     } else {
-      console.log(value);
+      process.stdout.write(value + "\n");
     }
   });
 
@@ -481,7 +462,7 @@ orgConfigCommand
     if (!parsed.success) {
       output.error("Updated config failed schema validation");
       for (const issue of parsed.error.issues) {
-        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+        process.stdout.write(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}\n`);
       }
       process.exit(1);
     }
@@ -532,16 +513,12 @@ orgConfigCommand
     const unknownKeys = detectUnknownKeys(raw, RepoConfigSchema.shape);
 
     if (options.json) {
-      console.log(JSON.stringify({
-        valid: validation.valid,
-        errors: validation.errors,
-        unknownKeys,
-      }, null, 2));
+      process.stdout.write(JSON.stringify({ valid: validation.valid, errors: validation.errors, unknownKeys, }, null, 2) + "\n");
       process.exit(validation.valid ? 0 : 1);
     }
 
     output.heading("Organization Settings Validation");
-    console.log();
+    process.stdout.write("\n");
 
     if (validation.valid) {
       output.success("Organization settings are valid");
@@ -549,14 +526,14 @@ orgConfigCommand
       output.error("Organization settings are invalid");
       for (const err of validation.errors) {
         const path = err.path ? `[${err.path}] ` : "";
-        console.log(`  ${icons.bullet} ${path}${err.message}`);
+        process.stdout.write(`  ${icons.bullet} ${path}${err.message}\n`);
       }
     }
 
     if (unknownKeys.length > 0) {
-      console.log();
+      process.stdout.write("\n");
       output.warning(`Unknown keys detected: ${unknownKeys.join(", ")}`);
-      console.log(`  ${icons.info} These keys are not defined in the settings schema`);
+      process.stdout.write(`  ${icons.info} These keys are not defined in the settings schema\n`);
     }
 
     if (!validation.valid) {
@@ -644,7 +621,7 @@ orgConfigCommand
       const currentSettings: RepoConfig = svc.loadConfig() ?? {};
 
       output.heading("Organization Contact Information");
-      console.log(chalk.dim("  Press Enter to keep current value.\n"));
+      process.stdout.write(chalk.dim("  Press Enter to keep current value.\n") + "\n");
 
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
@@ -661,7 +638,7 @@ orgConfigCommand
       authorEmail = rawAuthorEmail.trim() || curAuthorEmail;
 
       rl.close();
-      console.log();
+      process.stdout.write("\n");
     }
 
     // Apply contact fields via ConfigService (writes VarDefinition[] format)
@@ -792,73 +769,54 @@ repoConfigCommand
       : null;
 
     if (options.json) {
-      console.log(
-        JSON.stringify(
-          {
-            settings: config,
-            ...(resolved ? { effective: resolved.effective } : {}),
-            ...(options.trace && resolved ? { trace: resolved.trace } : {}),
-          },
-          null,
-          2
-        )
-      );
+      process.stdout.write(JSON.stringify( { settings: config, ...(resolved ? { effective: resolved.effective } : {}), ...(options.trace && resolved ? { trace: resolved.trace } : {}), }, null, 2 ) + "\n");
       return;
     }
 
     output.heading("Repository Configuration");
-    console.log();
+    process.stdout.write("\n");
 
     const { basename } = await import("path");
     const repoName = basename(repoPath);
 
     if (config) {
-      console.log(`  ${icons.bullet} Name: ${repoName}`);
+      process.stdout.write(`  ${icons.bullet} Name: ${repoName}\n`);
 
       if (resolved) {
-        console.log();
+        process.stdout.write("\n");
         output.heading("Effective Configuration");
         const effective = resolved.effective;
-        console.log(`  ${icons.bullet} Template: ${String(effective.template ?? "(none)")}`);
-        console.log(
-          `  ${icons.bullet} Validation: ${effective.validation ? chalk.green("configured") : chalk.dim("(none)")
-          }`
-        );
-        console.log(
-          `  ${icons.bullet} Settings: ${chalk.green("configured")}`
-        );
+        process.stdout.write(`  ${icons.bullet} Template: ${String(effective.template ?? "(none)")}\n`);
+        process.stdout.write(`  ${icons.bullet} Validation: ${effective.validation ? chalk.green("configured") : chalk.dim("(none)") }\n`);
+        process.stdout.write(`  ${icons.bullet} Settings: ${chalk.green("configured")}\n`);
 
         if (options.trace) {
-          console.log();
+          process.stdout.write("\n");
           output.heading("Configuration Trace");
-          console.log(`  ${icons.bullet} template: ${resolved.trace.template}`);
-          console.log(`  ${icons.bullet} validation: ${resolved.trace.validation}`);
-          console.log(
-            `  ${icons.bullet} validation.ruleConfig: ${resolved.trace.validationRuleConfig}`
-          );
-          console.log(
-            `  ${icons.bullet} validation.disabledRules: ${resolved.trace.validationDisabledRules}`
-          );
+          process.stdout.write(`  ${icons.bullet} template: ${resolved.trace.template}\n`);
+          process.stdout.write(`  ${icons.bullet} validation: ${resolved.trace.validation}\n`);
+          process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${resolved.trace.validationRuleConfig}\n`);
+          process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${resolved.trace.validationDisabledRules}\n`);
         }
       }
       // LLM settings
       const llm = config.llm;
       if (llm?.headerPrompts && Object.keys(llm.headerPrompts).length > 0) {
-        console.log();
+        process.stdout.write("\n");
         output.heading("LLM Header Prompts");
         for (const [header, prompt] of Object.entries(llm.headerPrompts)) {
           const truncated = prompt.length > 50 ? prompt.slice(0, 47) + "..." : prompt;
-          console.log(`  ${icons.bullet} ${chalk.bold(header)}: ${chalk.dim(truncated)}`);
+          process.stdout.write(`  ${icons.bullet} ${chalk.bold(header)}: ${chalk.dim(truncated)}\n`);
         }
       }
 
       // Display settings
       const display = config.display;
       if (display?.colors && Object.keys(display.colors).length > 0) {
-        console.log();
+        process.stdout.write("\n");
         output.heading("Display Colors");
         for (const [element, color] of Object.entries(display.colors)) {
-          console.log(`  ${icons.bullet} ${chalk.bold(element)}: ${color}`);
+          process.stdout.write(`  ${icons.bullet} ${chalk.bold(element)}: ${color}\n`);
         }
       }
     } else {
@@ -882,9 +840,9 @@ repoConfigCommand
       process.exit(1);
     }
     if (options.json || typeof value !== "string") {
-      console.log(JSON.stringify(value, null, 2));
+      process.stdout.write(JSON.stringify(value, null, 2) + "\n");
     } else {
-      console.log(value);
+      process.stdout.write(value + "\n");
     }
   });
 
@@ -905,7 +863,7 @@ repoConfigCommand
     if (!parsed.success) {
       output.error("Updated config failed schema validation");
       for (const issue of parsed.error.issues) {
-        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+        process.stdout.write(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}\n`);
       }
       process.exit(1);
     }
@@ -993,68 +951,55 @@ repoConfigCommand
     }
 
     if (options.json) {
-      console.log(
-        JSON.stringify(
-          {
-            ...validation,
-            unknownKeys,
-            ...(effectiveValidation ? { effective: effectiveValidation } : {}),
-            ...(trace ? { trace } : {}),
-          },
-          null,
-          2
-        )
-      );
+      process.stdout.write(JSON.stringify( { ...validation, unknownKeys, ...(effectiveValidation ? { effective: effectiveValidation } : {}), ...(trace ? { trace } : {}), }, null, 2 ) + "\n");
       const baseValid = validation.settings.valid;
       const effectiveValid = !effectiveValidation || effectiveValidation.settings.valid;
       process.exit(baseValid && effectiveValid ? 0 : 1);
     }
 
     output.heading("Validation Results");
-    console.log();
+    process.stdout.write("\n");
 
     // Settings validation
-    console.log(`  ${icons.bullet} config.json:`);
+    process.stdout.write(`  ${icons.bullet} config.json:\n`);
     if (validation.settings.valid) {
-      console.log(`    ${icons.check} ${chalk.green("Valid")}`);
+      process.stdout.write(`    ${icons.check} ${chalk.green("Valid")}\n`);
     } else {
-      console.log(`    ${icons.cross} ${chalk.red("Invalid")}`);
+      process.stdout.write(`    ${icons.cross} ${chalk.red("Invalid")}\n`);
       for (const err of validation.settings.errors) {
         const path = err.path ? `[${err.path}] ` : "";
-        console.log(`      ${chalk.red("-")} ${path}${err.message}`);
+        process.stdout.write(`      ${chalk.red("-")} ${path}${err.message}\n`);
       }
     }
 
     if (unknownKeys.length > 0) {
-      console.log();
+      process.stdout.write("\n");
       output.warning(`Unknown keys in config.json: ${unknownKeys.join(", ")}`);
-      console.log(`  ${icons.info} These keys are not defined in the settings schema`);
+      process.stdout.write(`  ${icons.info} These keys are not defined in the settings schema\n`);
     }
 
     if (effectiveValidation) {
-      console.log();
+      process.stdout.write("\n");
       output.heading("Effective Validation Results");
 
-      console.log(`  ${icons.bullet} effective settings:`);
+      process.stdout.write(`  ${icons.bullet} effective settings:\n`);
       if (effectiveValidation.settings.valid) {
-        console.log(`    ${icons.check} ${chalk.green("Valid")}`);
+        process.stdout.write(`    ${icons.check} ${chalk.green("Valid")}\n`);
       } else {
-        console.log(`    ${icons.cross} ${chalk.red("Invalid")}`);
+        process.stdout.write(`    ${icons.cross} ${chalk.red("Invalid")}\n`);
         for (const err of effectiveValidation.settings.errors) {
           const path = err.path ? `[${err.path}] ` : "";
-          console.log(`      ${chalk.red("-")} ${path}${err.message}`);
+          process.stdout.write(`      ${chalk.red("-")} ${path}${err.message}\n`);
         }
       }
 
       if (trace) {
-        console.log();
+        process.stdout.write("\n");
         output.heading("Configuration Trace");
-        console.log(`  ${icons.bullet} template: ${trace["template"]}`);
-        console.log(`  ${icons.bullet} validation: ${trace["validation"]}`);
-        console.log(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}`);
-        console.log(
-          `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
-        );
+        process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
+        process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
+        process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`);
+        process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`);
       }
     }
 
@@ -1112,8 +1057,8 @@ repoConfigCommand
         vars: base.vars ?? {},
       });
       if (options.dryRun) {
-        console.log(chalk.dim("# config.json (expanded)"));
-        console.log(JSON.stringify(expanded, null, 2));
+        process.stdout.write(chalk.dim("# config.json (expanded)") + "\n");
+        process.stdout.write(JSON.stringify(expanded, null, 2) + "\n");
       } else {
         service.saveConfig(expanded);
         output.success("Expanded config.json");
@@ -1121,14 +1066,12 @@ repoConfigCommand
     }
 
     if (trace) {
-      console.log();
+      process.stdout.write("\n");
       output.heading("Configuration Trace");
-      console.log(`  ${icons.bullet} template: ${trace["template"]}`);
-      console.log(`  ${icons.bullet} validation: ${trace["validation"]}`);
-      console.log(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}`);
-      console.log(
-        `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
-      );
+      process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
+      process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
+      process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`);
+      process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`);
     }
   });
 
@@ -1173,8 +1116,8 @@ repoConfigCommand
       if (current) {
         const minimized = service.minimizeConfig(current);
         if (options.dryRun) {
-          console.log(chalk.dim("# config.json (minimized)"));
-          console.log(JSON.stringify(minimized, null, 2));
+          process.stdout.write(chalk.dim("# config.json (minimized)") + "\n");
+          process.stdout.write(JSON.stringify(minimized, null, 2) + "\n");
         } else {
           service.saveConfig(minimized);
           output.success("Minimized config.json");
@@ -1185,14 +1128,12 @@ repoConfigCommand
     }
 
     if (trace) {
-      console.log();
+      process.stdout.write("\n");
       output.heading("Configuration Trace");
-      console.log(`  ${icons.bullet} template: ${trace["template"]}`);
-      console.log(`  ${icons.bullet} validation: ${trace["validation"]}`);
-      console.log(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}`);
-      console.log(
-        `  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}`
-      );
+      process.stdout.write(`  ${icons.bullet} template: ${trace["template"]}\n`);
+      process.stdout.write(`  ${icons.bullet} validation: ${trace["validation"]}\n`);
+      process.stdout.write(`  ${icons.bullet} validation.ruleConfig: ${trace["validationRuleConfig"]}\n`);
+      process.stdout.write(`  ${icons.bullet} validation.disabledRules: ${trace["validationDisabledRules"]}\n`);
     }
   });
 
@@ -1276,31 +1217,19 @@ configCommand
       if (!parsed.success) {
         output.error("Resulting settings failed schema validation");
         for (const issue of parsed.error.issues) {
-          console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+          process.stdout.write(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}\n`);
         }
         process.exit(1);
       }
 
       if (options.json) {
-        console.log(
-          JSON.stringify(
-            {
-              mode: options.dryRun ? "dry-run" : "apply",
-              scope,
-              filled: result.filled,
-              skipped: result.skipped,
-              settings: parsed.data,
-            },
-            null,
-            2
-          )
-        );
+        process.stdout.write(JSON.stringify( { mode: options.dryRun ? "dry-run" : "apply", scope, filled: result.filled, skipped: result.skipped, settings: parsed.data, }, null, 2 ) + "\n");
         if (!options.dryRun) service.saveConfig(parsed.data);
         return;
       }
 
       output.heading(`Settings Init (${scope})`);
-      console.log();
+      process.stdout.write("\n");
       if (result.filled.length > 0) {
         output.success(`Filled by user: ${result.filled.join(", ")}`);
       }
@@ -1312,7 +1241,7 @@ configCommand
 
       if (options.dryRun) {
         output.info("Dry-run only. Re-run without --dry-run to persist.");
-        console.log(JSON.stringify(parsed.data, null, 2));
+        process.stdout.write(JSON.stringify(parsed.data, null, 2) + "\n");
         return;
       }
 
@@ -1335,7 +1264,7 @@ configCommand
     if (!field) {
       output.error(`Unknown settings field: ${key}`);
       const known = Array.from(SETTINGS_FIELD_BY_KEY.keys()).join(", ");
-      console.log(`  ${icons.info} Known fields: ${known}`);
+      process.stdout.write(`  ${icons.info} Known fields: ${known}\n`);
       process.exit(1);
     }
 
@@ -1353,7 +1282,7 @@ configCommand
     if (!parsed.success) {
       output.error("Updated settings failed schema validation");
       for (const issue of parsed.error.issues) {
-        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+        process.stdout.write(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}\n`);
       }
       process.exit(1);
     }
@@ -1389,31 +1318,21 @@ configCommand
       });
 
       if (options.json) {
-        console.log(
-          JSON.stringify(
-            missing.map(f => ({
-              key: f.key,
-              label: f.label,
-              important: !!f.important,
-            })),
-            null,
-            2
-          )
-        );
+        process.stdout.write(JSON.stringify( missing.map(f => ({ key: f.key, label: f.label, important: !!f.important, })), null, 2 ) + "\n");
         return;
       }
 
       output.heading(`Missing settings (${scope})`);
-      console.log();
+      process.stdout.write("\n");
       if (missing.length === 0) {
         output.success("All known fields are populated");
         return;
       }
       for (const f of missing) {
         const star = f.important ? "*" : " ";
-        console.log(`  ${star} ${f.key}  — ${f.description}`);
+        process.stdout.write(`  ${star} ${f.key}  — ${f.description}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
       output.info("Run `cmr config init` to fill them interactively.");
     }
   );
@@ -1425,26 +1344,14 @@ configCommand
   .option("--json", "Output as JSON")
   .action((options: { json?: boolean }) => {
     if (options.json) {
-      console.log(
-        JSON.stringify(
-          SETTINGS_FIELDS.map(f => ({
-            key: f.key,
-            label: f.label,
-            description: f.description,
-            important: !!f.important,
-            isList: !!f.isList,
-          })),
-          null,
-          2
-        )
-      );
+      process.stdout.write(JSON.stringify( SETTINGS_FIELDS.map(f => ({ key: f.key, label: f.label, description: f.description, important: !!f.important, isList: !!f.isList, })), null, 2 ) + "\n");
       return;
     }
     output.heading("Settings fields");
-    console.log();
+    process.stdout.write("\n");
     for (const f of SETTINGS_FIELDS) {
       const star = f.important ? "*" : " ";
-      console.log(`  ${star} ${f.key} — ${f.description}`);
+      process.stdout.write(`  ${star} ${f.key} — ${f.description}\n`);
     }
   });
 
@@ -1669,13 +1576,13 @@ configCommand
     const allOk = errorCount === 0 && warnCount === 0;
 
     if (options.json) {
-      console.log(JSON.stringify({ checks, errorCount, warnCount, healthy: allOk }, null, 2));
+      process.stdout.write(JSON.stringify({ checks, errorCount, warnCount, healthy: allOk }, null, 2) + "\n");
       const shouldFail = errorCount > 0 || (options.strict && warnCount > 0);
       process.exit(shouldFail ? 1 : 0);
     }
 
     output.heading("Config Check");
-    console.log();
+    process.stdout.write("\n");
 
     for (const check of checks) {
       const icon = check.status === "ok"
@@ -1689,13 +1596,13 @@ configCommand
           ? chalk.yellow(check.label)
           : chalk.red(check.label);
       const msg = check.message ? chalk.dim(` — ${check.message}`) : "";
-      console.log(`  ${icon} ${label}${msg}`);
+      process.stdout.write(`  ${icon} ${label}${msg}\n`);
       if (check.hint && check.status !== "ok") {
-        console.log(`      ${chalk.dim(check.hint)}`);
+        process.stdout.write(`      ${chalk.dim(check.hint)}\n`);
       }
     }
 
-    console.log();
+    process.stdout.write("\n");
     if (allOk) {
       output.success("All checks passed");
     } else {

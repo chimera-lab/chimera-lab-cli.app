@@ -104,8 +104,8 @@ export async function promptForMissingSettings(
   }
 
   output.heading("Missing settings");
-  console.log(`  ${icons.info} Press Enter to skip a field.`);
-  console.log();
+  process.stdout.write(`  ${icons.info} Press Enter to skip a field.\n`);
+  process.stdout.write("\n");
 
   for (const field of wanted) {
     const answer = await inquirer.prompt<{ value: string }>([

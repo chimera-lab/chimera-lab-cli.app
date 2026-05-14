@@ -43,7 +43,7 @@ promptsCommand
       spinner.stop();
 
       if (options.json) {
-        console.log(JSON.stringify(prompts, null, 2));
+        process.stdout.write(JSON.stringify(prompts, null, 2) + "\n");
         return;
       }
 
@@ -53,18 +53,18 @@ promptsCommand
       }
 
       output.heading(`Prompts (${prompts.length})`);
-      console.log();
+      process.stdout.write("\n");
 
       for (const prompt of prompts) {
-        console.log(`  ${icons.bullet} ${chalk.cyan(prompt.name)}`);
+        process.stdout.write(`  ${icons.bullet} ${chalk.cyan(prompt.name)}\n`);
         if (prompt.description) {
-          console.log(`    ${chalk.dim(prompt.description)}`);
+          process.stdout.write(`    ${chalk.dim(prompt.description)}\n`);
         }
         if (prompt.agent) {
-          console.log(`    ${chalk.dim("Agent:")} ${prompt.agent}`);
+          process.stdout.write(`    ${chalk.dim("Agent:")} ${prompt.agent}\n`);
         }
-        console.log(`    ${chalk.dim("File:")} ${prompt.path}`);
-        console.log();
+        process.stdout.write(`    ${chalk.dim("File:")} ${prompt.path}\n`);
+        process.stdout.write("\n");
       }
     } catch (error) {
       spinner.fail("Failed to discover prompts");
@@ -108,21 +108,21 @@ promptsCommand
       }
 
       output.heading(prompt.name);
-      console.log();
+      process.stdout.write("\n");
 
       if (prompt.description) {
-        console.log(`  ${chalk.dim("Description:")} ${prompt.description}`);
+        process.stdout.write(`  ${chalk.dim("Description:")} ${prompt.description}\n`);
       }
       if (prompt.agent) {
-        console.log(`  ${chalk.dim("Agent:")} ${prompt.agent}`);
+        process.stdout.write(`  ${chalk.dim("Agent:")} ${prompt.agent}\n`);
       }
-      console.log(`  ${chalk.dim("File:")} ${prompt.path}`);
+      process.stdout.write(`  ${chalk.dim("File:")} ${prompt.path}\n`);
 
       if (prompt.frontmatter) {
-        console.log();
-        console.log(`  ${chalk.dim("Frontmatter:")}`);
+        process.stdout.write("\n");
+        process.stdout.write(`  ${chalk.dim("Frontmatter:")}\n`);
         for (const [key, value] of Object.entries(prompt.frontmatter)) {
-          console.log(`    ${key}: ${JSON.stringify(value)}`);
+          process.stdout.write(`    ${key}: ${JSON.stringify(value)}\n`);
         }
       }
     } catch (error) {
@@ -269,15 +269,15 @@ promptsCommand
         }
 
         if (issues.length === 0) {
-          console.log(`${icons.check} ${chalk.green(prompt.name)}: valid`);
+          process.stdout.write(`${icons.check} ${chalk.green(prompt.name)}: valid\n`);
           valid++;
         } else {
-          console.log(`${icons.cross} ${chalk.red(prompt.name)}: ${issues.join(", ")}`);
+          process.stdout.write(`${icons.cross} ${chalk.red(prompt.name)}: ${issues.join(", ")}\n`);
           invalid++;
         }
       }
 
-      console.log();
+      process.stdout.write("\n");
       output.info(`Valid: ${valid}, Invalid: ${invalid}`);
 
       if (invalid > 0) {

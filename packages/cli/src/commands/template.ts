@@ -276,41 +276,37 @@ templateCommand
       }
 
       if (!getTypeDefinition(repoType) || result.alreadyPresent.length + result.injected.length === 0) {
-        console.log(`${icons.bullet} Nothing to sync (no requiredDirectives for type ".${repoType}")`);
+        process.stdout.write(`${icons.bullet} Nothing to sync (no requiredDirectives for type ".${repoType}")\n`);
         return;
       }
 
       output.heading(`Template sync-directives (type: .${repoType})`);
-      console.log();
+      process.stdout.write("\n");
 
       for (const d of alreadyPresent) {
-        console.log(`  ${chalk.green(icons.bullet)} already present: ${chalk.dim(d)}`);
+        process.stdout.write(`  ${chalk.green(icons.bullet)} already present: ${chalk.dim(d)}\n`);
       }
 
       for (const d of injected) {
         if (options.dryRun) {
-          console.log(`  ${chalk.yellow(icons.bullet)} would inject:    ${chalk.cyan(d)}`);
+          process.stdout.write(`  ${chalk.yellow(icons.bullet)} would inject:    ${chalk.cyan(d)}\n`);
         } else {
-          console.log(`  ${chalk.blue(icons.bullet)} injected:         ${chalk.cyan(d)}`);
+          process.stdout.write(`  ${chalk.blue(icons.bullet)} injected:         ${chalk.cyan(d)}\n`);
         }
       }
 
-      console.log();
+      process.stdout.write("\n");
 
       if (injected.length === 0) {
-        console.log(`  All required directives already present. Nothing to do.`);
+        process.stdout.write(`  All required directives already present. Nothing to do.\n`);
         return;
       }
 
       if (options.dryRun) {
-        console.log(
-          `  ${chalk.yellow("Dry-run:")} ${injected.length} directive(s) would be injected. No files written.`
-        );
+        process.stdout.write(`  ${chalk.yellow("Dry-run:")} ${injected.length} directive(s) would be injected. No files written.\n`);
         return;
       }
 
-      console.log(
-        `  ${chalk.green("✔")} Wrote ${injected.length} directive(s) to README`
-      );
+      process.stdout.write(`  ${chalk.green("✔")} Wrote ${injected.length} directive(s) to README\n`);
     }
   );

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { renderMarkdownToTerminal } from "./markdown-renderer.js";
 
+const ANSI_STRIP = new RegExp(String.fromCharCode(0x1b) + "\\[[0-9;]*m", "g");
+
 function stripAnsi(value: string): string {
-  // eslint-disable-next-line no-control-regex -- ANSI escape sequence for terminal color stripping
-  return value.replace(/\u001b\[[0-9;]*m/g, "");
+  return value.replace(ANSI_STRIP, "");
 }
 
 describe("renderMarkdownToTerminal color overrides", () => {

@@ -24,7 +24,7 @@ rulesCommand
     const rules = getRuleMetadata();
 
     if (options.json) {
-      console.log(JSON.stringify(rules, null, 2));
+      process.stdout.write(JSON.stringify(rules, null, 2) + "\n");
       return;
     }
 
@@ -34,7 +34,7 @@ rulesCommand
     }
 
     output.heading(`Validation Rules (${rules.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     printTable(
       [

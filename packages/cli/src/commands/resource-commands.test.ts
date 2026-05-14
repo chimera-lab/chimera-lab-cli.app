@@ -41,6 +41,9 @@ vi.spyOn(console, "log").mockImplementation(() => { });
 vi.spyOn(console, "warn").mockImplementation(() => { });
 vi.spyOn(console, "error").mockImplementation(() => { });
 
+// Capture JSON written directly to stdout (e.g. --json flag)
+vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
 // Prevent process.exit from killing the test runner
 vi.spyOn(process, "exit").mockImplementation((() => { }) as never);
 
@@ -306,14 +309,14 @@ describe("issues local operations", () => {
       },
     });
 
-    const logSpy = vi.mocked(console.log);
-    logSpy.mockClear();
+    const stdoutSpy = vi.mocked(process.stdout.write);
+    stdoutSpy.mockClear();
 
     const { issuesCommand } = await import("./issues.js");
     await runCommand(issuesCommand, ["list", "--local", "--json"]);
 
     // Find the JSON output call (the one that's valid JSON)
-    const jsonCall = logSpy.mock.calls.find((call) => {
+    const jsonCall = stdoutSpy.mock.calls.find((call) => {
       try {
         JSON.parse(String(call[0]));
         return true;
@@ -436,13 +439,13 @@ describe("labels local operations", () => {
 
     mockGetOrgPath.mockResolvedValue(orgDir);
 
-    const logSpy = vi.mocked(console.log);
-    logSpy.mockClear();
+    const stdoutSpy = vi.mocked(process.stdout.write);
+    stdoutSpy.mockClear();
 
     const { labelsCommand } = await import("./labels.js");
     await runCommand(labelsCommand, ["list", "--local", "--json"]);
 
-    const jsonCall = logSpy.mock.calls.find((call) => {
+    const jsonCall = stdoutSpy.mock.calls.find((call) => {
       try {
         JSON.parse(String(call[0]));
         return true;
@@ -559,13 +562,13 @@ describe("milestones local operations", () => {
       },
     });
 
-    const logSpy = vi.mocked(console.log);
-    logSpy.mockClear();
+    const stdoutSpy = vi.mocked(process.stdout.write);
+    stdoutSpy.mockClear();
 
     const { milestonesCommand } = await import("./milestones.js");
     await runCommand(milestonesCommand, ["list", "--local", "--json"]);
 
-    const jsonCall = logSpy.mock.calls.find((call) => {
+    const jsonCall = stdoutSpy.mock.calls.find((call) => {
       try {
         JSON.parse(String(call[0]));
         return true;
@@ -596,13 +599,13 @@ describe("milestones local operations", () => {
 
     mockGetOrgPath.mockResolvedValue(orgDir);
 
-    const logSpy = vi.mocked(console.log);
-    logSpy.mockClear();
+    const stdoutSpy2 = vi.mocked(process.stdout.write);
+    stdoutSpy2.mockClear();
 
     const { milestonesCommand } = await import("./milestones.js");
     await runCommand(milestonesCommand, ["list", "--local", "--json"]);
 
-    const jsonCall = logSpy.mock.calls.find((call) => {
+    const jsonCall = stdoutSpy2.mock.calls.find((call) => {
       try {
         JSON.parse(String(call[0]));
         return true;

@@ -43,7 +43,7 @@ knowledgeCommand
       spinner.stop();
 
       if (options.json) {
-        console.log(JSON.stringify(knowledge, null, 2));
+        process.stdout.write(JSON.stringify(knowledge, null, 2) + "\n");
         return;
       }
 
@@ -53,15 +53,15 @@ knowledgeCommand
       }
 
       output.heading(`Knowledge Documents (${knowledge.length})`);
-      console.log();
+      process.stdout.write("\n");
 
       for (const doc of knowledge) {
-        console.log(`  ${icons.bullet} ${chalk.cyan(doc.name)}`);
+        process.stdout.write(`  ${icons.bullet} ${chalk.cyan(doc.name)}\n`);
         if (doc.description) {
-          console.log(`    ${chalk.dim(doc.description)}`);
+          process.stdout.write(`    ${chalk.dim(doc.description)}\n`);
         }
-        console.log(`    ${chalk.dim("File:")} ${doc.path}`);
-        console.log();
+        process.stdout.write(`    ${chalk.dim("File:")} ${doc.path}\n`);
+        process.stdout.write("\n");
       }
     } catch (error) {
       spinner.fail("Failed to discover knowledge");
@@ -105,18 +105,18 @@ knowledgeCommand
       }
 
       output.heading(doc.name);
-      console.log();
+      process.stdout.write("\n");
 
       if (doc.description) {
-        console.log(`  ${chalk.dim("Description:")} ${doc.description}`);
+        process.stdout.write(`  ${chalk.dim("Description:")} ${doc.description}\n`);
       }
-      console.log(`  ${chalk.dim("File:")} ${doc.path}`);
+      process.stdout.write(`  ${chalk.dim("File:")} ${doc.path}\n`);
 
       if (doc.frontmatter) {
-        console.log();
-        console.log(`  ${chalk.dim("Frontmatter:")}`);
+        process.stdout.write("\n");
+        process.stdout.write(`  ${chalk.dim("Frontmatter:")}\n`);
         for (const [key, value] of Object.entries(doc.frontmatter)) {
-          console.log(`    ${key}: ${JSON.stringify(value)}`);
+          process.stdout.write(`    ${key}: ${JSON.stringify(value)}\n`);
         }
       }
     } catch (error) {
@@ -179,15 +179,15 @@ knowledgeCommand
         }
 
         if (issues.length === 0) {
-          console.log(`${icons.check} ${chalk.green(doc.name)}: valid`);
+          process.stdout.write(`${icons.check} ${chalk.green(doc.name)}: valid\n`);
           valid++;
         } else {
-          console.log(`${icons.cross} ${chalk.red(doc.name)}: ${issues.join(", ")}`);
+          process.stdout.write(`${icons.cross} ${chalk.red(doc.name)}: ${issues.join(", ")}\n`);
           invalid++;
         }
       }
 
-      console.log();
+      process.stdout.write("\n");
       output.info(`Valid: ${valid}, Invalid: ${invalid}`);
 
       if (invalid > 0) {

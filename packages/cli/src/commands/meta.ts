@@ -89,16 +89,16 @@ metaCommand
     const metadata = service.loadMetadata();
 
     if (options.json) {
-      console.log(JSON.stringify(metadata ?? {}, null, 2));
+      process.stdout.write(JSON.stringify(metadata ?? {}, null, 2) + "\n");
       return;
     }
 
     output.heading("Repository Metadata");
-    console.log();
-    console.log(`  ${icons.bullet} Repository: ${basename(repoPath)}`);
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Repository: ${basename(repoPath)}\n`);
 
     if (!metadata) {
-      console.log(`  ${icons.info} No meta.json found`);
+      process.stdout.write(`  ${icons.info} No meta.json found\n`);
       return;
     }
 
@@ -112,15 +112,15 @@ metaCommand
         ? repo["templateHash"]
         : undefined;
 
-    console.log(`  ${icons.bullet} Template: ${String(repoTemplate ?? "(none)")}`);
+    process.stdout.write(`  ${icons.bullet} Template: ${String(repoTemplate ?? "(none)")}\n`);
     if (repoTemplateHash) {
-      console.log(`  ${icons.bullet} Template hash: ${repoTemplateHash}`);
+      process.stdout.write(`  ${icons.bullet} Template hash: ${repoTemplateHash}\n`);
     }
     if (metadata.description) {
-      console.log(`  ${icons.bullet} Description: ${metadata.description}`);
+      process.stdout.write(`  ${icons.bullet} Description: ${metadata.description}\n`);
     }
     if (Array.isArray(metadata.tags) && metadata.tags.length > 0) {
-      console.log(`  ${icons.bullet} Tags: ${metadata.tags.join(", ")}`);
+      process.stdout.write(`  ${icons.bullet} Tags: ${metadata.tags.join(", ")}\n`);
     }
   });
 
@@ -155,17 +155,12 @@ metaCommand
     );
 
     if (options.json) {
-      console.log(JSON.stringify({
-        valid: validation.valid,
-        errors: validation.errors,
-        unknownKeys,
-        unknownRepoKeys,
-      }, null, 2));
+      process.stdout.write(JSON.stringify({ valid: validation.valid, errors: validation.errors, unknownKeys, unknownRepoKeys, }, null, 2) + "\n");
       process.exit(validation.valid ? 0 : 1);
     }
 
     output.heading("Metadata Validation");
-    console.log();
+    process.stdout.write("\n");
 
     if (validation.valid) {
       output.success("meta.json is valid");
@@ -173,20 +168,20 @@ metaCommand
       output.error("meta.json is invalid");
       for (const err of validation.errors) {
         const path = err.path ? `[${err.path}] ` : "";
-        console.log(`  ${icons.bullet} ${path}${err.message}`);
+        process.stdout.write(`  ${icons.bullet} ${path}${err.message}\n`);
       }
     }
 
     if (unknownKeys.length > 0) {
-      console.log();
+      process.stdout.write("\n");
       output.warning(`Unknown top-level keys: ${unknownKeys.join(", ")}`);
-      console.log(`  ${icons.info} These keys are not defined in the metadata schema`);
+      process.stdout.write(`  ${icons.info} These keys are not defined in the metadata schema\n`);
     }
 
     if (unknownRepoKeys.length > 0) {
-      console.log();
+      process.stdout.write("\n");
       output.warning(`Unknown keys in repo: ${unknownRepoKeys.join(", ")}`);
-      console.log(`  ${icons.info} These keys are not defined in the repo schema`);
+      process.stdout.write(`  ${icons.info} These keys are not defined in the repo schema\n`);
     }
 
     if (!validation.valid) {
@@ -246,22 +241,13 @@ metaCommand
     if (!parsed.success) {
       output.error("Inferred metadata failed schema validation");
       for (const issue of parsed.error.issues) {
-        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+        process.stdout.write(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}\n`);
       }
       process.exit(1);
     }
 
     if (options.json) {
-      console.log(
-        JSON.stringify(
-          {
-            mode: options.apply ? "apply" : "dry-run",
-            metadata: parsed.data,
-          },
-          null,
-          2
-        )
-      );
+      process.stdout.write(JSON.stringify( { mode: options.apply ? "apply" : "dry-run", metadata: parsed.data, }, null, 2 ) + "\n");
       if (options.apply) {
         service.saveMetadata(parsed.data);
       }
@@ -269,18 +255,12 @@ metaCommand
     }
 
     output.heading("Metadata Inference");
-    console.log();
-    console.log(`  ${icons.bullet} Mode: ${options.apply ? "apply" : "dry-run"}`);
-    console.log(`  ${icons.bullet} Repository: ${repoName}`);
-    console.log(
-      `  ${icons.bullet} Inferred repo.type: ${String(asRecord(parsed.data.repo)["type"] ?? "")}`
-    );
-    console.log(
-      `  ${icons.bullet} Inferred repo.template: ${String(asRecord(parsed.data.repo)["template"] ?? "")}`
-    );
-    console.log(
-      `  ${icons.bullet} Inferred repo.project: ${String(asRecord(parsed.data.repo)["project"] ?? "")}`
-    );
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Mode: ${options.apply ? "apply" : "dry-run"}\n`);
+    process.stdout.write(`  ${icons.bullet} Repository: ${repoName}\n`);
+    process.stdout.write(`  ${icons.bullet} Inferred repo.type: ${String(asRecord(parsed.data.repo)["type"] ?? "")}\n`);
+    process.stdout.write(`  ${icons.bullet} Inferred repo.template: ${String(asRecord(parsed.data.repo)["template"] ?? "")}\n`);
+    process.stdout.write(`  ${icons.bullet} Inferred repo.project: ${String(asRecord(parsed.data.repo)["project"] ?? "")}\n`);
 
     if (options.apply) {
       service.saveMetadata(parsed.data);
@@ -341,7 +321,7 @@ metaCommand
       } else {
         output.error("Inferred metadata failed validation");
         for (const issue of parsed.error.issues) {
-          console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+          process.stdout.write(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}\n`);
         }
       }
     }
@@ -364,7 +344,7 @@ metaCommand
     const expanded = service.expandMetadata();
 
     if (options.dryRun) {
-      console.log(JSON.stringify(expanded, null, 2));
+      process.stdout.write(JSON.stringify(expanded, null, 2) + "\n");
     } else {
       service.saveMetadata(expanded);
       output.success("Expanded meta.json with defaults");
@@ -395,7 +375,7 @@ metaCommand
     const minimized = service.minimizeMetadata(current);
 
     if (options.dryRun) {
-      console.log(JSON.stringify(minimized, null, 2));
+      process.stdout.write(JSON.stringify(minimized, null, 2) + "\n");
     } else {
       service.saveMetadata(minimized as RepoMetadata);
       output.success("Minimized meta.json");
@@ -531,28 +511,16 @@ metaCommand
         });
 
         if (options.json) {
-          console.log(
-            JSON.stringify(
-              {
-                mode: options.dryRun ? "dry-run" : "apply",
-                filled: r.filled,
-                inferred: r.inferred,
-                skipped: r.skipped,
-                metadata: r.metadata,
-              },
-              null,
-              2
-            )
-          );
+          process.stdout.write(JSON.stringify( { mode: options.dryRun ? "dry-run" : "apply", filled: r.filled, inferred: r.inferred, skipped: r.skipped, metadata: r.metadata, }, null, 2 ) + "\n");
           return;
         }
 
         output.heading("Metadata Init");
-        console.log();
+        process.stdout.write("\n");
 
         if (options.dryRun) {
           output.info("Dry-run only. Re-run without --dry-run to persist.");
-          console.log(JSON.stringify(r.metadata, null, 2));
+          process.stdout.write(JSON.stringify(r.metadata, null, 2) + "\n");
           return;
         }
 
@@ -586,9 +554,9 @@ metaCommand
       process.exit(1);
     }
     if (options.json || typeof value !== "string") {
-      console.log(JSON.stringify(value, null, 2));
+      process.stdout.write(JSON.stringify(value, null, 2) + "\n");
     } else {
-      console.log(value);
+      process.stdout.write(value + "\n");
     }
   });
 
@@ -602,7 +570,7 @@ metaCommand
     if (!field) {
       output.error(`Unknown metadata field: ${key}`);
       const known = Array.from(METADATA_FIELD_BY_KEY.keys()).join(", ");
-      console.log(`  ${icons.info} Known fields: ${known}`);
+      process.stdout.write(`  ${icons.info} Known fields: ${known}\n`);
       process.exit(1);
     }
 
@@ -633,7 +601,7 @@ metaCommand
     if (!parsed.success) {
       output.error("Updated metadata failed schema validation");
       for (const issue of parsed.error.issues) {
-        console.log(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}`);
+        process.stdout.write(`  ${icons.bullet} [${issue.path.join(".")}] ${issue.message}\n`);
       }
       process.exit(1);
     }
@@ -659,26 +627,20 @@ metaCommand
     const missing = listMissingFields(current, { onlyImportant: options.importantOnly });
 
     if (options.json) {
-      console.log(
-        JSON.stringify(
-          missing.map(f => ({ key: f.key, label: f.label, important: !!f.important })),
-          null,
-          2
-        )
-      );
+      process.stdout.write(JSON.stringify( missing.map(f => ({ key: f.key, label: f.label, important: !!f.important })), null, 2 ) + "\n");
       return;
     }
 
     output.heading("Missing metadata");
-    console.log();
+    process.stdout.write("\n");
     if (missing.length === 0) {
       output.success("All known fields are populated");
       return;
     }
     for (const f of missing) {
       const star = f.important ? "*" : " ";
-      console.log(`  ${star} ${f.key}  — ${f.description}`);
+      process.stdout.write(`  ${star} ${f.key}  — ${f.description}\n`);
     }
-    console.log();
+    process.stdout.write("\n");
     output.info("Run `cmr meta init` to fill them interactively.");
   });

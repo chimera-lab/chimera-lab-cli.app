@@ -43,7 +43,7 @@ agentsCommand
       spinner.stop();
 
       if (options.json) {
-        console.log(JSON.stringify(agents, null, 2));
+        process.stdout.write(JSON.stringify(agents, null, 2) + "\n");
         return;
       }
 
@@ -53,15 +53,15 @@ agentsCommand
       }
 
       output.heading(`Agents (${agents.length})`);
-      console.log();
+      process.stdout.write("\n");
 
       for (const agent of agents) {
-        console.log(`  ${icons.bullet} ${chalk.cyan(agent.name)}`);
+        process.stdout.write(`  ${icons.bullet} ${chalk.cyan(agent.name)}\n`);
         if (agent.description) {
-          console.log(`    ${chalk.dim(agent.description)}`);
+          process.stdout.write(`    ${chalk.dim(agent.description)}\n`);
         }
-        console.log(`    ${chalk.dim("File:")} ${agent.path}`);
-        console.log();
+        process.stdout.write(`    ${chalk.dim("File:")} ${agent.path}\n`);
+        process.stdout.write("\n");
       }
     } catch (error) {
       spinner.fail("Failed to discover agents");
@@ -105,18 +105,18 @@ agentsCommand
       }
 
       output.heading(agent.name);
-      console.log();
+      process.stdout.write("\n");
 
       if (agent.description) {
-        console.log(`  ${chalk.dim("Description:")} ${agent.description}`);
+        process.stdout.write(`  ${chalk.dim("Description:")} ${agent.description}\n`);
       }
-      console.log(`  ${chalk.dim("File:")} ${agent.path}`);
+      process.stdout.write(`  ${chalk.dim("File:")} ${agent.path}\n`);
 
       if (agent.frontmatter) {
-        console.log();
-        console.log(`  ${chalk.dim("Frontmatter:")}`);
+        process.stdout.write("\n");
+        process.stdout.write(`  ${chalk.dim("Frontmatter:")}\n`);
         for (const [key, value] of Object.entries(agent.frontmatter)) {
-          console.log(`    ${key}: ${JSON.stringify(value)}`);
+          process.stdout.write(`    ${key}: ${JSON.stringify(value)}\n`);
         }
       }
     } catch (error) {
@@ -265,15 +265,15 @@ agentsCommand
         }
 
         if (issues.length === 0) {
-          console.log(`${icons.check} ${chalk.green(agent.name)}: valid`);
+          process.stdout.write(`${icons.check} ${chalk.green(agent.name)}: valid\n`);
           valid++;
         } else {
-          console.log(`${icons.cross} ${chalk.red(agent.name)}: ${issues.join(", ")}`);
+          process.stdout.write(`${icons.cross} ${chalk.red(agent.name)}: ${issues.join(", ")}\n`);
           invalid++;
         }
       }
 
-      console.log();
+      process.stdout.write("\n");
       output.info(`Valid: ${valid}, Invalid: ${invalid}`);
 
       if (invalid > 0) {

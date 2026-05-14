@@ -94,7 +94,7 @@ export function createResourceCommand<TLocal, TRemote>(
       }
 
       if (options["json"]) {
-        console.log(JSON.stringify(groups, null, 2));
+        process.stdout.write(JSON.stringify(groups, null, 2) + "\n");
         return;
       }
 
@@ -108,14 +108,12 @@ export function createResourceCommand<TLocal, TRemote>(
 
       for (const g of groupNames) {
         const items = groups[g] ?? [];
-        console.log();
-        console.log(
-          `  ${chalk.bold(chalk.cyan(g))} ${chalk.dim(`(${items.length})`)}`
-        );
+        process.stdout.write("\n");
+        process.stdout.write(`  ${chalk.bold(chalk.cyan(g))} ${chalk.dim(`(${items.length})`)}\n`);
         for (const item of items) {
           const lines = adapter.formatLocalItem(item);
           for (const line of lines) {
-            console.log(`    ${line}`);
+            process.stdout.write(`    ${line}\n`);
           }
         }
       }
@@ -135,7 +133,7 @@ export function createResourceCommand<TLocal, TRemote>(
       spinner.stop();
 
       if (options["json"]) {
-        console.log(JSON.stringify(remoteItems, null, 2));
+        process.stdout.write(JSON.stringify(remoteItems, null, 2) + "\n");
         return;
       }
 
@@ -145,7 +143,7 @@ export function createResourceCommand<TLocal, TRemote>(
       }
 
       output.heading(`${capitalise(adapter.name)} (${remoteItems.length})`);
-      console.log();
+      process.stdout.write("\n");
 
       const rows = remoteItems.map((item) => adapter.formatRemoteRow(item));
       printTable(adapter.listColumns, rows, adapter.listWidths);
@@ -184,15 +182,15 @@ export function createResourceCommand<TLocal, TRemote>(
         }
 
         if (options["json"]) {
-          console.log(JSON.stringify(item, null, 2));
+          process.stdout.write(JSON.stringify(item, null, 2) + "\n");
           return;
         }
 
         output.heading(`${capitalise(adapter.singular)} ${adapter.remoteDisplayId(item)}`);
-        console.log();
+        process.stdout.write("\n");
         const lines = adapter.formatLocalItem(adapter.toLocal(item));
         for (const line of lines) {
-          console.log(`  ${icons.bullet} ${line}`);
+          process.stdout.write(`  ${icons.bullet} ${line}\n`);
         }
       } catch (error) {
         spinner.fail(`Failed to fetch ${adapter.singular}`);
@@ -415,14 +413,14 @@ export function createResourceCommand<TLocal, TRemote>(
         const present = allItems.filter((item) =>
           remoteByKey.has(adapter.matchKey(item))
         );
-        console.log(JSON.stringify({ defined: allItems, missing, present }, null, 2));
+        process.stdout.write(JSON.stringify({ defined: allItems, missing, present }, null, 2) + "\n");
         return;
       }
 
       output.heading(
         `${capitalise(adapter.singular)} Check (${allItems.length} defined)`
       );
-      console.log();
+      process.stdout.write("\n");
 
       if (allItems.length === 0) {
         output.info(
@@ -434,22 +432,16 @@ export function createResourceCommand<TLocal, TRemote>(
       const groupNames = Object.keys(groups);
       for (const g of groupNames) {
         const items = groups[g] ?? [];
-        console.log();
-        console.log(
-          `  ${chalk.bold(chalk.cyan(g))} ${chalk.dim(`(${items.length})`)}`
-        );
+        process.stdout.write("\n");
+        process.stdout.write(`  ${chalk.bold(chalk.cyan(g))} ${chalk.dim(`(${items.length})`)}\n`);
         for (const item of items) {
           const key = adapter.matchKey(item);
           const displayName = adapter.localDisplayName(item);
           if (remoteByKey.has(key)) {
             const remote = remoteByKey.get(key)!;
-            console.log(
-              `    ${icons.check} ${chalk.green(displayName)} ${chalk.dim(adapter.remoteDisplayId(remote))}`
-            );
+            process.stdout.write(`    ${icons.check} ${chalk.green(displayName)} ${chalk.dim(adapter.remoteDisplayId(remote))}\n`);
           } else {
-            console.log(
-              `    ${icons.cross} ${chalk.yellow(displayName)}`
-            );
+            process.stdout.write(`    ${icons.cross} ${chalk.yellow(displayName)}\n`);
           }
         }
       }
@@ -458,7 +450,7 @@ export function createResourceCommand<TLocal, TRemote>(
         (item) => !remoteByKey.has(adapter.matchKey(item))
       ).length;
       if (totalMissing > 0) {
-        console.log();
+        process.stdout.write("\n");
         output.info(
           `${totalMissing} ${adapter.singular}(s) missing. Run 'cmr repo ${adapter.name} apply' to create them.`
         );
@@ -550,7 +542,7 @@ export function createResourceCommand<TLocal, TRemote>(
         }
 
         if (options["json"]) {
-          console.log(JSON.stringify(results, null, 2));
+          process.stdout.write(JSON.stringify(results, null, 2) + "\n");
           return;
         }
 
@@ -561,25 +553,19 @@ export function createResourceCommand<TLocal, TRemote>(
         const dryRun = results.filter((r) => r.status === "dry-run");
 
         output.heading(`${capitalise(adapter.name)} Apply`);
-        console.log();
+        process.stdout.write("\n");
 
         for (const r of created) {
-          console.log(
-            `  ${icons.check} ${chalk.green(r.name)} \u2014 ${r.status}`
-          );
+          process.stdout.write(`  ${icons.check} ${chalk.green(r.name)} \u2014 ${r.status}\n`);
         }
         for (const r of dryRun) {
-          console.log(
-            `  ${icons.info} ${chalk.cyan(r.name)} \u2014 would be applied`
-          );
+          process.stdout.write(`  ${icons.info} ${chalk.cyan(r.name)} \u2014 would be applied\n`);
         }
         for (const r of skipped) {
-          console.log(
-            `  ${icons.bullet} ${chalk.dim(r.name)} \u2014 skipped (already exists)`
-          );
+          process.stdout.write(`  ${icons.bullet} ${chalk.dim(r.name)} \u2014 skipped (already exists)\n`);
         }
 
-        console.log();
+        process.stdout.write("\n");
         if (options["dryRun"]) {
           output.info(
             `Dry-run: ${dryRun.length} ${adapter.singular}(s) would be applied.`

@@ -508,7 +508,7 @@ docsCommand
     });
 
     if (options.json) {
-      console.log(JSON.stringify(files, null, 2));
+      process.stdout.write(JSON.stringify(files, null, 2) + "\n");
       return;
     }
 
@@ -556,7 +556,7 @@ docsCommand
       }
 
       if (options.raw) {
-        console.log(content);
+        process.stdout.write(content + "\n");
         return;
       }
 
@@ -567,7 +567,7 @@ docsCommand
         showDirectives: options.directives !== false,
         colors,
       });
-      console.log(rendered);
+      process.stdout.write(rendered + "\n");
     }
   );
 
@@ -654,28 +654,20 @@ docsCommand
 
       // Output results
       if (options.json) {
-        console.log(JSON.stringify(result, null, 2));
+        process.stdout.write(JSON.stringify(result, null, 2) + "\n");
         return;
       }
 
       // Summary
-      console.log();
+      process.stdout.write("\n");
       output.heading("Validation Results");
-      console.log();
+      process.stdout.write("\n");
 
-      console.log(
-        `  ${icons.bullet} Files checked: ${chalk.bold(result.totalDocuments)}`
-      );
-      console.log(
-        `  ${result.invalidDocuments > 0 ? icons.cross : icons.check} Valid: ${chalk.bold(result.validDocuments)}/${result.totalDocuments}`
-      );
-      console.log(
-        `  ${result.totalErrors > 0 ? icons.cross : icons.check} Errors: ${chalk.bold.red(result.totalErrors)}`
-      );
-      console.log(
-        `  ${result.totalWarnings > 0 ? icons.warning : icons.check} Warnings: ${chalk.bold.yellow(result.totalWarnings)}`
-      );
-      console.log();
+      process.stdout.write(`  ${icons.bullet} Files checked: ${chalk.bold(result.totalDocuments)}\n`);
+      process.stdout.write(`  ${result.invalidDocuments > 0 ? icons.cross : icons.check} Valid: ${chalk.bold(result.validDocuments)}/${result.totalDocuments}\n`);
+      process.stdout.write(`  ${result.totalErrors > 0 ? icons.cross : icons.check} Errors: ${chalk.bold.red(result.totalErrors)}\n`);
+      process.stdout.write(`  ${result.totalWarnings > 0 ? icons.warning : icons.check} Warnings: ${chalk.bold.yellow(result.totalWarnings)}\n`);
+      process.stdout.write("\n");
 
       // Show issues per file
       for (const fileResult of result.results) {
@@ -689,7 +681,7 @@ docsCommand
         if (issues.length === 0) continue;
 
         const relativePath = fileResult.filePath.replace(cwd + "/", "");
-        console.log(chalk.bold(relativePath));
+        process.stdout.write(chalk.bold(relativePath) + "\n");
 
         for (const issue of issues) {
           const icon =
@@ -699,11 +691,9 @@ docsCommand
                 ? icons.warning
                 : icons.info;
           const line = issue.line ? chalk.dim(`:${issue.line}`) : "";
-          console.log(
-            `  ${icon} ${chalk.dim(`[${issue.rule}]`)}${line} ${renderEmojiText(issue.message)}`
-          );
+          process.stdout.write(`  ${icon} ${chalk.dim(`[${issue.rule}]`)}${line} ${renderEmojiText(issue.message)}\n`);
         }
-        console.log();
+        process.stdout.write("\n");
       }
 
       // Exit 1 on errors always; exit 1 on warnings only when --strict
@@ -807,7 +797,7 @@ const renderCommand = docsCommand
       // Print a completed-file block without corrupting the spinner line
       const printBlock = (lines: string[]): void => {
         spinner.stop();
-        console.log(lines.join("\n"));
+        process.stdout.write(lines.join("\n") + "\n");
         spinner.start();
         refreshSpinner();
       };
@@ -843,7 +833,7 @@ const renderCommand = docsCommand
           } catch (err) {
             const errMsg = err instanceof Error ? err.message : String(err);
             spinner.stop();
-            console.log(`${icons.cross} ${chalk.red("LLM backend unavailable:")} ${chalk.dim(errMsg)}`);
+            process.stdout.write(`${icons.cross} ${chalk.red("LLM backend unavailable:")} ${chalk.dim(errMsg)}\n`);
             spinner.start();
           }
 
@@ -852,9 +842,7 @@ const renderCommand = docsCommand
             const { randomUUID } = await import("node:crypto");
             const sessionName = `cmr-${randomUUID().slice(0, 8)}`;
             spinner.stop();
-            console.log(
-              `${icons.info} ${chalk.dim("LLM session")} ${chalk.cyan(sessionName)} · ${llmTasks.length} file(s)`
-            );
+            process.stdout.write(`${icons.info} ${chalk.dim("LLM session")} ${chalk.cyan(sessionName)} · ${llmTasks.length} file(s)\n`);
             spinner.start();
 
             for (let fi = 0; fi < llmTasks.length; fi++) {
@@ -882,21 +870,19 @@ const renderCommand = docsCommand
                     globalLLMResults.set(task.filePath, parsed);
                   } else {
                     spinner.stop();
-                    console.log(
-                      `${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim("response is not valid JSON")}`
-                    );
+                    process.stdout.write(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim("response is not valid JSON")}\n`);
                     spinner.start();
                   }
                 } else {
                   const errMsg = result.error ?? "backend returned no content";
                   spinner.stop();
-                  console.log(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim(errMsg)}`);
+                  process.stdout.write(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim(errMsg)}\n`);
                   spinner.start();
                 }
               } catch (err) {
                 const errMsg = err instanceof Error ? err.message : String(err);
                 spinner.stop();
-                console.log(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim(errMsg)}`);
+                process.stdout.write(`${icons.cross} ${chalk.red(`LLM ${rel}:`)} ${chalk.dim(errMsg)}\n`);
                 spinner.start();
               }
             }
@@ -1197,7 +1183,7 @@ const renderCommand = docsCommand
       }
 
       if (unresolvedDirectives.length > 0) {
-        console.log();
+        process.stdout.write("\n");
         output.error(`${unresolvedDirectives.length} unresolved LLM directive(s):`);
         // Group by file
         const byFile = new Map<string, string[]>();
@@ -1206,12 +1192,12 @@ const renderCommand = docsCommand
           byFile.get(file)!.push(prompt);
         }
         for (const [file, prompts] of byFile) {
-          console.log(`  ${chalk.bold(file)}`);
+          process.stdout.write(`  ${chalk.bold(file)}\n`);
           for (const p of prompts) {
-            console.log(`    ${chalk.dim("•")} ${chalk.yellow(p)}`);
+            process.stdout.write(`    ${chalk.dim("•")} ${chalk.yellow(p)}\n`);
           }
         }
-        console.log();
+        process.stdout.write("\n");
         process.exit(1);
       }
     }
@@ -1282,7 +1268,7 @@ renderCommand
 
       const printBlock = (lines: string[]): void => {
         if (useSpinner) spinner.stop();
-        console.log(lines.join("\n"));
+        process.stdout.write(lines.join("\n") + "\n");
         if (useSpinner) { spinner.start(); refreshSpinner(); }
       };
 
@@ -1553,11 +1539,11 @@ docsCommand
         if (outputContent !== original) {
           const relativePath = file.replace(cwd + "/", "");
           if (options.dryRun) {
-            console.log(renderEmojiText(`Would fix: ${relativePath}`));
+            process.stdout.write(renderEmojiText(`Would fix: ${relativePath}`) + "\n");
           } else {
             const { writeFileSync } = await import("node:fs");
             writeFileSync(file, outputContent);
-            console.log(renderEmojiText(`Fixed: ${relativePath}`));
+            process.stdout.write(renderEmojiText(`Fixed: ${relativePath}`) + "\n");
           }
           fixedCount += 1;
         }
@@ -1620,7 +1606,7 @@ headersCommand
     }
 
     output.heading("Header Validation Issues");
-    console.log();
+    process.stdout.write("\n");
 
     for (const fileResult of result.results) {
       const issues = fileResult.issues.filter(
@@ -1629,7 +1615,7 @@ headersCommand
       if (issues.length === 0 && !options.showValid) continue;
 
       const relativePath = fileResult.filePath.replace(cwd + "/", "");
-      console.log(chalk.bold(relativePath));
+      process.stdout.write(chalk.bold(relativePath) + "\n");
 
       for (const issue of issues) {
         const icon =
@@ -1638,9 +1624,9 @@ headersCommand
             : issue.severity === "warning"
               ? icons.warning
               : icons.check;
-        console.log(`  ${icon} ${renderEmojiText(issue.message)}`);
+        process.stdout.write(`  ${icon} ${renderEmojiText(issue.message)}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
     }
   });
 
@@ -1662,12 +1648,12 @@ headersCommand
         examples: h.examples ?? [],
         variable: !!h.variable,
       }));
-      console.log(JSON.stringify({ items }, null, 2));
+      process.stdout.write(JSON.stringify({ items }, null, 2) + "\n");
       return;
     }
 
     output.heading("Typed Headers");
-    console.log();
+    process.stdout.write("\n");
 
     for (const header of typedHeaders) {
       const emoji = renderEmojiText(header.emoji, "emoji");
@@ -1675,16 +1661,12 @@ headersCommand
       const category = header.category
         ? chalk.cyan(`[${header.category}]`)
         : "";
-      console.log(
-        `  ${emoji} ${chalk.bold(header.name)}${variableSuffix} ${category}`
-      );
+      process.stdout.write(`  ${emoji} ${chalk.bold(header.name)}${variableSuffix} ${category}\n`);
       if (header.description) {
-        console.log(`      ${chalk.dim(header.description)}`);
+        process.stdout.write(`      ${chalk.dim(header.description)}\n`);
       }
       if (header.examples && header.examples.length > 0) {
-        console.log(
-          `      ${chalk.dim("e.g.")} ${chalk.dim(header.examples.join(", "))}`
-        );
+        process.stdout.write(`      ${chalk.dim("e.g.")} ${chalk.dim(header.examples.join(", "))}\n`);
       }
     }
   });
@@ -1715,7 +1697,7 @@ directivesCommand
         description: h.description ?? "",
         allowedTypes: h.allowedTypes ?? [],
       }));
-      console.log(JSON.stringify({ items }, null, 2));
+      process.stdout.write(JSON.stringify({ items }, null, 2) + "\n");
       return;
     }
 
@@ -1725,15 +1707,15 @@ directivesCommand
     }
 
     output.heading(`Registered CMR Directive Handlers (${handlers.length})`);
-    console.log();
+    process.stdout.write("\n");
     for (const handler of handlers) {
       const cmd = `${handler.group}.${handler.subcommand}`;
       const types = (handler.allowedTypes ?? []).length > 0
         ? chalk.dim(` [${handler.allowedTypes!.join(", ")}]`)
         : "";
-      console.log(`  ${icons.bullet} ${chalk.cyan(cmd)}${types}`);
+      process.stdout.write(`  ${icons.bullet} ${chalk.cyan(cmd)}${types}\n`);
       if (handler.description) {
-        console.log(`      ${chalk.dim(handler.description)}`);
+        process.stdout.write(`      ${chalk.dim(handler.description)}\n`);
       }
     }
   });
@@ -1765,7 +1747,7 @@ mappingsCommand
 
     if (options.json) {
       const items = entries.map(([key, prompt]) => ({ key, prompt }));
-      console.log(JSON.stringify({ items }, null, 2));
+      process.stdout.write(JSON.stringify({ items }, null, 2) + "\n");
       return;
     }
 
@@ -1775,10 +1757,10 @@ mappingsCommand
     }
 
     output.heading(`LLM Header Prompt Mappings (${entries.length})`);
-    console.log();
+    process.stdout.write("\n");
     for (const [key, prompt] of entries) {
-      console.log(`  ${icons.bullet} ${chalk.cyan(key)}`);
-      console.log(`      ${chalk.dim(String(prompt))}`);
+      process.stdout.write(`  ${icons.bullet} ${chalk.cyan(key)}\n`);
+      process.stdout.write(`      ${chalk.dim(String(prompt))}\n`);
     }
   });
 
@@ -1831,7 +1813,7 @@ i18nCommand
     spinner.stop();
 
     if (options.json) {
-      console.log(JSON.stringify(results, null, 2));
+      process.stdout.write(JSON.stringify(results, null, 2) + "\n");
       return;
     }
 
@@ -1841,14 +1823,14 @@ i18nCommand
     }
 
     output.heading(`I18n Directives (${results.reduce((acc, r) => acc + r.directives.length, 0)} total)`);
-    console.log();
+    process.stdout.write("\n");
 
     for (const result of results) {
-      console.log(chalk.bold(result.file));
+      process.stdout.write(chalk.bold(result.file) + "\n");
       for (const d of result.directives) {
-        console.log(`  ${icons.bullet} ${chalk.cyan(`${d.locale}.${d.file}.${d.key}`)} ${chalk.dim(`:${d.line}`)}`);
+        process.stdout.write(`  ${icons.bullet} ${chalk.cyan(`${d.locale}.${d.file}.${d.key}`)} ${chalk.dim(`:${d.line}`)}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
     }
   });
 
@@ -1896,7 +1878,7 @@ i18nCommand
     spinner.stop();
 
     if (options.json) {
-      console.log(JSON.stringify({ totalDirectives, errors }, null, 2));
+      process.stdout.write(JSON.stringify({ totalDirectives, errors }, null, 2) + "\n");
       return;
     }
 
@@ -1906,14 +1888,14 @@ i18nCommand
     }
 
     output.heading(`I18n Check Results`);
-    console.log();
-    console.log(`  ${icons.bullet} Total directives: ${chalk.bold(totalDirectives)}`);
-    console.log(`  ${icons.cross} Unresolved: ${chalk.bold.red(errors.length)}`);
-    console.log();
+    process.stdout.write("\n");
+    process.stdout.write(`  ${icons.bullet} Total directives: ${chalk.bold(totalDirectives)}\n`);
+    process.stdout.write(`  ${icons.cross} Unresolved: ${chalk.bold.red(errors.length)}\n`);
+    process.stdout.write("\n");
 
     for (const err of errors) {
-      console.log(`${chalk.bold(err.file)}${chalk.dim(`:${err.line}`)}`);
-      console.log(`  ${icons.cross} ${chalk.cyan(err.directive)}: ${err.error}`);
+      process.stdout.write(`${chalk.bold(err.file)}${chalk.dim(`:${err.line}`)}\n`);
+      process.stdout.write(`  ${icons.cross} ${chalk.cyan(err.directive)}: ${err.error}\n`);
     }
 
     process.exit(1);
@@ -1929,7 +1911,7 @@ i18nCommand
     const locales = resolver.getLocales();
 
     if (options.json) {
-      console.log(JSON.stringify(locales, null, 2));
+      process.stdout.write(JSON.stringify(locales, null, 2) + "\n");
       return;
     }
 
@@ -1940,9 +1922,9 @@ i18nCommand
 
     output.heading("Available Locales");
     for (const locale of locales) {
-      console.log(`  ${icons.bullet} ${chalk.bold(locale.code)} (${locale.files.length} files)`);
+      process.stdout.write(`  ${icons.bullet} ${chalk.bold(locale.code)} (${locale.files.length} files)\n`);
       for (const file of locale.files) {
-        console.log(`      ${chalk.dim(file)}`);
+        process.stdout.write(`      ${chalk.dim(file)}\n`);
       }
     }
   });
@@ -1999,7 +1981,7 @@ llmCommand
     spinner.stop();
 
     if (options.json) {
-      console.log(JSON.stringify(results, null, 2));
+      process.stdout.write(JSON.stringify(results, null, 2) + "\n");
       return;
     }
 
@@ -2009,14 +1991,14 @@ llmCommand
     }
 
     output.heading(`LLM Directives (${results.reduce((acc, r) => acc + r.directives.length, 0)} total)`);
-    console.log();
+    process.stdout.write("\n");
 
     for (const result of results) {
-      console.log(chalk.bold(result.file));
+      process.stdout.write(chalk.bold(result.file) + "\n");
       for (const d of result.directives) {
-        console.log(`  ${icons.bullet} ${chalk.dim(`:${d.line}`)} ${chalk.cyan(d.prompt)}`);
+        process.stdout.write(`  ${icons.bullet} ${chalk.dim(`:${d.line}`)} ${chalk.cyan(d.prompt)}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
     }
   });
 
@@ -2060,27 +2042,27 @@ llmCommand
     const context = builder.buildContext(directive);
 
     if (options.json) {
-      console.log(JSON.stringify(context, null, 2));
+      process.stdout.write(JSON.stringify(context, null, 2) + "\n");
       return;
     }
 
     output.heading("LLM Context");
-    console.log();
-    console.log(chalk.bold("Prompt:"));
-    console.log(chalk.dim(directive.prompt));
-    console.log();
-    console.log(chalk.bold("References:"));
+    process.stdout.write("\n");
+    process.stdout.write(chalk.bold("Prompt:") + "\n");
+    process.stdout.write(chalk.dim(directive.prompt) + "\n");
+    process.stdout.write("\n");
+    process.stdout.write(chalk.bold("References:") + "\n");
     for (const ref of context.references) {
       const item = context.context.find((c) => c.reference.raw === ref.raw);
       const icon = item?.success ? icons.check : icons.cross;
-      console.log(`  ${icon} ${chalk.cyan(ref.raw)} (${ref.type})`);
+      process.stdout.write(`  ${icon} ${chalk.cyan(ref.raw)} (${ref.type})\n`);
     }
-    console.log();
+    process.stdout.write("\n");
 
     if (context.combinedContext) {
-      console.log(chalk.bold("Combined Context:"));
-      console.log(chalk.dim("---"));
-      console.log(context.combinedContext.substring(0, 1000) + (context.combinedContext.length > 1000 ? "..." : ""));
+      process.stdout.write(chalk.bold("Combined Context:") + "\n");
+      process.stdout.write(chalk.dim("---") + "\n");
+      process.stdout.write(context.combinedContext.substring(0, 1000) + (context.combinedContext.length > 1000 ? "..." : "") + "\n");
     }
   });
 
@@ -2146,18 +2128,18 @@ llmCommand
     const status = await getLLMBackendStatus();
 
     if (options.json) {
-      console.log(JSON.stringify(status, null, 2));
+      process.stdout.write(JSON.stringify(status, null, 2) + "\n");
       return;
     }
 
     output.heading("LLM Backend Status");
-    console.log();
+    process.stdout.write("\n");
 
     if (status.available) {
-      console.log(`  ${icons.check} Provider: ${chalk.green(status.provider)}`);
+      process.stdout.write(`  ${icons.check} Provider: ${chalk.green(status.provider)}\n`);
     } else {
-      console.log(`  ${icons.cross} Not available`);
-      console.log(`  ${icons.bullet} ${chalk.dim(status.error)}`);
+      process.stdout.write(`  ${icons.cross} Not available\n`);
+      process.stdout.write(`  ${icons.bullet} ${chalk.dim(status.error)}\n`);
     }
   });
 
@@ -2236,29 +2218,19 @@ llmCommand
       }
 
       if (options.json) {
-        console.log(
-          JSON.stringify(
-            {
-              prompt: directive.prompt,
-              references: context.references,
-              result: result.content,
-            },
-            null,
-            2
-          )
-        );
+        process.stdout.write(JSON.stringify( { prompt: directive.prompt, references: context.references, result: result.content, }, null, 2 ) + "\n");
         return;
       }
 
       // Show result
       output.heading("LLM Result");
-      console.log();
-      console.log(chalk.bold("Prompt:"));
-      console.log(chalk.dim(directive.prompt));
-      console.log();
-      console.log(chalk.bold("Response:"));
-      console.log(result.content);
-      console.log();
+      process.stdout.write("\n");
+      process.stdout.write(chalk.bold("Prompt:") + "\n");
+      process.stdout.write(chalk.dim(directive.prompt) + "\n");
+      process.stdout.write("\n");
+      process.stdout.write(chalk.bold("Response:") + "\n");
+      process.stdout.write(result.content + "\n");
+      process.stdout.write("\n");
 
       // Apply if requested
       if (options.apply && result.content) {

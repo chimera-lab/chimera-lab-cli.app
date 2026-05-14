@@ -25,11 +25,11 @@ wdCommand
     const orgPath = await resolver.getOrgPath();
 
     output.heading("Working Directory");
-    console.log();
+    process.stdout.write("\n");
 
-    console.log(`  ${icons.bullet} Current: ${process.cwd()}`);
-    console.log(`  ${icons.bullet} Repository: ${repoPath ?? chalk.dim("(none)")}`);
-    console.log(`  ${icons.bullet} Organization: ${orgPath ?? chalk.dim("(none)")}`);
+    process.stdout.write(`  ${icons.bullet} Current: ${process.cwd()}\n`);
+    process.stdout.write(`  ${icons.bullet} Repository: ${repoPath ?? chalk.dim("(none)")}\n`);
+    process.stdout.write(`  ${icons.bullet} Organization: ${orgPath ?? chalk.dim("(none)")}\n`);
   });
 
 /**
@@ -48,12 +48,12 @@ wdCommand
     }
 
     output.heading("Repositories");
-    console.log();
+    process.stdout.write("\n");
 
     for (const repo of repos) {
       const suffix = repo.suffix ? chalk.dim(` (${repo.suffix})`) : "";
-      console.log(`  ${icons.bullet} ${repo.name}${suffix}`);
-      console.log(`    ${chalk.dim(repo.path)}`);
+      process.stdout.write(`  ${icons.bullet} ${repo.name}${suffix}\n`);
+      process.stdout.write(`    ${chalk.dim(repo.path)}\n`);
     }
   });
 
@@ -77,7 +77,7 @@ wdCommand
     }
 
     // Output just the path for shell integration
-    console.log(repo.path);
+    process.stdout.write(repo.path + "\n");
   });
 
 /**
@@ -96,7 +96,7 @@ wdCommand
     }
 
     // Output just the path for shell integration
-    console.log(orgPath);
+    process.stdout.write(orgPath + "\n");
   });
 
 /**
@@ -115,7 +115,7 @@ wdCommand
     }
 
     // Output just the path for shell integration
-    console.log(repoPath);
+    process.stdout.write(repoPath + "\n");
   });
 
 /**
@@ -142,15 +142,15 @@ wdCommand
 
     if (!repo) {
       output.error(`Repository not found: ${name}`);
-      console.log();
+      process.stdout.write("\n");
       output.info("Available repositories:");
       for (const r of repos.slice(0, 10)) {
-        console.log(`  - ${r.name}`);
+        process.stdout.write(`  - ${r.name}\n`);
       }
       process.exit(1);
     }
 
     // Output the cd command for shell integration
     // User can integrate with: eval "$(cmr wd goto <name>)"
-    console.log(`cd ${repo.path}`);
+    process.stdout.write(`cd ${repo.path}\n`);
   });

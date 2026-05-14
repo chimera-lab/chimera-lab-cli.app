@@ -101,7 +101,7 @@ submoduleCommand
       spinner.stop();
 
       if (options.json) {
-        console.log(JSON.stringify(enriched, null, 2));
+        process.stdout.write(JSON.stringify(enriched, null, 2) + "\n");
         return;
       }
 
@@ -111,19 +111,19 @@ submoduleCommand
       }
 
       output.heading(`Submodules (${enriched.length})`);
-      console.log();
+      process.stdout.write("\n");
 
       for (const sub of enriched) {
-        console.log(`  ${icons.bullet} ${chalk.cyan(sub.name)}`);
-        console.log(`    ${chalk.dim("Path:")} ${sub.path}`);
-        console.log(`    ${chalk.dim("URL:")} ${sub.url}`);
+        process.stdout.write(`  ${icons.bullet} ${chalk.cyan(sub.name)}\n`);
+        process.stdout.write(`    ${chalk.dim("Path:")} ${sub.path}\n`);
+        process.stdout.write(`    ${chalk.dim("URL:")} ${sub.url}\n`);
         if (sub.branch) {
-          console.log(`    ${chalk.dim("Branch:")} ${sub.branch}`);
+          process.stdout.write(`    ${chalk.dim("Branch:")} ${sub.branch}\n`);
         }
         if ("description" in sub && sub.description) {
-          console.log(`    ${chalk.dim("Overview:")} ${sub.description}`);
+          process.stdout.write(`    ${chalk.dim("Overview:")} ${sub.description}\n`);
         }
-        console.log();
+        process.stdout.write("\n");
       }
     } catch (error) {
       spinner.fail("Failed to list submodules");
@@ -192,7 +192,7 @@ submoduleCommand
       }
 
       output.heading("Submodule Status");
-      console.log();
+      process.stdout.write("\n");
 
       for (const sub of status) {
         const icon = sub.initialized
@@ -206,9 +206,9 @@ submoduleCommand
             : chalk.yellow("needs update")
           : chalk.red("not initialized");
 
-        console.log(`  ${icon} ${chalk.cyan(sub.name)} - ${state}`);
+        process.stdout.write(`  ${icon} ${chalk.cyan(sub.name)} - ${state}\n`);
         if (sub.commit) {
-          console.log(`    ${chalk.dim(sub.commit.substring(0, 8))}`);
+          process.stdout.write(`    ${chalk.dim(sub.commit.substring(0, 8))}\n`);
         }
       }
     } catch (error) {
@@ -311,11 +311,11 @@ submoduleCommand
       }
 
       output.heading(`Modified Submodules (${modifiedSubmodules.length})`);
-      console.log();
+      process.stdout.write("\n");
       for (const sub of modifiedSubmodules) {
-        console.log(`  ${icons.bullet} ${sub}`);
+        process.stdout.write(`  ${icons.bullet} ${sub}\n`);
       }
-      console.log();
+      process.stdout.write("\n");
 
       if (options.dryRun) {
         output.info("Dry run - no changes made");
@@ -411,11 +411,9 @@ submoduleCommand
         if (!options.quiet) {
           output.heading(`Executing in ${submodules.length} submodule(s)`);
           if (jobs > 1) {
-            console.log(
-              chalk.dim(`  ${groupCount} group(s), ${effectiveJobs} parallel, sequential within groups`)
-            );
+            process.stdout.write(chalk.dim(`  ${groupCount} group(s), ${effectiveJobs} parallel, sequential within groups`) + "\n");
           }
-          console.log();
+          process.stdout.write("\n");
         }
 
         const startTime = Date.now();
@@ -469,7 +467,7 @@ submoduleCommand
               case "start":
                 if (jobs === 1) {
                   // Sequential: show header
-                  console.log(chalk.cyan(`Entering '${sub.path}'`));
+                  process.stdout.write(chalk.cyan(`Entering '${sub.path}'`) + "\n");
                 }
                 break;
               case "stdout":
@@ -513,12 +511,12 @@ submoduleCommand
 
                 if (jobs === 1) {
                   // Sequential: show result immediately
-                  console.log(resultLine);
-                  console.log();
+                  process.stdout.write(resultLine + "\n");
+                  process.stdout.write("\n");
                 } else {
                   // Parallel: clear progress bar, print result + buffered output, re-render progress bar
                   if (process.stdout.isTTY) clearLine();
-                  console.log(resultLine);
+                  process.stdout.write(resultLine + "\n");
                   if (!r.skipped) {
                     if (r.stdout.trim()) {
                       process.stdout.write(r.stdout.endsWith("\n") ? r.stdout : r.stdout + "\n");
@@ -538,13 +536,13 @@ submoduleCommand
         // Clear progress bar for parallel mode (TTY only)
         if (jobs > 1 && !options.quiet && process.stdout.isTTY) {
           clearLine();
-          console.log(renderProgress(completedCount, totalCount));
+          process.stdout.write(renderProgress(completedCount, totalCount) + "\n");
         }
 
         const totalElapsed = ((Date.now() - startTime) / 1000).toFixed(1);
 
         // Summary
-        console.log();
+        process.stdout.write("\n");
         if (result.failedCount === 0 && result.skippedCount === 0) {
           output.success(`All ${result.successCount} submodule(s) completed successfully in ${totalElapsed}s`);
         } else {
@@ -560,10 +558,10 @@ submoduleCommand
           // List failed repos (output already shown inline per submodule)
           const failedResults = completedResults.filter((r) => !r.success && !r.skipped);
           if (failedResults.length > 0) {
-            console.log();
+            process.stdout.write("\n");
             output.error("Failed repositories:");
             for (const f of failedResults) {
-              console.log(`  ${icons.cross} ${f.path} (exit ${f.exitCode})`);
+              process.stdout.write(`  ${icons.cross} ${f.path} (exit ${f.exitCode})\n`);
             }
           }
         }

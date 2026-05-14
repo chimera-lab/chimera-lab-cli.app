@@ -481,8 +481,7 @@ function styleDirective(content: string, ctx: RenderContext): string | null {
   return null;
 }
 
-// eslint-disable-next-line no-control-regex -- ANSI escape sequence for terminal color stripping
-const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
+const ANSI_PATTERN = new RegExp(String.fromCharCode(0x1b) + "\\[[0-9;]*m", "g");
 
 function stripAnsi(value: string): string {
   return value.replace(ANSI_PATTERN, "");

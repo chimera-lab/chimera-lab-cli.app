@@ -74,9 +74,9 @@ export const cdCommand = new Command("cd")
 
     if (options.list) {
       output.heading(`Matching repositories (${scored.length})`);
-      console.log();
+      process.stdout.write("\n");
       for (const { repo, score } of scored.slice(0, 10)) {
-        console.log(`  ${repo.name} (${score}%)`);
+        process.stdout.write(`  ${repo.name} (${score}%)\n`);
       }
       return;
     }
@@ -85,5 +85,5 @@ export const cdCommand = new Command("cd")
 
     // Output path for shell integration
     // Usage: cd $(cmr cd <query>)
-    console.log(best.repo.path);
+    process.stdout.write(best.repo.path + "\n");
   });

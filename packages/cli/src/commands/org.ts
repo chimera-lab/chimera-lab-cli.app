@@ -99,7 +99,7 @@ function generateTreeOutput(repos: Array<{ name: string; suffix?: string; level:
     const indent = "  ".repeat(depth);
     const icon = repo.isTemplate ? "📦" : repo.suffix === ".topic" ? "📚" : "📁";
     const suffix = repo.suffix ? chalk.dim(` (${repo.suffix})`) : "";
-    console.log(`${indent}${icon} ${repo.name}${suffix}`);
+    process.stdout.write(`${indent}${icon} ${repo.name}${suffix}\n`);
     const children = childrenOf.get(repo.path) ?? [];
     for (const child of children) {
       printNode(child, depth + 1);
@@ -157,7 +157,7 @@ orgCommand
 
       switch (format) {
         case "json":
-          console.log(JSON.stringify(repos, null, 2));
+          process.stdout.write(JSON.stringify(repos, null, 2) + "\n");
           break;
 
         case "tree":
@@ -166,17 +166,17 @@ orgCommand
             return;
           }
           output.heading(`Repositories (${repos.length})`);
-          console.log();
+          process.stdout.write("\n");
           generateTreeOutput(repos);
           break;
 
         case "graphml":
-          console.log(generateGraphML(repos));
+          process.stdout.write(generateGraphML(repos) + "\n");
           break;
 
         case "md": {
           if (repos.length === 0) {
-            console.log("_No repositories found._");
+            process.stdout.write("_No repositories found._" + "\n");
             return;
           }
           const headers = ["Name", "Suffix", "Level", "Path"];
@@ -186,7 +186,7 @@ orgCommand
             String(repo.level),
             repo.path.replace(process.cwd() + "/", ""),
           ]);
-          console.log(renderMarkdownTable(headers, rows));
+          process.stdout.write(renderMarkdownTable(headers, rows) + "\n");
           break;
         }
 
@@ -198,7 +198,7 @@ orgCommand
           }
 
           output.heading(`Repositories (${repos.length})`);
-          console.log();
+          process.stdout.write("\n");
 
           const headers = ["Name", "Suffix", "Level", "Path"];
           const rows = repos.map((repo) => [
@@ -236,7 +236,7 @@ orgCommand
 
     const config = await service.getOrgInfo();
     output.heading(config?.name ?? "Organization");
-    console.log();
+    process.stdout.write("\n");
 
     generateTreeOutput(repos);
   });
@@ -263,7 +263,7 @@ orgCommand
     if (format === "md") {
       const content = await service.getTopicBulletList({ depth, rootPath });
       spinner.stop();
-      console.log(content);
+      process.stdout.write(content + "\n");
       return;
     }
 
@@ -277,7 +277,7 @@ orgCommand
 
     switch (format) {
       case "json":
-        console.log(JSON.stringify(topicRepos, null, 2));
+        process.stdout.write(JSON.stringify(topicRepos, null, 2) + "\n");
         break;
 
       case "table":
@@ -288,7 +288,7 @@ orgCommand
         }
 
         output.heading(`Topic Repositories (${topicRepos.length})`);
-        console.log();
+        process.stdout.write("\n");
 
         const headers = ["Name", "Level", "Path"];
         const rows = topicRepos.map((repo) => [
@@ -339,7 +339,7 @@ orgCommand
 
     switch (format) {
       case "json":
-        console.log(JSON.stringify({ ...stats, contacts: orgContacts }, null, 2));
+        process.stdout.write(JSON.stringify({ ...stats, contacts: orgContacts }, null, 2) + "\n");
         break;
 
       case "md": {
@@ -355,47 +355,47 @@ orgCommand
         }
         if (orgContacts.securityEmail) entries["Security contact"] = orgContacts.securityEmail;
         if (orgContacts.authorName) entries["Author"] = orgContacts.authorName + (orgContacts.authorEmail ? ` <${orgContacts.authorEmail}>` : "");
-        console.log(renderMarkdownStats(entries));
+        process.stdout.write(renderMarkdownStats(entries) + "\n");
         break;
       }
 
       case "table":
       default:
         output.heading("Organization Statistics");
-        console.log();
+        process.stdout.write("\n");
 
-        console.log(`  ${icons.bullet} Total repositories: ${chalk.bold(stats.totalRepos)}`);
-        console.log(`  ${icons.bullet} Templates: ${chalk.bold(stats.templateCount)}`);
-        console.log();
+        process.stdout.write(`  ${icons.bullet} Total repositories: ${chalk.bold(stats.totalRepos)}\n`);
+        process.stdout.write(`  ${icons.bullet} Templates: ${chalk.bold(stats.templateCount)}\n`);
+        process.stdout.write("\n");
 
         // By suffix
         output.heading("By Suffix");
         for (const [suffix, count] of Object.entries(stats.bySuffix)) {
-          console.log(`  ${icons.bullet} ${suffix}: ${count}`);
+          process.stdout.write(`  ${icons.bullet} ${suffix}: ${count}\n`);
         }
-        console.log();
+        process.stdout.write("\n");
 
         // By level
         output.heading("By Level");
         for (const [level, count] of Object.entries(stats.byLevel)) {
-          console.log(`  ${icons.bullet} Level ${level}: ${count}`);
+          process.stdout.write(`  ${icons.bullet} Level ${level}: ${count}\n`);
         }
 
         // Contact info
         if (orgContacts.securityEmail || orgContacts.authorName) {
-          console.log();
+          process.stdout.write("\n");
           output.heading("Contacts");
           if (orgContacts.securityEmail) {
-            console.log(`  ${icons.bullet} Security: ${chalk.cyan(orgContacts.securityEmail)}`);
+            process.stdout.write(`  ${icons.bullet} Security: ${chalk.cyan(orgContacts.securityEmail)}\n`);
           }
           if (orgContacts.authorName) {
             const nameWithEmail = orgContacts.authorEmail
               ? `${orgContacts.authorName} <${orgContacts.authorEmail}>`
               : orgContacts.authorName;
-            console.log(`  ${icons.bullet} Author: ${nameWithEmail}`);
+            process.stdout.write(`  ${icons.bullet} Author: ${nameWithEmail}\n`);
           }
         } else {
-          console.log();
+          process.stdout.write("\n");
           output.warning(`No contact info configured. Run: cmr config org set-contact`);
         }
         break;
@@ -478,7 +478,7 @@ orgCommand
         writeFileSync(resolve(process.cwd(), options.output), json);
         output.success(`Exported to ${options.output}`);
       } else {
-        console.log(json);
+        process.stdout.write(json + "\n");
       }
     }
   );
@@ -491,7 +491,7 @@ orgCommand
   .description("Show all repository-type suffixes and their purposes")
   .action(() => {
     output.heading("Repository Types");
-    console.log();
+    process.stdout.write("\n");
     const headers = ["Suffix", "Purpose"];
     const rows = Object.entries(SUFFIX_DESCRIPTIONS).map(([suffix, purpose]) => [suffix, purpose]);
     printTable(headers, rows, [20, 80]);
@@ -542,7 +542,7 @@ orgCommand
     }
     lines.push("```");
 
-    console.log(lines.join("\n"));
+    process.stdout.write(lines.join("\n") + "\n");
   });
 
 /**
@@ -566,7 +566,7 @@ orgCommand
     }
 
     output.heading(`Submodules (${submodules.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const resolver = new PathResolver();
     const headers = ["Name", "Type", "Path"];
@@ -607,7 +607,7 @@ orgCommand
     }
 
     output.heading(`Popular Repositories (${repos.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const headers = ["Repository", "Stars", "Language", "Description"];
     const rows = repos.map((r) => [
@@ -641,7 +641,7 @@ orgCommand
     }
 
     output.heading(`Pinned Repositories (${pinned.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const headers = ["Repository", "Stars", "Language", "Description"];
     const rows = pinned.map((r) => [
@@ -681,7 +681,7 @@ orgCommand
     }
 
     output.heading(`Recently Updated Repositories (${repos.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const headers = ["Repository", "Language", "Last Push", "Description"];
     const rows = repos.map((r) => [
@@ -717,7 +717,7 @@ orgCommand
     }
 
     output.heading(`Recent Releases (${releases.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const headers = ["Repository", "Release", "Published"];
     const rows = releases.map((r) => [
@@ -768,7 +768,7 @@ orgCommand
     tools.sort((a, b) => a.name.localeCompare(b.name));
 
     output.heading(`Tools (${tools.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const headers = ["Tool", "Type", "Tags", "Description"];
     const rows = tools.map((t) => [
@@ -799,12 +799,12 @@ orgCommand
     spinner.stop();
 
     if (contributors.length === 0) {
-      console.log("_No activity data available. Set GITHUB_TOKEN to enable._");
+      process.stdout.write("_No activity data available. Set GITHUB_TOKEN to enable._" + "\n");
       return;
     }
 
     output.heading(`Top Contributors (${contributors.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const headers = ["Contributor", "Contributions", "Profile"];
     const rows = contributors.map((c) => [
@@ -834,12 +834,12 @@ orgCommand
     spinner.stop();
 
     if (activity.length === 0) {
-      console.log("_No activity data available. Set GITHUB_TOKEN to enable._");
+      process.stdout.write("_No activity data available. Set GITHUB_TOKEN to enable._" + "\n");
       return;
     }
 
     output.heading(`Recent Activity (${activity.length})`);
-    console.log();
+    process.stdout.write("\n");
 
     const headers = ["Date", "Repository", "Commits"];
     const rows = activity.map((a) => [a.date, a.repo, String(a.commits)]);

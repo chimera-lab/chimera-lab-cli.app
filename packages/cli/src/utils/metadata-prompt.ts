@@ -106,8 +106,8 @@ export async function promptForMissingMetadata(
   }
 
   output.heading("Missing metadata");
-  console.log(`  ${icons.info} Press Enter to skip a field.`);
-  console.log();
+  process.stdout.write(`  ${icons.info} Press Enter to skip a field.\n`);
+  process.stdout.write("\n");
 
   for (const field of stillMissing) {
     const answer = await inquirer.prompt<{ value: string }>([

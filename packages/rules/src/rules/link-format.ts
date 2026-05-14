@@ -28,8 +28,9 @@ export class LinkFormatRule extends BaseRule {
       }
     }
 
-    // Regex for bare URLs
-    const bareUrlRegex = /(?<![([](https?:\/\/[^\s)>\]]+)(?![)\]])/g;
+    // Regex for bare URLs — two separate lookbehinds avoid a character class
+    // containing [ which TypeScript rejects as ambiguous
+    const bareUrlRegex = /(?<![(])(?<!\[)(https?:\/\/[^\s)>\]]+)(?![)\]])/g;
 
     for (let i = 0; i < lines.length; i++) {
       const lineNum = i + 1;

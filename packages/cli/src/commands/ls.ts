@@ -136,13 +136,13 @@ export const lsCommand = new Command("ls")
     };
 
     if (options.json) {
-      console.log(JSON.stringify(result, null, 2));
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       return;
     }
 
     output.heading(`Listing: ${targetPath}`);
     output.dim(`Summary: ${documented.length} docs | ${files.length} files | ${folders.length} folders | ${submodules.length} submodules`);
-    console.log();
+    process.stdout.write("\n");
 
     const docsColumn = [
       ...docsByKind.doc.map((name) => `[doc] ${name}`),

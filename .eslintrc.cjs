@@ -29,6 +29,13 @@ module.exports = {
       files: ["*.test.ts", "*.spec.ts"],
       rules: {
         "@typescript-eslint/no-explicit-any": "off",
+        "no-console": "off",
+      },
+    },
+    {
+      files: ["packages/cli/src/utils/console.ts"],
+      rules: {
+        "no-console": "off",
       },
     },
   ],
