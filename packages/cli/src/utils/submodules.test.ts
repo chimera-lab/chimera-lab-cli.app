@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@chimera-lab/services", () => {
   return {
     GitClient: class {
-      constructor(_repoPath: string) {}
+      constructor(_repoPath: string) { }
 
       async getSubmoduleIgnorePatterns(): Promise<string[]> {
         return ["packages/template/**", "docs/vendor/**"];

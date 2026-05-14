@@ -247,7 +247,7 @@ metaCommand
     }
 
     if (options.json) {
-      process.stdout.write(JSON.stringify( { mode: options.apply ? "apply" : "dry-run", metadata: parsed.data, }, null, 2 ) + "\n");
+      process.stdout.write(JSON.stringify({ mode: options.apply ? "apply" : "dry-run", metadata: parsed.data, }, null, 2) + "\n");
       if (options.apply) {
         service.saveMetadata(parsed.data);
       }
@@ -511,7 +511,7 @@ metaCommand
         });
 
         if (options.json) {
-          process.stdout.write(JSON.stringify( { mode: options.dryRun ? "dry-run" : "apply", filled: r.filled, inferred: r.inferred, skipped: r.skipped, metadata: r.metadata, }, null, 2 ) + "\n");
+          process.stdout.write(JSON.stringify({ mode: options.dryRun ? "dry-run" : "apply", filled: r.filled, inferred: r.inferred, skipped: r.skipped, metadata: r.metadata, }, null, 2) + "\n");
           return;
         }
 
@@ -627,7 +627,7 @@ metaCommand
     const missing = listMissingFields(current, { onlyImportant: options.importantOnly });
 
     if (options.json) {
-      process.stdout.write(JSON.stringify( missing.map(f => ({ key: f.key, label: f.label, important: !!f.important })), null, 2 ) + "\n");
+      process.stdout.write(JSON.stringify(missing.map(f => ({ key: f.key, label: f.label, important: !!f.important })), null, 2) + "\n");
       return;
     }
 

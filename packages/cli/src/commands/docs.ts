@@ -2218,7 +2218,7 @@ llmCommand
       }
 
       if (options.json) {
-        process.stdout.write(JSON.stringify( { prompt: directive.prompt, references: context.references, result: result.content, }, null, 2 ) + "\n");
+        process.stdout.write(JSON.stringify({ prompt: directive.prompt, references: context.references, result: result.content, }, null, 2) + "\n");
         return;
       }
 
