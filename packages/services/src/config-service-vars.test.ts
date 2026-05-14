@@ -19,8 +19,10 @@ vi.mock("./json-io.js", () => ({
   writeJsonFile: vi.fn(() => ({ success: true })),
 }));
 
+import type { RepoConfig } from "@chimera-lab/core";
 import { ConfigService } from "./config-service.js";
 import { readValidatedJsonFile } from "./json-io.js";
+import type { JsonReadResult } from "./json-io.js";
 
 const mockReadFile = vi.mocked(readValidatedJsonFile);
 
@@ -28,7 +30,7 @@ describe("ConfigService vars normalisation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Clear static cache between tests
-    (ConfigService as any).settingsCache = new Map();
+    (ConfigService as unknown as { settingsCache: Map<string, unknown> }).settingsCache = new Map();
   });
 
   it("normalises legacy vars Record format to VarDefinition[]", () => {
@@ -41,7 +43,7 @@ describe("ConfigService vars normalisation", () => {
         message: "Schema validation failed",
         issues: [],
       },
-    } as any);
+    } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     const result = service.loadConfig();
@@ -64,7 +66,7 @@ describe("ConfigService vars normalisation", () => {
         message: "Schema validation failed",
         issues: [],
       },
-    } as any);
+    } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     const result = service.loadConfig();
@@ -81,7 +83,7 @@ describe("ConfigService vars normalisation", () => {
     mockReadFile.mockReturnValue({
       data: { vars: [{ key: "org.author.name", value: "Bob" }] },
       raw: { vars: [{ key: "org.author.name", value: "Bob" }] },
-    } as any);
+    } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     const result = service.loadConfig();

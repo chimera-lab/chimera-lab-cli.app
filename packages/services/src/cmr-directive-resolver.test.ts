@@ -340,7 +340,7 @@ describe("CmrDirectiveResolver", () => {
     defaultRegistry.register({
       group: "test",
       subcommand: "no-error",
-      handler: async () => ({ success: false } as any),
+      handler: async () => ({ success: false }),
     });
     const result = await resolver.resolve(makeCmrDirective("test.no-error"));
     expect(result.success).toBe(false);

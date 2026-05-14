@@ -11,8 +11,10 @@ vi.mock("./json-io.js", () => ({
   writeJsonFile: vi.fn(() => ({ success: true })),
 }));
 
+import type { RepoConfig } from "@chimera-lab/core";
 import { ConfigService } from "./config-service.js";
 import { readValidatedJsonFile } from "./json-io.js";
+import type { JsonReadResult } from "./json-io.js";
 
 const mockReadFile = vi.mocked(readValidatedJsonFile);
 
@@ -20,7 +22,7 @@ describe("ConfigService llm and display", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Clear static caches between tests
-    (ConfigService as any).settingsCache = new Map();
+    (ConfigService as unknown as { settingsCache: Map<string, unknown> }).settingsCache = new Map();
   });
 
   it("returns header prompt from settings", () => {
@@ -34,7 +36,7 @@ describe("ConfigService llm and display", () => {
         },
       },
       raw: {},
-    } as any);
+    } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     expect(service.getHeaderPrompt("Overview")).toBe("Write a concise overview paragraph.");
@@ -46,7 +48,7 @@ describe("ConfigService llm and display", () => {
     mockReadFile.mockReturnValue({
       data: { version: 1 },
       raw: {},
-    } as any);
+    } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     expect(service.getHeaderPrompt("Overview")).toBeUndefined();
@@ -60,7 +62,7 @@ describe("ConfigService llm and display", () => {
         },
       },
       raw: {},
-    } as any);
+    } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     expect(service.loadConfig()?.display?.colors).toEqual({ h1: "bold.yellow", code: "green" });
@@ -70,14 +72,14 @@ describe("ConfigService llm and display", () => {
     mockReadFile.mockReturnValue({
       data: { version: 1 },
       raw: {},
-    } as any);
+    } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     expect(service.loadConfig()?.display?.colors).toBeUndefined();
   });
 
   it("minimizes settings including llm and display", () => {
-    mockReadFile.mockReturnValue({ data: null, raw: {} } as any);
+    mockReadFile.mockReturnValue({ data: null, raw: {} } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     const minimized = service.minimizeConfig({
@@ -90,7 +92,7 @@ describe("ConfigService llm and display", () => {
   });
 
   it("minimizes settings omitting empty llm and display", () => {
-    mockReadFile.mockReturnValue({ data: null, raw: {} } as any);
+    mockReadFile.mockReturnValue({ data: null, raw: {} } as JsonReadResult<RepoConfig>);
 
     const service = new ConfigService("/fake/repo");
     const minimized = service.minimizeConfig({
