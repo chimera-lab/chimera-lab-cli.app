@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+
+echo "Running pre-commit checks..."
+
+# Formatting
+echo "› pnpm format"
+pnpm format
+
+# Lint
+echo "› pnpm lint"
+pnpm lint
+
+# Documentation validation
+echo "› cmr docs check --strict"
+cmr docs check --strict
+
+echo "Pre-commit checks passed."

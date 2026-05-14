@@ -50,48 +50,43 @@ help:
 	@echo "  --------------"
 	@echo "  cmr-pipeline         Run full CMR pipeline (render → check)"
 
-# Installation - customize for your project type
+# Installation
 install:
-	@echo "Install project dependencies"
-	# Add installation commands for your project type
+	pnpm install
 
-# Testing - customize for your project type
+# Testing
 test:
-	@echo "Run tests"
-	# Add testing commands for your project type
+	pnpm test
 
-# Code quality - customize for your project type
+# Code quality
 lint:
-	@echo "Run linting checks"
-	# Add language-specific linting commands
+	pnpm lint
 
 format:
-	@echo "Format code"
-	# Add language-specific formatting commands
+	pnpm format
 
 check: lint test
 
 # Development setup
 setup:
-	@echo "Setup development environment"
-	@cp .github/hooks/pre-push .git/hooks/pre-push
-	@chmod +x .git/hooks/pre-push
-	@echo "Installed pre-push hook"
+	@GIT_HOOKS_DIR=$$(git rev-parse --git-dir)/hooks; \
+	cp .github/hooks/pre-commit $$GIT_HOOKS_DIR/pre-commit; \
+	chmod +x $$GIT_HOOKS_DIR/pre-commit; \
+	echo "Installed pre-commit hook"; \
+	cp .github/hooks/pre-push $$GIT_HOOKS_DIR/pre-push; \
+	chmod +x $$GIT_HOOKS_DIR/pre-push; \
+	echo "Installed pre-push hook"
 
-# Build and release - customize for your project type
+# Build and release
 clean:
-	rm -rf build/
-	rm -rf dist/
-	# Add cleanup commands for your project type
+	pnpm -r exec rm -rf dist/
 
 build: clean
-	@echo "Build project"
-	# Add build commands for your project type
+	pnpm -r build
 
 # Documentation
 docs:
-	@echo "Generate documentation"
-	# Add documentation generation commands
+	cmr docs render --apply
 
 # CMR - Checks
 cmr-check-config:
