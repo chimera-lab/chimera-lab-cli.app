@@ -35,7 +35,7 @@
     "@types/markdown-it": "^14.0.0"
   },
   "license": "Apache-2.0",
-  "author": "chimera-lab <contact@chimera-lab.com> (https://www.chimera-lab.com)",
+  "author": "chimera-lab <info@chimera-lab.com> (https://www.chimera-lab.com)",
   "homepage": "https://github.com/chimera-lab/chimera-lab-cli.app#readme",
   "repository": {
     "type": "git",

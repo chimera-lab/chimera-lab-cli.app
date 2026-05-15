@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@chimera-lab/core": "workspace:*",
-    "glob": "^10.3.0",
+    "glob": "^11.0.0",
     "minimatch": "^10.2.5",
     "simple-git": "^3.22.0",
     "yaml": "^2.3.0",
@@ -29,7 +29,7 @@
     "@types/glob": "^8.1.0"
   },
   "license": "Apache-2.0",
-  "author": "chimera-lab <contact@chimera-lab.com> (https://www.chimera-lab.com)",
+  "author": "chimera-lab <info@chimera-lab.com> (https://www.chimera-lab.com)",
   "homepage": "https://github.com/chimera-lab/chimera-lab-cli.app#readme",
   "repository": {
     "type": "git",
