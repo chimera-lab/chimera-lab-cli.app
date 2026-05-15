@@ -60,7 +60,7 @@ Together these components support the central workflow of the project: discover 
 
 ## :books: References
 
-- [:page_facing_up: ../../README.md](../../README.md)
+- [:page_facing_up: ../README.md](../README.md)
 - [:page_facing_up: STRUCTURE.md](STRUCTURE.md)
 - [:page_facing_up: ORGANIZATION.md](ORGANIZATION.md)
 - [:page_facing_up: ROADMAP.md](ROADMAP.md)
