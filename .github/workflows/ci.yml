@@ -86,7 +86,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install cmr
-        run: npm install -g chimera-lab-cli
+        run: npm install -g @chimera-lab/cli
 
       - name: Check documentation
-        run: cmr docs check --strict
+        run: npx cmr docs check --strict
