@@ -18,7 +18,7 @@ import {
   RepairOriginService,
 } from "@chimera-lab/services";
 import { getDocumentCounts } from "@chimera-lab/documents";
-import { inferRepoType, resolveRepoTypePolicy } from "@chimera-lab/core";
+import { resolveRepoType, resolveRepoTypePolicy } from "@chimera-lab/core";
 import { output, icons } from "../utils/console.js";
 import { runMetaInit } from "./meta.js";
 
@@ -534,7 +534,7 @@ templateCommand
     );
     spinner.stop();
 
-    const repoType = inferRepoType(basename(repoPath));
+    const repoType = resolveRepoType(repoPath);
     const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
 
     output.heading("Template Status");
@@ -738,7 +738,7 @@ templateCommand
       const hasListedExtraFiles = listedExtraFiles.length > 0;
       spinner.stop();
 
-      const repoType = inferRepoType(basename(repoPath));
+      const repoType = resolveRepoType(repoPath);
       const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
       const isTemplateSource = repoTypePolicy.isTemplateSource ?? false;
 

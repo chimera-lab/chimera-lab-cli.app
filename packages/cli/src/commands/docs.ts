@@ -6,7 +6,7 @@
 
 import { Command } from "commander";
 import { readFileSync, existsSync } from "node:fs";
-import { resolve, basename } from "node:path";
+import { resolve } from "node:path";
 import { globSync } from "glob";
 import ora from "ora";
 import chalk from "chalk";
@@ -27,7 +27,7 @@ import {
   parseCodeDirectives,
   parseLinkDirectives,
   asRecord,
-  inferRepoType,
+  resolveRepoType,
   resolveRepoTypePolicy,
   stripGeneratedVarDeclarations,
 } from "@chimera-lab/core";
@@ -656,7 +656,7 @@ docsCommand
       }
 
       // Process files
-      const repoType = inferRepoType(basename(cwd));
+      const repoType = resolveRepoType(cwd);
       // Merge repo-type policy disabled rules into the set
       const checkPolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
       for (const r of checkPolicy.disabledRules ?? []) disabledRules.add(r);
@@ -772,7 +772,7 @@ const renderCommand = docsCommand
       }
 
       // Resolve policy-based phase skipping (e.g. .template repos skip "llm")
-      const repoType = inferRepoType(basename(cwd));
+      const repoType = resolveRepoType(cwd);
       const repoTypePolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
       // Merge policy skipRenderPhases into the CLI --skip set.
       // Note: RenderPhase uses "var" but the skip-set convention uses "vars".
@@ -1668,7 +1668,7 @@ docsCommand
         rules = rules.filter((rule) => !disabledRules.has(rule.name));
       }
 
-      const repoType = inferRepoType(basename(cwd));
+      const repoType = resolveRepoType(cwd);
       // Merge repo-type policy disabled rules into the set
       const fixPolicy = resolveRepoTypePolicy(repoType ? `.${repoType}` : "");
       for (const r of fixPolicy.disabledRules ?? []) disabledRules.add(r);

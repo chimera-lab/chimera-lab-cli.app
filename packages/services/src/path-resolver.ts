@@ -8,6 +8,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { simpleGit } from "simple-git";
 import type { RepoModel, RepoSuffix } from "@chimera-lab/core";
+import { resolveRepoType } from "@chimera-lab/core";
 
 /**
  * Known repository suffixes
@@ -185,9 +186,12 @@ export class PathResolver {
   }
 
   /**
-   * Check if directory is an organization root
+   * Check if directory is an organization root.
+   * A repo whose type resolves to "org" (meta.json or `.org` suffix) is one;
+   * otherwise fall back to counting repo-suffixed children.
    */
   private isOrgRoot(path: string): boolean {
+    if (resolveRepoType(path) === "org") return true;
     try {
       const entries = readdirSync(path, { withFileTypes: true });
       let repoCount = 0;
