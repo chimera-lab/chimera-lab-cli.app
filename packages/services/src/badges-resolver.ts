@@ -16,8 +16,18 @@
  * Extra directive attributes (e.g. style="for-the-badge") override the config values.
  */
 
-import type { BadgesDirective, BadgeDefinition } from "@chimera-lab/core";
+import type { BadgesDirective, BadgeDefinition, RepoMetadata } from "@chimera-lab/core";
 import { ConfigResolver } from "./config-resolver.js";
+import { ConfigService } from "./config-service.js";
+import {
+  badgeOmittedComment,
+  detectLicense,
+  getLastCommitDate,
+  getLocalIssuesCount,
+} from "./local-repo-data.js";
+
+/** Matches the metric of a dynamic GitHub API endpoint, e.g. `license` in img.shields.io/github/license/... */
+const GITHUB_METRIC_PATTERN = /img\.shields\.io\/github\/([a-z-]+)\//;
 
 /**
  * Interpolate `{key}` placeholders in a template string using the provided vars map.
@@ -95,6 +105,60 @@ function renderBadge(def: BadgeDefinition, vars: Record<string, string>): string
   return img;
 }
 
+/**
+ * Whether the definition uses a dynamic GitHub API endpoint (shields.io `github/*`).
+ */
+function isGithubBadge(def: BadgeDefinition): boolean {
+  return !!def.src && GITHUB_METRIC_PATTERN.test(def.src);
+}
+
+/**
+ * Replace a dynamic GitHub API badge for a repository that is not public.
+ * License and last commit are rebuilt from local data; issues come from meta.json
+ * when GitHub-created issues are known. Other metrics are omitted with a comment.
+ * Returns the replacement definition, or an HTML comment when the badge is omitted.
+ */
+function localizePrivateBadge(
+  def: BadgeDefinition,
+  repoPath: string,
+  meta: RepoMetadata | null
+): BadgeDefinition | string {
+  const metric = def.src?.match(GITHUB_METRIC_PATTERN)?.[1];
+  const staticDef: BadgeDefinition = { ...def, src: undefined };
+  const staticBadge = (label: string, message: string): BadgeDefinition => ({
+    ...staticDef,
+    label,
+    message,
+    color: "blue",
+  });
+
+  switch (metric) {
+    case "license": {
+      const license = detectLicense(repoPath);
+      return license
+        ? staticBadge("license", license)
+        : badgeOmittedComment(def.name, "no local LICENSE file");
+    }
+    case "last-commit": {
+      const date = getLastCommitDate(repoPath);
+      return date
+        ? staticBadge("last commit", date)
+        : badgeOmittedComment(def.name, "no local git history");
+    }
+    case "issues": {
+      const count = getLocalIssuesCount(meta);
+      return count !== null
+        ? staticBadge("issues", String(count))
+        : badgeOmittedComment(def.name, "no GitHub issues known in meta.json");
+    }
+    default:
+      return badgeOmittedComment(
+        def.name,
+        "GitHub API endpoint is unavailable for private repositories"
+      );
+  }
+}
+
 export interface BadgesResolveResult {
   /** Rendered markdown — one badge per entry, joined with a space */
   markdown: string;
@@ -155,6 +219,14 @@ export class BadgesResolver {
           directive.overrides && Object.keys(directive.overrides).length > 0
             ? { ...def, ...directive.overrides }
             : def;
+        if (isGithubBadge(effective)) {
+          const meta = new ConfigService(this.repoPath).loadMetadata();
+          if (meta?.repo?.public !== true) {
+            const localized = localizePrivateBadge(effective, this.repoPath, meta);
+            rendered.push(typeof localized === "string" ? localized : renderBadge(localized, vars));
+            continue;
+          }
+        }
         rendered.push(renderBadge(effective, vars));
       } else {
         missing.push(name);

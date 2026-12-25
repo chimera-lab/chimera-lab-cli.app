@@ -22,6 +22,7 @@ import type { ListNode, TableNode, CardNode } from "@chimera-lab/core";
 import { evalBindingAsArray } from "@chimera-lab/core";
 import type { DirectiveVisitor, BindingScope } from "./visitor.js";
 import { mdTable } from "../directives/utils.js";
+import { badgeOmittedComment } from "../local-repo-data.js";
 
 /** Shields.io badge types supported by the `badges` card attribute. */
 const BADGE_BUILDERS: Record<string, (slug: string) => string> = {
@@ -54,7 +55,8 @@ function shieldsBadgeEncode(s: string): string {
  *   `local_issues`      — stringified count, e.g. "0"
  *
  * For **private** repos, static badges with local data replace the
- * GitHub API endpoints that cannot access private repos.
+ * GitHub API endpoints that cannot access private repos. Badges that cannot be
+ * built from local data are replaced by an HTML comment explaining why.
  * Unknown badge types are silently skipped.
  */
 function buildGithubBadges(
@@ -79,17 +81,18 @@ function buildGithubBadges(
       if (isPrivate) {
         if (t === "license") {
           const lic = extras["local_license"];
-          if (!lic) return "";
+          if (!lic) return badgeOmittedComment(t, "no local LICENSE file");
           return `[![License](https://img.shields.io/badge/license-${shieldsBadgeEncode(lic)}-blue?style=flat-square)](https://github.com/${slug}/blob/main/LICENSE)`;
         }
         if (t === "last-commit") {
           const date = extras["local_last_commit"];
-          if (!date) return "";
+          if (!date) return badgeOmittedComment(t, "no local git history");
           return `![Last commit](https://img.shields.io/badge/last_commit-${shieldsBadgeEncode(date)}-blue?style=flat-square)`;
         }
         if (t === "issues") {
           const count = extras["local_issues"];
-          if (count === "" || count === undefined) return "";
+          if (count === "" || count === undefined)
+            return badgeOmittedComment(t, "no GitHub issues known in meta.json");
           const n = parseInt(count, 10);
           const color = isNaN(n)
             ? "lightgrey"
@@ -100,7 +103,12 @@ function buildGithubBadges(
                 : "orange";
           return `[![Issues](https://img.shields.io/badge/issues-${count}-${color}?style=flat-square)](https://github.com/${slug}/issues)`;
         }
-        // stars: no local data available — skip for private repos
+        if (t === "stars") {
+          return badgeOmittedComment(
+            t,
+            "GitHub API endpoint is unavailable for private repositories"
+          );
+        }
         return "";
       }
 

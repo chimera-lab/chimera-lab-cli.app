@@ -59,9 +59,10 @@ export function getLastCommitDate(repoPath: string): string | null {
 }
 
 /**
- * Get the local issue count from repository metadata.
- * Returns the number of issues tracked in meta.json `repo.issues.repo`, or null
- * when the field is not present (meaning no sync has occurred).
+ * Get the open issue count from repository metadata.
+ * Counts entries in meta.json `repo.issues.repo` that exist on GitHub (`is_created`)
+ * and are still open. Local-only issues are excluded. Returns null when no entry
+ * is known to exist on GitHub, so the badge is omitted rather than showing a wrong count.
  */
 export function getLocalIssuesCount(meta: RepoMetadata | null): number | null {
   const repoExtra = meta?.repo as Record<string, unknown> | undefined;
@@ -70,5 +71,17 @@ export function getLocalIssuesCount(meta: RepoMetadata | null): number | null {
   if (!issues || typeof issues !== "object") return null;
   const repoIssues = (issues as Record<string, unknown>)["repo"];
   if (!Array.isArray(repoIssues)) return null;
-  return repoIssues.length;
+  const created = repoIssues.filter(
+    (issue): issue is Record<string, unknown> =>
+      typeof issue === "object" && issue !== null && issue["is_created"] === true
+  );
+  if (created.length === 0) return null;
+  return created.filter((issue) => issue["state"] === "open").length;
+}
+
+/**
+ * HTML comment that explains why a badge was left out of a rendered README or card.
+ */
+export function badgeOmittedComment(name: string, reason: string): string {
+  return `<!-- badge "${name}" omitted: ${reason} -->`;
 }

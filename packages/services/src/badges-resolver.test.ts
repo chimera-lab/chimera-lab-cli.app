@@ -1,5 +1,8 @@
 import type { RepoConfig } from "@chimera-lab/core";
-import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("BadgesResolver", () => {
   it("returns null when no badges config exists", async () => {
@@ -366,5 +369,83 @@ describe("BadgesResolver", () => {
 
     expect(result).not.toBeNull();
     expect(result!.markdown).toContain("?style=flat-square");
+  });
+});
+
+describe("BadgesResolver for repositories that are not public", () => {
+  let repoDir: string;
+
+  const githubBadges = [
+    {
+      name: "license",
+      provider: "shields.io" as const,
+      src: "https://img.shields.io/github/license/{repo.owner}/{repo.name}",
+      href: "LICENSE",
+      alt: "License",
+    },
+    {
+      name: "stars",
+      provider: "shields.io" as const,
+      src: "https://img.shields.io/github/stars/{repo.owner}/{repo.name}",
+      alt: "Stars",
+    },
+  ];
+
+  beforeEach(() => {
+    repoDir = mkdtempSync(join(tmpdir(), "badges-private-"));
+    writeFileSync(join(repoDir, "LICENSE"), "MIT License\n\nCopyright (c) 2026\n");
+  });
+
+  afterEach(() => {
+    rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  async function resolveBadges(meta: unknown, name: string): Promise<{ markdown: string } | null> {
+    vi.resetModules();
+
+    vi.doMock("./config-service.js", () => ({
+      ConfigService: class {
+        loadConfig(): RepoConfig | null {
+          return { badges: githubBadges };
+        }
+        loadMetadata(): unknown {
+          return meta;
+        }
+      },
+    }));
+
+    const { BadgesResolver } = await import("./badges-resolver.js");
+    return new BadgesResolver(repoDir).resolve({
+      type: "badges",
+      provider: "shields.io",
+      name,
+      overrides: {},
+      layout: "block",
+      applied: false,
+      line: 1,
+      rawOpen: `<!-- <badges provider="shields.io" name="${name}"> -->`,
+      rawClose: "<!-- </badges> -->",
+      innerContent: "",
+    });
+  }
+
+  it("rebuilds the license badge from the local LICENSE file when repo.public is absent", async () => {
+    const result = await resolveBadges({ repo: { name: "demo" } }, "license");
+
+    expect(result!.markdown).toContain("license-MIT-blue");
+    expect(result!.markdown).not.toContain("img.shields.io/github/");
+  });
+
+  it("omits the stars badge with a comment when the repo is private", async () => {
+    const result = await resolveBadges({ repo: { public: false } }, "stars");
+
+    expect(result!.markdown).toContain('<!-- badge "stars" omitted:');
+    expect(result!.markdown).not.toContain("img.shields.io");
+  });
+
+  it("keeps the GitHub endpoint when the repo is public", async () => {
+    const result = await resolveBadges({ repo: { public: true } }, "stars");
+
+    expect(result!.markdown).toContain("img.shields.io/github/stars/");
   });
 });
