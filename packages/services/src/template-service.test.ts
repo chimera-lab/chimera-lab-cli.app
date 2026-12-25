@@ -110,4 +110,38 @@ describe("TemplateService.upgrade", () => {
     expect(read("GUIDE.md")).toBe(LOCAL["GUIDE.md"]);
     expect(read("config.json")).toBe(LOCAL["config.json"]);
   });
+
+  it("previews the content that upgrade writes, without touching the repo", () => {
+    const service = new TemplateService(root);
+    const preview = service.previewUpgrade(repoPath, templatePath, {});
+
+    expect(read("README.md")).toBe(LOCAL["README.md"]);
+    const conflict = preview.find((change) => change.file === "GUIDE.md");
+    expect(conflict?.action).toBe("conflict");
+    expect(conflict?.before?.toString("utf-8")).toBe(LOCAL["GUIDE.md"]);
+
+    service.upgrade(repoPath, templatePath, {});
+    for (const change of preview) {
+      expect(read(change.file)).toBe(change.after?.toString("utf-8"));
+    }
+  });
+
+  it("previews upstream changes without moving the local template checkout", async () => {
+    const upstreamRev = git(templatePath, "rev-parse", "HEAD");
+    git(templatePath, "checkout", "-q", "HEAD~1");
+    const localRev = git(templatePath, "rev-parse", "HEAD");
+
+    const preview = await new TemplateService(root).previewUpstreamUpgrade(
+      repoPath,
+      templatePath,
+      upstreamRev
+    );
+
+    expect(preview.find((change) => change.file === "GUIDE.md")?.action).toBe("conflict");
+    expect(preview.find((change) => change.file === "README.md")?.after?.toString("utf-8")).toBe(
+      "# Title\n\nIntro edited locally.\n\n## Usage\n\nRun it with flags.\n"
+    );
+    expect(git(templatePath, "rev-parse", "HEAD")).toBe(localRev);
+    expect(git(templatePath, "worktree", "list").split("\n")).toHaveLength(1);
+  });
 });

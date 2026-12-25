@@ -16,9 +16,10 @@ import {
   TemplateService,
   GitClient,
   RepairOriginService,
+  type TemplateFileChange,
 } from "@chimera-lab/services";
 import { getDocumentCounts } from "@chimera-lab/documents";
-import { resolveRepoType, resolveRepoTypePolicy } from "@chimera-lab/core";
+import { resolveRepoType, resolveRepoTypePolicy, unifiedDiff } from "@chimera-lab/core";
 import { output, icons } from "../utils/console.js";
 import { runMetaInit } from "./meta.js";
 
@@ -175,6 +176,40 @@ repoCommand
  * repo template - Template subcommand group
  */
 const templateCommand = new Command("template").description("Template operations");
+
+/**
+ * Print a per-file summary followed by the unified diff of each planned template change.
+ */
+function printTemplateChangeDiffs(changes: TemplateFileChange[]): void {
+  if (changes.length === 0) {
+    return;
+  }
+
+  const labels: Record<TemplateFileChange["action"], string> = {
+    add: chalk.green("+ new"),
+    update: chalk.yellow("~ changed"),
+    conflict: chalk.red("! conflict"),
+    delete: chalk.red("- remove"),
+  };
+
+  process.stdout.write("\n");
+  for (const change of changes) {
+    process.stdout.write(`  [${labels[change.action]}] ${change.file}\n`);
+    const lines = unifiedDiff(change.file, change.before, change.after).split("\n");
+    lines.forEach((line, index) => {
+      if (line === "") return;
+      // The first two lines are the ---/+++ file header; later lines are hunk content
+      let styled: string;
+      if (index < 2) styled = chalk.bold(line);
+      else if (line.startsWith("@@")) styled = chalk.cyan(line);
+      else if (line.startsWith("+")) styled = chalk.green(line);
+      else if (line.startsWith("-")) styled = chalk.red(line);
+      else styled = line;
+      process.stdout.write(`    ${styled}\n`);
+    });
+    process.stdout.write("\n");
+  }
+}
 
 function matchesGlobPattern(filePath: string, pattern: string): boolean {
   const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
@@ -1024,7 +1059,8 @@ templateCommand
   .command("update")
   .description("Check for pending template updates (no file writes)")
   .option("-b, --branch <branch>", "Check updates against a specific branch")
-  .action(async (options: { branch?: string }) => {
+  .option("--diff", "Show a per-file summary and unified diff of the pending changes")
+  .action(async (options: { branch?: string; diff?: boolean }) => {
     const spinner = ora("Checking for template updates...").start();
 
     const resolver = getPathResolver();
@@ -1103,6 +1139,17 @@ templateCommand
       process.stdout.write("\n");
     }
 
+    if (options.diff) {
+      // Compare against the upstream revision: the local template checkout is not pulled by `update`
+      printTemplateChangeDiffs(
+        await templateService.previewUpstreamUpgrade(
+          repoPath,
+          detection.templatePath,
+          result.upstreamHash
+        )
+      );
+    }
+
     output.dim("Run 'cmr repo template upgrade' to apply these changes.");
   });
 
@@ -1122,6 +1169,7 @@ templateCommand
   .option("-i, --interactive", "Confirm each file change individually")
   .option("--delete", "Also remove files no longer managed by the template")
   .option("-f, --force", "Apply even with uncommitted changes")
+  .option("--diff", "Show a per-file summary and unified diff of the changes before applying them")
   .action(
     async (options: {
       branch?: string;
@@ -1131,6 +1179,7 @@ templateCommand
       interactive?: boolean;
       delete?: boolean;
       force?: boolean;
+      diff?: boolean;
     }) => {
       const spinner = ora("Detecting template...").start();
 
@@ -1226,6 +1275,18 @@ templateCommand
       }
 
       spinner.text = "Computing pending changes...";
+
+      if (options.diff) {
+        // Shown before any confirmation prompt, so interactive mode sees the full picture first
+        spinner.stop();
+        printTemplateChangeDiffs(
+          templateService.previewUpgrade(repoPath, detection.templatePath, {
+            dryRun: options.dryRun,
+            overwrite: options.overwrite,
+            delete: options.delete,
+          })
+        );
+      }
 
       // In interactive or delete mode, get the pending list first
       let acceptedFiles: string[] | undefined;

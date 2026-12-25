@@ -186,11 +186,11 @@ Manage prompt templates: `list`, `show`, `install`, `update`.
 
 ##### :building_construction: cmr repo template update
 
-- Apply template updates, including variables and submodule handling.
+- Apply template updates, including variables and submodule handling. Use `--diff` to list the pending changes per file with a unified diff, without writing anything.
 
 ##### :building_construction: cmr repo template upgrade
 
-- Apply template updates. Locally edited files are merged three-way against the template version recorded in `meta.json`; conflicts are written with `<<<<<<<` / `=======` / `>>>>>>>` markers. Use `--overwrite` to discard local edits and take the template version.
+- Apply template updates. Locally edited files are merged three-way against the template version recorded in `meta.json`; conflicts are written with `<<<<<<<` / `=======` / `>>>>>>>` markers. Use `--overwrite` to discard local edits and take the template version. Use `--diff` to show the per-file summary and unified diff before the changes are applied.
 
 ##### :building_construction: cmr repo template reset
 

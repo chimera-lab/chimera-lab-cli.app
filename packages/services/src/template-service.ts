@@ -13,8 +13,10 @@ import {
   statSync,
   rmSync,
   writeFileSync,
+  mkdtempSync,
 } from "node:fs";
 import { join, basename, dirname } from "node:path";
+import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { minimatch } from "minimatch";
@@ -121,6 +123,21 @@ export interface TemplateStatusResult {
 /**
  * Pending changes between repository and template (check-only, no writes)
  */
+/**
+ * A file change planned by upgrade. `after` is null when the file is deleted from the repo.
+ */
+export interface TemplateFileChange {
+  file: string;
+  /** add: new file; update: overwritten or merged; conflict: merged with markers; delete: removed */
+  action: "add" | "update" | "conflict" | "delete";
+  /** Local content, or null when the file does not exist yet */
+  before: Buffer | null;
+  /** Content the file will have, or null when it is deleted */
+  after: Buffer | null;
+  /** Template file to copy from when `after` is the template content */
+  source?: string;
+}
+
 export interface TemplateCheckResult {
   /** Whether any pending changes were detected */
   hasUpdates: boolean;
@@ -476,6 +493,61 @@ export class TemplateService {
     templatePath: string,
     options: TemplateApplyOptions = {}
   ): TemplateOperationResult {
+    const { result, changes } = this.planUpgrade(repoPath, templatePath, options);
+    if (options.dryRun !== true) {
+      this.applyChanges(repoPath, changes);
+    }
+    return result;
+  }
+
+  /**
+   * Preview the file changes that `upgrade` would make with the same options, without writing.
+   */
+  previewUpgrade(
+    repoPath: string,
+    templatePath: string,
+    options: TemplateApplyOptions = {}
+  ): TemplateFileChange[] {
+    return this.planUpgrade(repoPath, templatePath, options).changes;
+  }
+
+  /**
+   * Preview `upgrade` against an upstream revision that the local template checkout has not
+   * pulled yet. A temporary detached worktree is used so the checkout itself is not moved.
+   * Non-git templates have no revision to read, so the local template is used.
+   */
+  async previewUpstreamUpgrade(
+    repoPath: string,
+    templatePath: string,
+    upstreamRev: string | null,
+    options: TemplateApplyOptions = {}
+  ): Promise<TemplateFileChange[]> {
+    const git = new GitClient(templatePath);
+    if (!upstreamRev || !(await git.isRepo())) {
+      return this.previewUpgrade(repoPath, templatePath, options);
+    }
+
+    const worktree = mkdtempSync(join(tmpdir(), "cmr-template-preview-"));
+    const raw = git.getRawGit();
+    try {
+      await raw.raw(["worktree", "add", "--detach", worktree, upstreamRev]);
+      return this.previewUpgrade(repoPath, worktree, options);
+    } finally {
+      await raw.raw(["worktree", "remove", "--force", worktree]).catch(() => undefined);
+      rmSync(worktree, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Decide what upgrade does to each managed file. Pure: nothing is written.
+   * Locally modified files are three-way merged (base = template at the last applied hash) unless
+   * `overwrite` is set; merges with conflicts keep git-style markers.
+   */
+  private planUpgrade(
+    repoPath: string,
+    templatePath: string,
+    options: TemplateApplyOptions
+  ): { result: TemplateOperationResult; changes: TemplateFileChange[] } {
     const result: TemplateOperationResult = {
       resetFiles: [],
       addedFiles: [],
@@ -484,6 +556,7 @@ export class TemplateService {
       deletedFiles: [],
       conflictedFiles: [],
     };
+    const changes: TemplateFileChange[] = [];
 
     // Manifest-aware managed file list
     const allManagedFiles = this.getManagedFiles(templatePath);
@@ -504,10 +577,8 @@ export class TemplateService {
         if (!managedSet.has(file)) {
           const repoFile = join(repoPath, file);
           if (existsSync(repoFile)) {
-            if (!options.dryRun) {
-              rmSync(repoFile);
-            }
             result.deletedFiles.push(file);
+            changes.push({ file, action: "delete", before: readFileSync(repoFile), after: null });
           }
         }
       }
@@ -527,66 +598,71 @@ export class TemplateService {
       const changed = exists && !this.filesMatch(templateFile, repoFile);
 
       if (!exists) {
-        if (options.dryRun) {
-          result.addedFiles.push(file);
-        } else {
-          mkdirSync(dirname(repoFile), { recursive: true });
-          copyFileSync(templateFile, repoFile);
-          result.addedFiles.push(file);
-        }
+        result.addedFiles.push(file);
+        changes.push({
+          file,
+          action: "add",
+          before: null,
+          after: readFileSync(templateFile),
+          source: templateFile,
+        });
       } else if (changed && options.overwrite === true) {
-        if (options.dryRun) {
-          result.updatedFiles.push(file);
-        } else {
-          copyFileSync(templateFile, repoFile);
-          result.updatedFiles.push(file);
-        }
+        result.updatedFiles.push(file);
+        changes.push({
+          file,
+          action: "update",
+          before: readFileSync(repoFile),
+          after: readFileSync(templateFile),
+          source: templateFile,
+        });
       } else if (changed && options.overwrite === false) {
         result.skippedFiles.push(file);
       } else if (changed) {
-        const outcome = this.mergeIntoRepoFile(
-          templatePath,
-          baseHash,
+        const ours = readFileSync(repoFile);
+        const merged = mergeTemplateFile({
           file,
-          repoFile,
-          templateFile,
-          options.dryRun === true
-        );
-        if (outcome === "updated") result.updatedFiles.push(file);
-        if (outcome === "conflicted") result.conflictedFiles.push(file);
+          base: this.readTemplateBase(templatePath, baseHash, file),
+          ours,
+          theirs: readFileSync(templateFile),
+        });
+        const differs = merged.content !== null && !merged.content.equals(ours);
+        if (merged.conflicts > 0) {
+          result.conflictedFiles.push(file);
+        } else if (differs) {
+          result.updatedFiles.push(file);
+        }
+        if (differs) {
+          changes.push({
+            file,
+            action: merged.conflicts > 0 ? "conflict" : "update",
+            before: ours,
+            after: merged.content,
+          });
+        }
       }
     }
 
-    return result;
+    return { result, changes };
   }
 
   /**
-   * Three-way merge of a locally modified file: base = template at the last applied hash,
-   * ours = repo file, theirs = template file. Writes the merged result unless dry-run.
+   * Write planned changes to the repository. Deletions have `after` set to null.
    */
-  private mergeIntoRepoFile(
-    templatePath: string,
-    baseHash: string | null,
-    file: string,
-    repoFile: string,
-    templateFile: string,
-    dryRun: boolean
-  ): "updated" | "conflicted" | "unchanged" {
-    const ours = readFileSync(repoFile);
-    const merged = mergeTemplateFile({
-      file,
-      base: this.readTemplateBase(templatePath, baseHash, file),
-      ours,
-      theirs: readFileSync(templateFile),
-    });
-
-    const next = merged.content;
-    const differs = next !== null && !next.equals(ours);
-    if (differs && !dryRun) {
-      writeFileSync(repoFile, next);
+  private applyChanges(repoPath: string, changes: TemplateFileChange[]): void {
+    for (const change of changes) {
+      const repoFile = join(repoPath, change.file);
+      if (change.after === null) {
+        rmSync(repoFile);
+        continue;
+      }
+      mkdirSync(dirname(repoFile), { recursive: true });
+      if (change.source) {
+        // Copy template files as-is so their file mode is kept
+        copyFileSync(change.source, repoFile);
+      } else {
+        writeFileSync(repoFile, change.after);
+      }
     }
-    if (merged.conflicts > 0) return "conflicted";
-    return differs ? "updated" : "unchanged";
   }
 
   /**
