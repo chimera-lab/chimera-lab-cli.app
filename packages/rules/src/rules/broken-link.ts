@@ -118,8 +118,14 @@ export class BrokenLinkRule extends BaseRule {
           const newHref = corrected + anchor;
           const line = lines[lineIndex];
           if (line !== undefined) {
-            lines[lineIndex] = line.replace(link.href, newHref);
-            hasChanges = true;
+            // Only rewrite the destination "](href)" so link text that equals the path is untouched
+            const escapedHref = link.href.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const destination = new RegExp(`\\]\\(${escapedHref}(?=[)\\s])`);
+            const fixedLine = line.replace(destination, `](${newHref}`);
+            if (fixedLine !== line) {
+              lines[lineIndex] = fixedLine;
+              hasChanges = true;
+            }
           }
         }
       });
