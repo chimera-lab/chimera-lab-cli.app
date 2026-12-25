@@ -357,6 +357,10 @@ submoduleCommand
   )
   .option("--include-templates", "Include template submodules (.chimera-lab/.template)")
   .option("--ignore-pattern <regex>", "Ignore submodules matching regex pattern (against path)")
+  .option(
+    "--by-type <type>",
+    "Only run in submodules of this repo type (from meta.json, falling back to name suffix), e.g. topic or app"
+  )
   .option("-q, --quiet", "Suppress submodule headers")
   .action(
     async (
@@ -367,6 +371,7 @@ submoduleCommand
         continueOnError?: boolean | string;
         includeTemplates?: boolean;
         ignorePattern?: string;
+        byType?: string;
         quiet?: boolean;
       }
     ) => {
@@ -397,10 +402,15 @@ submoduleCommand
         const submodules = await executor.listSubmodules(
           options.recursive ?? false,
           options.includeTemplates ?? false,
-          options.ignorePattern
+          options.ignorePattern,
+          options.byType
         );
         if (submodules.length === 0) {
-          output.info("No submodules found");
+          output.info(
+            options.byType
+              ? `No submodules of type "${options.byType}" found`
+              : "No submodules found"
+          );
           return;
         }
 
@@ -462,6 +472,7 @@ submoduleCommand
             continueOnError,
             includeTemplates: options.includeTemplates,
             ignorePattern: options.ignorePattern,
+            byType: options.byType,
             quiet: options.quiet,
           },
           (event, sub, data) => {

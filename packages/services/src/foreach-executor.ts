@@ -7,6 +7,7 @@
 import { spawn, type ChildProcess } from "child_process";
 import path from "path";
 import fs from "fs";
+import { resolveRepoType } from "@chimera-lab/core";
 import { GitClient } from "./git-client.js";
 
 /**
@@ -44,6 +45,8 @@ export interface ForeachOptions {
   includeTemplates?: boolean;
   /** Regex pattern to ignore submodules (matched against path) */
   ignorePattern?: string;
+  /** Only run in submodules of this repo type */
+  byType?: string;
 }
 
 /**
@@ -103,9 +106,10 @@ export class ForeachExecutor {
   async listSubmodules(
     recursive: boolean,
     includeTemplates = false,
-    ignorePattern?: string
+    ignorePattern?: string,
+    byType?: string
   ): Promise<SubmoduleInfo[]> {
-    return this._listSubmodulesAt("", recursive, includeTemplates, ignorePattern);
+    return this._listSubmodulesAt("", recursive, includeTemplates, ignorePattern, byType);
   }
 
   /**
@@ -116,7 +120,8 @@ export class ForeachExecutor {
     pathPrefix: string,
     recursive: boolean,
     includeTemplates: boolean,
-    ignorePattern?: string
+    ignorePattern?: string,
+    byType?: string
   ): Promise<SubmoduleInfo[]> {
     const ignoreRegex = ignorePattern ? new RegExp(ignorePattern) : null;
     const currentDir = pathPrefix ? path.join(this.toplevel, pathPrefix) : this.toplevel;
@@ -176,12 +181,16 @@ export class ForeachExecutor {
         continue;
       }
 
-      results.push({
-        name,
-        path: fullSubPath,
-        sha1,
-        toplevel: this.toplevel,
-      });
+      // Keep only submodules of the requested type. Recursion below still runs for
+      // non-matching submodules, since a matching one may be nested inside them.
+      if (!byType || resolveRepoType(fullPath) === byType) {
+        results.push({
+          name,
+          path: fullSubPath,
+          sha1,
+          toplevel: this.toplevel,
+        });
+      }
 
       // Recurse into populated submodules only (unpopulated = empty dir, nothing to visit)
       if (recursive && isPopulated) {
@@ -189,7 +198,8 @@ export class ForeachExecutor {
           fullSubPath,
           recursive,
           includeTemplates,
-          ignorePattern
+          ignorePattern,
+          byType
         );
         results.push(...childResults);
       }
@@ -405,7 +415,8 @@ export class ForeachExecutor {
     const submodules = await this.listSubmodules(
       options.recursive ?? false,
       options.includeTemplates ?? false,
-      options.ignorePattern
+      options.ignorePattern,
+      options.byType
     );
     const jobs = Math.max(1, options.jobs ?? 1);
     const results: SubmoduleExecResult[] = [];
