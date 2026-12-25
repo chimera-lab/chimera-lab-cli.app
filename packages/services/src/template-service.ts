@@ -12,9 +12,11 @@ import {
   mkdirSync,
   statSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { join, basename, dirname } from "node:path";
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { minimatch } from "minimatch";
 import {
   TemplateManifestSchema,
@@ -25,6 +27,7 @@ import {
 } from "@chimera-lab/core";
 import { RepoFileSelectionService } from "./repo-file-selection-service.js";
 import { GitClient } from "./git-client.js";
+import { mergeTemplateFile } from "./template-merge.js";
 
 /**
  * Template detection result
@@ -66,6 +69,8 @@ export interface TemplateOperationResult {
   skippedFiles: string[];
   /** Files that were deleted (removed from template) */
   deletedFiles: string[];
+  /** Files whose three-way merge produced conflicts (written with markers, or not written when binary) */
+  conflictedFiles: string[];
 }
 
 /**
@@ -74,7 +79,11 @@ export interface TemplateOperationResult {
 export interface TemplateApplyOptions {
   /** Dry run mode */
   dryRun?: boolean;
-  /** Overwrite existing files */
+  /**
+   * How locally modified files are handled by upgrade:
+   * true = discard local edits and take the template version,
+   * false = skip them, undefined = three-way merge (default).
+   */
   overwrite?: boolean;
   /** Glob pattern to restrict which managed files are processed (reset only) */
   pattern?: string;
@@ -424,6 +433,7 @@ export class TemplateService {
       updatedFiles: [],
       skippedFiles: [],
       deletedFiles: [],
+      conflictedFiles: [],
     };
 
     let managedFiles = this.getManagedFiles(templatePath);
@@ -458,6 +468,8 @@ export class TemplateService {
    * Apply template updates to repository (only add/update changed files).
    * Use `checkUpdates` to preview pending changes before calling this.
    * Respects manifest.files when present (manifest-aware managed file list).
+   * Locally modified files are three-way merged (base = last applied template hash) unless
+   * `overwrite` is set; conflicting merges are written with git-style markers.
    */
   upgrade(
     repoPath: string,
@@ -470,6 +482,7 @@ export class TemplateService {
       updatedFiles: [],
       skippedFiles: [],
       deletedFiles: [],
+      conflictedFiles: [],
     };
 
     // Manifest-aware managed file list
@@ -500,6 +513,8 @@ export class TemplateService {
       }
     }
 
+    const baseHash = this.readTemplateHashFromMeta(repoPath);
+
     for (const file of managedFiles) {
       const templateFile = join(templatePath, file);
       const repoFile = join(repoPath, file);
@@ -519,19 +534,71 @@ export class TemplateService {
           copyFileSync(templateFile, repoFile);
           result.addedFiles.push(file);
         }
-      } else if (changed && options.overwrite !== false) {
+      } else if (changed && options.overwrite === true) {
         if (options.dryRun) {
           result.updatedFiles.push(file);
         } else {
           copyFileSync(templateFile, repoFile);
           result.updatedFiles.push(file);
         }
-      } else if (changed) {
+      } else if (changed && options.overwrite === false) {
         result.skippedFiles.push(file);
+      } else if (changed) {
+        const outcome = this.mergeIntoRepoFile(
+          templatePath,
+          baseHash,
+          file,
+          repoFile,
+          templateFile,
+          options.dryRun === true
+        );
+        if (outcome === "updated") result.updatedFiles.push(file);
+        if (outcome === "conflicted") result.conflictedFiles.push(file);
       }
     }
 
     return result;
+  }
+
+  /**
+   * Three-way merge of a locally modified file: base = template at the last applied hash,
+   * ours = repo file, theirs = template file. Writes the merged result unless dry-run.
+   */
+  private mergeIntoRepoFile(
+    templatePath: string,
+    baseHash: string | null,
+    file: string,
+    repoFile: string,
+    templateFile: string,
+    dryRun: boolean
+  ): "updated" | "conflicted" | "unchanged" {
+    const ours = readFileSync(repoFile);
+    const merged = mergeTemplateFile({
+      file,
+      base: this.readTemplateBase(templatePath, baseHash, file),
+      ours,
+      theirs: readFileSync(templateFile),
+    });
+
+    const next = merged.content;
+    const differs = next !== null && !next.equals(ours);
+    if (differs && !dryRun) {
+      writeFileSync(repoFile, next);
+    }
+    if (merged.conflicts > 0) return "conflicted";
+    return differs ? "updated" : "unchanged";
+  }
+
+  /**
+   * Template content at the last applied commit, read from the template's git history.
+   * Empty when unknown (no recorded hash, non-git template, or file absent at that commit).
+   */
+  private readTemplateBase(templatePath: string, baseHash: string | null, file: string): Buffer {
+    if (!baseHash) return Buffer.alloc(0);
+    const run = spawnSync("git", ["-C", templatePath, "show", `${baseHash}:${file}`], {
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return run.status === 0 ? run.stdout : Buffer.alloc(0);
   }
 
   async resolveTemplateHash(templatePath: string): Promise<string | null> {
@@ -567,6 +634,7 @@ export class TemplateService {
       updatedFiles: [],
       skippedFiles: [],
       deletedFiles: [],
+      conflictedFiles: [],
     };
 
     // Process each file in manifest

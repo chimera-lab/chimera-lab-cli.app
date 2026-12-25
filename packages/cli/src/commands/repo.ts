@@ -1114,7 +1114,10 @@ templateCommand
   .description("Apply template updates to the repository")
   .option("-b, --branch <branch>", "Switch template to this branch before upgrading")
   .option("--dry-run", "Show what would be changed without making changes")
-  .option("--overwrite", "Overwrite locally modified files")
+  .option(
+    "--overwrite",
+    "Discard local edits and take the template version (default: three-way merge)"
+  )
   .option("-y, --yes", "Skip confirmation prompts")
   .option("-i, --interactive", "Confirm each file change individually")
   .option("--delete", "Also remove files no longer managed by the template")
@@ -1365,11 +1368,22 @@ templateCommand
         process.stdout.write("\n");
       }
 
+      if (result.conflictedFiles.length > 0) {
+        process.stdout.write(
+          `  ${icons.warning} ${result.conflictedFiles.length} files have merge conflicts:\n`
+        );
+        for (const file of result.conflictedFiles) {
+          process.stdout.write(`    ${chalk.red("!")} ${file}\n`);
+        }
+        output.dim("Resolve the <<<<<<< / ======= / >>>>>>> markers, then commit.");
+        process.stdout.write("\n");
+      }
+
       if (result.skippedFiles.length > 0) {
         process.stdout.write(
           `  ${icons.info} Skipped ${result.skippedFiles.length} locally modified files\n`
         );
-        output.dim("Use --overwrite to update modified files.");
+        output.dim("Use --overwrite to take the template version instead.");
         process.stdout.write("\n");
       }
 
@@ -1386,7 +1400,8 @@ templateCommand
       if (
         result.addedFiles.length === 0 &&
         result.updatedFiles.length === 0 &&
-        result.deletedFiles.length === 0
+        result.deletedFiles.length === 0 &&
+        result.conflictedFiles.length === 0
       ) {
         process.stdout.write(`  ${icons.info} No changes — repository is up to date\n`);
       }

@@ -40,6 +40,7 @@ description: CMR CLI tool knowledge and usage patterns
         - [:building_construction: cmr repo template list](#building_construction-cmr-repo-template-list)
         - [:building_construction: cmr repo template diff](#building_construction-cmr-repo-template-diff)
         - [:building_construction: cmr repo template update](#building_construction-cmr-repo-template-update)
+        - [:building_construction: cmr repo template upgrade](#building_construction-cmr-repo-template-upgrade)
         - [:building_construction: cmr repo template reset](#building_construction-cmr-repo-template-reset)
       - [:building_construction: cmr submodules](#building_construction-cmr-submodules)
       - [:building_construction: cmr utils](#building_construction-cmr-utils)
@@ -186,6 +187,10 @@ Manage prompt templates: `list`, `show`, `install`, `update`.
 ##### :building_construction: cmr repo template update
 
 - Apply template updates, including variables and submodule handling.
+
+##### :building_construction: cmr repo template upgrade
+
+- Apply template updates. Locally edited files are merged three-way against the template version recorded in `meta.json`; conflicts are written with `<<<<<<<` / `=======` / `>>>>>>>` markers. Use `--overwrite` to discard local edits and take the template version.
 
 ##### :building_construction: cmr repo template reset
 
