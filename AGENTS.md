@@ -2,19 +2,19 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Agents](./#file_folder-agents)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:books: References](./#books-references)
-  - [:building_construction: Structure](./#building_construction-structure)
-    - [:building_construction: Layer separation pattern](./#building_construction-layer-separation-pattern)
-    - [:building_construction: Key Principles](./#building_construction-key-principles)
-    - [:building_construction: Subagents](./#building_construction-subagents)
-  - [:world_map: Guides](./#world_map-guides)
-    - [:world_map: How to Invoke a Subagent](./#world_map-how-to-invoke-a-subagent)
-    - [:world_map: Writing the Subagent Prompt](./#world_map-writing-the-subagent-prompt)
-    - [:world_map: Routing](./#world_map-routing)
-    - [:world_map: Orchestration Patterns](./#world_map-orchestration-patterns)
-    - [:world_map: Delegation Rules](./#world_map-delegation-rules)
+- [:file_folder: Agents](#file_folder-agents)
+  - [:telescope: Overview](#telescope-overview)
+  - [:books: References](#books-references)
+  - [:building_construction: Structure](#building_construction-structure)
+    - [:building_construction: Layer separation pattern](#building_construction-layer-separation-pattern)
+    - [:building_construction: Key Principles](#building_construction-key-principles)
+    - [:building_construction: Subagents](#building_construction-subagents)
+  - [:world_map: Guides](#world_map-guides)
+    - [:world_map: How to Invoke a Subagent](#world_map-how-to-invoke-a-subagent)
+    - [:world_map: Writing the Subagent Prompt](#world_map-writing-the-subagent-prompt)
+    - [:world_map: Routing](#world_map-routing)
+    - [:world_map: Orchestration Patterns](#world_map-orchestration-patterns)
+    - [:world_map: Delegation Rules](#world_map-delegation-rules)
 
 ## :telescope: Overview
 

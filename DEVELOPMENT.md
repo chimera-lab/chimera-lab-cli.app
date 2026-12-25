@@ -2,22 +2,22 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Development Environment Setup](./#file_folder-development-environment-setup)
-  - [:clipboard: Requirements](./#clipboard-requirements)
-  - [:inbox_tray: Installation](./#inbox_tray-installation)
-    - [:inbox_tray: Clone the repository](./#inbox_tray-clone-the-repository)
-    - [:inbox_tray: Create development environment](./#inbox_tray-create-development-environment)
-    - [:inbox_tray: Install dependencies](./#inbox_tray-install-dependencies)
-    - [:inbox_tray: Install pre-commit hooks (optional but recommended)](./#inbox_tray-install-pre-commit-hooks-optional-but-recommended)
-  - [:keyboard: Usage](./#keyboard-usage)
-  - [:toolbox: Tools](./#toolbox-tools)
-    - [:toolbox: Running Tests](./#toolbox-running-tests)
-    - [:toolbox: Code Quality](./#toolbox-code-quality)
-    - [:toolbox: CMR Pipeline](./#toolbox-cmr-pipeline)
-    - [:toolbox: Pre-commit Hooks](./#toolbox-pre-commit-hooks)
-  - [:wrench: Configuration](./#wrench-configuration)
-  - [:control_knobs: Customization](./#control_knobs-customization)
-  - [:hammer_and_wrench: Common Problems](./#hammer_and_wrench-common-problems)
+- [:file_folder: Development Environment Setup](#file_folder-development-environment-setup)
+  - [:clipboard: Requirements](#clipboard-requirements)
+  - [:inbox_tray: Installation](#inbox_tray-installation)
+    - [:inbox_tray: Clone the repository](#inbox_tray-clone-the-repository)
+    - [:inbox_tray: Create development environment](#inbox_tray-create-development-environment)
+    - [:inbox_tray: Install dependencies](#inbox_tray-install-dependencies)
+    - [:inbox_tray: Install pre-commit hooks (optional but recommended)](#inbox_tray-install-pre-commit-hooks-optional-but-recommended)
+  - [:keyboard: Usage](#keyboard-usage)
+  - [:toolbox: Tools](#toolbox-tools)
+    - [:toolbox: Running Tests](#toolbox-running-tests)
+    - [:toolbox: Code Quality](#toolbox-code-quality)
+    - [:toolbox: CMR Pipeline](#toolbox-cmr-pipeline)
+    - [:toolbox: Pre-commit Hooks](#toolbox-pre-commit-hooks)
+  - [:wrench: Configuration](#wrench-configuration)
+  - [:control_knobs: Customization](#control_knobs-customization)
+  - [:hammer_and_wrench: Common Problems](#hammer_and_wrench-common-problems)
 
 ## :clipboard: Requirements
 

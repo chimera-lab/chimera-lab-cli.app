@@ -14,12 +14,12 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: <!-- <var key="repo.name" applied> -->chimera-lab-cli.app<!-- </var> -->](./#file_folder-var-keyreponame-applied-chimera-lab-cliapp-var)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:clipboard: Requirements](./#clipboard-requirements)
-  - [:inbox_tray: Installation](./#inbox_tray-installation)
-  - [:keyboard: Usage](./#keyboard-usage)
-  - [:books: References](./#books-references)
+- [:file_folder: <!-- <var key="repo.name" applied> -->chimera-lab-cli.app<!-- </var> -->](#file_folder-chimera-lab-cliapp)
+  - [:telescope: Overview](#telescope-overview)
+  - [:clipboard: Requirements](#clipboard-requirements)
+  - [:inbox_tray: Installation](#inbox_tray-installation)
+  - [:keyboard: Usage](#keyboard-usage)
+  - [:books: References](#books-references)
 
 ## :telescope: Overview
 

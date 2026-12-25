@@ -7,14 +7,14 @@ description: Patterns for executing development, Git, and deployment operations
 
 ## :book: Table of Contents
 
-- [:file_folder: Operating Knowledge](./#file_folder-operating-knowledge)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:world_map: Guides](./#world_map-guides)
-    - [:world_map: Git Operations](./#world_map-git-operations)
-    - [:world_map: Deployment Workflow](./#world_map-deployment-workflow)
-    - [:world_map: Automation Tools](./#world_map-automation-tools)
-    - [:world_map: Repository Context](./#world_map-repository-context)
-  - [:books: References](./#books-references)
+- [:file_folder: Operating Knowledge](#file_folder-operating-knowledge)
+  - [:telescope: Overview](#telescope-overview)
+  - [:world_map: Guides](#world_map-guides)
+    - [:world_map: Git Operations](#world_map-git-operations)
+    - [:world_map: Deployment Workflow](#world_map-deployment-workflow)
+    - [:world_map: Automation Tools](#world_map-automation-tools)
+    - [:world_map: Repository Context](#world_map-repository-context)
+  - [:books: References](#books-references)
 
 ## :telescope: Overview
 

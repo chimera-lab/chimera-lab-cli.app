@@ -7,14 +7,14 @@ description: Patterns for releasing, versioning, and deploying <!-- <var key="or
 
 ## :book: Table of Contents
 
-- [:file_folder: Deployment Knowledge](./#file_folder-deployment-knowledge)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:world_map: Guides](./#world_map-guides)
-    - [:world_map: Semantic Versioning](./#world_map-semantic-versioning)
-    - [:world_map: Release Process](./#world_map-release-process)
-    - [:world_map: Environment Management](./#world_map-environment-management)
-    - [:world_map: Deployment Verification](./#world_map-deployment-verification)
-  - [:books: References](./#books-references)
+- [:file_folder: Deployment Knowledge](#file_folder-deployment-knowledge)
+  - [:telescope: Overview](#telescope-overview)
+  - [:world_map: Guides](#world_map-guides)
+    - [:world_map: Semantic Versioning](#world_map-semantic-versioning)
+    - [:world_map: Release Process](#world_map-release-process)
+    - [:world_map: Environment Management](#world_map-environment-management)
+    - [:world_map: Deployment Verification](#world_map-deployment-verification)
+  - [:books: References](#books-references)
 
 ## :telescope: Overview
 

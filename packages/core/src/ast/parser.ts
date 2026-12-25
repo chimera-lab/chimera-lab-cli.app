@@ -85,7 +85,7 @@ export class MarkdownASTParser {
             text,
             level,
             line,
-            slug: slugify(text),
+            slug: slugify(rawText),
             emoji,
             rawText,
           });

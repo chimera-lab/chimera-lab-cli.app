@@ -2,11 +2,11 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Changelog](./#file_folder-changelog)
-  - [:notebook: Notes](./#notebook-notes)
-    - [:notebook: v0.1.0 – <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->](./#notebook-v010-var-keyorgname-applied-chimera-lab-var)
-    - [:notebook: v0.0.1 – <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->](./#notebook-v001-var-keyorgname-applied-chimera-lab-var)
-      - [:notebook: Added](./#notebook-added)
+- [:file_folder: Changelog](#file_folder-changelog)
+  - [:notebook: Notes](#notebook-notes)
+    - [:notebook: v0.1.0 – <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->](#notebook-v010--chimera-lab)
+    - [:notebook: v0.0.1 – <!-- <var key="org.name" applied> -->chimera-lab<!-- </var> -->](#notebook-v001--chimera-lab)
+      - [:notebook: Added](#notebook-added)
 
 ## :notebook: Notes
 

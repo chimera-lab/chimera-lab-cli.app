@@ -2,11 +2,11 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Organization](./#file_folder-organization)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:building_construction: Structure](./#building_construction-structure)
-  - [:toolbox: Tools](./#toolbox-tools)
-  - [:books: References](./#books-references)
+- [:file_folder: Organization](#file_folder-organization)
+  - [:telescope: Overview](#telescope-overview)
+  - [:building_construction: Structure](#building_construction-structure)
+  - [:toolbox: Tools](#toolbox-tools)
+  - [:books: References](#books-references)
 
 ## :telescope: Overview
 

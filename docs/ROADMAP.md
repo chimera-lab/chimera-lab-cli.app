@@ -2,10 +2,10 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Roadmap](./#file_folder-roadmap)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:memo: To-Do List](./#memo-to-do-list)
-  - [:books: References](./#books-references)
+- [:file_folder: Roadmap](#file_folder-roadmap)
+  - [:telescope: Overview](#telescope-overview)
+  - [:memo: To-Do List](#memo-to-do-list)
+  - [:books: References](#books-references)
 
 ## :telescope: Overview
 

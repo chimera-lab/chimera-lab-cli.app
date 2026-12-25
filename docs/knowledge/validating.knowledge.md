@@ -7,15 +7,15 @@ description: Patterns for verifying structure, templates, and organization consi
 
 ## :book: Table of Contents
 
-- [:file_folder: Validating Knowledge](./#file_folder-validating-knowledge)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:world_map: Guides](./#world_map-guides)
-    - [:world_map: Structure Validation](./#world_map-structure-validation)
-    - [:world_map: Template Validation](./#world_map-template-validation)
-    - [:world_map: Naming Conventions](./#world_map-naming-conventions)
-    - [:world_map: Semantic Header Vocabulary](./#world_map-semantic-header-vocabulary)
-    - [:world_map: Task completion](./#world_map-task-completion)
-  - [:books: References](./#books-references)
+- [:file_folder: Validating Knowledge](#file_folder-validating-knowledge)
+  - [:telescope: Overview](#telescope-overview)
+  - [:world_map: Guides](#world_map-guides)
+    - [:world_map: Structure Validation](#world_map-structure-validation)
+    - [:world_map: Template Validation](#world_map-template-validation)
+    - [:world_map: Naming Conventions](#world_map-naming-conventions)
+    - [:world_map: Semantic Header Vocabulary](#world_map-semantic-header-vocabulary)
+    - [:world_map: Task completion](#world_map-task-completion)
+  - [:books: References](#books-references)
 
 ## :telescope: Overview
 

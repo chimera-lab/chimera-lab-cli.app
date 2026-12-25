@@ -2,12 +2,12 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Architecture](./#file_folder-architecture)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:triangular_ruler: Technologies](./#triangular_ruler-technologies)
-  - [:building_construction: Structure](./#building_construction-structure)
-  - [:jigsaw: Components](./#jigsaw-components)
-  - [:books: References](./#books-references)
+- [:file_folder: Architecture](#file_folder-architecture)
+  - [:telescope: Overview](#telescope-overview)
+  - [:triangular_ruler: Technologies](#triangular_ruler-technologies)
+  - [:building_construction: Structure](#building_construction-structure)
+  - [:jigsaw: Components](#jigsaw-components)
+  - [:books: References](#books-references)
 
 ## :telescope: Overview
 

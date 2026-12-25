@@ -4,11 +4,11 @@ This guide explains how to prepare your environment, configure <!-- <var key="re
 
 ## :book: Table of Contents
 
-- [:busts_in_silhouette: Contributing](./#busts_in_silhouette-contributing)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:clipboard: Requirements](./#clipboard-requirements)
-  - [:wrench: Configuration](./#wrench-configuration)
-  - [:memo: To-Do List](./#memo-to-do-list)
+- [:busts_in_silhouette: Contributing](#busts_in_silhouette-contributing)
+  - [:telescope: Overview](#telescope-overview)
+  - [:clipboard: Requirements](#clipboard-requirements)
+  - [:wrench: Configuration](#wrench-configuration)
+  - [:memo: To-Do List](#memo-to-do-list)
 
 ## :telescope: Overview
 

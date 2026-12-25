@@ -7,14 +7,14 @@ description: Patterns for automated workflows, CI/CD, and repository automation
 
 ## :book: Table of Contents
 
-- [:file_folder: Automation Knowledge](./#file_folder-automation-knowledge)
-  - [:telescope: Overview](./#telescope-overview)
-  - [:world_map: Guides](./#world_map-guides)
-    - [:world_map: GitHub Actions](./#world_map-github-actions)
-    - [:world_map: Issue Automation](./#world_map-issue-automation)
-    - [:world_map: Template Synchronization](./#world_map-template-synchronization)
-    - [:world_map: Documentation Automation](./#world_map-documentation-automation)
-  - [:books: References](./#books-references)
+- [:file_folder: Automation Knowledge](#file_folder-automation-knowledge)
+  - [:telescope: Overview](#telescope-overview)
+  - [:world_map: Guides](#world_map-guides)
+    - [:world_map: GitHub Actions](#world_map-github-actions)
+    - [:world_map: Issue Automation](#world_map-issue-automation)
+    - [:world_map: Template Synchronization](#world_map-template-synchronization)
+    - [:world_map: Documentation Automation](#world_map-documentation-automation)
+  - [:books: References](#books-references)
 
 ## :telescope: Overview
 

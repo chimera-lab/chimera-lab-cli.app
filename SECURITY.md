@@ -2,12 +2,12 @@
 
 ## :book: Table of Contents
 
-- [:file_folder: Security](./#file_folder-security)
-  - [:warning: Warnings](./#warning-warnings)
-    - [:warning: Don't open an issue](./#warning-dont-open-an-issue)
-    - [:warning: Report privately first](./#warning-report-privately-first)
-    - [:warning: Allow time to respond](./#warning-allow-time-to-respond)
-  - [:books: References](./#books-references)
+- [:file_folder: Security](#file_folder-security)
+  - [:warning: Warnings](#warning-warnings)
+    - [:warning: Don't open an issue](#warning-dont-open-an-issue)
+    - [:warning: Report privately first](#warning-report-privately-first)
+    - [:warning: Allow time to respond](#warning-allow-time-to-respond)
+  - [:books: References](#books-references)
 
 ## :warning: Warnings
 
