@@ -2,11 +2,12 @@ import { getOrgService } from "../../org-service.js";
 import { ConfigService } from "../../config-service.js";
 import { detectLicense, getLastCommitDate, getLocalIssuesCount } from "../../local-repo-data.js";
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { extractMarkdownFragment } from "../../fragment-resolver.js";
 import { mdTable, mdStats } from "../utils.js";
 import { defaultRegistry } from "../registry.js";
-import { getOrgOwner } from "../../github/org-github-service.js";
+import { OrgGitHubService, getOrgOwner } from "../../github/org-github-service.js";
+import { getGitHubBackend } from "../../github/factory.js";
 
 function parseFragmentParam(
   params: Record<string, string>
@@ -214,5 +215,56 @@ defaultRegistry.register({
     }
 
     return { success: true, content: mdStats(entries) };
+  },
+});
+
+// project.milestones[state=open|closed] — milestones of this project repository
+defaultRegistry.register({
+  group: "project",
+  subcommand: "milestones",
+  allowedTypes: [".project"],
+  description: "Milestones of this project repository",
+  handler: async (params) => {
+    const state = params["state"] === "closed" ? "closed" : "open";
+    try {
+      const backend = await getGitHubBackend(process.cwd());
+      const milestones = await backend.listMilestones(state);
+      if (milestones.length === 0) {
+        return { success: true, content: `_No ${state} milestones found._` };
+      }
+      const headers = ["Milestone", "Due", "State"];
+      const rows = milestones.map((m) => [
+        m.title,
+        m.dueOn ? m.dueOn.substring(0, 10) : "-",
+        m.state ?? "-",
+      ]);
+      return { success: true, content: mdTable(headers, rows) };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  },
+});
+
+// project.releases[count=5] — most recent releases of this project repository
+defaultRegistry.register({
+  group: "project",
+  subcommand: "releases",
+  allowedTypes: [".project"],
+  description: "Most recent releases of this project repository",
+  handler: async (params) => {
+    const count = Math.min(Number(params["count"] ?? 5), 20);
+    try {
+      const svc = new OrgGitHubService(getOrgOwner());
+      const releases = await svc.getRepoReleases(basename(process.cwd()), count);
+      if (releases.length === 0) return { success: true, content: "_No releases found._" };
+      const headers = ["Release", "Published"];
+      const rows = releases.map((r) => [
+        `[${r.tagName}](${r.htmlUrl})`,
+        r.publishedAt ? r.publishedAt.substring(0, 10) : "-",
+      ]);
+      return { success: true, content: mdTable(headers, rows) };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
+    }
   },
 });

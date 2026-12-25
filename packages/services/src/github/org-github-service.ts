@@ -212,6 +212,27 @@ export class OrgGitHubService {
       .slice(0, count);
   }
 
+  /** Fetch the most recent releases of a single repository, newest first */
+  async getRepoReleases(repo: string, count: number): Promise<ReleaseInfo[]> {
+    const headers: Record<string, string> = {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+    if (this.token) headers["Authorization"] = `Bearer ${this.token}`;
+    const res = await fetch(
+      `${this.baseUrl}/repos/${this.owner}/${repo}/releases?per_page=${count}`,
+      { headers }
+    );
+    if (!res.ok) throw new Error(`Failed to list releases for ${repo}: ${res.status}`);
+    const data = (await res.json()) as Array<Record<string, unknown>>;
+    return data.map((r) => ({
+      repo,
+      tagName: String(r["tag_name"] ?? ""),
+      publishedAt: r["published_at"] != null ? String(r["published_at"]) : null,
+      htmlUrl: String(r["html_url"] ?? ""),
+    }));
+  }
+
   /** Aggregate contributors across all non-archived, non-fork repos; return top `count` by total contributions */
   async getContributors(count: number): Promise<ContributorInfo[]> {
     if (!this.token) return [];

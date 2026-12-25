@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CmrDirective, RepoMetadata } from "@chimera-lab/core";
 
+vi.mock("./github/factory.js", () => {
+  return {
+    getGitHubBackend: async (): Promise<object> => ({
+      listMilestones: async (): Promise<
+        Array<{ number: number; title: string; state: string; dueOn?: string }>
+      > => [{ number: 1, title: "v1.0", state: "open", dueOn: "2026-01-31T00:00:00Z" }],
+    }),
+  };
+});
+
 vi.mock("./org-service.js", () => {
   return {
     getOrgService: (): object => ({
@@ -203,6 +213,37 @@ describe("CmrDirectiveResolver", () => {
     expect(result.content).toContain("chimera-lab-cli");
     expect(result.content).toContain("1 repos");
     expect(result.content).toContain("chimera-lab-cli.app");
+  });
+
+  it("resolves project.milestones from the project repository backend", async () => {
+    const result = await resolver.resolve(makeCmrDirective("project.milestones"));
+    expect(result.success).toBe(true);
+    expect(result.content).toContain("| Milestone |");
+    expect(result.content).toContain("v1.0");
+    expect(result.content).toContain("2026-01-31");
+  });
+
+  it("resolves project.releases from the repository releases API", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify([
+          {
+            tag_name: "v1.0.0",
+            published_at: "2026-02-01T00:00:00Z",
+            html_url: "https://github.com/org/x.project/releases/tag/v1.0.0",
+          },
+        ]),
+        { status: 200 }
+      )
+    );
+    try {
+      const result = await resolver.resolve(makeCmrDirective("project.releases[count=3]"));
+      expect(result.success).toBe(true);
+      expect(result.content).toContain("v1.0.0");
+      expect(String(fetchSpy.mock.calls[0]?.[0])).toContain("/releases?per_page=3");
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it("resolves org.list to table", async () => {
