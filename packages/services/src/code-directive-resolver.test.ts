@@ -63,6 +63,54 @@ describe("resolveCodeDirectives", () => {
     expect(matches).toHaveLength(1);
   });
 
+  it("replaces a cmr-generated declaration when the var value changes on re-render", () => {
+    const first = resolveCodeDirectives(
+      parseCodeDirectives(buildBashSrc(["git clone $REPO_SRC"])),
+      { "repo.remote": "https://github.com/old/repo" },
+      buildBashSrc(["git clone $REPO_SRC"])
+    );
+    const rerendered = resolveCodeDirectives(
+      parseCodeDirectives(first),
+      { "repo.remote": "https://github.com/new/repo" },
+      first
+    );
+    expect(rerendered).toContain("REPO_SRC=https://github.com/new/repo # cmr");
+    expect(rerendered).not.toContain("old/repo");
+    expect(rerendered.match(/REPO_SRC=/g)).toHaveLength(1);
+  });
+
+  it("is idempotent when the value has not changed", () => {
+    const vars = { "repo.remote": "https://github.com/x/y" };
+    const first = resolveCodeDirectives(
+      parseCodeDirectives(buildBashSrc(["git clone $REPO_SRC"])),
+      vars,
+      buildBashSrc(["git clone $REPO_SRC"])
+    );
+    const second = resolveCodeDirectives(parseCodeDirectives(first), vars, first);
+    expect(second).toBe(first);
+  });
+
+  it("leaves a hand-written declaration untouched even when the var value differs", () => {
+    const content = buildBashSrc(["REPO_SRC=manual-value", "git clone $REPO_SRC"]);
+    const result = resolveCodeDirectives(
+      parseCodeDirectives(content),
+      { "repo.remote": "https://github.com/x/y" },
+      content
+    );
+    expect(result).toContain("REPO_SRC=manual-value\n");
+    expect(result).not.toContain("# cmr");
+  });
+
+  it("keeps values containing $ patterns intact", () => {
+    const content = buildBashSrc(["git clone $REPO_SRC"]);
+    const result = resolveCodeDirectives(
+      parseCodeDirectives(content),
+      { "repo.remote": "https://x.y/$&/$$" },
+      content
+    );
+    expect(result).toContain("REPO_SRC=https://x.y/$&/$$ # cmr");
+  });
+
   it("skips injection for html lang (MarkupLanguage)", () => {
     const content = [
       '<!-- <code lang="html"> -->',

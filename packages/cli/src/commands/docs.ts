@@ -29,6 +29,7 @@ import {
   asRecord,
   inferRepoType,
   resolveRepoTypePolicy,
+  stripGeneratedVarDeclarations,
 } from "@chimera-lab/core";
 import type {
   VarDirective,
@@ -1300,7 +1301,7 @@ renderCommand
   .option("--concurrency <n>", "Number of files to process in parallel", "4")
   .option(
     "--types <types...>",
-    "Directive types to clear: badges, llm, flat-cmr, fragment, toc, table, list, card, var (default: all)"
+    "Directive types to clear: badges, llm, flat-cmr, fragment, toc, table, list, card, var, code (default: all)"
   )
   .action(
     async (
@@ -1330,6 +1331,7 @@ renderCommand
           "list",
           "card",
           "var",
+          "code",
         ]
       );
       const concurrency = Math.max(1, parseInt(options.concurrency ?? "4", 10));
@@ -1444,6 +1446,34 @@ renderCommand
       }
 
       /**
+       * Clear a code directive: strip `applied` from the opening tag and remove only the
+       * cmr-generated declaration lines from the fenced block, keeping hand-written code.
+       */
+      function clearCodeDirective(
+        content: string,
+        directive: { rawOpen: string; rawClose: string }
+      ): string {
+        const { rawOpen, rawClose } = directive;
+        const openIdx = content.indexOf(rawOpen);
+        if (openIdx < 0) return content;
+        const closeIdx = content.indexOf(rawClose, openIdx + rawOpen.length);
+        if (closeIdx < 0) return content;
+
+        const inner = content.slice(openIdx + rawOpen.length, closeIdx);
+        const clearedInner = inner.replace(
+          /```([\w.-]*)\n([\s\S]*?)```/,
+          (_match, lang: string, body: string) =>
+            "```" + lang + "\n" + stripGeneratedVarDeclarations(body) + "```"
+        );
+        return (
+          content.slice(0, openIdx) +
+          removeApplied(rawOpen) +
+          clearedInner +
+          content.slice(closeIdx)
+        );
+      }
+
+      /**
        * Replace an applied directive's body with an inline-code placeholder
        * and remove the `applied` attribute from the opening tag.
        */
@@ -1500,6 +1530,11 @@ renderCommand
             });
           } else if (node.type === "table" || node.type === "list" || node.type === "card") {
             content = clearTableDirective(content, {
+              rawOpen: node.rawOpen,
+              rawClose: node.rawClose,
+            });
+          } else if (node.type === "code") {
+            content = clearCodeDirective(content, {
               rawOpen: node.rawOpen,
               rawClose: node.rawClose,
             });

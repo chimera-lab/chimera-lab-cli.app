@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getVarDeclaration, hasVarDeclaration } from "./code-language-groups.js";
+import {
+  getGeneratedVarDeclaration,
+  getVarDeclaration,
+  hasVarDeclaration,
+  stripGeneratedVarDeclarations,
+} from "./code-language-groups.js";
 
 // ─── getVarDeclaration ────────────────────────────────────────────────────────
 
@@ -64,5 +69,28 @@ describe("hasVarDeclaration", () => {
   it("returns true for python-style assignment declaration", () => {
     const body = 'REPO_SRC = "x"\nprint(REPO_SRC)\n';
     expect(hasVarDeclaration(body, "REPO_SRC")).toBe(true);
+  });
+});
+
+// ─── generated declarations ───────────────────────────────────────────────────
+
+describe("getGeneratedVarDeclaration", () => {
+  it("tags shell-style lines with a # cmr comment", () => {
+    expect(getGeneratedVarDeclaration("bash", "REPO_SRC", "x")).toBe("REPO_SRC=x # cmr");
+  });
+
+  it("tags const-style lines with a // cmr comment", () => {
+    expect(getGeneratedVarDeclaration("js", "API_URL", "x")).toBe('const API_URL = "x" // cmr');
+  });
+
+  it("returns null for markup languages", () => {
+    expect(getGeneratedVarDeclaration("html", "NAME", "x")).toBeNull();
+  });
+});
+
+describe("stripGeneratedVarDeclarations", () => {
+  it("removes generated lines and the separator blank, keeping hand-written code", () => {
+    const body = 'REPO_SRC=x # cmr\n\nHAND=1\necho "$HAND"\n';
+    expect(stripGeneratedVarDeclarations(body)).toBe('HAND=1\necho "$HAND"\n');
   });
 });

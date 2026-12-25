@@ -50,8 +50,8 @@
 <!-- </data name="REPO_NAME"> -->
 
 ```bash
-REPO_REMOTE=git@github.com:chimera-lab/repository.template.git
-REPO_NAME=repository.template
+REPO_REMOTE=git@github.com:chimera-lab/chimera-lab-cli.app.git # cmr
+REPO_NAME=chimera-lab-cli.app # cmr
 
 git clone $REPO_REMOTE
 cd $REPO_NAME
