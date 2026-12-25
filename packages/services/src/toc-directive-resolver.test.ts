@@ -60,6 +60,17 @@ describe("TocDirectiveResolver", () => {
     expect(result.content).toContain("License");
   });
 
+  it("links entries with same-document fragments, without a ./ prefix", () => {
+    const resolver = new TocDirectiveResolver();
+    const content = ["## :telescope: Overview", "", "## Requirements"].join("\n");
+
+    const result = resolver.resolve(makeDirective(), content);
+
+    expect(result.content).toContain("](#telescope-overview)");
+    expect(result.content).toContain("](#requirements)");
+    expect(result.content).not.toContain("./#");
+  });
+
   it("returns placeholder when no headers found", () => {
     const resolver = new TocDirectiveResolver();
     const content = "Just plain text, no headers.";

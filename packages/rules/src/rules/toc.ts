@@ -84,14 +84,15 @@ export class TocRule extends BaseRule {
   }
 
   private buildAnchor(header: Header): string {
+    // GitHub does not resolve `./#anchor` on the same document; use a bare fragment.
     if (!header.emoji) {
-      return `./#${header.slug}`;
+      return `#${header.slug}`;
     }
 
     const shortcode = header.emoji.startsWith(":") ? header.emoji : emojiToShortcode(header.emoji);
     const emojiSlug = shortcode.replace(/^:/, "").replace(/:$/, "");
 
-    return `./#${emojiSlug}-${header.slug}`;
+    return `#${emojiSlug}-${header.slug}`;
   }
 
   private findTocRange(lines: string[]): [number, number] {
