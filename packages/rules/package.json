@@ -1,6 +1,6 @@
 {
   "name": "@chimera-lab/rules",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "description": "Validation rules for chimera-lab markdown documents",
   "type": "module",
   "main": "./dist/index.js",

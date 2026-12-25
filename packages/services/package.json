@@ -1,6 +1,6 @@
 {
   "name": "@chimera-lab/services",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "description": "Business logic services for chimera-lab-cli",
   "type": "module",
   "main": "./dist/index.js",

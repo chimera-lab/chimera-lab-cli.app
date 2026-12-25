@@ -1,6 +1,6 @@
 {
   "name": "@chimera-lab/cli",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "description": "CLI for managing chimera-lab organizations and documentation",
   "type": "module",
   "main": "./dist/index.js",

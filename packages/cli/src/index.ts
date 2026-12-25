@@ -5,6 +5,7 @@
  * CLI for managing chimera-lab organizations and documentation.
  */
 
+import { readFileSync } from "node:fs";
 import { Command } from "commander";
 import { loadExtensions } from "@chimera-lab/services";
 import { docsCommand } from "./commands/docs.js";
@@ -30,12 +31,17 @@ import { templateCommand } from "./commands/template.js";
 import { topicCommand } from "./commands/topic.js";
 import { appCommand } from "./commands/app.js";
 
+// "../package.json" is this package's manifest from both src/ and dist/
+const { version } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8")
+) as { version: string };
+
 const program = new Command().enablePositionalOptions();
 
 program
   .name("cmr")
   .description("CLI for managing chimera-lab organizations and documentation")
-  .version("0.5.0");
+  .version(version);
 
 // Tier 1: Organization & Repository
 program.addCommand(orgCommand);
