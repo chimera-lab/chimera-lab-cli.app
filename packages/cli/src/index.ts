@@ -29,6 +29,7 @@ import { cdCommand } from "./commands/cd.js";
 import { projectCommand } from "./commands/project.js";
 import { templateCommand } from "./commands/template.js";
 import { topicCommand } from "./commands/topic.js";
+import { patternCommand } from "./commands/pattern.js";
 import { appCommand } from "./commands/app.js";
 
 // "../package.json" is this package's manifest from both src/ and dist/
@@ -50,6 +51,7 @@ program.addCommand(projectCommand);
 program.addCommand(templateCommand);
 program.addCommand(submoduleCommand);
 program.addCommand(topicCommand);
+program.addCommand(patternCommand);
 program.addCommand(appCommand);
 
 // Add issues/labels/milestones under repo

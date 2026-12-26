@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 import { LabelDefinitionSchema, MilestoneDefinitionSchema } from "./repository.js";
+import { ClassificationConfigSchema } from "../classification/schema.js";
 
 // ─── Var definition ──────────────────────────────────────────────────────────
 
@@ -160,6 +161,11 @@ export const ConfigSchema = z
      * Consumed by template/file-selection helpers; cascade is repo-deep-merge over org.
      */
     patterns: z.record(z.union([z.array(z.string()), z.string()])).optional(),
+    /**
+     * Classification configuration stored directly in config.json.
+     * No separate pattern file is used; cascade is nearest-level-wins field-by-field.
+     */
+    classification: ClassificationConfigSchema.optional(),
   })
   .passthrough();
 

@@ -25,6 +25,52 @@ const KNOWN_SUFFIXES: RepoSuffix[] = [
 ];
 
 /**
+ * Check if directory is an organization root.
+ * A repo whose type resolves to "org" (meta.json or `.org` suffix) is one;
+ * otherwise fall back to counting repo-suffixed children.
+ */
+function isOrgRootDir(path: string): boolean {
+  if (resolveRepoType(path) === "org") return true;
+  try {
+    const entries = readdirSync(path, { withFileTypes: true });
+    let repoCount = 0;
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (KNOWN_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))) {
+        repoCount++;
+        if (repoCount >= 2) return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
+/**
+ * Walk upward from `startPath` to filesystem root, collecting every directory
+ * that looks like an organization root. Returns the outermost match, or `null`
+ * if no organization root is found.
+ */
+export function findOrgRoot(startPath: string): string | null {
+  let current = startPath;
+  const candidates: string[] = [];
+
+  for (;;) {
+    if (isOrgRootDir(current)) {
+      candidates.push(current);
+    }
+    const parent = dirname(current);
+    if (parent === current) break; // reached filesystem root
+    current = parent;
+  }
+
+  return candidates.length > 0 ? candidates[candidates.length - 1]! : null;
+}
+
+/**
  * Path Resolver
  *
  * Discovers organization structure and repository paths.
@@ -49,24 +95,9 @@ export class PathResolver {
       return this.orgPath;
     }
 
-    // Walk all the way up from CWD to filesystem root, collecting every
-    // directory that looks like an org root. Return the outermost one so that
-    // directories that contain many repo-suffixed subdirs (e.g. projects.topic)
-    // are never mistaken for the real org root above them.
-    let current = process.cwd();
-    const candidates: string[] = [];
-
-    for (;;) {
-      if (this.isOrgRoot(current)) {
-        candidates.push(current);
-      }
-      const parent = dirname(current);
-      if (parent === current) break; // reached filesystem root
-      current = parent;
-    }
-
-    if (candidates.length > 0) {
-      this.orgPath = candidates[candidates.length - 1]!;
+    const found = findOrgRoot(process.cwd());
+    if (found) {
+      this.orgPath = found;
       return this.orgPath;
     }
 
@@ -183,31 +214,6 @@ export class PathResolver {
     }
 
     return repos;
-  }
-
-  /**
-   * Check if directory is an organization root.
-   * A repo whose type resolves to "org" (meta.json or `.org` suffix) is one;
-   * otherwise fall back to counting repo-suffixed children.
-   */
-  private isOrgRoot(path: string): boolean {
-    if (resolveRepoType(path) === "org") return true;
-    try {
-      const entries = readdirSync(path, { withFileTypes: true });
-      let repoCount = 0;
-
-      for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        if (this.getSuffix(entry.name)) {
-          repoCount++;
-          if (repoCount >= 2) return true;
-        }
-      }
-    } catch {
-      return false;
-    }
-
-    return false;
   }
 
   /**

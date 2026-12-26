@@ -27,6 +27,10 @@ function makeConfig(overrides: Partial<ResolvedSettings> = {}): ResolvedSettings
       llmHeaderPrompts: "default",
       displayColors: "default",
       vars: "default",
+      badges: "default",
+      patterns: "default",
+      classification: "default",
+      classificationScheme: "default",
     },
     ...overrides,
   };

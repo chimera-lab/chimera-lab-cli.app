@@ -13,6 +13,7 @@ export * from "./config-fields.js";
 export * from "./json-io.js";
 export * from "./type-guards.js";
 export * from "./config-resolver.js";
+export * from "./classification-service.js";
 export * from "./github/index.js";
 export * from "./git-client.js";
 export * from "./repo-file-selection-service.js";

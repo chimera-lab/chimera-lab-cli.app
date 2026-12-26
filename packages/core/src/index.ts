@@ -38,3 +38,6 @@ export * from "./utils/index.js";
 
 // Graph generators
 export * from "./graph/index.js";
+
+// Classification schemas, built-in schemes, cascade, and pivot resolver
+export * from "./classification/index.js";

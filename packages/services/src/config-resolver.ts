@@ -12,7 +12,10 @@ import {
   type OrgConfig,
   type VarDefinition,
   type BadgeDefinition,
+  type EffectiveClassification,
+  type ClassificationConfig,
   OrgConfigSchema,
+  resolveClassificationCascade,
 } from "@chimera-lab/core";
 import { ConfigService } from "./config-service.js";
 import { getPathResolver } from "./path-resolver.js";
@@ -30,6 +33,8 @@ export interface ConfigTrace {
   vars: ConfigSource;
   badges: ConfigSource;
   patterns: ConfigSource;
+  classification: ConfigSource;
+  classificationScheme: ConfigSource;
 }
 
 export interface EffectiveSettings {
@@ -40,10 +45,12 @@ export interface EffectiveSettings {
   vars?: VarDefinition[];
   badges?: BadgeDefinition[];
   patterns?: Record<string, string[] | string>;
+  classification?: EffectiveClassification;
 }
 
 export interface ResolveConfigOptions {
   template?: string;
+  classificationScheme?: string;
 }
 
 export interface ResolvedSettings {
@@ -83,6 +90,31 @@ export class ConfigResolver {
     const effectiveVars = this.mergeVars(orgSettings?.vars, repoSettings?.vars);
     const effectiveBadges = this.mergeBadges(orgSettings?.badges, repoSettings?.badges);
     const effectivePatterns = this.mergePatterns(orgSettings?.patterns, repoSettings?.patterns);
+    const classificationLevels: Array<{
+      source: ConfigSource;
+      config?: ClassificationConfig | null;
+    }> = [
+      { source: "org", config: orgSettings?.classification },
+      { source: "repo", config: repoSettings?.classification },
+    ];
+    if (options.classificationScheme) {
+      classificationLevels.push({
+        source: "cli",
+        config: { scheme: options.classificationScheme },
+      });
+    }
+    const resolvedClassification = resolveClassificationCascade(classificationLevels);
+    const hasClassificationConfig =
+      Boolean(options.classificationScheme) ||
+      Boolean(repoSettings?.classification) ||
+      Boolean(orgSettings?.classification);
+    const classificationSource: ConfigSource = options.classificationScheme
+      ? "cli"
+      : repoSettings?.classification
+        ? "repo"
+        : orgSettings?.classification
+          ? "org"
+          : "default";
     const trace: ConfigTrace = {
       template: options.template ? "cli" : repoTemplate ? "repo" : orgTemplate ? "org" : "default",
       validation: repoSettings?.validation ? "repo" : orgValidation ? "org" : "default",
@@ -118,6 +150,8 @@ export class ConfigResolver {
           : orgSettings?.patterns && Object.keys(orgSettings.patterns).length
             ? "org"
             : "default",
+      classification: classificationSource,
+      classificationScheme: resolvedClassification.trace.scheme as ConfigSource,
     };
 
     return {
@@ -133,6 +167,7 @@ export class ConfigResolver {
         ...(effectiveVars ? { vars: effectiveVars } : {}),
         ...(effectiveBadges ? { badges: effectiveBadges } : {}),
         ...(effectivePatterns ? { patterns: effectivePatterns } : {}),
+        ...(hasClassificationConfig ? { classification: resolvedClassification.effective } : {}),
       },
       trace,
     };
