@@ -16,6 +16,31 @@ import type {
   TopicVerificationStatus,
 } from "./schema.js";
 
+/** A mapping target: one node ID or several (several = 1:N, lossy). */
+export type MappingTarget = string | string[];
+
+/** Node-level mapping inside one scheme block (key = node ID of the block's scheme). */
+export type SchemeNodeMapping = Record<string, MappingTarget>;
+
+/**
+ * Fully-populated directional mapping tables, scoped to their owning scheme:
+ * - `toCanonical[sourceSchemeId][sourceNodeId]` -> chimera-lab node ID(s)
+ * - `fromCanonical[destinationSchemeId][canonicalNodeId]` -> destination node ID(s)
+ * Each block is validated only against the scheme it belongs to.
+ */
+export type EffectiveMappings = {
+  toCanonical: Record<string, SchemeNodeMapping>;
+  fromCanonical: Record<string, SchemeNodeMapping>;
+};
+
+/** Read an own property of a scoped mapping block (guards prototype keys). */
+function ownMapping(
+  mappings: Record<string, SchemeNodeMapping>,
+  schemeId: string
+): SchemeNodeMapping {
+  return hasOwn(mappings, schemeId) ? mappings[schemeId]! : {};
+}
+
 const TOPIC_SUFFIX = ".topic";
 
 function normalizeKey(value: string): string {
@@ -89,8 +114,9 @@ export interface EffectiveClassification {
   schemes: Record<string, ClassificationScheme>;
   nodes: ClassificationNode[];
   aliases: Record<string, string>;
-  mappings: Record<string, string | string[]>;
+  mappings: EffectiveMappings;
   activeScheme: ClassificationScheme | null;
+
   collisions: ClassificationCollision[];
   issues: ClassificationIssue[];
 }
@@ -139,7 +165,7 @@ export function resolveClassificationCascade(levels: CascadeLevel[]): {
   const mergedAliases: Record<string, string> = {};
   let aliasesSource = "default";
 
-  const mergedMappings: Record<string, string | string[]> = {};
+  const mergedMappings: EffectiveMappings = { toCanonical: {}, fromCanonical: {} };
   let mappingsSource = "default";
 
   for (const level of levels) {
@@ -182,11 +208,25 @@ export function resolveClassificationCascade(levels: CascadeLevel[]): {
       aliasesSource = level.source;
     }
 
-    if (cfg.mappings && Object.keys(cfg.mappings).length > 0) {
-      for (const [fromId, toId] of Object.entries(cfg.mappings)) {
-        mergedMappings[fromId] = toId;
+    if (cfg.mappings) {
+      const { toCanonical, fromCanonical } = cfg.mappings;
+      // Scheme-scoped blocks merge per scheme, then per node key (nearest level wins).
+      // Computed keys avoid prototype mutation for hostile IDs such as "__proto__".
+      for (const [schemeKey, block] of Object.entries(toCanonical ?? {})) {
+        mergedMappings.toCanonical = {
+          ...mergedMappings.toCanonical,
+          [schemeKey]: { ...ownMapping(mergedMappings.toCanonical, schemeKey), ...block },
+        };
       }
-      mappingsSource = level.source;
+      for (const [schemeKey, block] of Object.entries(fromCanonical ?? {})) {
+        mergedMappings.fromCanonical = {
+          ...mergedMappings.fromCanonical,
+          [schemeKey]: { ...ownMapping(mergedMappings.fromCanonical, schemeKey), ...block },
+        };
+      }
+      if (toCanonical !== undefined || fromCanonical !== undefined) {
+        mappingsSource = level.source;
+      }
     }
   }
 
@@ -278,20 +318,17 @@ export function resolveClassificationCascade(levels: CascadeLevel[]): {
         });
       }
     }
-
-    for (const [fromId, toVal] of Object.entries(mergedMappings)) {
-      for (const targetId of toArray(toVal)) {
-        if (!allKnownNodeIds.has(targetId)) {
-          issues.push({
-            code: "unmapped_target",
-            severity: "error",
-            message: `Mapping "${fromId}" points to unknown target node "${targetId}" (not found in any known scheme or configured nodes).`,
-            nodeId: targetId,
-          });
-        }
-      }
-    }
   }
+
+  // Directional mapping validation. Each block is validated against the scheme that owns it,
+  // never against the active scheme, so mappings for other schemes produce no false errors.
+  issues.push(
+    ...validateDirectionalMappings(mergedMappings, {
+      activeSchemeId: schemeId,
+      activeNodeIds: baseScheme ? new Set(effectiveNodes.map((n) => n.id)) : null,
+      schemes: mergedSchemes,
+    })
+  );
 
   return {
     effective: {
@@ -316,6 +353,146 @@ export function resolveClassificationCascade(levels: CascadeLevel[]): {
       mappings: mappingsSource,
     },
   };
+}
+
+// ─── Directional mapping validation ──────────────────────────────────────────
+
+const CANONICAL_SCHEME_ID = "chimera-lab";
+
+interface MappingValidationContext {
+  activeSchemeId: string;
+  /** Active scheme node IDs (with config overrides applied), or null if the scheme is unknown. */
+  activeNodeIds: Set<string> | null;
+  schemes: Record<string, ClassificationScheme>;
+}
+
+function isKnownMappingScheme(schemeKey: string, ctx: MappingValidationContext): boolean {
+  if (schemeKey === ctx.activeSchemeId) return ctx.activeNodeIds !== null;
+  return getOwnScheme(ctx.schemes, schemeKey) !== undefined;
+}
+
+function nodeIdsOfMappingScheme(schemeKey: string, ctx: MappingValidationContext): Set<string> {
+  if (schemeKey === ctx.activeSchemeId && ctx.activeNodeIds) return ctx.activeNodeIds;
+  const scheme = getOwnScheme(ctx.schemes, schemeKey);
+  return new Set((scheme?.nodes ?? []).map((n) => n.id));
+}
+
+/**
+ * Validate each directional mapping block against the scheme that owns it:
+ * - `toCanonical[srcScheme]`: keys are source-scheme node IDs; values are chimera-lab node IDs.
+ * - `fromCanonical[dstScheme]`: keys are chimera-lab node IDs; values are destination-scheme node IDs.
+ * Unknown block keys are errors. Several canonical keys mapping to one destination node are a
+ * deterministic lossy (N:1) warning, even if only one of them has a folder in a given repository.
+ */
+function validateDirectionalMappings(
+  mappings: EffectiveMappings,
+  ctx: MappingValidationContext
+): ClassificationIssue[] {
+  const issues: ClassificationIssue[] = [];
+  const canonicalIds = nodeIdsOfMappingScheme(CANONICAL_SCHEME_ID, ctx);
+
+  for (const srcScheme of Object.keys(mappings.toCanonical).sort()) {
+    if (srcScheme === CANONICAL_SCHEME_ID) {
+      issues.push({
+        code: "unmapped_source",
+        severity: "error",
+        message: `toCanonical cannot be keyed by "${CANONICAL_SCHEME_ID}"; it is the pivot target.`,
+      });
+      continue;
+    }
+    if (!isKnownMappingScheme(srcScheme, ctx)) {
+      issues.push({
+        code: "unknown_scheme",
+        severity: "error",
+        message: `toCanonical block keyed by unknown source scheme "${srcScheme}".`,
+      });
+      continue;
+    }
+    const srcNodes = nodeIdsOfMappingScheme(srcScheme, ctx);
+    const block = mappings.toCanonical[srcScheme] ?? {};
+    for (const nodeId of Object.keys(block).sort()) {
+      if (!srcNodes.has(nodeId)) {
+        issues.push({
+          code: "unmapped_source",
+          severity: "error",
+          message: `toCanonical["${srcScheme}"] key "${nodeId}" is not a node of scheme "${srcScheme}".`,
+          nodeId,
+        });
+      }
+      for (const targetId of toArray(block[nodeId]!)) {
+        if (!canonicalIds.has(targetId)) {
+          issues.push({
+            code: "unmapped_target",
+            severity: "error",
+            message: `toCanonical["${srcScheme}"]["${nodeId}"] points to unknown chimera-lab node "${targetId}".`,
+            nodeId: targetId,
+          });
+        }
+      }
+    }
+  }
+
+  for (const dstScheme of Object.keys(mappings.fromCanonical).sort()) {
+    if (dstScheme === CANONICAL_SCHEME_ID) {
+      issues.push({
+        code: "unmapped_target",
+        severity: "error",
+        message: `fromCanonical cannot be keyed by "${CANONICAL_SCHEME_ID}"; it is the pivot source.`,
+      });
+      continue;
+    }
+    if (!isKnownMappingScheme(dstScheme, ctx)) {
+      issues.push({
+        code: "unknown_scheme",
+        severity: "error",
+        message: `fromCanonical block keyed by unknown destination scheme "${dstScheme}".`,
+      });
+      continue;
+    }
+    const dstNodes = nodeIdsOfMappingScheme(dstScheme, ctx);
+    const block = mappings.fromCanonical[dstScheme] ?? {};
+    const incoming = new Map<string, string[]>();
+    for (const canonId of Object.keys(block).sort()) {
+      if (!canonicalIds.has(canonId)) {
+        issues.push({
+          code: "unmapped_source",
+          severity: "error",
+          message: `fromCanonical["${dstScheme}"] key "${canonId}" is not a chimera-lab node.`,
+          nodeId: canonId,
+        });
+      }
+      for (const targetId of toArray(block[canonId]!)) {
+        if (!dstNodes.has(targetId)) {
+          issues.push({
+            code: "unmapped_target",
+            severity: "error",
+            message: `fromCanonical["${dstScheme}"]["${canonId}"] points to unknown node "${targetId}" of scheme "${dstScheme}".`,
+            nodeId: targetId,
+          });
+          continue;
+        }
+        if (canonicalIds.has(canonId)) {
+          const list = incoming.get(targetId) ?? [];
+          list.push(canonId);
+          incoming.set(targetId, list);
+        }
+      }
+    }
+    for (const targetId of [...incoming.keys()].sort()) {
+      const sources = [...new Set(incoming.get(targetId)!)].sort();
+      if (sources.length > 1) {
+        issues.push({
+          code: "lossy_pivot",
+          severity: "warning",
+          message: `fromCanonical["${dstScheme}"] maps several chimera-lab nodes (${sources.join(", ")}) to "${targetId}"; the conversion is lossy (N:1).`,
+          nodeId: targetId,
+          candidates: sources,
+        });
+      }
+    }
+  }
+
+  return issues;
 }
 
 // ─── Collision detection & alias resolution ──────────────────────────────────
@@ -659,14 +836,19 @@ export interface PivotTransitionStep {
 /**
  * Convert a topic/class node between any two schemes strictly via the
  * canonical `chimera-lab` pivot (`old -> chimera-lab -> new`).
+ *
+ * `mappings.toCanonical` overrides source -> chimera-lab lookups (keyed by source node ID).
+ * `mappings.fromCanonical` overrides chimera-lab -> destination lookups (keyed by canonical ID).
  */
 export function resolvePivotTransition(
   sourceToken: string,
   sourceSchemeId: string,
   targetSchemeId: string,
   schemes: Record<string, ClassificationScheme> = BUILTIN_CLASSIFICATION_SCHEMES,
-  customMappings: Record<string, string | string[]> = {}
+  mappings: EffectiveMappings = { toCanonical: {}, fromCanonical: {} }
 ): PivotTransitionStep {
+  const toCanonical = ownMapping(mappings.toCanonical, sourceSchemeId);
+  const fromCanonical = ownMapping(mappings.fromCanonical, targetSchemeId);
   const issues: ClassificationIssue[] = [];
   const sourceScheme = getOwnScheme(schemes, sourceSchemeId) ?? getBuiltinScheme(sourceSchemeId);
   const targetScheme = getOwnScheme(schemes, targetSchemeId) ?? getBuiltinScheme(targetSchemeId);
@@ -752,8 +934,8 @@ export function resolvePivotTransition(
         : [
             ...new Set(
               toArray(
-                hasOwn(customMappings, sourceNode.id)
-                  ? customMappings[sourceNode.id]
+                hasOwn(toCanonical, sourceNode.id)
+                  ? toCanonical[sourceNode.id]
                   : sourceNode.canonicalRef
               )
             ),
@@ -774,8 +956,8 @@ export function resolvePivotTransition(
   if (sourceSchemeId === "chimera-lab") {
     canonicalNodeIds = [sourceNode.id];
   } else {
-    const mapped = hasOwn(customMappings, sourceNode.id)
-      ? customMappings[sourceNode.id]
+    const mapped = hasOwn(toCanonical, sourceNode.id)
+      ? toCanonical[sourceNode.id]
       : sourceNode.canonicalRef;
     canonicalNodeIds = [...new Set(toArray(mapped))].sort((a, b) => a.localeCompare(b));
   }
@@ -829,7 +1011,7 @@ export function resolvePivotTransition(
     const matched = new Set<string>();
     const unknownTargets: string[] = [];
     for (const canonId of canonicalNodeIds) {
-      const override = hasOwn(customMappings, canonId) ? toArray(customMappings[canonId]) : [];
+      const override = hasOwn(fromCanonical, canonId) ? toArray(fromCanonical[canonId]) : [];
       if (override.length > 0) {
         for (const id of override) {
           if (!targetIdSet.has(id)) {
@@ -898,7 +1080,7 @@ export function resolvePivotTransition(
     for (const sNode of sourceScheme.nodes) {
       if (sNode.id === sourceNode.id) continue;
       const otherCanonical = toArray(
-        hasOwn(customMappings, sNode.id) ? customMappings[sNode.id] : sNode.canonicalRef
+        hasOwn(toCanonical, sNode.id) ? toCanonical[sNode.id] : sNode.canonicalRef
       );
       if (otherCanonical.some((id) => canonicalNodeIds.includes(id))) {
         sharedSourceIds.add(sNode.id);
@@ -907,6 +1089,19 @@ export function resolvePivotTransition(
     if (sharedSourceIds.size > 0) {
       const sortedOthers = [...sharedSourceIds].sort((a, b) => a.localeCompare(b));
       lossyReasons.push(`many-to-one with [${sortedOthers.join(", ")}]`);
+    }
+  }
+
+  // Target-side N:1: several explicit canonical keys feed one destination node. This is lossy
+  // even when only one of those canonical nodes is represented by the current folder set.
+  if (targetSchemeId !== "chimera-lab") {
+    for (const tId of targetNodeIds) {
+      const feeders = Object.keys(fromCanonical)
+        .filter((canonId) => toArray(fromCanonical[canonId]).includes(tId))
+        .sort((a, b) => a.localeCompare(b));
+      if (feeders.length > 1) {
+        lossyReasons.push(`many-to-one from [${feeders.join(", ")}] into "${tId}"`);
+      }
     }
   }
 

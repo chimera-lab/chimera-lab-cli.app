@@ -24,6 +24,8 @@ In practice, organization awareness is what allows `cmr` to move beyond single-r
 
 Organization discovery is centered on a root directory that contains multiple repositories, typically identified by well-known suffixes such as `.topic`, `.project`, `.app`, `.package`, `.template`, `.overview`, and `.diy`. The CLI first resolves the org root from `CHIMERA_LAB_CLI_ORG_PATH` when provided, then falls back to walking upward from the current directory until it finds a directory that looks like an organization boundary.
 
+For the topic classification cascade (`cmr pattern classify|validate|preview`), the ancestor org config is resolved per target as follows: `CHIMERA_LAB_CLI_ORG_PATH` is used only when it is an existing directory that is the target or one of its ancestors; an invalid or outside override emits an `invalid_org_path` error. When no org root is detected, the target's Git root anchors the cascade instead. Config lookup (`PathResolver.getOrgPath`) applies the same valid-override rule but has no issue channel, so an invalid override is ignored there and normal org detection continues.
+
 Within that root, repositories are treated as structured members of a hierarchy rather than a flat list. Topic repositories can contain nested repositories, project repositories can group member repositories under a shared path, and repository metadata under `.chimera-lab/` provides additional context used for display, validation, and generation.
 
 This structure gives the organization a predictable shape: repository type is encoded in naming, hierarchy is encoded in paths, and configuration is encoded in shared settings and metadata files.

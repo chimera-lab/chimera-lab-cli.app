@@ -4,8 +4,8 @@
  * Centralized path discovery for organizations and repositories.
  */
 
-import { existsSync, readdirSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { isAbsolute, join, dirname, relative, resolve, sep } from "node:path";
 import { simpleGit } from "simple-git";
 import type { RepoModel, RepoSuffix } from "@chimera-lab/core";
 import { resolveRepoType } from "@chimera-lab/core";
@@ -71,6 +71,102 @@ export function findOrgRoot(startPath: string): string | null {
 }
 
 /**
+ * Walk upward from `startPath` and return the nearest directory containing a
+ * `.git` entry (directory or gitdir pointer file), or `null` if none exists.
+ */
+export function findGitRoot(startPath: string): string | null {
+  let current = resolve(startPath);
+  for (;;) {
+    if (existsSync(join(current, ".git"))) return current;
+    const parent = dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
+}
+
+/**
+ * True when `targetPath` is `basePath` itself or lies inside it.
+ * Only a real `..` path segment counts as escaping; names such as `..foo` are descendants.
+ */
+export function isSameOrDescendantPath(basePath: string, targetPath: string): boolean {
+  const rel = relative(resolve(basePath), resolve(targetPath));
+  if (rel === "") return true;
+  if (isAbsolute(rel)) return false;
+  return rel.split(sep)[0] !== "..";
+}
+
+/**
+ * Outcome of evaluating the `CHIMERA_LAB_CLI_ORG_PATH` override for a target.
+ */
+export type OrgOverrideResolution =
+  | { kind: "none" }
+  | { kind: "valid"; root: string }
+  | { kind: "invalid"; path: string; reason: string };
+
+/**
+ * Shared override rule used by every ORG lookup (classification and config/pattern).
+ * The override is valid only when it is an existing directory that is the target
+ * itself or one of its ancestors.
+ */
+export function resolveOrgOverride(
+  targetPath: string,
+  envValue: string | undefined = process.env["CHIMERA_LAB_CLI_ORG_PATH"]
+): OrgOverrideResolution {
+  if (envValue === undefined || envValue.trim() === "") return { kind: "none" };
+
+  const envAbs = resolve(envValue);
+  if (!existsSync(envAbs) || !statSync(envAbs).isDirectory()) {
+    return { kind: "invalid", path: envValue, reason: "is not an existing directory" };
+  }
+  if (!isSameOrDescendantPath(envAbs, targetPath)) {
+    return { kind: "invalid", path: envValue, reason: "is not an ancestor of the target" };
+  }
+  return { kind: "valid", root: envAbs };
+}
+
+/**
+ * Result of resolving the organization root that anchors a classification target.
+ */
+export interface TargetOrgRootResolution {
+  /** Resolved root, or `null` when neither an org root nor a git root exists. */
+  root: string | null;
+  /** Where the root came from. */
+  source: "env" | "detected" | "git" | "none";
+  /** Set when `CHIMERA_LAB_CLI_ORG_PATH` was present but unusable. */
+  invalidOverride?: { path: string; reason: string };
+}
+
+/**
+ * Resolve the organization root for a classification target.
+ *
+ * Rules:
+ * 1. `CHIMERA_LAB_CLI_ORG_PATH` is used only if it is an existing directory that
+ *    is the target itself or one of its ancestors. Otherwise it is reported via
+ *    `invalidOverride` and detection continues.
+ * 2. Otherwise the outermost detected org root above (or at) the target is used.
+ * 3. Otherwise the target's Git root anchors the cascade.
+ * 4. Otherwise there is no anchor (`root: null`).
+ */
+export function resolveTargetOrgRoot(
+  targetPath: string,
+  envValue: string | undefined = process.env["CHIMERA_LAB_CLI_ORG_PATH"]
+): TargetOrgRootResolution {
+  const absTarget = resolve(targetPath);
+  const override = resolveOrgOverride(absTarget, envValue);
+  if (override.kind === "valid") return { root: override.root, source: "env" };
+  const invalidOverride =
+    override.kind === "invalid" ? { path: override.path, reason: override.reason } : undefined;
+
+  const detected = findOrgRoot(absTarget);
+  if (detected) return { root: detected, source: "detected", invalidOverride };
+
+  const gitRoot = findGitRoot(absTarget);
+  if (gitRoot) return { root: gitRoot, source: "git", invalidOverride };
+
+  return { root: null, source: "none", invalidOverride };
+}
+
+/**
  * Path Resolver
  *
  * Discovers organization structure and repository paths.
@@ -81,27 +177,23 @@ export class PathResolver {
   /**
    * Get organization root path
    *
-   * Priority:
-   * 1. Environment variable CHIMERA_LAB_CLI_ORG_PATH
-   * 2. Walk up from current directory to find org marker
+   * Uses the same rule as classification (`resolveOrgOverride`):
+   * 1. `CHIMERA_LAB_CLI_ORG_PATH` when it is an existing directory that is the
+   *    target or one of its ancestors. An unusable override is ignored here and
+   *    detection continues; classification reports it as an error issue.
+   * 2. Otherwise walk up from the target to find the outermost org marker.
+   *
+   * @param targetPath Directory to anchor the lookup (defaults to the current directory).
    */
-  async getOrgPath(): Promise<string | null> {
-    if (this.orgPath) return this.orgPath;
+  async getOrgPath(targetPath?: string): Promise<string | null> {
+    if (targetPath === undefined && this.orgPath) return this.orgPath;
 
-    // Check environment variable
-    const envPath = process.env["CHIMERA_LAB_CLI_ORG_PATH"];
-    if (envPath && existsSync(envPath)) {
-      this.orgPath = envPath;
-      return this.orgPath;
-    }
+    const target = resolve(targetPath ?? process.cwd());
+    const override = resolveOrgOverride(target);
+    const found = override.kind === "valid" ? override.root : findOrgRoot(target);
 
-    const found = findOrgRoot(process.cwd());
-    if (found) {
-      this.orgPath = found;
-      return this.orgPath;
-    }
-
-    return null;
+    if (targetPath === undefined && found) this.orgPath = found;
+    return found;
   }
 
   /**

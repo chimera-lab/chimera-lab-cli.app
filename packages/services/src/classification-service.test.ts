@@ -27,6 +27,7 @@ describe("classification-service", () => {
   }
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     for (const dir of tempDirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -139,6 +140,63 @@ describe("classification-service", () => {
     expect(report.entries[0]?.result.status).toBe("valid");
   });
 
+  it("anchors the cascade on the target git root when no org root exists", () => {
+    const outerParent = makeTempRoot();
+    writeConfig(outerParent, { classification: { scheme: "lcc" } });
+
+    const repo = join(outerParent, "standalone");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    writeConfig(repo, { classification: { scheme: "cdd" } });
+
+    const target = join(repo, "sub");
+    mkdirSync(join(target, "knowledge.topic", ".git"), { recursive: true });
+
+    const report = classifyDirectory(target, { isTTY: false });
+    expect(report.rootEffective.schemeId).toBe("cdd");
+    expect(report.configIssues).toEqual([]);
+  });
+
+  it("uses CHIMERA_LAB_CLI_ORG_PATH when it is an ancestor of the target", () => {
+    const outerParent = makeTempRoot();
+    writeConfig(outerParent, { classification: { scheme: "cdd" } });
+
+    const target = join(outerParent, "x", "repo.app");
+    mkdirSync(target, { recursive: true });
+
+    vi.stubEnv("CHIMERA_LAB_CLI_ORG_PATH", outerParent);
+    const report = classifyDirectory(target, { isTTY: false });
+    expect(report.rootEffective.schemeId).toBe("cdd");
+    expect(report.configIssues).toEqual([]);
+  });
+
+  it("reports invalid_org_path when CHIMERA_LAB_CLI_ORG_PATH is outside the target and falls back", () => {
+    const outerParent = makeTempRoot();
+    writeConfig(outerParent, { classification: { scheme: "cdd" } });
+    const unrelated = makeTempRoot();
+
+    const repo = join(outerParent, "repo.app");
+    mkdirSync(repo, { recursive: true });
+
+    vi.stubEnv("CHIMERA_LAB_CLI_ORG_PATH", unrelated);
+    const report = classifyDirectory(repo, { isTTY: false });
+    const issue = report.configIssues.find((i) => i.code === "invalid_org_path");
+    expect(issue?.severity).toBe("error");
+    expect(issue?.message).toContain("not an ancestor of the target");
+    // No org root or git root exists, so the ancestor config is not inherited
+    expect(report.rootEffective.schemeId).toBe("chimera-lab");
+  });
+
+  it("reports invalid_org_path when CHIMERA_LAB_CLI_ORG_PATH does not exist", () => {
+    const outerParent = makeTempRoot();
+    const repo = join(outerParent, "repo.app");
+    mkdirSync(repo, { recursive: true });
+
+    vi.stubEnv("CHIMERA_LAB_CLI_ORG_PATH", join(outerParent, "missing"));
+    const report = classifyDirectory(repo, { isTTY: false });
+    const issue = report.configIssues.find((i) => i.code === "invalid_org_path");
+    expect(issue?.message).toContain("is not an existing directory");
+  });
+
   it("surfaces invalid_config errors for malformed config JSON and missing/non-directory roots", () => {
     const root = makeTempRoot();
     const cfgDir = join(root, ".chimera-lab");
@@ -189,6 +247,32 @@ describe("classification-service", () => {
         (i) => i.code === "collision" && i.message.includes("chimera-lab:science-mathematics")
       )
     ).toBe(true);
+  });
+
+  it("aggregates invalid toCanonical and fromCanonical config issues in previewMigration without duplicates", () => {
+    const root = makeTempRoot();
+    writeConfig(root, {
+      classification: {
+        scheme: "cdd",
+        mappings: {
+          toCanonical: { cdd: { "500": "bogus-canonical" } },
+          fromCanonical: { lcc: { "science-mathematics": ["NOPE-LCC"] } },
+        },
+      },
+    });
+    mkdirSync(join(root, "500_science.topic", ".git"), { recursive: true });
+
+    const preview = previewMigration(root, "lcc");
+    // Config-level message appears exactly once; the per-folder diagnostic
+    // (with a path) is a distinct, intentional issue for the same root cause.
+    const bogus = preview.issues.filter((i) => i.message.startsWith('toCanonical["cdd"]["500"]'));
+    const nope = preview.issues.filter((i) => i.message.startsWith('fromCanonical["lcc"]'));
+    expect(bogus).toHaveLength(1);
+    expect(bogus[0]?.severity).toBe("error");
+    expect(nope).toHaveLength(1);
+    expect(nope[0]?.severity).toBe("error");
+    const keys = preview.issues.map((i) => JSON.stringify(i));
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it("integrates classification cascade into ConfigResolver and ConfigTrace", async () => {

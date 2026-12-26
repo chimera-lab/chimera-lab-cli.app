@@ -11,6 +11,7 @@ import {
   applyMigrationStub,
   classifyDirectory,
   commitMigrationStub,
+  previewMigration,
   validateDirectory,
 } from "@chimera-lab/services";
 import { output, printTable } from "../utils/console.js";
@@ -179,6 +180,74 @@ patternCommand
       }
 
       if (!report.isValid) {
+        process.exitCode = 1;
+      }
+    }
+  );
+
+/**
+ * pattern preview [path] --to <scheme> - Read-only migration preview via the chimera-lab pivot
+ */
+patternCommand
+  .command("preview [path]")
+  .description(
+    "Preview migrating topic folders to a destination scheme via the chimera-lab pivot (read-only)"
+  )
+  .requiredOption(
+    "--to <scheme>",
+    "Destination scheme ID (built-in or defined under classification.schemes)"
+  )
+  .option("-o, --output <format>", "Output format: table, json", "table")
+  .option("--json", "Output as JSON (shorthand for -o json)")
+  .action(
+    (targetArg: string | undefined, options: { to: string; output?: string; json?: boolean }) => {
+      const targetPath = resolve(targetArg ?? process.cwd());
+      const report = previewMigration(targetPath, options.to);
+
+      const hasError = report.issues.some((i) => i.severity === "error");
+      const format = options.json ? "json" : (options.output ?? "table");
+      if (format === "json") {
+        process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+        if (hasError) {
+          process.exitCode = 1;
+        }
+        return;
+      }
+
+      output.heading(
+        `Migration Preview (→ ${report.targetScheme}) — ${report.entries.length} topic(s)`
+      );
+      process.stdout.write("\n");
+
+      if (report.issues.length > 0) {
+        const issueHeaders = ["Severity", "Code", "Path", "Message"];
+        const issueRows = report.issues.map((issue) => [
+          issue.severity,
+          issue.code,
+          issue.path ?? "-",
+          issue.message,
+        ]);
+        printTable(issueHeaders, issueRows, [10, 24, 30, 52]);
+        process.stdout.write("\n");
+      }
+
+      if (report.entries.length === 0) {
+        if (report.issues.length === 0) {
+          output.warning("No topic folders found");
+        }
+      } else {
+        const headers = ["Path", "From", "Canonical", "To", "Status"];
+        const rows = report.entries.map((entry) => [
+          entry.relativePath,
+          entry.sourceScheme,
+          entry.transition.canonicalNodeIds.join(", ") || "-",
+          entry.transition.targetNodeIds.join(", ") || "-",
+          entry.transition.status,
+        ]);
+        printTable(headers, rows, [32, 14, 24, 24, 12]);
+      }
+
+      if (hasError) {
         process.exitCode = 1;
       }
     }

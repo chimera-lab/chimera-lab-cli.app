@@ -227,10 +227,73 @@ describe("Cascade resolution, aliases, and collisions", () => {
     ).toBe(true);
 
     const badMapping = resolvePivotTransition("500", "cdd", "lcc", undefined, {
-      "500": "nonexistent-canonical",
+      toCanonical: { cdd: { "500": "nonexistent-canonical" } },
+      fromCanonical: {},
     });
     expect(badMapping.status).toBe("unmapped");
     expect(badMapping.issues.some((i) => i.code === "unmapped_target")).toBe(true);
+  });
+
+  it("applies toCanonical only to the source step and fromCanonical only to the destination step", () => {
+    const sourceOverride = resolvePivotTransition("500", "cdd", "chimera-lab", undefined, {
+      toCanonical: { cdd: { "500": "culture-arts" } },
+      fromCanonical: {},
+    });
+    expect(sourceOverride.canonicalNodeIds).toEqual(["culture-arts"]);
+    expect(sourceOverride.targetNodeIds).toEqual(["culture-arts"]);
+
+    // A fromCanonical entry keyed by the canonical ID must not change the source step
+    const destOnly = resolvePivotTransition("500", "cdd", "lcc", undefined, {
+      toCanonical: {},
+      fromCanonical: { lcc: { "science-mathematics": ["G"] } },
+    });
+    expect(destOnly.canonicalNodeIds).toEqual(["science-mathematics"]);
+    expect(destOnly.targetNodeIds).toEqual(["G"]);
+  });
+
+  it("validates fromCanonical destination values against the destination scheme", () => {
+    const res = resolvePivotTransition("500", "cdd", "lcc", undefined, {
+      toCanonical: {},
+      fromCanonical: { lcc: { "science-mathematics": ["not-in-lcc"] } },
+    });
+    expect(res.status).toBe("unmapped");
+    expect(res.issues.some((i) => i.code === "unmapped_target")).toBe(true);
+  });
+
+  it("uses a fromCanonical block only for its owning destination scheme", () => {
+    const toDdc = resolvePivotTransition("500", "cdd", "ddc", undefined, {
+      toCanonical: {},
+      fromCanonical: { lcc: { "science-mathematics": ["G"] } },
+    });
+    expect(toDdc.targetNodeIds).not.toContain("G");
+  });
+
+  it("reports a target-side N:1 mapping as lossy even with a single representative folder", () => {
+    const res = resolvePivotTransition("500", "cdd", "lcc", undefined, {
+      toCanonical: {},
+      fromCanonical: {
+        lcc: { "science-mathematics": ["G"], "culture-arts": ["G"] },
+      },
+    });
+    expect(res.canonicalNodeIds).toEqual(["science-mathematics"]);
+    expect(res.targetNodeIds).toEqual(["G"]);
+    expect(res.status).toBe("lossy");
+    expect(res.issues.some((i) => i.code === "lossy_pivot")).toBe(true);
+  });
+
+  it("rejects the legacy flat mappings shape instead of shimming it", () => {
+    const legacy = ConfigSchema.safeParse({
+      classification: { scheme: "cdd", mappings: { "500": "science-mathematics" } },
+    });
+    expect(legacy.success).toBe(false);
+
+    const directional = ConfigSchema.safeParse({
+      classification: {
+        scheme: "cdd",
+        mappings: { toCanonical: { cdd: { "500": "science-mathematics" } } },
+      },
+    });
+    expect(directional.success).toBe(true);
   });
 
   it("warns instead of erroring when an inherited alias targets a node valid in another known scheme", () => {
@@ -258,13 +321,166 @@ describe("Cascade resolution, aliases, and collisions", () => {
     expect(effective.issues.some((i) => i.severity === "error")).toBe(false);
   });
 
-  it("errors when config mappings point to a destination unknown in all known schemes", () => {
+  it("validates directional mappings contextually and merges each direction nearest-wins", () => {
     const { effective } = resolveClassificationCascade([
       {
         source: "org",
         config: {
           scheme: "cdd",
-          mappings: { "600": "nope" },
+          mappings: { fromCanonical: { lcc: { "science-mathematics": ["G"] } } },
+        },
+      },
+      {
+        source: "repo",
+        config: {
+          mappings: { toCanonical: { cdd: { "500": "science-mathematics" } } },
+        },
+      },
+    ]);
+    expect(effective.mappings.fromCanonical).toEqual({ lcc: { "science-mathematics": ["G"] } });
+    expect(effective.mappings.toCanonical).toEqual({ cdd: { "500": "science-mathematics" } });
+    expect(effective.issues.filter((i) => i.severity === "error")).toEqual([]);
+  });
+
+  it("errors on unknown source or destination scheme keys in either direction", () => {
+    const { effective } = resolveClassificationCascade([
+      {
+        source: "org",
+        config: {
+          scheme: "cdd",
+          mappings: {
+            toCanonical: { cddd: { "500": "science-mathematics" } },
+            fromCanonical: { lccc: { "science-mathematics": ["G"] } },
+          },
+        },
+      },
+    ]);
+    const unknown = effective.issues.filter((i) => i.code === "unknown_scheme");
+    expect(unknown.map((i) => i.message).join("\n")).toMatch(/cddd/);
+    expect(unknown.map((i) => i.message).join("\n")).toMatch(/lccc/);
+    expect(unknown.every((i) => i.severity === "error")).toBe(true);
+  });
+
+  it("validates every configured fromCanonical value, even when no folder uses it", () => {
+    const { effective } = resolveClassificationCascade([
+      {
+        source: "org",
+        config: {
+          scheme: "cdd",
+          mappings: { fromCanonical: { lcc: { "science-mathematics": ["NOPE"] } } },
+        },
+      },
+    ]);
+    expect(
+      effective.issues.some(
+        (i) => i.code === "unmapped_target" && i.severity === "error" && i.nodeId === "NOPE"
+      )
+    ).toBe(true);
+  });
+
+  it("keeps an inherited cdd toCanonical block valid after the child switches to lcc", () => {
+    const { effective } = resolveClassificationCascade([
+      {
+        source: "org",
+        config: {
+          scheme: "cdd",
+          mappings: { toCanonical: { cdd: { "500": "science-mathematics" } } },
+        },
+      },
+      { source: "repo", config: { scheme: "lcc" } },
+    ]);
+    expect(effective.issues.filter((i) => i.severity === "error")).toEqual([]);
+    expect(effective.mappings.toCanonical).toEqual({ cdd: { "500": "science-mathematics" } });
+  });
+
+  it("still errors on an inherited cdd toCanonical block with an invalid cdd key after switching to lcc", () => {
+    const { effective } = resolveClassificationCascade([
+      {
+        source: "org",
+        config: {
+          scheme: "cdd",
+          mappings: { toCanonical: { cdd: { "not-in-cdd": "science-mathematics" } } },
+        },
+      },
+      { source: "repo", config: { scheme: "lcc" } },
+    ]);
+    expect(
+      effective.issues.some(
+        (i) => i.code === "unmapped_source" && i.severity === "error" && i.nodeId === "not-in-cdd"
+      )
+    ).toBe(true);
+  });
+
+  it("reports a configured N:1 fromCanonical mapping as a deterministic lossy warning", () => {
+    const { effective } = resolveClassificationCascade([
+      {
+        source: "org",
+        config: {
+          scheme: "cdd",
+          mappings: {
+            fromCanonical: { cdd: { "science-mathematics": ["500"], "culture-arts": ["500"] } },
+          },
+        },
+      },
+    ]);
+    const lossy = effective.issues.filter((i) => i.code === "lossy_pivot");
+    expect(lossy).toHaveLength(1);
+    expect(lossy[0]?.severity).toBe("warning");
+    expect(lossy[0]?.candidates).toEqual(["culture-arts", "science-mathematics"]);
+    expect(effective.issues.filter((i) => i.severity === "error")).toEqual([]);
+  });
+
+  it("errors when toCanonical keys are not active-scheme nodes or values are not chimera-lab nodes", () => {
+    const { effective } = resolveClassificationCascade([
+      {
+        source: "org",
+        config: {
+          scheme: "cdd",
+          mappings: {
+            toCanonical: {
+              cdd: { "not-in-cdd": "science-mathematics", "500": "not-canonical" },
+            },
+          },
+        },
+      },
+    ]);
+    expect(
+      effective.issues.some(
+        (i) => i.code === "unmapped_source" && i.severity === "error" && i.nodeId === "not-in-cdd"
+      )
+    ).toBe(true);
+    expect(
+      effective.issues.some(
+        (i) =>
+          i.code === "unmapped_target" && i.severity === "error" && i.nodeId === "not-canonical"
+      )
+    ).toBe(true);
+  });
+
+  it("errors when fromCanonical keys are not chimera-lab nodes", () => {
+    const { effective } = resolveClassificationCascade([
+      {
+        source: "org",
+        config: {
+          scheme: "cdd",
+          mappings: { fromCanonical: { lcc: { "500": ["G"] } } },
+        },
+      },
+    ]);
+    expect(
+      effective.issues.some(
+        (i) => i.code === "unmapped_source" && i.severity === "error" && i.nodeId === "500"
+      )
+    ).toBe(true);
+  });
+
+  it("errors when config mappings point to a canonical node unknown to chimera-lab", () => {
+    const { effective } = resolveClassificationCascade([
+      {
+        source: "org",
+        config: {
+          scheme: "cdd",
+          mappings: { toCanonical: { cdd: { "600": "nope" } } },
         },
       },
     ]);

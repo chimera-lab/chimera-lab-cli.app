@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { CmrDataProvider } from "./provider.js";
-import type { DataNode, LayoutCmrNode, RenderContext } from "@chimera-lab/core";
+import { CmrDataProvider, type RenderContext } from "./provider.js";
+import type { DataNode, LayoutCmrNode } from "@chimera-lab/core";
 
 describe("CmrDataProvider", () => {
   let provider: CmrDataProvider;
@@ -16,7 +16,11 @@ describe("CmrDataProvider", () => {
 
   it("throws error when CMR command not found in registry", async () => {
     const dataNode: DataNode = {
+      type: "data",
       name: "test-data",
+      attrs: { name: "test-data" },
+      range: { start: 0, end: 0 },
+      applied: false,
       child: {
         type: "cmr",
         command: "nonexistent.command",

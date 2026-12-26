@@ -21,7 +21,7 @@ import {
   type TopicClassificationResult,
 } from "@chimera-lab/core";
 import { readValidatedJsonFile } from "./json-io.js";
-import { findOrgRoot } from "./path-resolver.js";
+import { resolveTargetOrgRoot } from "./path-resolver.js";
 
 const IGNORED_DIRS = new Set([".git", ".chimera-lab", "node_modules", "dist", "coverage"]);
 const TOPIC_SUFFIX = ".topic";
@@ -133,17 +133,30 @@ function loadDirClassification(dirPath: string): {
 
 /**
  * Load ancestor `.chimera-lab/config.json` files strictly between the target's
- * organization root (from `findOrgRoot`) and `targetPath`, ordered general-to-nearest.
- * If no org root is found above `targetPath`, no ancestors are loaded.
+ * anchor root (see `resolveTargetOrgRoot`) and `targetPath`, ordered general-to-nearest.
+ * An unusable `CHIMERA_LAB_CLI_ORG_PATH` yields an `invalid_org_path` error issue.
+ * If no anchor exists above `targetPath`, no ancestors are loaded.
  */
 function loadAncestorClassificationLevels(targetPath: string): {
   levels: CascadeLevel[];
   issues: ClassificationIssue[];
 } {
   const absTarget = resolve(targetPath);
-  const orgRoot = findOrgRoot(absTarget);
+  const issues: ClassificationIssue[] = [];
+  const anchor = resolveTargetOrgRoot(absTarget);
+
+  if (anchor.invalidOverride) {
+    issues.push({
+      code: "invalid_org_path",
+      severity: "error",
+      message: `CHIMERA_LAB_CLI_ORG_PATH "${anchor.invalidOverride.path}" ${anchor.invalidOverride.reason}; ignoring it and using detected root.`,
+      path: anchor.invalidOverride.path,
+    });
+  }
+
+  const orgRoot = anchor.root;
   if (!orgRoot || orgRoot === absTarget) {
-    return { levels: [], issues: [] };
+    return { levels: [], issues };
   }
 
   const ancestors: string[] = [];
@@ -157,11 +170,10 @@ function loadAncestorClassificationLevels(targetPath: string): {
     current = parent;
   }
 
-  // Broadest (org root) first -> nearest parent last
+  // Broadest (anchor root) first -> nearest parent last
   ancestors.reverse();
 
   const levels: CascadeLevel[] = [];
-  const issues: ClassificationIssue[] = [];
 
   for (const dir of ancestors) {
     const loaded = loadDirClassification(dir);
@@ -392,6 +404,29 @@ export function validateDirectory(
 }
 
 /**
+ * Drop exact duplicate issues while keeping the first occurrence (input order is already
+ * deterministic). Duplicates arise when the same config-level problem is seen at several levels.
+ */
+function dedupeIssues(list: ClassificationIssue[]): ClassificationIssue[] {
+  const seen = new Set<string>();
+  const out: ClassificationIssue[] = [];
+  for (const issue of list) {
+    const key = JSON.stringify([
+      issue.code,
+      issue.severity,
+      issue.message,
+      issue.path ?? "",
+      issue.nodeId ?? "",
+      issue.candidates ?? [],
+    ]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(issue);
+  }
+  return out;
+}
+
+/**
  * Read-only visibility preview for migrating topic folders to `targetSchemeId`
  * strictly via the canonical `chimera-lab` pivot (`old -> chimera-lab -> new`).
  * Does not modify files or git state.
@@ -403,8 +438,27 @@ export function previewMigration(
 ): MigratePreviewReport {
   const report = classifyDirectory(rootPath, options);
   const entries: MigratePreviewEntry[] = [];
-  const issues: ClassificationIssue[] = [...report.configIssues];
+  // Aggregate every configuration-level issue (config, root cascade, per-entry cascade) so that
+  // invalid mappings or schemes are never hidden from preview output or exit codes.
+  const issues: ClassificationIssue[] = dedupeIssues([
+    ...report.configIssues,
+    ...report.rootEffective.issues,
+    ...report.entries.flatMap((entry) => entry.effective.issues),
+  ]);
   const destinationSources = new Map<string, string[]>();
+
+  // Per-entry pivots already report unknown destinations; report once when there is nothing to pivot.
+  const destinationKnown = Object.prototype.hasOwnProperty.call(
+    report.rootEffective.schemes,
+    targetSchemeId
+  );
+  if (report.entries.length === 0 && !destinationKnown) {
+    issues.push({
+      code: "unknown_scheme",
+      severity: "error",
+      message: `Unknown destination scheme "${targetSchemeId}". Define it under classification.schemes or use a built-in scheme ID.`,
+    });
+  }
 
   for (const entry of report.entries) {
     const token =

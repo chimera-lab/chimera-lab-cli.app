@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const completeMock = vi.fn();
 const getLLMBackendMock = vi.fn();
@@ -24,8 +24,18 @@ vi.mock("@chimera-lab/services", async () => {
 });
 
 describe("renderLLMDirectives", () => {
+  // The first import of ./docs.js pulls in the real services package, which can
+  // exceed the default 5s hook/test timeout under parallel load. Preload it once
+  // here (with a generous timeout) so individual tests only measure rendering.
+  beforeAll(async () => {
+    await import("./docs.js");
+  }, 30_000);
+
   beforeEach(() => {
+    // Reset call history and queued responses so no state leaks between tests.
     vi.clearAllMocks();
+    completeMock.mockReset();
+    getLLMBackendMock.mockReset();
     buildCodebaseContextMock.mockReturnValue("codebase-context");
     getLLMBackendMock.mockResolvedValue({
       name: "mock-backend",

@@ -108,6 +108,25 @@ export const ClassificationSchemeSchema = z
 export type ClassificationScheme = z.infer<typeof ClassificationSchemeSchema>;
 
 /**
+ * Directional mapping tables, scoped to the scheme that owns each block. Strict, so the
+ * pre-release flat shape is rejected instead of being shimmed.
+ *
+ * - `toCanonical`: source scheme ID -> { source node ID -> chimera-lab node ID(s) }
+ * - `fromCanonical`: destination scheme ID -> { chimera-lab node ID -> destination node ID(s) }
+ */
+const MappingTargetSchema = z.union([z.string().min(1), z.array(z.string().min(1))]);
+const SchemeNodeMappingSchema = z.record(MappingTargetSchema);
+
+export const ClassificationMappingsSchema = z
+  .object({
+    toCanonical: z.record(SchemeNodeMappingSchema).optional(),
+    fromCanonical: z.record(SchemeNodeMappingSchema).optional(),
+  })
+  .strict();
+
+export type ClassificationMappings = z.infer<typeof ClassificationMappingsSchema>;
+
+/**
  * Classification settings stored under `classification` in `config.json`.
  * Merged by nearest-level-wins field-by-field cascade.
  */
@@ -135,9 +154,12 @@ export const ClassificationConfigSchema = z
      */
     aliases: z.record(z.string().min(1)).optional(),
     /**
-     * Optional override mapping a source node ID -> target node ID(s) for this level.
+     * Directional node mappings for this config level.
+     * - `toCanonical`: active-scheme node ID -> chimera-lab node ID(s)
+     * - `fromCanonical`: chimera-lab node ID -> active-or-destination scheme node ID(s)
+     * Each direction is merged key-by-key (nearest level wins). The flat legacy shape is rejected.
      */
-    mappings: z.record(z.union([z.string().min(1), z.array(z.string().min(1))])).optional(),
+    mappings: ClassificationMappingsSchema.optional(),
   })
   .passthrough();
 
@@ -168,6 +190,7 @@ export interface ClassificationIssue {
     | "invalid_code"
     | "invalid_code_pattern"
     | "invalid_config"
+    | "invalid_org_path"
     | "ambiguous_code"
     | "ambiguous_alias"
     | "collision"

@@ -19,8 +19,8 @@ import { Command } from "commander";
 // Mocks — must be declared before dynamic imports
 // ---------------------------------------------------------------------------
 
-const mockGetRepoPath = vi.fn<[], Promise<string | null>>();
-const mockGetOrgPath = vi.fn<[], Promise<string | null>>();
+const mockGetRepoPath = vi.fn<() => Promise<string | null>>();
+const mockGetOrgPath = vi.fn<() => Promise<string | null>>();
 
 vi.mock("@chimera-lab/services", async () => {
   const actual =
